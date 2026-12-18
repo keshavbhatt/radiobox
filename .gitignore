@@ -1,0 +1,19 @@
+# Maintainer notes, kept on this computer
+/DOCS/
+/CLAUDE.md
+/CLAUDE.local.md
+
+# Build output
+build/
+build-*/
+compile_commands.json
+.cache/
+__pycache__/
+
+# Editors
+.idea/
+.vscode/
+.claude/
+*.user
+*.swp
+*~
