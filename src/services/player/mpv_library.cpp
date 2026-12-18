@@ -1,0 +1,134 @@
+#include "services/player/mpv_library.h"
+
+#include "services/logging.h"
+
+#include <QRegularExpression>
+
+#include <clocale>
+#include <memory>
+#include <type_traits>
+
+using namespace Qt::StringLiterals;
+
+namespace radiobird::services {
+
+namespace {
+
+/// libmpv.so.2: the soname of client API 2.x.
+constexpr int kSoVersion = 2;
+constexpr unsigned long kApiMajor = MPV_CLIENT_API_VERSION >> 16U;
+
+QString& loadError()
+{
+    static QString error;
+    return error;
+}
+
+QString apiText(unsigned long version)
+{
+    return QString::number(version >> 16U) + u'.' + QString::number(version & 0xFFFFU);
+}
+
+} // namespace
+
+const MpvLibrary* MpvLibrary::instance()
+{
+    static const std::unique_ptr<MpvLibrary> kLibrary = [] {
+        std::unique_ptr<MpvLibrary> library(new MpvLibrary);
+        const QString error = library->open();
+        if (error.isEmpty()) {
+            qCInfo(lcPlayer) << "player library" << library->fileName();
+            return library;
+        }
+        qCWarning(lcPlayer) << "no player library:" << error;
+        loadError() = error;
+        return std::unique_ptr<MpvLibrary>();
+    }();
+    return kLibrary.get();
+}
+
+QString MpvLibrary::lastError()
+{
+    return instance() == nullptr ? loadError() : QString();
+}
+
+QString MpvLibrary::open()
+{
+    const QString own = qEnvironmentVariable("RADIOBIRD_LIBMPV");
+    if (!own.isEmpty()) {
+        m_library.setFileName(own);
+        m_library.load();
+    } else {
+#ifdef Q_OS_WIN
+        for (const QString& name : {u"libmpv-2"_s, u"mpv-2"_s}) {
+            m_library.setFileName(name);
+            if (m_library.load()) {
+                break;
+            }
+        }
+#else
+        m_library.setFileNameAndVersion(u"mpv"_s, kSoVersion);
+        m_library.load();
+#endif
+    }
+    if (!m_library.isLoaded()) {
+        return m_library.errorString();
+    }
+
+    QStringList missing;
+    const auto resolve = [this, &missing](auto& function, const char* name) {
+        function = reinterpret_cast<std::remove_reference_t<decltype(function)>>(m_library.resolve(name));
+        if (function == nullptr) {
+            missing.append(QString::fromLatin1(name));
+        }
+    };
+    resolve(m_api.clientApiVersion, "mpv_client_api_version");
+    resolve(m_api.errorString, "mpv_error_string");
+    resolve(m_api.free, "mpv_free");
+    resolve(m_api.create, "mpv_create");
+    resolve(m_api.initialize, "mpv_initialize");
+    resolve(m_api.terminateDestroy, "mpv_terminate_destroy");
+    resolve(m_api.setOptionString, "mpv_set_option_string");
+    resolve(m_api.getPropertyString, "mpv_get_property_string");
+    if (!missing.isEmpty()) {
+        return m_library.fileName() + u" lacks "_s + missing.join(u", "_s);
+    }
+
+    const unsigned long found = m_api.clientApiVersion();
+    if (found >> 16U != kApiMajor) {
+        return m_library.fileName() + u" has client API "_s + apiText(found) + u", the app needs "_s +
+               apiText(MPV_CLIENT_API_VERSION);
+    }
+    return {};
+}
+
+mpv_handle* MpvLibrary::createHandle() const
+{
+    std::setlocale(LC_NUMERIC, "C");
+    return m_api.create();
+}
+
+QString MpvLibrary::version() const
+{
+    mpv_handle* handle = createHandle();
+    if (handle == nullptr) {
+        return {};
+    }
+    m_api.setOptionString(handle, "config", "no");
+    m_api.setOptionString(handle, "video", "no");
+    QString text;
+    if (m_api.initialize(handle) >= 0) {
+        if (char* value = m_api.getPropertyString(handle, "mpv-version")) {
+            text = QString::fromUtf8(value);
+            m_api.free(value);
+        }
+    }
+    m_api.terminateDestroy(handle);
+
+    // "mpv v0.41.0", "mpv 0.40.0-dirty": the number alone.
+    static const QRegularExpression kNumber(u"\\d+\\.\\d+(?:\\.\\d+)?"_s);
+    const QRegularExpressionMatch match = kNumber.match(text);
+    return match.hasMatch() ? match.captured(0) : text;
+}
+
+} // namespace radiobird::services
