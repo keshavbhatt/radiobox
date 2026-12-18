@@ -3,6 +3,7 @@
 #include <QEvent>
 #include <QFontInfo>
 #include <QFontMetrics>
+#include <QtMath>
 
 namespace radiobird::ui {
 
@@ -35,7 +36,8 @@ Line::~Line() = default;
 
 QSize Line::sizeHint() const
 {
-    return {fontMetrics().horizontalAdvance(text()), lineBox(font(), m_ratio)};
+    // Whole pixels up, and one more: a text exactly as wide as its box must not be cut.
+    return {qCeil(QFontMetricsF(font()).horizontalAdvance(text())) + 1, lineBox(font(), m_ratio)};
 }
 
 QSize Line::minimumSizeHint() const

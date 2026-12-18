@@ -28,7 +28,8 @@ public:
     [[nodiscard]] bool isNarrow() const { return m_narrow; }
 
 protected:
-    /// The column under the title.
+    /// The column under the title. Its sides are a card's padding inside the page's margin:
+    /// parts that are not cards add that padding themselves, as Shelf does.
     [[nodiscard]] QVBoxLayout* body() const { return m_body; }
 
 private:
@@ -36,6 +37,7 @@ private:
 
     QString m_title;
     QWidget* m_content;
+    QVBoxLayout* m_outer;
     QVBoxLayout* m_body;
     tk::ui::PageHead* m_head;
     bool m_narrow = false;

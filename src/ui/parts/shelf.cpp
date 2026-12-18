@@ -39,9 +39,7 @@ EvenRow::EvenRow(int gap, QWidget* parent)
     : QWidget(parent)
     , m_gap(gap)
 {
-    QSizePolicy policy(QSizePolicy::Preferred, QSizePolicy::Fixed);
-    policy.setHeightForWidth(true);
-    setSizePolicy(policy);
+    setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed);
     connect(notifier(), &StyleNotifier::scaleChanged, this, [this] {
         updateGeometry();
         place();
@@ -88,7 +86,8 @@ int EvenRow::heightForWidth(int width) const
     const int column = columnWidth(width);
     int high = 0;
     for (const QWidget* part : m_parts) {
-        high = std::max(high, part->hasHeightForWidth() ? part->heightForWidth(column) : part->sizeHint().height());
+        const int own = part->heightForWidth(column);
+        high = std::max(high, own > 0 ? own : part->sizeHint().height());
     }
     return high;
 }
@@ -116,6 +115,11 @@ void EvenRow::resizeEvent(QResizeEvent* event)
 
 void EvenRow::place()
 {
+    // As tall as the parts are at this width: a fixed height, so the layouts above need not
+    // ask for a height for each width.
+    if (const int high = heightForWidth(width()); high != minimumHeight() || high != maximumHeight()) {
+        setFixedHeight(high);
+    }
     const int gap = scaled(m_gap);
     const int column = columnWidth(width());
     // The pixels the division leaves over go to the first columns, one each.
@@ -129,8 +133,7 @@ void EvenRow::place()
         }
         const int wide = column + (spare > 0 ? 1 : 0);
         spare = std::max(0, spare - 1);
-        const int high = part->hasHeightForWidth() ? part->heightForWidth(wide) : height();
-        part->setGeometry(x, 0, wide, high);
+        part->setGeometry(x, 0, wide, height());
         part->show();
         x += wide + gap;
     }

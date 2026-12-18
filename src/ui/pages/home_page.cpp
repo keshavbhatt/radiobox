@@ -78,7 +78,7 @@ void HomePage::rebuild()
         shelf->deleteLater();
     }
     m_shelves.clear();
-    if (body()->count() < 2) {
+    if (body()->count() == 0) {
         body()->addStretch(1);
     }
     const model::Stations favourites = m_library.favourites();

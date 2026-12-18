@@ -30,7 +30,6 @@ public:
     [[nodiscard]] int columns() const { return m_columns; }
     [[nodiscard]] const QList<QWidget*>& parts() const { return m_parts; }
 
-    [[nodiscard]] bool hasHeightForWidth() const override { return true; }
     [[nodiscard]] int heightForWidth(int width) const override;
     [[nodiscard]] QSize sizeHint() const override;
     [[nodiscard]] QSize minimumSizeHint() const override;

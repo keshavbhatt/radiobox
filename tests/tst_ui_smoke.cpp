@@ -37,7 +37,8 @@ QtMessageHandler g_previous = nullptr;
 
 void catchWarnings(QtMsgType type, const QMessageLogContext& context, const QString& message)
 {
-    if (type != QtDebugMsg && type != QtInfoMsg) {
+    // The offscreen platform says what it cannot do (raise, grab the keyboard): not ours.
+    if (type != QtDebugMsg && type != QtInfoMsg && !message.startsWith(u"This plugin does not support"_s)) {
         g_warnings << message;
     }
     if (g_previous != nullptr) {
@@ -214,7 +215,7 @@ private Q_SLOTS:
         dead.isNew = true;
         StationRow row(dead);
         row.setMatch(u"rock"_s);
-        row.resize(row.sizeHint());
+        row.resize(900, row.sizeHint().height());
         row.show();
         QVERIFY(row.tryAnyway()->isVisibleTo(&row));
         QVERIFY(!row.heart()->toolTip().isEmpty());
@@ -225,6 +226,7 @@ private Q_SLOTS:
 
         SongRow song({u"Camille Darcy Trio"_s, u"Blue Hour in Lyon"_s, {}},
                      {.picture = true, .station = u"Jazz Cellar"_s, .hue = 30, .time = u"21:42"_s});
+        song.resize(900, song.sizeHint().height());
         song.show();
         const QStringList faults = tk::ui::testing::allFaults(&song) + tk::ui::testing::allFaults(&row);
         QVERIFY2(faults.isEmpty(), qPrintable(faults.join(u'\n')));

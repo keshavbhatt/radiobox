@@ -338,7 +338,8 @@ SongRow::SongRow(const model::Song& song, const Options& options, QWidget* paren
     r->addLayout(words(title, artist), 1);
     if (!options.station.isEmpty()) {
         auto* station = new Line(options.station, Role::Small, Tone::Muted, leading::kBody, this);
-        station->setMinimumWidth(scaled(kStationColumn));
+        station->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
+        station->setFixedWidth(scaled(kStationColumn));
         r->addWidget(station);
     }
     if (!options.time.isEmpty()) {
