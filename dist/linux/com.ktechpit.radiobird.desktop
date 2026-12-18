@@ -1,0 +1,12 @@
+[Desktop Entry]
+Name=Radiobird
+GenericName=Internet Radio
+Comment=Play stations worldwide
+Icon=com.ktechpit.radiobird
+Exec=radiobird
+Terminal=false
+Type=Application
+Categories=AudioVideo;Audio;Player;
+Keywords=Radio;Internet Radio;Online Radio;Web Radio;FM;Stations;Stream;Music;Player;
+StartupWMClass=com.ktechpit.radiobird
+StartupNotify=true

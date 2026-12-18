@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>com.ktechpit.radiobird</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-or-later</project_license>
+
+  <developer id="com.ktechpit">
+    <name>Keshav Bhatt</name>
+  </developer>
+
+  <name>Radiobird</name>
+  <summary>Play stations worldwide</summary>
+
+  <branding>
+    <color type="primary" scheme_preference="light">#ead1f5</color>
+    <color type="primary" scheme_preference="dark">#4a2b5e</color>
+  </branding>
+
+  <description>
+    <p>Radiobird is an internet radio player for the desktop. Find a station from anywhere in the world, play it with one click and keep the ones you like.</p>
+  </description>
+
+  <launchable type="desktop-id">com.ktechpit.radiobird.desktop</launchable>
+  <icon type="stock">com.ktechpit.radiobird</icon>
+
+  <url type="homepage">https://ktechpit.com</url>
+
+  <provides>
+    <binary>radiobird</binary>
+  </provides>
+
+  <categories>
+    <category>AudioVideo</category>
+    <category>Audio</category>
+    <category>Player</category>
+  </categories>
+
+  <keywords>
+    <keyword>radio</keyword>
+    <keyword>internet radio</keyword>
+    <keyword>online radio</keyword>
+    <keyword>web radio</keyword>
+    <keyword>stations</keyword>
+  </keywords>
+
+  <content_rating type="oars-1.1"/>
+
+  <releases>
+    <release version="0.1.0" date="2026-12-19" type="development"/>
+  </releases>
+</component>
