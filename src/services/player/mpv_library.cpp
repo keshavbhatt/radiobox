@@ -1,6 +1,6 @@
 #include "services/player/mpv_library.h"
 
-#include "services/logging.h"
+#include "services/player/player_logging.h"
 
 #include <QRegularExpression>
 
@@ -90,8 +90,34 @@ QString MpvLibrary::open()
     resolve(m_api.terminateDestroy, "mpv_terminate_destroy");
     resolve(m_api.setOptionString, "mpv_set_option_string");
     resolve(m_api.getPropertyString, "mpv_get_property_string");
+    resolve(m_api.setPropertyAsync, "mpv_set_property_async");
+    resolve(m_api.getPropertyAsync, "mpv_get_property_async");
+    resolve(m_api.observeProperty, "mpv_observe_property");
+    resolve(m_api.commandNodeAsync, "mpv_command_node_async");
+    resolve(m_api.abortAsyncCommand, "mpv_abort_async_command");
+    resolve(m_api.waitEvent, "mpv_wait_event");
+    resolve(m_api.setWakeupCallback, "mpv_set_wakeup_callback");
+    resolve(m_api.requestLogMessages, "mpv_request_log_messages");
+    resolve(m_api.freeNodeContents, "mpv_free_node_contents");
     if (!missing.isEmpty()) {
         return m_library.fileName() + u" lacks "_s + missing.join(u", "_s);
+    }
+
+    // The render API is optional: without it everything but the visualizer works.
+    QStringList noRender;
+    const auto resolveOptional = [this, &noRender](auto& function, const char* name) {
+        function = reinterpret_cast<std::remove_reference_t<decltype(function)>>(m_library.resolve(name));
+        if (function == nullptr) {
+            noRender.append(QString::fromLatin1(name));
+        }
+    };
+    resolveOptional(m_api.renderCreate, "mpv_render_context_create");
+    resolveOptional(m_api.renderFree, "mpv_render_context_free");
+    resolveOptional(m_api.renderRender, "mpv_render_context_render");
+    resolveOptional(m_api.renderSetUpdateCallback, "mpv_render_context_set_update_callback");
+    resolveOptional(m_api.renderUpdate, "mpv_render_context_update");
+    if (!noRender.isEmpty()) {
+        qCWarning(lcVisualizer) << "no render API, the visualizer is off:" << noRender.join(u", "_s);
     }
 
     const unsigned long found = m_api.clientApiVersion();

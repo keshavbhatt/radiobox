@@ -4,6 +4,7 @@
 #include <QString>
 
 #include <mpv/client.h>
+#include <mpv/render.h>
 
 namespace radiobird::services {
 
@@ -24,6 +25,27 @@ public:
         decltype(&mpv_terminate_destroy) terminateDestroy = nullptr;
         decltype(&mpv_set_option_string) setOptionString = nullptr;
         decltype(&mpv_get_property_string) getPropertyString = nullptr;
+        decltype(&mpv_set_property_async) setPropertyAsync = nullptr;
+        decltype(&mpv_get_property_async) getPropertyAsync = nullptr;
+        decltype(&mpv_observe_property) observeProperty = nullptr;
+        decltype(&mpv_command_node_async) commandNodeAsync = nullptr;
+        decltype(&mpv_abort_async_command) abortAsyncCommand = nullptr;
+        decltype(&mpv_wait_event) waitEvent = nullptr;
+        decltype(&mpv_set_wakeup_callback) setWakeupCallback = nullptr;
+        decltype(&mpv_request_log_messages) requestLogMessages = nullptr;
+        decltype(&mpv_free_node_contents) freeNodeContents = nullptr;
+        // The render API, used only by the visualizer: null when the library lacks it.
+        decltype(&mpv_render_context_create) renderCreate = nullptr;
+        decltype(&mpv_render_context_free) renderFree = nullptr;
+        decltype(&mpv_render_context_render) renderRender = nullptr;
+        decltype(&mpv_render_context_set_update_callback) renderSetUpdateCallback = nullptr;
+        decltype(&mpv_render_context_update) renderUpdate = nullptr;
+
+        [[nodiscard]] bool hasRender() const
+        {
+            return renderCreate != nullptr && renderFree != nullptr && renderRender != nullptr &&
+                   renderSetUpdateCallback != nullptr && renderUpdate != nullptr;
+        }
     };
 
     /// Opened on the first call; null when there is no usable library (see lastError()).
