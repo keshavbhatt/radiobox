@@ -28,7 +28,7 @@ void printLine(std::FILE* stream, const QString& text)
 
 int main(int argc, char* argv[])
 {
-    // TODO(window): QApplication and the main window, once the owner has approved the mocks.
+    // TODO(window): QApplication and the main window, built to the approved mocks.
     const QCoreApplication app(argc, argv);
     QCoreApplication::setOrganizationName(QString::fromLatin1(app::version::kOrganizationName));
     QCoreApplication::setOrganizationDomain(QString::fromLatin1(app::version::kOrganizationDomain));
