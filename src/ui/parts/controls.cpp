@@ -1,0 +1,347 @@
+#include "ui/parts/controls.h"
+
+#include "tk/ui/icons.h"
+#include "tk/ui/style.h"
+#include "tk/ui/tokens.h"
+
+#include <QCoreApplication>
+#include <QEvent>
+#include <QMouseEvent>
+#include <QPainter>
+#include <QTimer>
+#include <QToolButton>
+
+#include <algorithm>
+
+using namespace Qt::StringLiterals;
+using namespace tk::ui;
+
+namespace radiobird::ui {
+
+namespace {
+
+// In px at the base text size, as the mocks draw them.
+constexpr int kRingOut = 5;
+constexpr qreal kRingWidth = 2.5;
+constexpr qreal kRingTrack = 0.26;
+constexpr int kRingArc = 90;
+constexpr int kTurnMs = 900;
+constexpr int kFrameMs = 33;
+constexpr qreal kStillTurn = 40.0;
+constexpr int kPlayGlyph = 20;
+constexpr int kTrack = 4;
+constexpr int kKnob = 12;
+constexpr int kSliderHeight = 20;
+constexpr qreal kHoverMix = 0.12;
+constexpr int kFullCircle = 360;
+constexpr int kArcUnit = 16;
+
+const char* const kHeartOn = "rbHeartOn";
+
+} // namespace
+
+QToolButton* heartButton(Size size, QWidget* parent)
+{
+    QToolButton* heart = iconButton(u"heart"_s, QCoreApplication::translate("radiobird::ui", "Add to Favourites"), {},
+                                    tk::ui::Kind::Flat, size, parent);
+    setHeart(heart, false);
+    return heart;
+}
+
+void setHeart(QToolButton* heart, bool favourite)
+{
+    const QString name = favourite ? QCoreApplication::translate("radiobird::ui", "Remove from Favourites")
+                                   : QCoreApplication::translate("radiobird::ui", "Add to Favourites");
+    heart->setProperty(kHeartOn, favourite);
+    heart->setToolTip(tipWithKey(name, QKeySequence(Qt::CTRL | Qt::Key_D)));
+    heart->setAccessibleName(name);
+    setButtonIcon(heart, u"heart"_s, favourite ? std::optional<Tone>(Tone::Accent) : std::nullopt);
+}
+
+bool isHeartOn(const QToolButton* heart)
+{
+    return heart->property(kHeartOn).toBool();
+}
+
+void setLit(QAbstractButton* button, bool lit)
+{
+    setButtonIcon(button, button->property("glyph").toString(), lit ? std::optional<Tone>(Tone::Accent) : std::nullopt);
+}
+
+PlayButton::PlayButton(int side, QWidget* parent)
+    : QAbstractButton(parent)
+    , m_side(side)
+    , m_timer(new QTimer(this))
+{
+    setObjectName(u"playButton"_s);
+    setFocusPolicy(Qt::StrongFocus);
+    setAttribute(Qt::WA_Hover);
+    setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
+    m_timer->setInterval(kFrameMs);
+    connect(m_timer, &QTimer::timeout, this, [this] {
+        m_turn = std::fmod(m_turn + (kFullCircle * static_cast<qreal>(kFrameMs) / kTurnMs), kFullCircle);
+        update();
+    });
+    connect(notifier(), &StyleNotifier::scaleChanged, this, &QWidget::updateGeometry);
+    setStop(false);
+}
+
+PlayButton::~PlayButton() = default;
+
+void PlayButton::setStop(bool stop, const QString& station)
+{
+    m_stop = stop;
+    const QString name = stop ? tr("Stop") : station.isEmpty() ? tr("Play") : tr("Play %1").arg(station);
+    setToolTip(tipWithKey(name, QKeySequence(Qt::Key_Space)));
+    setAccessibleName(stop ? tr("Stop") : tr("Play"));
+    update();
+}
+
+void PlayButton::setWaiting(bool waiting)
+{
+    m_waiting = waiting;
+    setAccessibleDescription(waiting ? tr("Waiting for the station") : QString());
+    if (waiting && duration(kTurnMs) > 0) {
+        m_timer->start();
+    } else {
+        m_timer->stop();
+        m_turn = kStillTurn;
+    }
+    update();
+}
+
+QSize PlayButton::sizeHint() const
+{
+    const int side = scaled(m_side + (2 * kRingOut));
+    return {side, side};
+}
+
+bool PlayButton::event(QEvent* event)
+{
+    if (event->type() == QEvent::HoverEnter || event->type() == QEvent::HoverLeave) {
+        update();
+    }
+    return QAbstractButton::event(event);
+}
+
+void PlayButton::paintEvent(QPaintEvent* /*event*/)
+{
+    const Tokens& t = tokens();
+    QPainter p(this);
+    p.setRenderHint(QPainter::Antialiasing);
+    const QRectF all(rect());
+    const qreal out = scaled(kRingOut);
+    const QRectF disc = all.adjusted(out, out, -out, -out);
+    p.setPen(Qt::NoPen);
+    QColor face = isEnabled() ? t.text : t.fill;
+    if (isEnabled() && (isDown() || underMouse())) {
+        face = mix(t.text, t.bg, isDown() ? 2 * kHoverMix : kHoverMix);
+    }
+    p.setBrush(face);
+    p.drawEllipse(disc);
+    const int glyph = scaled(kPlayGlyph);
+    p.drawPixmap(QPointF(disc.center().x() - (glyph / 2.0), disc.center().y() - (glyph / 2.0)),
+                 icons::pixmap(m_stop ? u"square-filled"_s : u"play-filled"_s, isEnabled() ? t.bg : t.faint, glyph,
+                               devicePixelRatioF()));
+    if (!m_waiting) {
+        return;
+    }
+    const qreal width = kRingWidth * textScale();
+    const QRectF ring = all.adjusted(width / 2, width / 2, -width / 2, -width / 2);
+    QColor track = t.accent;
+    track.setAlphaF(static_cast<float>(kRingTrack));
+    p.setBrush(Qt::NoBrush);
+    p.setPen(QPen(track, width));
+    p.drawEllipse(ring);
+    p.setPen(QPen(t.accent, width, Qt::SolidLine, Qt::FlatCap));
+    // The lit quarter starts at the top, as a CSS ring with only its top border coloured, and turns.
+    const qreal start = 90.0 + (kRingArc / 2.0) - m_turn;
+    p.drawArc(ring, qRound(start * kArcUnit), -kRingArc * kArcUnit);
+}
+
+TimeButton::TimeButton(const QString& glyph, QWidget* parent)
+    : QAbstractButton(parent)
+    , m_glyph(glyph)
+{
+    setFocusPolicy(Qt::StrongFocus);
+    setAttribute(Qt::WA_Hover);
+    setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
+    connect(notifier(), &StyleNotifier::scaleChanged, this, &QWidget::updateGeometry);
+}
+
+TimeButton::~TimeButton() = default;
+
+QFont TimeButton::digits() const
+{
+    return numeric(tk::ui::font(Role::BodyStrong));
+}
+
+QSize TimeButton::sizeHint() const
+{
+    const int wide = pad::control() + size::icon() + gap::related() +
+                     QFontMetrics(digits()).horizontalAdvance(text()) + pad::control();
+    return {wide, size::control()};
+}
+
+bool TimeButton::event(QEvent* event)
+{
+    if (event->type() == QEvent::HoverEnter || event->type() == QEvent::HoverLeave) {
+        update();
+    }
+    if (event->type() == QEvent::FontChange) {
+        updateGeometry();
+    }
+    return QAbstractButton::event(event);
+}
+
+void TimeButton::paintEvent(QPaintEvent* /*event*/)
+{
+    const Tokens& t = tokens();
+    QPainter p(this);
+    p.setRenderHint(QPainter::Antialiasing);
+    const QRectF box(rect());
+    if (isDown() || underMouse()) {
+        p.setPen(Qt::NoPen);
+        p.setBrush(isDown() ? t.pressed : t.hover);
+        p.drawRoundedRect(box, box.height() / 2, box.height() / 2);
+    }
+    const int glyph = size::icon();
+    const qreal x = pad::control();
+    p.drawPixmap(QPointF(x, (height() - glyph) / 2.0), icons::pixmap(m_glyph, t.accent, glyph, devicePixelRatioF()));
+    p.setFont(digits());
+    p.setPen(t.accent);
+    p.drawText(box.adjusted(x + glyph + gap::related(), 0, 0, 0), Qt::AlignLeft | Qt::AlignVCenter, text());
+}
+
+LineSlider::LineSlider(int width, QWidget* parent)
+    : QAbstractSlider(parent)
+    , m_width(width)
+{
+    setOrientation(Qt::Horizontal);
+    setRange(0, 100);
+    setSingleStep(5);
+    setPageStep(10);
+    setFocusPolicy(Qt::StrongFocus);
+    setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
+    connect(notifier(), &StyleNotifier::scaleChanged, this, &QWidget::updateGeometry);
+}
+
+LineSlider::~LineSlider() = default;
+
+void LineSlider::setQuiet(bool quiet)
+{
+    m_quiet = quiet;
+    update();
+}
+
+QSize LineSlider::sizeHint() const
+{
+    return {scaled(m_width), scaled(kSliderHeight)};
+}
+
+int LineSlider::valueAt(qreal x) const
+{
+    const qreal share = std::clamp(x / std::max(1, width()), 0.0, 1.0);
+    return minimum() + qRound(share * (maximum() - minimum()));
+}
+
+void LineSlider::mousePressEvent(QMouseEvent* event)
+{
+    if (event->button() != Qt::LeftButton) {
+        QAbstractSlider::mousePressEvent(event);
+        return;
+    }
+    setSliderDown(true);
+    setValue(valueAt(event->position().x()));
+}
+
+void LineSlider::mouseMoveEvent(QMouseEvent* event)
+{
+    if (isSliderDown()) {
+        setValue(valueAt(event->position().x()));
+    }
+}
+
+void LineSlider::mouseReleaseEvent(QMouseEvent* event)
+{
+    if (isSliderDown()) {
+        setValue(valueAt(event->position().x()));
+        setSliderDown(false);
+    }
+}
+
+void LineSlider::paintEvent(QPaintEvent* /*event*/)
+{
+    const Tokens& t = tokens();
+    QPainter p(this);
+    p.setRenderHint(QPainter::Antialiasing);
+    p.setPen(Qt::NoPen);
+    const qreal track = scaled(kTrack);
+    const QRectF line(0, (height() - track) / 2, width(), track);
+    const qreal corner = track / 2;
+    p.setBrush(t.track);
+    p.drawRoundedRect(line, corner, corner);
+    const qreal span = maximum() - minimum();
+    const qreal share = span > 0 ? (value() - minimum()) / span : 0.0;
+    const QColor ink = m_quiet || !isEnabled() ? t.faint : t.text;
+    p.setBrush(ink);
+    p.drawRoundedRect(QRectF(line.left(), line.top(), line.width() * share, track), corner, corner);
+    const qreal knob = scaled(kKnob);
+    p.drawEllipse(QPointF(line.width() * share, line.center().y()), knob / 2, knob / 2);
+}
+
+} // namespace radiobird::ui
+
+namespace radiobird::ui {
+
+namespace {
+
+constexpr int kRecDot = 8;
+constexpr int kRecGap = 6;
+
+} // namespace
+
+RecordingMark::RecordingMark(QWidget* parent)
+    : QWidget(parent)
+{
+    setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
+    connect(notifier(), &StyleNotifier::scaleChanged, this, &QWidget::updateGeometry);
+}
+
+RecordingMark::~RecordingMark() = default;
+
+QFont RecordingMark::words()
+{
+    QFont f = tk::ui::font(Role::Small);
+    f.setWeight(tk::ui::font(Role::BodyStrong).weight());
+    return numeric(f);
+}
+
+void RecordingMark::setText(const QString& text)
+{
+    m_text = text;
+    updateGeometry();
+    update();
+}
+
+QSize RecordingMark::sizeHint() const
+{
+    const QFontMetrics fm(words());
+    return {scaled(kRecDot) + scaled(kRecGap) + fm.horizontalAdvance(m_text), fm.height()};
+}
+
+void RecordingMark::paintEvent(QPaintEvent* /*event*/)
+{
+    const Tokens& t = tokens();
+    QPainter p(this);
+    p.setRenderHint(QPainter::Antialiasing);
+    const qreal dot = scaled(kRecDot);
+    p.setPen(Qt::NoPen);
+    p.setBrush(t.danger);
+    p.drawEllipse(QRectF(0, (height() - dot) / 2, dot, dot));
+    p.setFont(words());
+    p.setPen(t.danger);
+    p.drawText(QRectF(dot + scaled(kRecGap), 0, width(), height()), Qt::AlignLeft | Qt::AlignVCenter, m_text);
+}
+
+} // namespace radiobird::ui

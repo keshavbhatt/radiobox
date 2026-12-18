@@ -1,0 +1,367 @@
+#include "ui/parts/rows.h"
+
+#include "tk/ui/buttons.h"
+#include "tk/ui/icons.h"
+#include "tk/ui/style.h"
+#include "tk/ui/text.h"
+#include "tk/ui/tokens.h"
+#include "ui/parts/controls.h"
+#include "ui/parts/station_art.h"
+#include "ui/parts/text_lines.h"
+
+#include <QContextMenuEvent>
+#include <QEvent>
+#include <QHBoxLayout>
+#include <QLabel>
+#include <QPainter>
+#include <QPainterPath>
+#include <QPushButton>
+#include <QToolButton>
+#include <QVBoxLayout>
+
+using namespace Qt::StringLiterals;
+using namespace tk::ui;
+
+namespace radiobird::ui {
+
+namespace {
+
+// In px at the base text size, as the mocks draw a row.
+constexpr int kRowPadY = 8;
+constexpr int kArt = 40;
+constexpr int kArtAfter = 2;
+constexpr int kDeadGlyph = 13;
+constexpr int kDeadGap = 5;
+constexpr int kPin = 13;
+constexpr int kPinGap = 5;
+constexpr int kStationColumn = 150;
+constexpr qreal kFaded = 0.5;
+
+QVBoxLayout* words(QWidget* first, QWidget* second)
+{
+    auto* column = new QVBoxLayout;
+    column->setContentsMargins(0, 0, 0, 0);
+    column->setSpacing(gap::small());
+    column->addWidget(first);
+    column->addWidget(second);
+    return column;
+}
+
+QLabel* meta(const QString& text, QWidget* parent)
+{
+    QLabel* out = label(text, Role::Small, Tone::Muted, parent);
+    out->setFont(numeric(out->font()));
+    return out;
+}
+
+} // namespace
+
+RowFrame::RowFrame(QWidget* parent)
+    : QAbstractButton(parent)
+    , m_row(new QHBoxLayout(this))
+{
+    setFocusPolicy(Qt::StrongFocus);
+    setAttribute(Qt::WA_Hover);
+    setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed);
+    m_row->setContentsMargins(pad::row(), scaled(kRowPadY), pad::row(), scaled(kRowPadY));
+    m_row->setSpacing(gap::items());
+}
+
+RowFrame::~RowFrame() = default;
+
+void RowFrame::setCurrent(bool current)
+{
+    m_current = current;
+    update();
+}
+
+void RowFrame::setForcedHover(bool hover)
+{
+    m_forcedHover = hover;
+    update();
+}
+
+QSize RowFrame::sizeHint() const
+{
+    const QSize hint = m_row->sizeHint();
+    return {hint.width(), std::max(hint.height(), size::row())};
+}
+
+QSize RowFrame::minimumSizeHint() const
+{
+    return {m_row->minimumSize().width(), sizeHint().height()};
+}
+
+bool RowFrame::event(QEvent* event)
+{
+    if (event->type() == QEvent::HoverEnter || event->type() == QEvent::HoverLeave) {
+        update();
+    }
+    return QAbstractButton::event(event);
+}
+
+void RowFrame::contextMenuEvent(QContextMenuEvent* event)
+{
+    Q_EMIT menuRequested(nullptr, event->globalPos());
+}
+
+void RowFrame::paintEvent(QPaintEvent* /*event*/)
+{
+    const Tokens& t = tokens();
+    QColor ground;
+    if (m_current) {
+        ground = t.accentSoft;
+    } else if (isDown()) {
+        ground = t.pressed;
+    } else if (m_forcedHover || underMouse()) {
+        ground = t.hover;
+    }
+    if (!ground.isValid()) {
+        return;
+    }
+    QPainter p(this);
+    p.setRenderHint(QPainter::Antialiasing);
+    QPainterPath box;
+    box.addRoundedRect(QRectF(rect()), radius::control, radius::control);
+    p.fillPath(box, ground);
+}
+
+MarkedName::MarkedName(QWidget* parent)
+    : QWidget(parent)
+{
+    setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
+    setFont(tk::ui::font(Role::BodyStrong));
+    connect(notifier(), &StyleNotifier::scaleChanged, this, [this] { setFont(tk::ui::font(Role::BodyStrong)); });
+}
+
+MarkedName::~MarkedName() = default;
+
+void MarkedName::setName(const QString& name, const QString& match)
+{
+    m_name = name;
+    m_match = match;
+    setAccessibleName(name);
+    updateGeometry();
+    update();
+}
+
+void MarkedName::setPinned(bool pinned)
+{
+    m_pinned = pinned;
+    setAccessibleDescription(pinned ? tr("Pinned to the top") : QString());
+    update();
+}
+
+int MarkedName::pinRoom() const
+{
+    return m_pinned ? scaled(kPin) + scaled(kPinGap) : 0;
+}
+
+bool MarkedName::isCut() const
+{
+    return fontMetrics().horizontalAdvance(m_name) > width() - pinRoom();
+}
+
+QSize MarkedName::sizeHint() const
+{
+    return {pinRoom() + fontMetrics().horizontalAdvance(m_name), lineBox(font())};
+}
+
+QSize MarkedName::minimumSizeHint() const
+{
+    return {0, lineBox(font())};
+}
+
+void MarkedName::changeEvent(QEvent* event)
+{
+    QWidget::changeEvent(event);
+    if (event->type() == QEvent::FontChange) {
+        updateGeometry();
+    }
+}
+
+void MarkedName::paintEvent(QPaintEvent* /*event*/)
+{
+    const Tokens& t = tokens();
+    QPainter p(this);
+    p.setOpacity(isEnabled() ? 1.0 : kFaded);
+    QRectF box(rect());
+    if (m_pinned) {
+        const int pin = scaled(kPin);
+        p.drawPixmap(QPointF(0, (height() - pin) / 2.0), icons::pixmap(u"pin"_s, t.accent, pin, devicePixelRatioF()));
+        box.setLeft(pinRoom());
+    }
+    const QFontMetrics fm(font());
+    const QString shown = fm.elidedText(m_name, Qt::ElideRight, qFloor(box.width()));
+    setToolTip(shown != m_name ? m_name : QString());
+    const qsizetype at = m_match.isEmpty() ? -1 : m_name.indexOf(m_match, 0, Qt::CaseInsensitive);
+    // The words up to the cut keep their places, so the marked part is drawn where it stands.
+    const qsizetype kept = shown == m_name ? m_name.size() : std::max<qsizetype>(0, shown.size() - 1);
+    qreal x = box.left();
+    const auto draw = [&](qsizetype from, qsizetype to, const QColor& ink) {
+        if (to <= from) {
+            return;
+        }
+        const QString piece = m_name.mid(from, to - from);
+        p.setPen(ink);
+        p.drawText(QRectF(x, box.top(), box.right() - x, box.height()), Qt::AlignLeft | Qt::AlignVCenter, piece);
+        x += fm.horizontalAdvance(piece);
+    };
+    if (at < 0) {
+        draw(0, kept, t.text);
+    } else {
+        const qsizetype end = at + m_match.size();
+        draw(0, std::min(at, kept), t.text);
+        draw(std::min(at, kept), std::min(end, kept), t.accent);
+        draw(std::min(end, kept), kept, t.text);
+    }
+    if (kept < m_name.size()) {
+        p.setPen(t.text);
+        p.drawText(QRectF(x, box.top(), box.right() - x, box.height()), Qt::AlignLeft | Qt::AlignVCenter,
+                   QString(QChar(0x2026)));
+    }
+}
+
+StationRow::StationRow(const model::Station& station, QWidget* parent)
+    : RowFrame(parent)
+    , m_station(station)
+    , m_art(new StationArt(kArt, this))
+    , m_name(new MarkedName(this))
+    , m_place(new Line(station.placeAndStyle(), Role::Small, Tone::Muted, leading::kBody, this))
+    , m_dead(new QWidget(this))
+    , m_new(badge(tr("New"), BadgeKind::Success, this))
+    , m_live(new Icon(u"audio-lines"_s, Tone::Accent, size::icon(), this))
+    , m_meta(meta(station.format(), this))
+    , m_try(button(tr("Try anyway"), tk::ui::Kind::Default, Size::Small, {}, this))
+    , m_heart(heartButton(Size::Small, this))
+    , m_more(iconButton(u"ellipsis"_s, tr("More"), {}, tk::ui::Kind::Flat, Size::Small, this))
+{
+    setObjectName(u"stationRow"_s);
+    setAccessibleName(station.name);
+    m_art->setStation(station);
+    m_name->setName(station.name);
+    m_place->setToolTip(station.placeAndStyle());
+    m_live->setToolTip(tr("Playing"));
+    m_try->setToolTip(tr("Play it now: it may answer again"));
+
+    auto* dead = new QHBoxLayout(m_dead);
+    dead->setContentsMargins(0, 0, 0, 0);
+    dead->setSpacing(scaled(kDeadGap));
+    dead->addWidget(new Icon(u"circle-alert"_s, Tone::Muted, scaled(kDeadGlyph), m_dead));
+    dead->addWidget(new Line(tr("Not answering lately"), Role::Small, Tone::Muted, leading::kBody, m_dead), 1);
+
+    auto* second = new QWidget(this);
+    auto* stack = new QHBoxLayout(second);
+    stack->setContentsMargins(0, 0, 0, 0);
+    stack->addWidget(m_place, 1);
+    stack->addWidget(m_dead, 1);
+
+    QHBoxLayout* r = row();
+    r->addWidget(m_art);
+    r->addSpacing(scaled(kArtAfter));
+    r->addLayout(words(m_name, second), 1);
+    r->addWidget(m_new);
+    r->addWidget(m_live);
+    r->addWidget(m_meta);
+    auto* actions = new QHBoxLayout;
+    actions->setSpacing(gap::small());
+    actions->addWidget(m_try);
+    actions->addWidget(m_heart);
+    actions->addWidget(m_more);
+    r->addLayout(actions);
+
+    connect(m_heart, &QToolButton::clicked, this, [this] { Q_EMIT favouriteToggled(!isHeartOn(m_heart)); });
+    connect(m_more, &QToolButton::clicked, this, [this] { Q_EMIT menuRequested(m_more, {}); });
+    connect(m_try, &QPushButton::clicked, this, &QAbstractButton::click);
+    m_live->hide();
+    refresh();
+}
+
+StationRow::~StationRow() = default;
+
+void StationRow::setMatch(const QString& match)
+{
+    m_name->setName(m_station.name, match);
+}
+
+void StationRow::setFavourite(bool favourite)
+{
+    setHeart(m_heart, favourite);
+}
+
+void StationRow::setPlaying(bool playing)
+{
+    setCurrent(playing);
+    m_live->setVisible(playing);
+}
+
+void StationRow::setMeta(const QString& meta)
+{
+    m_meta->setText(meta.isEmpty() ? m_station.format() : meta);
+}
+
+void StationRow::setPinShown(bool shown)
+{
+    m_name->setPinned(shown && m_station.pinned);
+}
+
+void StationRow::refresh()
+{
+    const bool dead = !m_station.answering;
+    m_art->setFaded(dead);
+    m_name->setEnabled(!dead);
+    m_place->setVisible(!dead);
+    m_dead->setVisible(dead);
+    m_try->setVisible(dead);
+    m_new->setVisible(m_station.isNew);
+    setAccessibleDescription(dead ? tr("Not answering lately") : m_station.placeAndStyle());
+}
+
+SongRow::SongRow(const model::Song& song, const Options& options, QWidget* parent)
+    : RowFrame(parent)
+    , m_song(song)
+{
+    setObjectName(u"songRow"_s);
+    setAccessibleName(song.line());
+    QHBoxLayout* r = row();
+    if (options.picture) {
+        auto* art = new StationArt(kArt, this);
+        model::Station tint;
+        tint.hue = options.hue;
+        art->setStation(tint);
+        art->setSong(true);
+        r->addWidget(art);
+        r->addSpacing(scaled(kArtAfter));
+    }
+    auto* title = new Line(song.title, Role::BodyStrong, Tone::Text, leading::kBody, this);
+    auto* artist = new Line(song.artist, Role::Small, Tone::Muted, leading::kBody, this);
+    r->addLayout(words(title, artist), 1);
+    if (!options.station.isEmpty()) {
+        auto* station = new Line(options.station, Role::Small, Tone::Muted, leading::kBody, this);
+        station->setMinimumWidth(scaled(kStationColumn));
+        r->addWidget(station);
+    }
+    if (!options.time.isEmpty()) {
+        r->addWidget(meta(options.time, this));
+    }
+    auto* actions = new QHBoxLayout;
+    actions->setSpacing(gap::small());
+    QToolButton* copy = iconButton(u"copy"_s, tr("Copy artist and title"), {}, tk::ui::Kind::Flat, Size::Small, this);
+    QToolButton* search =
+        iconButton(u"search"_s, tr("Search the web for this song"), {}, tk::ui::Kind::Flat, Size::Small, this);
+    actions->addWidget(copy);
+    actions->addWidget(search);
+    connect(copy, &QToolButton::clicked, this, &SongRow::copyRequested);
+    connect(search, &QToolButton::clicked, this, &SongRow::searchRequested);
+    if (options.playAction && !options.station.isEmpty()) {
+        QToolButton* play =
+            iconButton(u"play"_s, tr("Play %1").arg(options.station), {}, tk::ui::Kind::Flat, Size::Small, this);
+        actions->addWidget(play);
+        connect(play, &QToolButton::clicked, this, &SongRow::playRequested);
+    }
+    r->addLayout(actions);
+}
+
+SongRow::~SongRow() = default;
+
+} // namespace radiobird::ui

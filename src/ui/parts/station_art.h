@@ -1,0 +1,74 @@
+#pragma once
+
+#include "ui/model/station.h"
+
+#include <QColor>
+#include <QLinearGradient>
+#include <QWidget>
+
+class QPainter;
+class QRectF;
+
+namespace radiobird::ui {
+
+/// Colours drawn over a station's picture, the same in light and dark because the picture under
+/// them is: the "Playing" pill and the round buttons on a card.
+namespace onPicture {
+[[nodiscard]] QColor pill();
+[[nodiscard]] QColor button();
+[[nodiscard]] QColor shadow();
+} // namespace onPicture
+
+/// A colour as CSS's hsl(): `hue` in degrees (any whole number), the others 0 to 1.
+[[nodiscard]] QColor hueColor(int hue, qreal saturation, qreal lightness);
+/// The two ends of a CSS linear-gradient at `degrees` (0 points up, 90 right) across `box`.
+[[nodiscard]] QLinearGradient cssGradient(const QRectF& box, qreal degrees);
+
+/// One or two letters for a station's tile: "Jazz Cellar" is "JC", "Nordlys FM" is "N".
+[[nodiscard]] QString initialsOf(const QString& name);
+/// The hue of a station's tile: its own, or one worked out from its name, always the same.
+[[nodiscard]] int hueOf(const model::Station& station);
+
+/// How a station's picture is drawn.
+struct ArtLook
+{
+    /// The letters' size in px at the base text size; 0 for the share of the side the mocks use.
+    qreal letters = 0;
+    /// A song's picture: the music glyph on a round light, in place of the letters.
+    bool song = false;
+};
+
+/// A station's picture in `box`: its logo, or a gradient from its hue with its initials.
+void paintStationArt(QPainter* painter, const QRectF& box, const model::Station& station, qreal corner,
+                     const ArtLook& look = {});
+
+/// A station's picture as a part of its own, `side` px square at the base text size: in rows
+/// (40), the playing bar (48) and the sheets.
+class StationArt : public QWidget
+{
+    Q_OBJECT
+    Q_DISABLE_COPY_MOVE(StationArt)
+
+public:
+    StationArt(int side, QWidget* parent = nullptr);
+    ~StationArt() override;
+
+    void setStation(const model::Station& station);
+    /// Draws the song's picture in place of the station's.
+    void setSong(bool song);
+    /// Draws it at half strength, for a station that has not answered lately.
+    void setFaded(bool faded);
+    [[nodiscard]] QSize sizeHint() const override;
+    [[nodiscard]] QSize minimumSizeHint() const override { return sizeHint(); }
+
+protected:
+    void paintEvent(QPaintEvent* event) override;
+
+private:
+    int m_side;
+    model::Station m_station;
+    bool m_song = false;
+    bool m_faded = false;
+};
+
+} // namespace radiobird::ui

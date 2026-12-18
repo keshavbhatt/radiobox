@@ -1,0 +1,165 @@
+#pragma once
+
+#include "ui/model/station.h"
+
+#include <QAbstractButton>
+
+class QHBoxLayout;
+class QLabel;
+class QPushButton;
+class QToolButton;
+
+namespace tk::ui {
+class Badge;
+class ElidedLabel;
+} // namespace tk::ui
+
+namespace radiobird::ui {
+
+class Line;
+class StationArt;
+
+/// The ground of a row in a list: room at its sides, a shade under the pointer, the app's soft
+/// colour while it is the one in use. One click acts; Enter and Space too.
+class RowFrame : public QAbstractButton
+{
+    Q_OBJECT
+    Q_DISABLE_COPY_MOVE(RowFrame)
+
+public:
+    explicit RowFrame(QWidget* parent = nullptr);
+    ~RowFrame() override;
+
+    /// The row in use (the station that plays): the app's soft colour under it.
+    void setCurrent(bool current);
+    [[nodiscard]] bool isCurrent() const { return m_current; }
+    /// Draws the row as under the pointer whatever the pointer does: for grabs and tests.
+    void setForcedHover(bool hover);
+    [[nodiscard]] QSize sizeHint() const override;
+    [[nodiscard]] QSize minimumSizeHint() const override;
+
+Q_SIGNALS:
+    void menuRequested(QWidget* anchor, const QPoint& globalPos);
+
+protected:
+    [[nodiscard]] QHBoxLayout* row() const { return m_row; }
+    void paintEvent(QPaintEvent* event) override;
+    bool event(QEvent* event) override;
+    void contextMenuEvent(QContextMenuEvent* event) override;
+
+private:
+    QHBoxLayout* m_row;
+    bool m_current = false;
+    bool m_forcedHover = false;
+};
+
+/// A name with the part that matched a search in the app colour, cut at the end with the whole
+/// name in a tooltip when it does not fit.
+class MarkedName : public QWidget
+{
+    Q_OBJECT
+    Q_DISABLE_COPY_MOVE(MarkedName)
+
+public:
+    explicit MarkedName(QWidget* parent = nullptr);
+    ~MarkedName() override;
+
+    void setName(const QString& name, const QString& match = {});
+    /// Draws a pin before the name, for a pinned favourite.
+    void setPinned(bool pinned);
+    [[nodiscard]] QString name() const { return m_name; }
+    [[nodiscard]] bool isCut() const;
+    [[nodiscard]] QSize sizeHint() const override;
+    [[nodiscard]] QSize minimumSizeHint() const override;
+
+protected:
+    void paintEvent(QPaintEvent* event) override;
+    void changeEvent(QEvent* event) override;
+
+private:
+    [[nodiscard]] int pinRoom() const;
+
+    QString m_name;
+    QString m_match;
+    bool m_pinned = false;
+};
+
+/// A station in a list: its picture, its name (the searched words marked), where it is from, the
+/// format, the heart and More. A station that has not answered lately is faint, says so, and
+/// offers Try anyway; one just found online carries New.
+class StationRow : public RowFrame
+{
+    Q_OBJECT
+    Q_DISABLE_COPY_MOVE(StationRow)
+
+public:
+    explicit StationRow(const model::Station& station, QWidget* parent = nullptr);
+    ~StationRow() override;
+
+    [[nodiscard]] const model::Station& station() const { return m_station; }
+    void setMatch(const QString& match);
+    void setFavourite(bool favourite);
+    void setPlaying(bool playing);
+    /// The value at the right in place of the format: when and how long it played (History).
+    void setMeta(const QString& meta);
+    void setPinShown(bool shown);
+    [[nodiscard]] QToolButton* heart() const { return m_heart; }
+    [[nodiscard]] QToolButton* moreButton() const { return m_more; }
+    [[nodiscard]] QPushButton* tryAnyway() const { return m_try; }
+
+Q_SIGNALS:
+    void favouriteToggled(bool favourite);
+
+private:
+    void refresh();
+
+    model::Station m_station;
+    StationArt* m_art;
+    MarkedName* m_name;
+    tk::ui::ElidedLabel* m_place;
+    QWidget* m_dead;
+    tk::ui::Badge* m_new;
+    QWidget* m_live;
+    QLabel* m_meta;
+    QPushButton* m_try;
+    QToolButton* m_heart;
+    QToolButton* m_more;
+};
+
+/// A song as a station named it: its picture, title and artist, the station, the time, and the
+/// actions to copy it, look it up and play the station again.
+class SongRow : public RowFrame
+{
+    Q_OBJECT
+    Q_DISABLE_COPY_MOVE(SongRow)
+
+public:
+    struct Options
+    {
+        /// The song's picture at the left (History); none in Now playing's list.
+        bool picture = true;
+        /// The station's name in its own column; empty to leave it out.
+        QString station;
+        /// The station's hue, for the song's picture.
+        int hue = -1;
+        /// The time it played, "21:42".
+        QString time;
+        /// Play the station again, at the end of the actions.
+        bool playAction = true;
+    };
+
+    SongRow(const model::Song& song, const Options& options, QWidget* parent = nullptr);
+    ~SongRow() override;
+
+    [[nodiscard]] const model::Song& song() const { return m_song; }
+
+Q_SIGNALS:
+    void copyRequested();
+    void searchRequested();
+    void playRequested();
+
+private:
+    model::Song m_song;
+};
+
+} // namespace radiobird::ui
