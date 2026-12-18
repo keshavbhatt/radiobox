@@ -1,0 +1,53 @@
+#pragma once
+
+#include "ui/model/station.h"
+#include "ui/pages/page.h"
+
+namespace radiobird::ui {
+
+namespace model {
+class Catalogue;
+class Library;
+} // namespace model
+
+class Shelf;
+
+/// Home: Favourites, Recently played, what is popular in the user's country and what is
+/// trending. On the first start, with no favourites and no history, it opens on popular stations
+/// and styles.
+class HomePage : public Page
+{
+    Q_OBJECT
+    Q_DISABLE_COPY_MOVE(HomePage)
+
+public:
+    HomePage(model::Catalogue& catalogue, model::Library& library, QWidget* parent = nullptr);
+    ~HomePage() override;
+
+    void setNarrow(bool narrow) override;
+    /// Marks the card of the station that plays; empty for none.
+    void setPlaying(const QString& stationId);
+    [[nodiscard]] QList<Shelf*> shelves() const;
+    [[nodiscard]] bool isFirstStart() const { return m_firstStart; }
+
+Q_SIGNALS:
+    void playRequested(const radiobird::ui::model::Station& station);
+    void stationMenuRequested(const radiobird::ui::model::Station& station, QWidget* anchor, const QPoint& globalPos);
+    void historyRequested();
+    void favouritesRequested();
+    void browseRequested();
+    void styleRequested(const QString& style);
+
+private:
+    void rebuild();
+    [[nodiscard]] Shelf* addShelf(const QString& title, const QString& link);
+    [[nodiscard]] int columns() const;
+
+    model::Catalogue& m_catalogue;
+    model::Library& m_library;
+    QList<Shelf*> m_shelves;
+    QString m_playing;
+    bool m_firstStart = false;
+};
+
+} // namespace radiobird::ui

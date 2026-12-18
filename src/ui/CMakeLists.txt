@@ -1,0 +1,57 @@
+# ui: the window, its places and their parts, on ktechpit-style. It shows what the model
+# interfaces in model/ give it, so it builds and runs on the fake data before the services are
+# joined to it, and does not link them.
+qt_add_library(radiobird_ui STATIC
+    model/fake_data.cpp
+    model/fake_data.h
+    model/playing_state.h
+    model/sources.h
+    model/station.cpp
+    model/station.h
+    pages/home_page.cpp
+    pages/home_page.h
+    pages/page.cpp
+    pages/page.h
+    pages/place_pages.cpp
+    pages/place_pages.h
+    look.cpp
+    look.h
+    parts/controls.cpp
+    parts/controls.h
+    parts/menus.cpp
+    parts/menus.h
+    parts/picture_button.cpp
+    parts/picture_button.h
+    parts/rows.cpp
+    parts/rows.h
+    parts/shelf.cpp
+    parts/shelf.h
+    parts/station_art.cpp
+    parts/station_art.h
+    parts/station_card.cpp
+    parts/station_card.h
+    parts/text_lines.cpp
+    parts/text_lines.h
+    sheets/settings_sheet.cpp
+    sheets/settings_sheet.h
+    shell/ground.cpp
+    shell/ground.h
+    shell/main_window.cpp
+    shell/main_window.h
+    shell/playing_bar.cpp
+    shell/playing_bar.h
+    shell/top_bar.cpp
+    shell/top_bar.h
+)
+radiobird_set_warnings(radiobird_ui)
+target_include_directories(radiobird_ui PUBLIC "${PROJECT_SOURCE_DIR}/src")
+target_link_libraries(radiobird_ui PUBLIC Qt6::Widgets ktechpit::style)
+
+# Lucide glyphs the module does not carry, from the mocks' icon set, under the module's own
+# prefix so that every icon call finds them by name.
+file(GLOB glyph_files CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/resources/glyphs/*.svg")
+foreach(file IN LISTS glyph_files)
+    get_filename_component(glyph "${file}" NAME)
+    set_source_files_properties("${file}" PROPERTIES QT_RESOURCE_ALIAS "${glyph}")
+endforeach()
+qt_add_resources(radiobird_ui "radiobird_glyphs" PREFIX "/tk/icons" FILES ${glyph_files})

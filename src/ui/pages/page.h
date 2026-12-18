@@ -1,0 +1,44 @@
+#pragma once
+
+#include <QScrollArea>
+
+class QVBoxLayout;
+
+namespace tk::ui {
+class PageHead;
+} // namespace tk::ui
+
+namespace radiobird::ui {
+
+/// A place of the window: its title, and under it what it holds, scrolling when it is long. The
+/// ground shows through it.
+class Page : public QScrollArea
+{
+    Q_OBJECT
+    Q_DISABLE_COPY_MOVE(Page)
+
+public:
+    explicit Page(const QString& title, QWidget* parent = nullptr);
+    ~Page() override;
+
+    [[nodiscard]] tk::ui::PageHead* head() const { return m_head; }
+    [[nodiscard]] QString title() const { return m_title; }
+    /// Below 1000 px of window. Pages that change with it override this.
+    virtual void setNarrow(bool narrow);
+    [[nodiscard]] bool isNarrow() const { return m_narrow; }
+
+protected:
+    /// The column under the title.
+    [[nodiscard]] QVBoxLayout* body() const { return m_body; }
+
+private:
+    void fitMargins();
+
+    QString m_title;
+    QWidget* m_content;
+    QVBoxLayout* m_body;
+    tk::ui::PageHead* m_head;
+    bool m_narrow = false;
+};
+
+} // namespace radiobird::ui
