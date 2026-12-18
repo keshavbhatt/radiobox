@@ -1,0 +1,235 @@
+// The whole window builds headless in both themes at both sizes of the mocks, every state of
+// the playing bar can be set, the places and menus open, the design system's guards find no
+// fault, and nothing warns on the way.
+
+#include "tk/ui/style.h"
+#include "tk/ui/testing.h"
+#include "ui/look.h"
+#include "ui/model/fake_data.h"
+#include "ui/model/sources.h"
+#include "ui/pages/home_page.h"
+#include "ui/parts/controls.h"
+#include "ui/parts/menus.h"
+#include "ui/parts/rows.h"
+#include "ui/parts/shelf.h"
+#include "ui/parts/station_card.h"
+#include "ui/parts/text_lines.h"
+#include "ui/shell/main_window.h"
+#include "ui/shell/playing_bar.h"
+#include "ui/shell/top_bar.h"
+
+#include <QAction>
+#include <QApplication>
+#include <QLineEdit>
+#include <QMenu>
+#include <QPushButton>
+#include <QTest>
+#include <QToolButton>
+
+using namespace Qt::StringLiterals;
+using namespace radiobird::ui;
+using Phase = model::PlayingState::Phase;
+
+namespace {
+
+QStringList g_warnings;
+QtMessageHandler g_previous = nullptr;
+
+void catchWarnings(QtMsgType type, const QMessageLogContext& context, const QString& message)
+{
+    if (type != QtDebugMsg && type != QtInfoMsg) {
+        g_warnings << message;
+    }
+    if (g_previous != nullptr) {
+        g_previous(type, context, message);
+    }
+}
+
+struct Window
+{
+    model::FakeData data;
+    MainWindow window{Sources{*data.catalogue(), *data.library(), *data.player()}};
+
+    Window(const QSize& size)
+    {
+        window.resize(size);
+        window.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&window));
+        QCoreApplication::processEvents();
+    }
+};
+
+} // namespace
+
+class TstUiSmoke : public QObject
+{
+    Q_OBJECT
+
+private Q_SLOTS:
+    void initTestCase()
+    {
+        g_previous = qInstallMessageHandler(catchWarnings);
+        tk::ui::init(*qApp, lookConfig());
+        tk::ui::setAnimationsOff(true);
+    }
+
+    void cleanupTestCase()
+    {
+        qInstallMessageHandler(g_previous);
+        QVERIFY2(g_warnings.isEmpty(), qPrintable(g_warnings.join(u'\n')));
+    }
+
+    void window_data()
+    {
+        QTest::addColumn<bool>("dark");
+        QTest::addColumn<QSize>("size");
+        QTest::addColumn<bool>("narrow");
+        QTest::newRow("dark 1280") << true << QSize(1280, 800) << false;
+        QTest::newRow("light 1280") << false << QSize(1280, 800) << false;
+        QTest::newRow("dark 1024") << true << QSize(1024, 640) << false;
+        QTest::newRow("light 1024") << false << QSize(1024, 640) << false;
+        QTest::newRow("dark 900") << true << QSize(900, 600) << true;
+    }
+
+    void window()
+    {
+        QFETCH(bool, dark);
+        QFETCH(QSize, size);
+        QFETCH(bool, narrow);
+        tk::ui::setTheme(dark ? tk::ui::Theme::Dark : tk::ui::Theme::Light);
+        Window w(size);
+        QCOMPARE(w.window.isNarrow(), narrow);
+        QCOMPARE(w.window.homePage()->shelves().size(), 4);
+        QCOMPARE(w.window.homePage()->shelves().first()->cards().size() > 0, true);
+        const QStringList faults = tk::ui::testing::allFaults(&w.window);
+        QVERIFY2(faults.isEmpty(), qPrintable(faults.join(u'\n')));
+    }
+
+    void everyBarState()
+    {
+        tk::ui::setTheme(tk::ui::Theme::Dark);
+        Window w(QSize(1280, 800));
+        PlayingBar* bar = w.window.playingBar();
+        for (const QString& name : model::FakeData::barStates()) {
+            QVERIFY2(w.data.apply(u"bar:"_s + name), qPrintable(name));
+            QCoreApplication::processEvents();
+            const QStringList faults = tk::ui::testing::allFaults(&w.window);
+            QVERIFY2(faults.isEmpty(), qPrintable(name + u": "_s + faults.join(u'\n')));
+        }
+        QVERIFY(!w.data.apply(u"bar:no-such-state"_s));
+
+        w.data.apply(u"bar:nothing"_s);
+        QVERIFY(!bar->playButton()->isVisible());
+        w.data.apply(u"bar:connecting"_s);
+        QVERIFY(bar->playButton()->isWaiting());
+        QVERIFY(bar->playButton()->isStop());
+        QVERIFY(!bar->recordButton()->isEnabled());
+        w.data.apply(u"bar:stopped"_s);
+        QVERIFY(!bar->playButton()->isStop());
+        QVERIFY(bar->playButton()->toolTip().startsWith(u"Play Bollywood Gold"_s));
+        w.data.apply(u"bar:error"_s);
+        QVERIFY(bar->tryAgain()->isVisible());
+        QVERIFY(!bar->heart()->isVisible());
+        w.data.apply(u"bar:reconnecting"_s);
+        QVERIFY(bar->playButton()->isWaiting());
+        QCOMPARE(bar->subLine()->text(), u"The stream stopped. Reconnecting..."_s);
+        w.data.apply(u"bar:recording"_s);
+        QVERIFY(bar->recordButton()->toolTip().startsWith(u"Stop recording"_s));
+        QVERIFY(bar->sleepButton()->toolTip().startsWith(u"Sleep timer: stops in 24 minutes"_s));
+        w.data.apply(u"bar:muted"_s);
+        QVERIFY(bar->muteButton()->toolTip().startsWith(u"Sound on"_s));
+        QVERIFY(bar->volume()->isQuiet());
+    }
+
+    void narrowBar()
+    {
+        Window w(QSize(900, 600));
+        w.data.apply(u"bar:rec-other"_s);
+        QVERIFY(!w.window.playingBar()->volume()->isVisible());
+        QCOMPARE(w.window.topBar()->search()->placeholderText(), u"Search 69,000 stations"_s);
+    }
+
+    void firstStart()
+    {
+        Window w(QSize(1280, 800));
+        QVERIFY(w.data.apply(u"home:first-start"_s));
+        QCoreApplication::processEvents();
+        QVERIFY(w.window.homePage()->isFirstStart());
+        QCOMPARE(w.window.homePage()->shelves().size(), 3);
+        QCOMPARE(w.window.playingBar()->state().phase, Phase::Nothing);
+    }
+
+    void places()
+    {
+        Window w(QSize(1280, 800));
+        QCOMPARE(w.window.currentPlace(), int(MainWindow::Home));
+        w.window.openPlace(MainWindow::History);
+        w.window.openPlace(MainWindow::Recordings);
+        QVERIFY(w.window.goBack());
+        QCOMPARE(w.window.currentPlace(), int(MainWindow::History));
+        w.window.toggleNowPlaying();
+        QCOMPARE(w.window.currentPlace(), int(MainWindow::NowPlaying));
+        QVERIFY(w.window.playingBar()->nowPlayingButton()->toolTip().startsWith(u"Close Now playing"_s));
+        w.window.toggleNowPlaying();
+        QCOMPARE(w.window.currentPlace(), int(MainWindow::History));
+
+        QTest::keyClick(&w.window, Qt::Key_K, Qt::ControlModifier);
+        QVERIFY(w.window.topBar()->search()->hasFocus());
+    }
+
+    void spacePlaysAndStops()
+    {
+        Window w(QSize(1280, 800));
+        w.window.setFocus();
+        QVERIFY(w.window.playingBar()->state().isActive());
+        QTest::keyClick(&w.window, Qt::Key_Space);
+        QVERIFY(!w.window.playingBar()->state().isActive());
+        QTest::keyClick(&w.window, Qt::Key_Space);
+        QVERIFY(w.window.playingBar()->state().isActive());
+    }
+
+    void menus()
+    {
+        Window w(QSize(1280, 800));
+        QMenu* menu = w.window.openMainMenu();
+        QVERIFY(menu->isVisible());
+        QCOMPARE(menuAction(menu, u"quit"_s)->text(), u"Quit"_s);
+        const QPoint button = w.window.topBar()->menuButton()->mapToGlobal(QPoint(0, 0));
+        QVERIFY(menu->geometry().top() > button.y());
+        menu->close();
+
+        const model::Station gold = model::FakeData::station(u"gold"_s);
+        QMenu* station = w.window.openStationMenu(gold, nullptr, QPoint(10, 10));
+        QCOMPARE(menuAction(station, u"favourite"_s)->text(), u"Remove from Favourites"_s);
+        station->close();
+        QMenu* other = stationMenu(model::FakeData::station(u"rock"_s), false, &w.window);
+        QCOMPARE(menuAction(other, u"favourite"_s)->text(), u"Add to Favourites"_s);
+        delete other;
+    }
+
+    void parts()
+    {
+        model::Station dead = model::FakeData::station(u"rock"_s);
+        dead.answering = false;
+        dead.isNew = true;
+        StationRow row(dead);
+        row.setMatch(u"rock"_s);
+        row.resize(row.sizeHint());
+        row.show();
+        QVERIFY(row.tryAnyway()->isVisibleTo(&row));
+        QVERIFY(!row.heart()->toolTip().isEmpty());
+        StationRow live(model::FakeData::station(u"jazz"_s));
+        live.setFavourite(true);
+        QVERIFY(live.heart()->toolTip().startsWith(u"Remove from Favourites"_s));
+        QVERIFY(!live.tryAnyway()->isVisibleTo(&live));
+
+        SongRow song({u"Camille Darcy Trio"_s, u"Blue Hour in Lyon"_s, {}},
+                     {.picture = true, .station = u"Jazz Cellar"_s, .hue = 30, .time = u"21:42"_s});
+        song.show();
+        const QStringList faults = tk::ui::testing::allFaults(&song) + tk::ui::testing::allFaults(&row);
+        QVERIFY2(faults.isEmpty(), qPrintable(faults.join(u'\n')));
+    }
+};
+
+QTEST_MAIN(TstUiSmoke)
+#include "tst_ui_smoke.moc"

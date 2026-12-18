@@ -1,0 +1,70 @@
+#!/usr/bin/env bash
+# Grabs the window in named states into a folder, headless, on the fake data, with a home and a
+# profile that are thrown away afterwards. For comparing with the mocks.
+#
+#   scripts/screenshots.sh <folder>                      every screen, dark and light, both sizes
+#   scripts/screenshots.sh <folder> home bar-connecting  only these, dark and light, both sizes
+#   THEMES=dark SIZES=1280x800 scripts/screenshots.sh <folder> menu-main
+#
+# A screen is home, home-hover, home-first, browse, favourites, history, recordings,
+# now-playing, settings, menu-main, menu-station, or bar-<state> with a state of the playing bar
+# (nothing, stopped, connecting, playing, nosong, reconnecting, error, recording, sleep,
+# equalizer, rec-other, muted). Pictures are <screen>-<theme>-<width>.png. Uses the build in
+# RADIOBIRD_BUILD_DIR (build/app by default).
+set -euo pipefail
+
+DIR="$(cd "$(dirname "$0")/.." && pwd)"
+[ $# -ge 1 ] || { sed -n '2,13p' "$0" >&2; exit 2; }
+out="$(mkdir -p "$1" && cd "$1" && pwd)"
+shift
+
+declare -A STEPS=(
+    [home]="home" [home-hover]="home:hover" [home-first]="home:first-start"
+    [browse]="browse" [favourites]="favourites" [history]="history" [recordings]="recordings"
+    [now-playing]="now-playing" [settings]="settings"
+    [menu-main]="menu:main" [menu-station]="menu:station"
+)
+for state in nothing stopped connecting playing nosong reconnecting error recording sleep equalizer rec-other muted; do
+    STEPS[bar-$state]="bar:$state"
+done
+
+screens=("$@")
+if [ ${#screens[@]} -eq 0 ]; then
+    mapfile -t screens < <(printf '%s\n' "${!STEPS[@]}" | sort)
+fi
+read -r -a themes <<< "${THEMES:-dark light}"
+read -r -a sizes <<< "${SIZES:-1280x800 1024x640}"
+
+home="$(mktemp -d)"
+trap 'rm -rf "$home"' EXIT
+mkdir -m 700 -p "$home/run"
+failed=0
+for screen in "${screens[@]}"; do
+    steps="${STEPS[$screen]:-}"
+    if [ -z "$steps" ]; then
+        echo "no screen called $screen" >&2
+        failed=1
+        continue
+    fi
+    for theme in "${themes[@]}"; do
+        for size in "${sizes[@]}"; do
+            file="$out/$screen-$theme-${size%x*}.png"
+            rm -f "$file"
+            log="$home/log"
+            HOME="$home" XDG_CONFIG_HOME="$home/config" XDG_DATA_HOME="$home/data" XDG_CACHE_HOME="$home/cache" \
+                XDG_RUNTIME_DIR="$home/run" QT_QPA_PLATFORM=offscreen QT_QPA_PLATFORMTHEME=none \
+                RADIOBIRD_DEBUG_THEME="$theme" RADIOBIRD_DEBUG_WINDOW_SIZE="$size" \
+                RADIOBIRD_DEBUG_OPEN="$steps" RADIOBIRD_DEBUG_GRAB="$file" RADIOBIRD_DEBUG_GRAB_MS=600 \
+                timeout 60 "$DIR/scripts/dev-run.sh" -- --profile screenshots > "$log" 2>&1 || true
+            grep -E "fault:|RADIOBIRD_DEBUG_OPEN|Warning|warning" "$log" >&2 || true
+            if [ -f "$file" ]; then
+                echo "$file"
+            else
+                tail -n 20 "$log" >&2
+                echo "no picture: $screen $theme $size" >&2
+                failed=1
+            fi
+        done
+    done
+done
+exit $failed

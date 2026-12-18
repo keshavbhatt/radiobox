@@ -40,3 +40,16 @@ target_compile_definitions(tst_changelog PRIVATE
     RADIOBIRD_METAINFO_PATH="${PROJECT_SOURCE_DIR}/dist/linux/com.ktechpit.radiobird.metainfo.xml"
     RADIOBIRD_DESKTOP_PATH="${PROJECT_SOURCE_DIR}/dist/linux/com.ktechpit.radiobird.desktop"
 )
+
+radiobird_add_test(tst_ui_smoke radiobird_ui ktechpit::style_testing)
+
+# The design system's guards over the window's code: spacing and margins from tokens, and no
+# colour or size of its own.
+find_package(Python3 COMPONENTS Interpreter)
+if(Python3_Interpreter_FOUND)
+    add_test(NAME ui_lint COMMAND Python3::Interpreter
+        "${PROJECT_SOURCE_DIR}/libs/ktechpit-style/scripts/ui_lint.py" "${PROJECT_SOURCE_DIR}/src/ui")
+    add_test(NAME ui_literals COMMAND Python3::Interpreter
+        "${CMAKE_CURRENT_SOURCE_DIR}/ui_literals.py" "${PROJECT_SOURCE_DIR}/src/ui")
+    set_tests_properties(ui_lint ui_literals PROPERTIES LABELS "unit")
+endif()
