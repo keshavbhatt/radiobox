@@ -1,9 +1,11 @@
 #include "app/version.h"
+#include "app/window_start.h"
 #include "core/profile.h"
 #include "core/settings/settings.h"
 #include "core/single_instance.h"
 #include "services/services.h"
 
+#include <QApplication>
 #include <QCommandLineOption>
 #include <QCommandLineParser>
 #include <QCoreApplication>
@@ -28,8 +30,7 @@ void printLine(std::FILE* stream, const QString& text)
 
 int main(int argc, char* argv[])
 {
-    // TODO(window): QApplication and the main window, built to the approved mocks.
-    const QCoreApplication app(argc, argv);
+    QApplication app(argc, argv);
     QCoreApplication::setOrganizationName(QString::fromLatin1(app::version::kOrganizationName));
     QCoreApplication::setOrganizationDomain(QString::fromLatin1(app::version::kOrganizationDomain));
     QCoreApplication::setApplicationName(QString::fromLatin1(app::version::kApplicationName));
@@ -68,8 +69,7 @@ int main(int argc, char* argv[])
     services::Services services;
     services.start();
     qCDebug(lcApp) << "settings in" << settings.fileName();
-    printLine(stderr, displayName + u' ' + QCoreApplication::applicationVersion() + u": "_s +
-                          u"there is no window yet. Started and stopped cleanly."_s);
+    const int code = app::runWindow(app);
     services.stop();
-    return 0;
+    return code;
 }
