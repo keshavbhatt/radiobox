@@ -1,0 +1,69 @@
+#pragma once
+
+#include <QList>
+#include <QMetaType>
+#include <QString>
+
+namespace radiobird::ui::model {
+
+/// One station as the interface shows it. Filled by the catalogue or the library; the interface
+/// never asks for more than this.
+struct Station
+{
+    /// Stable for the life of the station (the directory's id, or one given to a station added
+    /// by its address). Favourites, history and the player refer to a station by it.
+    QString id;
+    QString name;
+    /// The country's name in the user's language ("India"), empty when unknown.
+    QString country;
+    /// The styles to show, most telling first, already joined ("Swing, Jazz"); empty when none.
+    QString styles;
+    /// The stream's format as people know it: "AAC", "MP3", "Opus", "FLAC". Empty when unknown.
+    QString codec;
+    /// Kilobits per second; 0 when unknown.
+    int bitrate = 0;
+    /// A picture file on this computer with the station's logo; empty when it has none (then a
+    /// tile is drawn from its name).
+    QString logoFile;
+    /// The hue (0 to 359) of the tile drawn when there is no logo. -1: worked out from the name,
+    /// which is what a real station uses; a set value is for invented stations only.
+    int hue = -1;
+    /// False when the station has not answered on several recent tries.
+    bool answering = true;
+    /// Came from the online list during this search, not from the saved one.
+    bool isNew = false;
+    /// A favourite pinned to the top of Favourites.
+    bool pinned = false;
+
+    [[nodiscard]] bool isValid() const { return !id.isEmpty(); }
+    /// "France · Jazz": what a card and a row show under the name.
+    [[nodiscard]] QString placeAndStyle() const;
+    /// "AAC · 192 kbps", or what of it is known.
+    [[nodiscard]] QString format() const;
+};
+
+/// A song as a station names it.
+struct Song
+{
+    QString artist;
+    QString title;
+    /// A cover picture file on this computer; empty when there is none.
+    QString coverFile;
+
+    [[nodiscard]] bool isEmpty() const { return artist.isEmpty() && title.isEmpty(); }
+    /// "Camille Darcy Trio - Blue Hour in Lyon", or the part that is known.
+    [[nodiscard]] QString line() const;
+};
+
+/// A style to browse by, with the hue of its tile.
+struct Style
+{
+    QString name;
+    int hue = -1;
+};
+
+using Stations = QList<Station>;
+
+} // namespace radiobird::ui::model
+
+Q_DECLARE_METATYPE(radiobird::ui::model::Station)

@@ -19,7 +19,7 @@ SPDX-License-Identifier = "MIT"
 
 # Lucide icons.
 [[annotations]]
-path = "libs/ktechpit-style/resources/icons/**"
+path = ["libs/ktechpit-style/resources/icons/**", "src/ui/resources/glyphs/**"]
 precedence = "override"
 SPDX-FileCopyrightText = "2026 Lucide Icons and Contributors"
 SPDX-License-Identifier = "ISC"
