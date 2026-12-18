@@ -1,0 +1,42 @@
+find_package(Qt6 ${RADIOBIRD_QT_MIN_VERSION} REQUIRED COMPONENTS Test)
+
+# Every test runs headless, with the app's own logging quiet; a dev build against the snap SDK
+# runs it on the kf6-core24 runtime snap's libraries.
+set(RADIOBIRD_TEST_ENV
+    "QT_QPA_PLATFORM=offscreen"
+    "QT_LOGGING_RULES=radiobird.*.debug=false"
+    "QT_FORCE_STDERR_LOGGING=1"
+)
+if(RADIOBIRD_SNAP_RUNTIME)
+    list(APPEND RADIOBIRD_TEST_ENV
+        "LD_LIBRARY_PATH=${RADIOBIRD_SNAP_RUNTIME_LIB_PATH}"
+        "QT_PLUGIN_PATH=${RADIOBIRD_SNAP_RUNTIME}/usr/lib/x86_64-linux-gnu/qt6/plugins")
+endif()
+if(RADIOBIRD_TEST_LIBMPV)
+    list(APPEND RADIOBIRD_TEST_ENV "RADIOBIRD_LIBMPV=${RADIOBIRD_TEST_LIBMPV}")
+endif()
+
+# radiobird_add_test(<name> <library>...): tests/<name>.cpp linked to the given libraries.
+function(radiobird_add_test name)
+    qt_add_executable(${name} ${name}.cpp)
+    radiobird_set_warnings(${name})
+    # Qt Test's slots and macros trip the readability checks; the tests are held to the warnings.
+    set_target_properties(${name} PROPERTIES CXX_CLANG_TIDY "")
+    target_link_libraries(${name} PRIVATE ${ARGN} Qt6::Test)
+    add_test(NAME ${name} COMMAND ${name})
+    set_tests_properties(${name} PROPERTIES ENVIRONMENT "${RADIOBIRD_TEST_ENV}" LABELS "unit" TIMEOUT 60)
+endfunction()
+
+radiobird_add_test(tst_settings radiobird_core)
+radiobird_add_test(tst_smoke radiobird_services)
+radiobird_add_test(tst_mpv_library radiobird_services)
+set_tests_properties(tst_mpv_library PROPERTIES SKIP_REGULAR_EXPRESSION "SKIP   : ")
+
+radiobird_add_test(tst_changelog Qt6::Core)
+target_compile_definitions(tst_changelog PRIVATE
+    RADIOBIRD_VERSION="${PROJECT_VERSION}"
+    RADIOBIRD_CHANGELOG_PATH="${PROJECT_SOURCE_DIR}/CHANGELOG.md"
+    RADIOBIRD_README_PATH="${PROJECT_SOURCE_DIR}/README.md"
+    RADIOBIRD_METAINFO_PATH="${PROJECT_SOURCE_DIR}/dist/linux/com.ktechpit.radiobird.metainfo.xml"
+    RADIOBIRD_DESKTOP_PATH="${PROJECT_SOURCE_DIR}/dist/linux/com.ktechpit.radiobird.desktop"
+)
