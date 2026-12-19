@@ -2,7 +2,6 @@
 
 #include "tk/ui/buttons.h"
 #include "tk/ui/choices.h"
-#include "tk/ui/lists.h"
 #include "tk/ui/overlays.h"
 #include "tk/ui/style.h"
 #include "tk/ui/surfaces.h"
@@ -138,7 +137,7 @@ FavouritesPage::FavouritesPage(model::Library& library, QWidget* parent)
     head()->addAction(m_more);
     connect(m_more, &QToolButton::clicked, this, &FavouritesPage::openMoreMenu);
 
-    m_barRow->setContentsMargins(0, 0, 0, 0);
+    m_barRow->setContentsMargins(Shelf::bleed(), 0, Shelf::bleed(), 0);
     m_barRow->setSpacing(gap::related());
     m_barRow->addWidget(m_newFolder);
     m_barRow->addStretch(1);
