@@ -2,6 +2,7 @@
 
 #include "tk/ui/style.h"
 #include "tk/ui/tokens.h"
+#include "ui/model/player_tools.h"
 
 #include <QPainter>
 #include <QPainterPath>
@@ -61,6 +62,26 @@ constexpr int kTrailSprite = 16;
 // picture fades in and out over this share of its width at each end.
 constexpr float kMirrorFullAt = 0.25F;
 constexpr double kMirrorEnds = 0.04;
+
+// Ring, in units of a 400 wide square that the ring is drawn in, as the mock draws it: the
+// circle's radius, how far a mark reaches each way and a ray out, where rays start, the loop's
+// radius and swing, and the strokes.
+constexpr double kRingUnits = 420;
+constexpr double kRingRadius = 120;
+constexpr double kMarkReach = 7;
+constexpr double kMarkLeast = 1;
+constexpr double kRayFrom = 12;
+constexpr double kRayReach = 74;
+constexpr double kLoopRadius = 92;
+constexpr double kLoopSwing = 16;
+constexpr double kMarkWidth = 3;
+constexpr double kRayWidth = 2.4;
+constexpr double kRayHalo = 3;
+constexpr double kLoopWidth = 1.6;
+/// Seconds for a mark and its ray to fall most of the way back (they rise at once).
+constexpr double kRingFall = 0.12;
+/// The ray's picture, px along it.
+constexpr int kRaySprite = 128;
 
 /// The rainbow stops short of coming back to red.
 constexpr double kHueSpan = 300.0 / 360.0;
@@ -182,6 +203,7 @@ void BarsLook::paint(QPainter& painter, const QRect& box, const VisualizerFrame&
 
     QColor peakColour = mix(accent, tokens().text, 0.3);
     painter.setRenderHint(QPainter::Antialiasing, false);
+    painter.setRenderHint(QPainter::SmoothPixmapTransform);
     const int line = scaled(kPeakLine);
     const int bottom = box.top() + box.height();
     for (int i = 0; i < count; ++i) {
@@ -501,6 +523,155 @@ void GlowLook::paint(QPainter& painter, const QRect& box, const VisualizerFrame&
             painter.drawEllipse(QPointF(x, tip), thick * 0.9, thick * 0.9);
         }
     }
+}
+
+// ---- Ring ----
+
+void RingLook::reset()
+{
+    m_shown.clear();
+    m_settled = true;
+}
+
+void RingLook::makeRay(const QColor& colour, bool dark)
+{
+    // Along: full to 40% of the way, then fading to nothing at the tip. Across: a core a third
+    // as wide as the picture, in a halo a quarter as strong.
+    m_ray = QImage(kRaySprite, kRaySprite / 8, QImage::Format_ARGB32_Premultiplied);
+    const float strength = dark ? 0.85F : 0.6F;
+    for (int y = 0; y < m_ray.height(); ++y) {
+        auto* row = reinterpret_cast<QRgb*>(m_ray.scanLine(y));
+        const double across = std::abs(((y + 0.5) / m_ray.height()) - 0.5) * 2;
+        const double core = across < 1.0 / kRayHalo ? 1.0 : 0.25 * (1 - across) / (1 - (1.0 / kRayHalo));
+        for (int x = 0; x < kRaySprite; ++x) {
+            const double t = (x + 0.5) / kRaySprite;
+            const double fade = t < 0.4 ? 1.0 : 1 - ((t - 0.4) / 0.6);
+            row[x] = premultiplied(255, static_cast<float>(colour.redF() * 255), static_cast<float>(colour.greenF() * 255),
+                                   static_cast<float>(colour.blueF() * 255), strength * static_cast<float>(core * fade));
+        }
+    }
+    m_rayColour = colour;
+    m_rayDark = dark;
+}
+
+void RingLook::paint(QPainter& painter, const QRect& box, const VisualizerFrame& frame, double dt)
+{
+    const qsizetype count = frame.levels.size();
+    const qsizetype spectrum = count > model::kRingWaveColumns ? count - model::kRingWaveColumns : 0;
+    m_spectrum.resize(spectrum);
+    std::copy_n(frame.levels.cbegin(), spectrum, m_spectrum.begin());
+    if (m_shown.size() != kMarks) {
+        m_shown.assign(kMarks, 0.0F);
+    }
+    const bool dark = tokens().dark;
+    if (m_hues.size() != kMarks || m_huesDark != dark) {
+        m_hues.clear();
+        for (int i = 0; i < kMarks; ++i) {
+            const auto hue = static_cast<float>(kHueSpan * i / kMarks);
+            m_hues << (dark ? QColor::fromHsvF(hue, 0.75F, 1.0F) : QColor::fromHsvF(hue, 0.85F, 0.78F));
+        }
+        m_huesDark = dark;
+    }
+    const auto fall = static_cast<float>(1 - std::exp(-dt / kRingFall));
+    bool settled = true;
+    for (int i = 0; i < kMarks; ++i) {
+        const float target = spectrum > 0 ? clamped(levelOf(m_spectrum, i, kMarks)) : 0.0F;
+        float& shown = m_shown[i];
+        shown = target >= shown ? target : shown + ((target - shown) * fall);
+        settled = settled && std::abs(shown - target) < kNear;
+    }
+    m_settled = settled;
+
+    const double unit = std::min(box.width(), box.height()) / kRingUnits;
+    if (unit <= 0) {
+        return;
+    }
+    const QPointF centre = QRectF(box).center();
+    const auto at = [&centre](double angle, double radius) {
+        return centre + QPointF(radius * std::cos(angle), radius * std::sin(angle));
+    };
+    const double ring = kRingRadius * unit;
+    painter.save();
+    painter.setRenderHint(QPainter::Antialiasing);
+
+    // The rays: one soft picture of a ray, a bright core in a faint halo fading to its tip,
+    // laid along each ray. Stroking them, a thin line over a wide faint one, took 10 ms a paint
+    // full screen; the picture laid 128 times takes a fraction of it.
+    const QColor accent = tokens().accent;
+    if (m_ray.isNull() || m_rayColour != accent || m_rayDark != dark) {
+        makeRay(accent, dark);
+    }
+    const double rayWidth = kRayWidth * kRayHalo * unit;
+    const QTransform base = painter.transform();
+    // The picture's own edges are soft: smoothing its outline again only costs.
+    painter.setRenderHint(QPainter::Antialiasing, false);
+    for (int i = 0; i < kMarks; ++i) {
+        const double lift = m_shown.at(i);
+        if (lift < 0.01) {
+            continue;
+        }
+        const double away = std::numbers::pi * (i + 0.5) / kMarks;
+        const double length = (2 + (kRayReach * lift)) * unit;
+        for (const double side : {-1.0, 1.0}) {
+            const double angle = (std::numbers::pi / 2) + (side * away);
+            QTransform along = base;
+            along.translate(centre.x(), centre.y());
+            along.rotateRadians(angle);
+            painter.setTransform(along);
+            painter.drawImage(QRectF(ring + (kRayFrom * unit), -rayWidth / 2, length, rayWidth), m_ray);
+        }
+    }
+    painter.setTransform(base);
+    painter.setRenderHint(QPainter::SmoothPixmapTransform, false);
+    painter.setRenderHint(QPainter::Antialiasing);
+
+    // The loop: the wave round the inside, smooth, its colour changing round it.
+    if (count > spectrum && count - spectrum >= 3) {
+        const qsizetype waves = count - spectrum;
+        QPolygonF points;
+        points.reserve(waves);
+        for (qsizetype i = 0; i < waves; ++i) {
+            const double swing = (static_cast<double>(clamped(frame.levels.at(spectrum + i))) - 0.5) * 2.0;
+            const double angle = (-std::numbers::pi / 2) + (2 * std::numbers::pi * static_cast<double>(i) / static_cast<double>(waves));
+            points << at(angle, (kLoopRadius + (kLoopSwing * swing)) * unit);
+        }
+        QPainterPath loop((points.constLast() + points.constFirst()) / 2);
+        for (qsizetype i = 0; i < waves; ++i) {
+            loop.quadTo(points.at(i), (points.at(i) + points.at((i + 1) % waves)) / 2);
+        }
+        const double reach = kLoopRadius * unit;
+        QLinearGradient round(centre - QPointF(reach, reach), centre + QPointF(reach, reach));
+        round.setColorAt(0, dark ? QColor::fromHsvF(280.0F / 360, 0.75F, 1.0F) : QColor::fromHsvF(280.0F / 360, 0.85F, 0.78F));
+        round.setColorAt(0.5, dark ? QColor::fromHsvF(150.0F / 360, 0.75F, 1.0F) : QColor::fromHsvF(150.0F / 360, 0.85F, 0.7F));
+        round.setColorAt(1, dark ? QColor::fromHsvF(210.0F / 360, 0.75F, 1.0F) : QColor::fromHsvF(210.0F / 360, 0.85F, 0.78F));
+        // Hairlines, as the Wave look draws: flattened once, then two close together, which the
+        // painter draws far quicker than one wide line.
+        const QList<QPolygonF> parts = loop.toSubpathPolygons();
+        QPen hair(QBrush(round), 0);
+        hair.setCosmetic(true);
+        painter.setPen(hair);
+        painter.setBrush(Qt::NoBrush);
+        const qreal px = 1.0 / (painter.device() != nullptr ? painter.device()->devicePixelRatioF() : 1.0);
+        const qreal line = std::max(px, (kLoopWidth * unit / 2) - px);
+        for (const QPolygonF& part : parts) {
+            painter.drawPolyline(part);
+            painter.drawPolyline(part.translated(line / 2, line / 2));
+        }
+    }
+
+    // The marks on the circle, in the rainbow, over the foot of the rays.
+    QPen mark(Qt::NoBrush, std::max(1.5, kMarkWidth * unit), Qt::SolidLine, Qt::RoundCap);
+    for (int i = 0; i < kMarks; ++i) {
+        const double reach = (kMarkLeast + (kMarkReach * static_cast<double>(m_shown.at(i)))) * unit;
+        mark.setColor(m_hues.at(i));
+        painter.setPen(mark);
+        const double away = std::numbers::pi * (i + 0.5) / kMarks;
+        for (const double side : {-1.0, 1.0}) {
+            const double angle = (std::numbers::pi / 2) + (side * away);
+            painter.drawLine(at(angle, ring - reach), at(angle, ring + reach));
+        }
+    }
+    painter.restore();
 }
 
 } // namespace radiobox::ui::player

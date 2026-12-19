@@ -88,8 +88,14 @@ enum class VisualizerMode
     Mirror,
     /// Bars in the colours of the rainbow from low to high, with glowing tips and trails.
     Glow,
+    /// The spectrum round a circle with rays, and the wave as a loop inside. Its frames carry
+    /// the spectrum's levels and colours, then kRingWaveColumns levels of the wave after them.
+    Ring,
     Off,
 };
+
+/// The wave's levels at the end of a Ring frame.
+inline constexpr int kRingWaveColumns = 64;
 
 class PlayerTools : public QObject
 {

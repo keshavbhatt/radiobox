@@ -155,7 +155,7 @@ void NowPlayingPage::buildHead()
     connect(back, &QPushButton::clicked, this, &NowPlayingPage::backRequested);
 
     m_choiceLabel = label(tr("Visualizer"), Role::Small, Tone::Muted, this);
-    m_choice = segmentBox({tr("Bars"), tr("Wave"), tr("Mirror"), tr("Glow"), tr("Off")}, static_cast<int>(m_tools.visualizerMode()), nullptr, this);
+    m_choice = segmentBox({tr("Bars"), tr("Wave"), tr("Mirror"), tr("Glow"), tr("Ring"), tr("Off")}, static_cast<int>(m_tools.visualizerMode()), nullptr, this);
     m_choice->setObjectName(u"visualizerChoice"_s);
     m_choice->setAccessibleName(tr("Visualizer"));
     m_fullScreen = iconButton(u"audio-waveform"_s, tr("Visualizer full screen"), QKeySequence(Qt::Key_F11),

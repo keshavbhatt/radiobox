@@ -217,10 +217,14 @@ void Visualizer::renderFrame()
     if (api.renderRender(m_context, params.data()) < 0 || skip != 0) {
         return;
     }
-    if (m_mode == Mode::Bars) {
-        readBars();
+    if (m_mode == Mode::Wave) {
+        m_colours.clear();
+        readWave(0);
     } else {
-        readWave();
+        readBars();
+        if (m_mode == Mode::Both) {
+            readWave(kColumns);
+        }
     }
     Q_EMIT levelsChanged(m_levels, m_colours);
 }
@@ -268,14 +272,13 @@ void Visualizer::readBars()
     }
 }
 
-void Visualizer::readWave()
+void Visualizer::readWave(int from)
 {
     // showwaves draws a line from the middle to each sample: the sample is the lit row farthest
     // from the middle.
     constexpr float kMiddle = (kWaveRows - 1) / 2.0F;
     const uint32_t* pixels = surface();
-    m_levels.resize(kWaveColumns);
-    m_colours.clear();
+    m_levels.resize(from + kWaveColumns);
     for (int x = 0; x < kWaveColumns; ++x) {
         float farthest = kMiddle;
         for (int y = 0; y < kWaveRows; ++y) {
@@ -283,7 +286,7 @@ void Visualizer::readWave()
                 farthest = float(y);
             }
         }
-        m_levels[x] = 1.0F - (farthest / float(kWaveRows - 1));
+        m_levels[from + x] = 1.0F - (farthest / float(kWaveRows - 1));
     }
 }
 

@@ -41,6 +41,9 @@ public:
         /// The spectrum, for every look drawn from it (bars, mirror, glow).
         Bars,
         Wave,
+        /// Both from the same picture, for the ring: the spectrum's kColumns levels and colours,
+        /// then the wave's kWaveColumns levels after them (no colours for those).
+        Both,
     };
     Q_ENUM(Mode)
 
@@ -95,7 +98,8 @@ private:
     [[nodiscard]] const uint32_t* surface() const;
     void renderFrame();
     void readBars();
-    void readWave();
+    /// Into the levels from `from` on.
+    void readWave(int from);
 
     MpvHandle* m_mpv = nullptr;
     mpv_render_context* m_context = nullptr;

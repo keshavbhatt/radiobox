@@ -113,4 +113,32 @@ private:
     bool m_spritesDark = false;
 };
 
+/// The spectrum round a circle, the low notes at the bottom rising on both sides to the high
+/// ones at the top: on the circle a rounded mark for each note in the colours of the rainbow,
+/// growing with it, and out from it a soft ray of the app colour, longer where the sound is
+/// louder, fading to nothing. Inside, the wave closed into a loop. The middle stays empty.
+/// Frames carry the spectrum, then model::kRingWaveColumns levels of the wave.
+class RingLook : public VisualizerLook
+{
+public:
+    /// Marks on each side of the circle, low to high.
+    static constexpr int kMarks = 64;
+
+    void paint(QPainter& painter, const QRect& box, const VisualizerFrame& frame, double dt) override;
+    [[nodiscard]] bool isSettled() const override { return m_settled; }
+    void reset() override;
+
+private:
+    void makeRay(const QColor& colour, bool dark);
+
+    QList<float> m_spectrum;
+    QImage m_ray;
+    QColor m_rayColour;
+    bool m_rayDark = false;
+    QList<float> m_shown;
+    QList<QColor> m_hues;
+    bool m_huesDark = false;
+    bool m_settled = true;
+};
+
 } // namespace radiobox::ui::player

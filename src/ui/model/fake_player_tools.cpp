@@ -239,7 +239,10 @@ void FakePlayerTools::frame()
 {
     ++m_frames;
     const quint32 seed = m_frameTick.isActive() ? static_cast<quint32>(m_frames) : 0U;
-    if (m_mode == VisualizerMode::Mirror || m_mode == VisualizerMode::Glow) {
+    if (m_mode == VisualizerMode::Ring) {
+        Q_EMIT levelsChanged(mirrorLevels(kSpectrumColumns, seed) + waveLevels(kRingWaveColumns, seed),
+                             mirrorColours(kSpectrumColumns, seed));
+    } else if (m_mode == VisualizerMode::Mirror || m_mode == VisualizerMode::Glow) {
         Q_EMIT levelsChanged(mirrorLevels(kSpectrumColumns, seed), mirrorColours(kSpectrumColumns, seed));
     } else {
         Q_EMIT levelsChanged(mockLevels(kColumns, seed), {});
@@ -320,6 +323,24 @@ QList<float> FakePlayerTools::mockLevels(int count, quint32 seed)
     for (int i = 0; i < count; ++i) {
         const double env = std::pow(std::sin(std::numbers::pi * (i + 4) / (count + 10)), kShape);
         out << static_cast<float>(kLow + (kSpan * env * (kFloor + ((1 - kFloor) * next()))));
+    }
+    return out;
+}
+
+QList<float> FakePlayerTools::waveLevels(int count, quint32 seed)
+{
+    // As the mock draws it: two slow swings and some noise about the middle.
+    quint32 h = 7U ^ (seed * 2654435761U);
+    const auto next = [&h] {
+        h = (h ^ (h >> 15U)) * 2246822507U;
+        h ^= h >> 13U;
+        return static_cast<double>(h % 1000U) / 1000.0;
+    };
+    QList<float> out;
+    out.reserve(count);
+    for (int i = 0; i < count; ++i) {
+        const double swing = (0.55 * std::sin(i * 0.9) * std::sin((i * 0.21) + 1)) + (0.45 * (next() - 0.5));
+        out << static_cast<float>(0.5 + (0.4 * swing));
     }
     return out;
 }

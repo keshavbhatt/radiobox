@@ -51,6 +51,7 @@
 #include <array>
 #include <ctime>
 #include <limits>
+#include <numbers>
 
 using namespace Qt::StringLiterals;
 using namespace radiobox::ui;
@@ -477,11 +478,12 @@ private Q_SLOTS:
         w.openNowPlaying();
         QVERIFY(w.page().visualizer()->isVisible());
         QVERIFY(w.page().fullScreenButton()->isVisible());
-        // Bars, Wave, Mirror, Glow, Off.
-        QCOMPARE(w.page().visualizerChoice()->group()->buttons().size(), 5);
+        // Bars, Wave, Mirror, Glow, Ring, Off.
+        QCOMPARE(w.page().visualizerChoice()->group()->buttons().size(), 6);
         QCOMPARE(w.page().visualizerChoice()->segment(2)->text(), u"Mirror"_s);
         QCOMPARE(w.page().visualizerChoice()->segment(3)->text(), u"Glow"_s);
-        w.page().visualizerChoice()->setCurrent(4);
+        QCOMPARE(w.page().visualizerChoice()->segment(4)->text(), u"Ring"_s);
+        w.page().visualizerChoice()->setCurrent(5);
         QCoreApplication::processEvents();
         QCOMPARE(w.tools.visualizerMode(), VisualizerMode::Off);
         QVERIFY(!w.page().visualizer()->isVisible());
@@ -1051,6 +1053,44 @@ private Q_SLOTS:
         const QByteArray lit = u"%1 of %2"_s.arg(glowing).arg(picture.width() / 2).toUtf8();
         QVERIFY2(glowing > picture.width() / 10, lit.constData());
         QVERIFY2(glowing < picture.width() * 2 / 5, lit.constData());
+        w.faultless(&w.window);
+    }
+
+    // The Ring look (owner, 2026-12-20): marks round a circle in the middle of the view, the
+    // middle itself empty, nothing in the corners.
+    void ringIsRoundWithAnEmptyMiddle()
+    {
+        Window w;
+        w.openNowPlaying();
+        w.window.resize(1280, 1100);
+        w.page().visualizerChoice()->setCurrent(4);
+        QCoreApplication::processEvents();
+        QCOMPARE(w.tools.visualizerMode(), VisualizerMode::Ring);
+        player::VisualizerView* view = w.page().visualizer();
+        QElapsedTimer settling;
+        settling.start();
+        while (settling.elapsed() < 500) {
+            view->repaint();
+            QTest::qWait(16);
+        }
+        const QImage picture = view->grab().toImage();
+        const QColor ground = picture.pixelColor(0, 0);
+        const QPoint centre = picture.rect().center();
+        const int side = std::min(picture.width(), picture.height());
+        const auto litAround = [&](double share) {
+            int lit = 0;
+            for (int k = 0; k < 360; k += 5) {
+                const double a = k * std::numbers::pi / 180;
+                const QPoint at = centre + QPoint(qRound(std::cos(a) * share * side / 2), qRound(std::sin(a) * share * side / 2));
+                lit += picture.pixelColor(at) != ground ? 1 : 0;
+            }
+            return lit;
+        };
+        // The marks' circle is lit nearly all round; the middle is not.
+        const int ring = std::max({litAround(0.56), litAround(0.57), litAround(0.58)});
+        QVERIFY2(ring > 40, qPrintable(QString::number(ring)));
+        QCOMPARE(picture.pixelColor(centre), ground);
+        QCOMPARE(picture.pixelColor(picture.width() - 1, picture.height() - 1), ground);
         w.faultless(&w.window);
     }
 

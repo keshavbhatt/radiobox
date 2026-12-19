@@ -214,6 +214,15 @@ private Q_SLOTS:
         QCOMPARE(visualizer->levels().size(), Visualizer::kWaveColumns);
         QVERIFY(std::ranges::any_of(wave, [](float v) { return v > 0.0F; }));
 
+        // Both, for the ring: the spectrum with its colours, then the wave, from one picture.
+        visualizer->setMode(Visualizer::Mode::Both);
+        const QList<float> both = averageLevels(visualizer, 10, Visualizer::kColumns + Visualizer::kWaveColumns);
+        QCOMPARE(both.size(), Visualizer::kColumns + Visualizer::kWaveColumns);
+        QCOMPARE(visualizer->colours().size(), Visualizer::kColumns);
+        const int peak = peakColumn(both.mid(0, Visualizer::kColumns));
+        QVERIFY2(both.at(peak) > 0.5F, qPrintable(QString::number(both.at(peak))));
+        QVERIFY(std::ranges::any_of(both.mid(Visualizer::kColumns), [](float v) { return v > 0.0F; }));
+
         visualizer->setMode(Visualizer::Mode::Off);
         QSignalSpy frames(visualizer, &Visualizer::levelsChanged);
         QTest::qWait(1000);

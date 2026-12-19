@@ -38,7 +38,7 @@ FullVisualizer::FullVisualizer(model::PlayerTools& tools, VisualizerFeed& feed, 
     , m_top(new QWidget(this))
     , m_back(button(tr("Back"), tk::ui::Kind::Flat, Size::Default, u"arrow-left"_s, m_top))
     , m_choiceLabel(label(tr("Visualizer"), Role::Small, Tone::Muted, m_top))
-    , m_choice(segmentBox({tr("Bars"), tr("Wave"), tr("Mirror"), tr("Glow"), tr("Off")}, static_cast<int>(tools.visualizerMode()), nullptr, m_top))
+    , m_choice(segmentBox({tr("Bars"), tr("Wave"), tr("Mirror"), tr("Glow"), tr("Ring"), tr("Off")}, static_cast<int>(tools.visualizerMode()), nullptr, m_top))
     , m_view(new VisualizerView(feed, kBars, this))
     , m_art(new NowArt(kArt, this))
     , m_title(new Line({}, Role::Title, Tone::Text, leading::kTitle, this))

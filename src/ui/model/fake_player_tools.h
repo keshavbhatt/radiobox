@@ -50,6 +50,8 @@ public:
     [[nodiscard]] int framesSent() const { return m_frames; }
     /// One frame shaped like the mock's bars; `seed` 0 is the mock's own.
     [[nodiscard]] static QList<float> mockLevels(int count, quint32 seed = 0);
+    /// A wave as the player reads it, 0 to 1 about the middle, for the ring's loop.
+    [[nodiscard]] static QList<float> waveLevels(int count, quint32 seed = 0);
     /// The spectrum's, for Mirror and Glow: notes and their overtones as narrow peaks, falling
     /// from the low notes to the high ones.
     [[nodiscard]] static QList<float> mirrorLevels(int count, quint32 seed = 0);
