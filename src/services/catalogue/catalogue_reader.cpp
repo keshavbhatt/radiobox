@@ -280,6 +280,22 @@ std::optional<Station> CatalogueReader::station(const QString& uuid) const
     return found.first();
 }
 
+std::optional<Station> CatalogueReader::stationAt(const QString& address) const
+{
+    RADIOBOX_DB_GUARD();
+    const QString trimmed = address.trimmed();
+    if (trimmed.isEmpty()) {
+        return std::nullopt;
+    }
+    QSqlQuery q = m_connection.query();
+    q.prepare(u"SELECT uuid FROM stations WHERE url_key = ? ORDER BY is_primary DESC, popularity DESC LIMIT 1"_s);
+    q.addBindValue(schema::streamKey(trimmed));
+    if (!q.exec() || !q.next()) {
+        return std::nullopt;
+    }
+    return station(q.value(0).toString());
+}
+
 StationList CatalogueReader::stations(const QStringList& uuids) const
 {
     RADIOBOX_DB_GUARD();

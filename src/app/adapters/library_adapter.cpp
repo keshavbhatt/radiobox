@@ -61,7 +61,19 @@ LibraryAdapter::LibraryAdapter(lib::Library& library, services::catalogue::Catal
             m_tryer->check(m_toTry.takeFirst());
         }
     });
-    connect(m_checker, &AddressChecker::checked, this, &LibraryAdapter::addressChecked);
+    connect(m_checker, &AddressChecker::checked, this, [this](ui::model::AddressCheck check) {
+        // A station the list knows is offered under its listed name, not the stream's own
+        // announcement (which may be a whole sentence).
+        if (check.plays && m_catalogue.isReady()) {
+            if (const auto listed = m_catalogue.reader().stationAt(check.address)) {
+                check.name = listed->name;
+                if (check.style.isEmpty()) {
+                    check.style = convert::styleLine(listed->tags);
+                }
+            }
+        }
+        Q_EMIT addressChecked(check);
+    });
     // Each change is read again, and the views hear of it once it is read.
     connect(&m_library, &lib::Library::favouritesChanged, this, &LibraryAdapter::refreshKept);
     connect(&m_library, &lib::Library::foldersChanged, this, &LibraryAdapter::refreshKept);

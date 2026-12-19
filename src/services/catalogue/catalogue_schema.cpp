@@ -81,6 +81,12 @@ bool createVersion1(const core::db::Connection& c)
     return c.execAll(statements);
 }
 
+// A station found by its address (Add a station, the dedupe pass), without a pass over the list.
+bool createVersion2(const core::db::Connection& c)
+{
+    return c.execAll({u"CREATE INDEX IF NOT EXISTS stations_url_key ON stations(url_key)"_s});
+}
+
 QString value(const QSqlQuery& q, int column)
 {
     return q.value(column).toString();
@@ -93,7 +99,7 @@ bool open(core::db::Connection& connection, const QString& path)
     if (!connection.open(path)) {
         return false;
     }
-    return core::db::migrate(connection, {createVersion1});
+    return core::db::migrate(connection, {createVersion1, createVersion2});
 }
 
 bool hasFullText(const core::db::Connection& connection)

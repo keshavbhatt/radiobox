@@ -78,6 +78,8 @@ public:
     [[nodiscard]] QStringList stateNames(int least = 2) const;
 
     [[nodiscard]] std::optional<Station> station(const QString& uuid) const;
+    /// The listed station at a stream address, the one shown first when several are.
+    [[nodiscard]] std::optional<Station> stationAt(const QString& address) const;
     /// The stations of those that are known, in the order asked.
     [[nodiscard]] StationList stations(const QStringList& uuids) const;
     /// Every stream of the station `uuid` belongs to (itself included), the one shown first,

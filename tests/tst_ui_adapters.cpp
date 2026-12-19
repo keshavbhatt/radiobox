@@ -67,7 +67,7 @@ private:
     }
 
     /// A catalogue opened on a database filled with stations(), that never reaches the network.
-    std::unique_ptr<cat::Catalogue> catalogue(const QString& name)
+    std::unique_ptr<cat::Catalogue> catalogue(const QString& name, const cat::StationList& more = {})
     {
         const QString path = m_dir.filePath(name);
         {
@@ -76,7 +76,7 @@ private:
                 return nullptr;
             }
             cat::CatalogueWriter writer(connection);
-            if (!writer.beginStage() || !writer.stage(stations()) ||
+            if (!writer.beginStage() || !writer.stage(stations() + more) ||
                 !writer.commitStage(u"test"_s, QDateTime::currentDateTimeUtc())) {
                 return nullptr;
             }
@@ -211,6 +211,39 @@ private Q_SLOTS:
         rock.text = u"rock"_s;
         adapter.hide(adapter.search(rock, 1).first());
         QTRY_COMPARE(adapter.stationCount(), 4);
+        c->stop();
+    }
+
+    // An address the list knows is offered under its listed name, not the stream's sentence;
+    // its own style stays when it names one.
+    void aListedAddressKeepsItsListedName()
+    {
+        FakeStation stream;
+        stream.setAudio(playerTestFile(u"tone-1k.mp3"_s), "audio/mpeg", 16000);
+        stream.setStationName("Drone Zone: Atmospheric ambient space music. Serve Best Chilled.");
+        QVERIFY(stream.listen());
+        cat::Station listed = station(u"dz"_s, u"SomaFM Drone Zone"_s, u"United States"_s, u"US"_s, u"ambient,drone"_s);
+        listed.url = stream.url().toString();
+        auto c = catalogue(u"address.sqlite"_s, {listed});
+        QVERIFY(c);
+        services::library::Library library;
+        QVERIFY(library.open(m_dir.filePath(u"address-library.sqlite"_s)));
+        app::LibraryAdapter adapter(library, *c);
+        QSignalSpy checked(&adapter, &model::Library::addressChecked);
+        adapter.checkAddress(stream.url().toString());
+        QVERIFY(checked.wait(10000));
+        const auto check = checked.first().first().value<model::AddressCheck>();
+        QVERIFY(check.plays);
+        QCOMPARE(check.name, u"SomaFM Drone Zone"_s);
+        QCOMPARE(check.style, u"Ambient, Drone"_s);
+
+        // An address the list does not know keeps what the stream calls itself.
+        checked.clear();
+        adapter.checkAddress(stream.url(u"/other"_s).toString());
+        QVERIFY(checked.wait(10000));
+        const auto own = checked.first().first().value<model::AddressCheck>();
+        QVERIFY(own.plays);
+        QVERIFY(own.name.startsWith(u"Drone Zone: Atmospheric"_s));
         c->stop();
     }
 

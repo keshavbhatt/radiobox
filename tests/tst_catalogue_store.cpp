@@ -236,6 +236,21 @@ private Q_SLOTS:
         QCOMPARE(s.reader->count(q), 1);
     }
 
+    // Add a station finds the listed station at an address, written another way too.
+    void stationAtAnAddress()
+    {
+        Store s = open(u"address.sqlite"_s);
+        QVERIFY(fill(*s.writer, small()));
+        const Station listed = small().at(1);
+        QString written = listed.url;
+        written.replace(u"https://"_s, u"HTTP://www."_s);
+        const auto found = s.reader->stationAt(written + u'/');
+        QVERIFY(found.has_value());
+        QCOMPARE(found->uuid, listed.uuid);
+        QVERIFY(!s.reader->stationAt(u"https://nowhere.example/live"_s).has_value());
+        QVERIFY(!s.reader->stationAt(u"  "_s).has_value());
+    }
+
     void liveResultsMerge()
     {
         Store s = open(u"merge.sqlite"_s);
