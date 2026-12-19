@@ -4,6 +4,7 @@
 #include "tk/ui/buttons.h"
 #include "tk/ui/icons.h"
 #include "tk/ui/style.h"
+#include "tk/ui/text.h"
 
 #include <QAction>
 #include <QApplication>
@@ -418,7 +419,7 @@ public:
         // The tooltip follows the cut; one the app set itself is never touched.
         const bool tipIsOurs = combo->toolTip().isEmpty() || combo->property(autoTip).toBool();
         if (tipIsOurs) {
-            const QString tip = cut ? opt.currentText : QString();
+            const QString tip = cut ? plainTip(opt.currentText) : QString();
             if (combo->toolTip() != tip) {
                 combo->setToolTip(tip);
             }

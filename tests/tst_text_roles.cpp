@@ -3,6 +3,8 @@
 #include "tk/ui/icons.h"
 #include "tk/ui/text.h"
 #include "tk/ui/progress.h"
+#include "tk/ui/buttons.h"
+#include "tk/ui/overlays.h"
 #include "tk/ui/testing.h"
 
 #include <QApplication>
@@ -10,6 +12,7 @@
 #include <QLabel>
 #include <QSignalSpy>
 #include <QLayout>
+#include <QMenu>
 #include <QVBoxLayout>
 #include <QTest>
 #include <QPushButton>
@@ -335,6 +338,63 @@ private Q_SLOTS:
             }
         }
         QVERIFY2(dark, "the link is drawn in the light theme's colour");
+    }
+
+    // Words from outside the app (a station's name, a song title) are shown as written: tags in
+    // them are neither drawn bold nor made links or pictures, in labels, toasts, menu headings,
+    // cut labels and their tooltips.
+    void outsideWordsShowAsWritten()
+    {
+        const QString raw = u"<b>x</b><a href='http://e'>y</a><img src='z.png'>"_s;
+        QWidget window;
+        window.resize(scaled(640), scaled(400));
+        auto* plain = label(raw, Role::Body, Tone::Text, &window);
+        auto* cut = new ElidedLabel(raw, &window);
+        cut->setGeometry(0, scaled(40), scaled(40), scaled(24));
+        window.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&window));
+
+        QCOMPARE(plain->textFormat(), Qt::PlainText);
+        QVERIFY(plain->sizeHint().width() >= plain->fontMetrics().horizontalAdvance(raw));
+        QCOMPARE(cut->textFormat(), Qt::PlainText);
+
+        // The whole name in the cut label's tooltip, as written.
+        cut->repaint();
+        QVERIFY(cut->isCut());
+        QTextDocument tip;
+        QVERIFY(Qt::mightBeRichText(cut->toolTip()));
+        tip.setHtml(cut->toolTip());
+        QCOMPARE(tip.toPlainText(), raw);
+
+        Toast* toast = showToast(&window, raw);
+        bool toastPlain = false;
+        for (const QLabel* words : toast->findChildren<QLabel*>()) {
+            toastPlain = toastPlain || (words->text() == raw && words->textFormat() == Qt::PlainText);
+        }
+        QVERIFY2(toastPlain, "the toast reads its words as rich text");
+
+        QMenu menu;
+        addMenuHeading(&menu, raw);
+        const auto* heading = menu.findChild<QLabel*>(u"menuHeading"_s);
+        QVERIFY(heading != nullptr);
+        QCOMPARE(heading->textFormat(), Qt::PlainText);
+    }
+
+    void aTooltipShowsOutsideWordsAsWritten()
+    {
+        const QString raw = u"<span style='font-size:300px'>Big</span> & <a href='http://e'>link</a>"_s;
+        QTextDocument doc;
+        doc.setHtml(plainTip(raw));
+        QCOMPARE(doc.toPlainText(), raw);
+        QVERIFY(doc.toHtml().contains(u"&lt;span"_s));
+        // Words with no tag stay as they are, and a key's name still follows.
+        QCOMPARE(plainTip(u"Jazz FM"_s), u"Jazz FM"_s);
+        QCOMPARE(tipWithKey(u"Play"_s, QKeySequence(Qt::Key_Space)), u"Play (Space)"_s);
+        doc.setHtml(tipWithKey(raw, QKeySequence(Qt::Key_Space)));
+        QCOMPARE(doc.toPlainText(), raw + u" (Space)"_s);
+        // A two-line name keeps its lines.
+        doc.setHtml(plainTip(u"<b>a</b>\nb"_s));
+        QCOMPARE(doc.toPlainText(), u"<b>a</b>\nb"_s);
     }
 
     void aStatusLinesMarkStaysOnItsLineInAFontWithLowLines()

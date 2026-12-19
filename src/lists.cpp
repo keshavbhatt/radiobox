@@ -4,6 +4,7 @@
 #include "paint.h"
 #include "tk/ui/icons.h"
 #include "tk/ui/progress.h"
+#include "tk/ui/text.h"
 
 #include <QHBoxLayout>
 #include <QKeyEvent>
@@ -187,7 +188,9 @@ void ListRow::setNote(const QString& note, State state, bool wraps)
     m_note = nullptr;
     if (!note.isEmpty()) {
         if (wraps) {
-            m_note = new QLabel(note, this);
+            m_note = new QLabel(this);
+            m_note->setTextFormat(Qt::PlainText);
+            m_note->setText(note);
             m_note->setWordWrap(true);
         } else {
             m_note = new ElidedLabel(note, this);

@@ -5,6 +5,7 @@
 #include "tk/ui/icons.h"
 #include "tk/ui/lists.h"
 #include "tk/ui/surfaces.h"
+#include "tk/ui/text.h"
 
 #include <QApplication>
 #include <QClipboard>
@@ -640,7 +641,7 @@ AboutSheet::AboutSheet(const AboutInfo& info, QWidget* parent)
         links->setSpacing(gap::related());
         for (const AboutLink& link : info.links) {
             QPushButton* go = button(link.text, Kind::Default, Size::Default, link.icon, this);
-            go->setToolTip(link.url.toDisplayString());
+            go->setToolTip(plainTip(link.url.toDisplayString()));
             connect(go, &QPushButton::clicked, this, [this, url = link.url] { Q_EMIT linkActivated(url); });
             links->addWidget(go);
         }
@@ -692,7 +693,7 @@ AboutSheet::AboutSheet(const AboutInfo& info, QWidget* parent)
             row->setNote(app.line);
             row->setFilled(true);
             row->setClickable(true);
-            row->setToolTip(app.url.toDisplayString());
+            row->setToolTip(plainTip(app.url.toDisplayString()));
             connect(row, &ListRow::clicked, this, [this, url = app.url] { Q_EMIT linkActivated(url); });
             grid->addWidget(row, static_cast<int>(i / 2), static_cast<int>(i % 2));
         }
@@ -820,13 +821,13 @@ void MoreAppsSheet::refresh()
         card->setNote(app.line, State::Note, true);
         card->setFilled(true);
         card->setClickable(true);
-        card->setToolTip(tr("%1: opens its page on ktechpit.com").arg(app.name));
+        card->setToolTip(plainTip(tr("%1: opens its page on ktechpit.com").arg(app.name)));
         connect(card, &ListRow::clicked, this, [this, url = app.url] { Q_EMIT linkActivated(url); });
         if (app.installed) {
             card->setBadge(tr("Installed"), BadgeKind::Neutral);
         } else {
             QPushButton* get = button(tr("Get"), Kind::Default, Size::Small, {}, card);
-            get->setToolTip(tr("Install %1 from your software centre").arg(app.name));
+            get->setToolTip(plainTip(tr("Install %1 from your software centre").arg(app.name)));
             connect(get, &QPushButton::clicked, this, [this, id = app.id] { Q_EMIT getRequested(id); });
             card->addAction(get);
         }

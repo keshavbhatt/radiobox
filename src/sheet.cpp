@@ -454,7 +454,7 @@ void Sheet::showFills()
     const QString name = m_fills ? QCoreApplication::translate("tk::ui", "Back to the smaller size")
                                  : QCoreApplication::translate("tk::ui", "Fill the window");
     m_fill->setProperty("glyph", m_fills ? u"minimize"_s : u"maximize"_s);
-    m_fill->setToolTip(name);
+    m_fill->setToolTip(plainTip(name));
     m_fill->setAccessibleName(name);
     m_fill->update();
     m_grip->setVisible(!m_fills);
