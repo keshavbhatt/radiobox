@@ -158,7 +158,8 @@ void openFilter(MainWindow& window, const QString& rest)
     }
 }
 
-/// `row:hover=<i>` or `row:menu=<i>`: a row of the results under the pointer, or its menu open.
+/// `row:hover=<i>` or `row:menu=<i>`: a row of the results under the pointer, or its menu open;
+/// `row:play=<i>` clicks it, `row:fav=<i>` makes its station a favourite.
 void openRow(MainWindow& window, const QString& rest)
 {
     const int index = rest.section(u'=', 1).toInt();
@@ -173,6 +174,10 @@ void openRow(MainWindow& window, const QString& rest)
         clock.start();
         pointerClick(row, row->rect().center());
         qInfo("RADIOBIRD_DEBUG_OPEN: row %d clicked in %lld ms", index, clock.elapsed());
+        return;
+    }
+    if (rest.startsWith(u"fav"_s)) {
+        window.changeFavourite(row->station(), true);
         return;
     }
     row->setForcedHover(true);
