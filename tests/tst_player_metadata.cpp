@@ -52,6 +52,22 @@ private Q_SLOTS:
         QTest::newRow("en dash") << u"Ines Morel \u2013 Night Tram"_s << QString() << u"Ines Morel"_s
                                  << u"Night Tram"_s;
         QTest::newRow("tilde") << u"Kaito ~ Paper Lanterns"_s << QString() << u"Kaito"_s << u"Paper Lanterns"_s;
+        // Film or album - song, as Indian stations send it: the playlist's numbers and codes go.
+        QTest::newRow("track number before a film") << u"003 SANAM TERI KASAM - SHEESHE KE GHARON MEIN"_s
+                                                    << QString() << u"SANAM TERI KASAM"_s
+                                                    << u"SHEESHE KE GHARON MEIN"_s;
+        QTest::newRow("title song first") << u"TITLE SONG - AGAR TUM NA HOTE"_s << QString() << QString()
+                                          << u"AGAR TUM NA HOTE"_s;
+        QTest::newRow("title song last") << u"AGAR TUM NA HOTE - Title Song"_s << QString() << QString()
+                                         << u"AGAR TUM NA HOTE"_s;
+        QTest::newRow("file name with ISRC") << u"ASHA BOHSLE - 34 MAIN ALBELI PYAR JATA KAR -INH109335700.mp3"_s
+                                             << QString() << u"ASHA BOHSLE"_s << u"MAIN ALBELI PYAR JATA KAR"_s;
+        QTest::newRow("a number that is the title") << u"Nena - 99 Luftballons"_s << QString() << u"Nena"_s
+                                                    << u"99 Luftballons"_s;
+        QTest::newRow("a number in the artist") << u"50 Cent - In Da Club"_s << QString() << u"50 Cent"_s
+                                                << u"In Da Club"_s;
+        QTest::newRow("slogan") << u"Listener-supported / Commercial-free"_s << QString() << QString()
+                                << QString();
         QTest::newRow("title only") << u"Paper Lanterns"_s << u"Lofi Harbour"_s << QString() << u"Paper Lanterns"_s;
         QTest::newRow("spaces and quotes") << u"  'Kaito  -   Rain'  "_s << QString() << u"Kaito"_s << u"Rain"_s;
         QTest::newRow("stray StreamTitle") << u"StreamTitle='Kaito - Rain';"_s << QString() << u"Kaito"_s

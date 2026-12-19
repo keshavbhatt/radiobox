@@ -153,6 +153,54 @@ bool parseTagged(const QString& text, SongInfo& song)
     return true;
 }
 
+/// A station's slogan sent as its title ("Listener-supported / Commercial-free"): words a
+/// station says about itself, never a song's name.
+bool isSlogan(const QString& text)
+{
+    static const QRegularExpression kSlogan(
+        u"\\b(?:(?:listener|member|viewer)s?[- ]supported|commercial[- ]free|ad[- ]free|non[- ]?commercial|"
+        "no (?:ads|adverts|commercials)|non[- ]?profit|24/7)\\b"_s,
+        QRegularExpression::CaseInsensitiveOption);
+    return kSlogan.match(text).hasMatch();
+}
+
+/// Played from a file, as some stations send it: "34 Song Name -INH109335700.mp3".
+bool stripFileName(QString& text)
+{
+    static const QRegularExpression kExtension(u"\\.(?:mp3|m4a|aac|flac|ogg|opus|wav|wma)$"_s,
+                                               QRegularExpression::CaseInsensitiveOption);
+    const QRegularExpressionMatch match = kExtension.match(text);
+    if (!match.hasMatch()) {
+        return false;
+    }
+    text = text.left(match.capturedStart()).trimmed();
+    return true;
+}
+
+/// A song's part without what a station's playlist adds round it: an ISRC code at the end
+/// ("-INH109335700"), a track number in front ("003 ", "01. "; any number when the title is a
+/// file's name, but not "99 Luftballons" otherwise).
+QString stripNumbers(QString part, bool fromFile)
+{
+    static const QRegularExpression kIsrc(u"\\s*[-_]?\\s*[A-Z]{2}[A-Z0-9]{3}\\d{7}$"_s);
+    part.remove(kIsrc);
+    static const QRegularExpression kPadded(u"^0\\d{0,2}(?:[.)]\\s*|\\s*[-_]\\s*|\\s+)(?=\\S)"_s);
+    static const QRegularExpression kAny(u"^\\d{1,3}(?:[.)]\\s*|\\s*[-_]\\s*|\\s+)(?=\\D)"_s);
+    const QRegularExpressionMatch number = (fromFile ? kAny : kPadded).match(part);
+    if (number.hasMatch() && part.size() > number.capturedLength()) {
+        part = part.mid(number.capturedLength());
+    }
+    return part.trimmed();
+}
+
+/// "Title song" or "Theme song" names no song by itself: the film's name beside it is the title.
+bool isTitleSong(const QString& part)
+{
+    static const QRegularExpression kTitleSong(u"^(?:title|theme) (?:song|track)$"_s,
+                                               QRegularExpression::CaseInsensitiveOption);
+    return kTitleSong.match(part).hasMatch();
+}
+
 } // namespace
 
 QString songtitle::decode(const QByteArray& bytes)
@@ -174,7 +222,8 @@ QString songtitle::decode(const QByteArray& bytes)
 bool songtitle::isFiller(const QString& text, const QString& stationName)
 {
     const QString clean = tidy(text);
-    return clean.isEmpty() || isFillerWords(clean) || isAddress(clean) || isStationName(clean, stationName);
+    return clean.isEmpty() || isFillerWords(clean) || isAddress(clean) || isStationName(clean, stationName) ||
+           (isSlogan(clean) && !clean.contains(u" - "_s));
 }
 
 SongInfo songtitle::parse(const QString& text, const QString& stationName)
@@ -187,17 +236,28 @@ SongInfo songtitle::parse(const QString& text, const QString& stationName)
 
     if (!parseTagged(song.raw, song)) {
         static const QRegularExpression kSeparator(u"\\s+[-\u2013\u2014~]\\s+"_s);
-        const QRegularExpressionMatch split = kSeparator.match(song.raw);
+        QString said = song.raw;
+        const bool fromFile = stripFileName(said);
+        const QRegularExpressionMatch split = kSeparator.match(said);
         if (split.hasMatch()) {
-            song.artist = song.raw.left(split.capturedStart()).trimmed();
-            song.title = song.raw.mid(split.capturedEnd()).trimmed();
+            song.artist = stripNumbers(said.left(split.capturedStart()), false);
+            song.title = stripNumbers(said.mid(split.capturedEnd()), fromFile);
             // "Artist - Title - Station": the station's name at the end goes.
             const QRegularExpressionMatch again = kSeparator.match(song.title);
             if (again.hasMatch() && isStationName(song.title.mid(again.capturedEnd()), stationName)) {
                 song.title = song.title.left(again.capturedStart()).trimmed();
             }
+            // "Title song - Film" and "Film - Title song": the film's name is the song's.
+            if (isTitleSong(song.artist)) {
+                song.artist.clear();
+            } else if (isTitleSong(song.title)) {
+                song.title = song.artist;
+                song.artist.clear();
+            }
+        } else if (isSlogan(said)) {
+            song.title.clear();
         } else {
-            song.title = song.raw;
+            song.title = stripNumbers(said, fromFile);
         }
     }
 
