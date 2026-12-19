@@ -1,0 +1,20 @@
+{
+  "app" : "io.github.tuner_labs.tuner",
+  "file" : "starred.json",
+  "schema" : "2.0",
+  "stations" : [
+    {
+      "stationuuid" : "c3b5c6e4-1111-4b2b-9f3e-123456789abc",
+      "name" : "Tuner Jazz",
+      "url" : "https://tuner-jazz.example/stream.pls",
+      "url-resolved" : "https://tuner-jazz.example/stream",
+      "favicon" : "https://tuner-jazz.example/icon.png",
+      "tags" : "jazz",
+      "countrycode" : "US",
+      "codec" : "MP3",
+      "bitrate" : 128,
+      "starred" : true
+    }
+  ],
+  "searches" : ["jazz"]
+}

@@ -1,0 +1,15 @@
+#EXTM3U
+#PLAYLIST:My stations
+
+#EXTINF:-1 tvg-logo="https://img.example/cellar.png" group-title="Jazz",Jazz Cellar
+https://stream.jazzcellar.example/live.aac
+
+#EXT-X-MEDIA:STATIONUUID="9c62a188-6155-486c-adb9-6b1744b32cc0"
+#EXTINF:-1,Radio Zindagi Lucknow
+http://stream.radiozindagi.example:8000/live.mp3
+
+# a comment, then an entry without a name
+https://plain.example/stream
+
+#EXTINF:-1,Not an address
+file:///home/someone/song.mp3

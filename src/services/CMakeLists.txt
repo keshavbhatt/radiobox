@@ -3,6 +3,7 @@
 # client headers are vendored in libs/mpv/include.
 add_subdirectory(player)
 add_subdirectory(catalogue)
+add_subdirectory(library)
 qt_add_library(radiobird_services STATIC
     logging.cpp
     logging.h

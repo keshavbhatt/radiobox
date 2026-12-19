@@ -1,0 +1,4 @@
+[
+  {"changeuuid":"0b47b187-c4a6-8cb6-b5cf-8815d8006af8","stationuuid":"ffc0d701-f43b-4232-8be6-f7ff72add8ef","name":"Blasmusikradio","url":"https://stream.example/blasmusik.m3u","url_resolved":"https://stream.example/blasmusik","homepage":"https://example.org/","favicon":"https://example.org/icon.png","tags":"blasmusik,folk","country":"Germany","countrycode":"DE","state":"Bayern","language":"german","languagecodes":"de","votes":303,"lastchangetime_iso8601":"2026-12-11T19:30:43Z","codec":"MP3","bitrate":128,"hls":0,"lastcheckok":1,"clickcount":94,"clicktrend":2,"geo_lat":null,"geo_long":null},
+  {"stationuuid":"a2c1d1b2-0000-4000-8000-000000000002","name":"Nordlys FM","url":"https://nordlys.example/live","countrycode":"no","codec":"aac","bitrate":192}
+]

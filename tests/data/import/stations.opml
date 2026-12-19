@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<opml version="2.0">
+  <head><title>Radio</title></head>
+  <body>
+    <outline type="audio" text="Top Level FM" URL="https://top.example/live" image="https://top.example/logo.png"/>
+    <outline text="Morning">
+      <outline type="audio" text="Sunrise Bhakti" URL="http://sunrise.example/stream" stationuuid="11111111-2222-3333-4444-555555555555"/>
+      <outline type="link" title="Coffee Radio" url="https://coffee.example/stream"/>
+    </outline>
+    <outline text="Empty folder"/>
+  </body>
+</opml>
