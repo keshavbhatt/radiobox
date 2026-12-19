@@ -271,9 +271,15 @@ void SoundChain::measure(const QVariant& reading)
 
 void SoundChain::setFade(double factor)
 {
+    // A ramp cut short by a fade set outright (the sleep timer's, each quarter second) still
+    // ends: what waits for it, a change of station, goes on.
+    const bool ramping = m_fadeTimer.isActive();
     m_fadeTimer.stop();
     m_fade = std::clamp(factor, 0.0, 1.0);
     applyVolume();
+    if (ramping) {
+        Q_EMIT fadeFinished(m_fade);
+    }
 }
 
 void SoundChain::rampFade(double to, int ms)
@@ -283,7 +289,9 @@ void SoundChain::rampFade(double to, int ms)
     m_fadeMs = std::max(ms, 0);
     m_fadeClock.start();
     if (m_fadeMs == 0) {
-        setFade(m_fadeTo);
+        m_fadeTimer.stop();
+        m_fade = m_fadeTo;
+        applyVolume();
         Q_EMIT fadeFinished(m_fade);
         return;
     }

@@ -97,6 +97,7 @@ public:
     /// The fade factor, 0 to 1, that multiplies the volume: the sleep timer's fade, a fade
     /// between stations, the alarm's slow start.
     [[nodiscard]] double fade() const { return m_fade; }
+    /// Sets the factor at once; a ramp under way ends there, with fadeFinished().
     void setFade(double factor);
     /// Moves the fade factor to `to` over `ms`; fadeFinished() when there.
     void rampFade(double to, int ms);

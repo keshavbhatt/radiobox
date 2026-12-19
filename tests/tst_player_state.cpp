@@ -2,6 +2,7 @@
 #include "services/player/mpv_handle.h"
 #include "services/player/mpv_library.h"
 #include "services/player/player.h"
+#include "services/player/sleep_timer.h"
 
 #include <QElapsedTimer>
 #include <QSignalSpy>
@@ -403,6 +404,29 @@ private Q_SLOTS:
         QVERIFY(states.isEmpty());
         QVERIFY(restarts.isEmpty());
         QCOMPARE(m_player->state(), Player::State::Playing);
+    }
+
+    void stationChangeDuringTheSleepTimersFade()
+    {
+        m_player->play(stationOf({m_station->url()}));
+        QVERIFY(reaches(*m_player, Player::State::Playing));
+        // The sleep timer's last minute: its fade moves every quarter second.
+        qint64 now = 1'000'000;
+        SleepTimer sleep(nullptr, [&now] { return now; });
+        sleep.attach(m_player.get());
+        sleep.start(1);
+        now += 30 * 1000;
+        QTimer clock;
+        clock.setInterval(50);
+        connect(&clock, &QTimer::timeout, this, [&now] { now += 50; });
+        clock.start();
+        QTest::qWait(300);
+        Station other = stationOf({m_station->url(u"/other"_s)}, u"Other FM"_s);
+        other.id = u"st-other"_s;
+        m_player->play(other);
+        QVERIFY(reaches(*m_player, Player::State::Playing, nullptr, 5000));
+        QCOMPARE(m_player->station().id, u"st-other"_s);
+        sleep.cancel();
     }
 };
 
