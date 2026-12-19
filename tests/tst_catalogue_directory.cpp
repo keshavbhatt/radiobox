@@ -177,6 +177,46 @@ private Q_SLOTS:
         QCOMPARE(reach.size(), 1);
     }
 
+    // A hotel's or a station's sign-in page answers 200 with HTML in place of the directory: it
+    // is no answer, so the next server is asked, and with none left the search failed (it did
+    // not find "no stations"); the daily update keeps the saved list.
+    void aSignInPageIsNoAnswer()
+    {
+        const auto portal = [](const FakeRequest&) {
+            return ok("<!DOCTYPE html><html><body>Sign in to the hotel's network</body></html>");
+        };
+        FakeDirectory signIn(portal);
+        FakeDirectory good([](const FakeRequest&) { return ok(list(2)); });
+        DirectoryClient client;
+        client.setServers({signIn.url(), good.url()});
+        QSignalSpy received(&client, &DirectoryClient::stationsReceived);
+        QSignalSpy failed(&client, &DirectoryClient::failed);
+        client.search(text(u"jazz"_s));
+        QVERIFY(received.wait(10000));
+        QCOMPARE(received.first().at(1).value<StationList>().size(), 2);
+
+        client.setServers({signIn.url()});
+        received.clear();
+        client.search(text(u"jazz"_s));
+        QVERIFY(failed.wait(10000));
+        QVERIFY(received.isEmpty());
+
+        int served = 0;
+        FakeDirectory server([&served, portal](const FakeRequest& r) {
+            return ++served == 1 ? ok(list(300)) : portal(r);
+        });
+        auto c = catalogue({server.url()});
+        QVERIFY(c);
+        QSignalSpy finished(c.get(), &Catalogue::refreshFinished);
+        c->refreshNow();
+        QVERIFY(finished.wait(30000));
+        QCOMPARE(c->reader().stationCount(), 300);
+        c->refreshNow();
+        QVERIFY(finished.wait(30000));
+        QVERIFY(!finished.last().at(0).toBool());
+        QCOMPARE(c->reader().stationCount(), 300);
+    }
+
     void clickAndVote()
     {
         FakeDirectory server([](const FakeRequest& r) {
