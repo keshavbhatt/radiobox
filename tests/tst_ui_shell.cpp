@@ -423,6 +423,25 @@ private Q_SLOTS:
     }
 
     // New folder's Make folder is grey with its reason under it until a name is typed.
+    // A toast shown on one place stays within the pointer's reach on the next: the page that
+    // comes is raised in the stack, and the toast's Undo must not be drawn but unreachable.
+    void aToastStaysReachableOverTheNextPlace()
+    {
+        Window w;
+        w.window.openPlace(MainWindow::NowPlaying);
+        bool undone = false;
+        tk::ui::Toast* shown = w.window.toast(u"Removed Jazz Cellar from Favourites."_s, u"Undo"_s, [&undone] { undone = true; });
+        w.window.openPlace(MainWindow::Favourites);
+        QCoreApplication::processEvents();
+        QPushButton* undo = shown->actionButton();
+        QVERIFY(undo->isVisible());
+        const QPoint middle = undo->mapTo(&w.window, undo->rect().center());
+        QCOMPARE(w.window.childAt(middle), undo);
+        // Clicked where it is drawn, through the window as the desktop's pointer is.
+        QTest::mouseClick(w.window.windowHandle(), Qt::LeftButton, {}, middle);
+        QVERIFY(undone);
+    }
+
     void newFolderSaysWhyItIsGrey()
     {
         Window w;

@@ -219,7 +219,6 @@ void MainWindow::wireBar()
     // As every other heart: a removal says so, with Undo.
     connect(m_bar, &PlayingBar::favouriteToggled, this,
             [this](bool favourite) { changeFavourite(m_player.state().station, favourite); });
-    connect(m_results, &ResultsPage::favouriteChangeRequested, this, &MainWindow::changeFavourite);
 }
 
 void MainWindow::wireBrowse()
@@ -257,6 +256,7 @@ void MainWindow::wireBrowse()
     });
     connect(m_results, &ResultsPage::playRequested, &m_player, &model::Player::play);
     connect(m_results, &ResultsPage::stationMenuRequested, this, &MainWindow::openStationMenu);
+    connect(m_results, &ResultsPage::favouriteChangeRequested, this, &MainWindow::changeFavourite);
     connect(m_results, &ResultsPage::suggestionChosen, this, [this](const QString& text) {
         m_top->search()->setText(text);
     });
@@ -554,6 +554,12 @@ void MainWindow::openPlace(int place)
         m_pages->setFocus(Qt::OtherFocusReason);
     }
     m_pages->setCurrentIndex(place);
+    // The page that comes is raised in the stack; a toast still showing stays above it, or its
+    // Undo would be drawn but not reached by the pointer.
+    const auto toasts = m_pages->findChildren<QWidget*>(u"toastHost"_s, Qt::FindDirectChildrenOnly);
+    for (QWidget* host : toasts) {
+        host->raise();
+    }
     // ...and then goes to the page that came, by its name, as a browser does with a new page:
     // a screen reader says where the user is, and Tab goes on from its top.
     if (inPages || QApplication::focusWidget() == m_pages) {

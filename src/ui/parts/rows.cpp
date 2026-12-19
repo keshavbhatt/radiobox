@@ -352,6 +352,8 @@ void StationRow::setGripShown(bool shown)
     auto* grip = new Icon(u"grip-vertical"_s, Tone::Faint, size::icon(), this);
     grip->setToolTip(tr("Drag to reorder"));
     grip->setCursor(Qt::OpenHandCursor);
+    // An icon lets the pointer through to its row; the grip is held and carried itself.
+    grip->setAttribute(Qt::WA_TransparentForMouseEvents, false);
     // The handle's dots sit in the middle of its glyph: it takes less room than the glyph, so it
     // comes nearer the edge and the picture than the row's gaps.
     grip->setFixedWidth(size::icon() - (2 * scaled(kGripPull)));
