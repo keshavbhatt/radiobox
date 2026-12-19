@@ -236,13 +236,13 @@ private Q_SLOTS:
         clock.setAlarm(alarm);
         QCOMPARE(clock.nextRing(), at("2026-12-21 06:30", berlin));
         // Half an hour ahead: the clock is read once a minute, not every few seconds.
-        QVERIFY(clock.checkInMs() > 55 * 1000 && clock.checkInMs() <= 60 * 1000);
+        QCOMPARE(clock.checkInMs(), 60 * 1000);
 
         now = at("2026-12-21 06:29", berlin).addSecs(30);
         clock.check();
         QVERIFY(ring.isEmpty());
         // Half a minute ahead: read again when it is due.
-        QVERIFY(clock.checkInMs() > 25 * 1000 && clock.checkInMs() <= 30 * 1000);
+        QCOMPARE(clock.checkInMs(), 30 * 1000);
         // Woken from sleep two minutes late: still rings.
         now = at("2026-12-21 06:32", berlin);
         clock.check();
@@ -261,6 +261,55 @@ private Q_SLOTS:
         clock.setAlarm(alarm);
         QVERIFY(!clock.nextRing().isValid());
         QCOMPARE(clock.checkInMs(), -1);
+    }
+
+    // The wait follows the alarm's clock, not the computer's: the same at any time of day, over
+    // midnight, and over the hour that a change to or from summer time adds or takes away.
+    void alarmClockWaitsOverMidnightAndTimeChanges()
+    {
+        const QTimeZone berlin("Europe/Berlin");
+        QVERIFY(berlin.isValid());
+        QDateTime now;
+        AlarmClock clock(nullptr, [&now] { return now; });
+        QSignalSpy ring(&clock, &AlarmClock::ring);
+        Alarm alarm;
+        alarm.enabled = true;
+        alarm.days = 0x7F;
+
+        // Just before midnight, for an alarm just after it.
+        now = at("2026-12-31 23:59", berlin).addSecs(50);
+        alarm.time = QTime(0, 0, 20);
+        clock.setAlarm(alarm);
+        QCOMPARE(clock.nextRing(), QDateTime(QDate(2027, 1, 1), QTime(0, 0, 20), berlin));
+        QCOMPARE(clock.checkInMs(), 30 * 1000);
+        now = now.addSecs(30);
+        clock.check();
+        QCOMPARE(ring.count(), 1);
+        QCOMPARE(clock.nextRing(), QDateTime(QDate(2027, 1, 2), QTime(0, 0, 20), berlin));
+        QCOMPARE(clock.checkInMs(), 60 * 1000);
+
+        // Spring: 02:00 is 03:00. Half a minute before 02:00 an alarm at 03:00 is half a minute away.
+        now = at("2027-03-28 01:59", berlin).addSecs(30);
+        alarm.time = QTime(3, 0);
+        clock.setAlarm(alarm);
+        QCOMPARE(clock.checkInMs(), 30 * 1000);
+        now = now.addSecs(30);
+        clock.check();
+        QCOMPARE(ring.count(), 2);
+
+        // Autumn: 03:00 summer time is 02:00 again. A minute before, the alarm at 03:00 is an hour
+        // and a minute away, so the clock is read each minute until then, and it rings once.
+        now = QDateTime(QDate(2027, 10, 31), QTime(2, 59), berlin, QDateTime::TransitionResolution::PreferBefore);
+        QVERIFY(now.isDaylightTime());
+        clock.setAlarm(alarm);
+        QCOMPARE(clock.nextRing().secsTo(now), -61 * 60);
+        QCOMPARE(clock.checkInMs(), 60 * 1000);
+        for (int minute = 1; minute <= 61; ++minute) {
+            now = now.addSecs(60);
+            clock.check();
+        }
+        QCOMPARE(ring.count(), 3);
+        QCOMPARE(clock.nextRing(), at("2027-11-01 03:00", berlin));
     }
 };
 

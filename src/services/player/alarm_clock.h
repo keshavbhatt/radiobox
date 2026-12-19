@@ -80,8 +80,10 @@ public:
 
     /// Reads the clock now (the internal timer calls it; tests call it after moving time).
     void check();
-    /// How long until the clock is read again; -1 when no alarm is set.
-    [[nodiscard]] int checkInMs() const { return m_timer.isActive() ? m_timer.remainingTime() : -1; }
+    /// The wait set, from the clock's time, until the clock is read again; -1 when no alarm is
+    /// set. The wait asked for, not what is left of it: a coarse timer moves its end by up to 5%,
+    /// and what is left depends on the real time of day.
+    [[nodiscard]] int checkInMs() const { return m_timer.isActive() ? m_timer.interval() : -1; }
 
 Q_SIGNALS:
     void alarmChanged(const radiobird::services::Alarm& alarm);
