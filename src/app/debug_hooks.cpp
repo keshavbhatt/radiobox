@@ -22,6 +22,8 @@
 
 #include <QAbstractButton>
 #include <QAbstractItemView>
+#include <QAbstractProxyModel>
+#include <QListView>
 #include <QMouseEvent>
 #include <QApplication>
 #include <QElapsedTimer>
@@ -77,7 +79,8 @@ void pointerClick(QWidget* widget, const QPoint& at)
     QApplication::sendEvent(widget, &release);
 }
 
-/// `pick:<kind>=<key>`: opens a filter's list and chooses `key` in it with the pointer, timed.
+/// `pick:<kind>=<key>`: opens a filter's list and chooses `key` in it with the pointer, timed;
+/// `pick:<kind>` only opens it.
 void pickFilter(MainWindow& window, const QString& rest)
 {
     const QString kind = rest.section(u'=', 0, 0);
@@ -92,14 +95,18 @@ void pickFilter(MainWindow& window, const QString& rest)
     clock.start();
     pointerClick(box, box->rect().center());
     qInfo("RADIOBIRD_DEBUG_OPEN: %s list opened in %lld ms", qPrintable(kind), clock.elapsed());
+    if (key.isEmpty()) {
+        return;
+    }
     QTimer::singleShot(800, box, [box, key, kind] {
-        QAbstractItemView* view = box->view();
+        QAbstractItemView* view = box->openList();
         const int at = box->findData(key);
-        if (at < 0) {
+        if (at < 0 || view == nullptr) {
             qWarning("RADIOBIRD_DEBUG_OPEN: no %s \"%s\"", qPrintable(kind), qPrintable(key));
             return;
         }
-        const QModelIndex index = view->model()->index(at, 0);
+        const auto* narrowed = qobject_cast<const QAbstractProxyModel*>(view->model());
+        const QModelIndex index = narrowed->mapFromSource(box->model()->index(at, 0));
         view->scrollTo(index);
         QElapsedTimer chosen;
         chosen.start();
@@ -365,6 +372,13 @@ void open(MainWindow& window, ui::model::FakeData* data, const QString& step)
         openFilter(window, rest);
     } else if (what == u"pick"_s) {
         pickFilter(window, rest);
+    } else if (what == u"find"_s) {
+        // `find:<words>`: typed into the field over the open filter's list.
+        for (const ui::ChoiceBox* box : window.resultsPage()->findChildren<ui::ChoiceBox*>()) {
+            if (box->findField() != nullptr) {
+                box->findField()->setText(rest);
+            }
+        }
     } else if (what == u"scroll"_s) {
         // `scroll:<steps>`: the results scrolled down by wheel-sized steps, each timed.
         QScrollBar* bar = window.resultsPage()->verticalScrollBar();

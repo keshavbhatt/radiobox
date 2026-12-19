@@ -84,6 +84,9 @@ ResultsPage::ResultsPage(model::Catalogue& catalogue, model::Library& library, Q
     m_quality->setAccessibleName(tr("Quality"));
     m_format->setAccessibleName(tr("Format"));
     m_sort->setAccessibleName(tr("Sort"));
+    m_country->setFindText(tr("Find a country"));
+    m_language->setFindText(tr("Find a language"));
+    m_style->setFindText(tr("Find a style"));
     m_sort->setChoices({tr("Most popular"), tr("Most votes"), tr("Name")},
                        {QString::number(static_cast<int>(model::Sort::Popular)),
                         QString::number(static_cast<int>(model::Sort::Votes)),

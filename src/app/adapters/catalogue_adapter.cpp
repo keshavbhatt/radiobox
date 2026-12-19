@@ -57,6 +57,11 @@ CatalogueAdapter::CatalogueAdapter(cat::Catalogue& catalogue, QObject* parent)
     , m_catalogue(catalogue)
     , m_homeCode(QLocale::territoryToCode(QLocale::system().territory()))
 {
+    // The cleaned lists are made again from the new list before anyone asks for them.
+    const auto forget = [this] { m_lists.reset(); };
+    connect(&m_catalogue, &cat::Catalogue::ready, this, forget);
+    connect(&m_catalogue, &cat::Catalogue::stationsChanged, this, forget);
+    connect(&m_catalogue, &cat::Catalogue::hiddenChanged, this, forget);
     connect(&m_catalogue, &cat::Catalogue::ready, this, &CatalogueAdapter::changed);
     connect(&m_catalogue, &cat::Catalogue::stationsChanged, this, &CatalogueAdapter::changed);
     connect(&m_catalogue, &cat::Catalogue::hiddenChanged, this, &CatalogueAdapter::changed);
@@ -138,7 +143,7 @@ quint64 CatalogueAdapter::requestSearch(const ui::model::SearchQuery& query, int
 {
     const quint64 ticket = ++m_ticket;
     const bool empty = query.isEmpty();
-    const cat::StationQuery asked = ruled(toQuery(query, count, offset));
+    const cat::StationQuery asked = ruled(localQuery(query, count, offset));
     if (m_searchContext == nullptr || empty) {
         QMetaObject::invokeMethod(
             this,
@@ -260,6 +265,65 @@ cat::StationQuery CatalogueAdapter::ruled(cat::StationQuery query) const
     return query;
 }
 
+cat::StationQuery CatalogueAdapter::localQuery(const ui::model::SearchQuery& query, int count, int offset) const
+{
+    cat::StationQuery q = toQuery(query, count, offset);
+    const auto spellings = [](const QList<choice_lists::Group>& groups, const QHash<QString, qsizetype>& named,
+                              const QString& asked) {
+        const auto at = named.constFind(asked.toLower());
+        return at == named.cend() ? QStringList{asked} : groups.at(*at).keys;
+    };
+    if (!q.tag.isEmpty()) {
+        q.tags = spellings(lists().styles, lists().styleNamed, q.tag);
+        q.tag.clear();
+    }
+    if (!q.language.isEmpty()) {
+        q.languages = spellings(lists().languages, lists().languageNamed, q.language);
+        q.language.clear();
+    }
+    return q;
+}
+
+const CatalogueAdapter::Lists& CatalogueAdapter::lists() const
+{
+    if (m_lists) {
+        return *m_lists;
+    }
+    Lists made;
+    if (m_catalogue.isReady()) {
+        const cat::CatalogueReader& reader = m_catalogue.reader();
+        const QList<cat::Facet> languages = reader.facets(cat::schema::FacetKind::Language, -1);
+        const QSet<QString> places =
+            choice_lists::placeNames(reader.facets(cat::schema::FacetKind::Country, -1), reader.stateNames());
+        // A style needs some stations to be one; fewer in a small list, as a test's.
+        const int least = std::clamp(stationCount() / choice_lists::kStationsPerLeast, 1,
+                                     choice_lists::kLeastStationsForStyle);
+        made.styles = choice_lists::styles(reader.facets(cat::schema::FacetKind::Tag, -1), languages, places, least);
+        made.languages = choice_lists::languages(languages, places,
+                                                 std::min(least, choice_lists::kLeastStationsForLanguage));
+    }
+    // Asked for by its key, its name as shown, or one of its spellings: a tile names it as shown.
+    const auto index = [](const QList<choice_lists::Group>& groups, QHash<QString, qsizetype>& named) {
+        for (qsizetype i = 0; i < groups.size(); ++i) {
+            for (const QString& key : groups.at(i).keys) {
+                named.insert(key, i);
+            }
+        }
+        for (qsizetype i = 0; i < groups.size(); ++i) {
+            named.insert(groups.at(i).label.toLower(), i);
+            named.insert(groups.at(i).key, i);
+        }
+    };
+    index(made.styles, made.styleNamed);
+    index(made.languages, made.languageNamed);
+    if (m_catalogue.isReady()) {
+        m_lists = std::move(made);
+        return *m_lists;
+    }
+    static const Lists none;
+    return none;
+}
+
 Stations CatalogueAdapter::listed(cat::StationQuery query) const
 {
     Stations out;
@@ -326,6 +390,16 @@ QList<ui::model::Choice> CatalogueAdapter::choices(ChoiceKind kind, int count) c
     if (!m_catalogue.isReady()) {
         return out;
     }
+    if (kind == ChoiceKind::Style || kind == ChoiceKind::Language) {
+        const QList<choice_lists::Group>& groups = kind == ChoiceKind::Style ? lists().styles : lists().languages;
+        for (const choice_lists::Group& group : groups) {
+            if (count >= 0 && out.size() >= count) {
+                break;
+            }
+            out << ui::model::Choice{.key = group.key, .label = group.label, .count = group.count};
+        }
+        return out;
+    }
     // Formats listed two ways ("AAC", "AAC+") are one choice, under the key with more stations.
     QHash<QString, qsizetype> seen;
     for (const cat::Facet& facet : m_catalogue.reader().facets(facetOf(kind), -1)) {
@@ -356,7 +430,7 @@ Stations CatalogueAdapter::search(const ui::model::SearchQuery& query, int count
     if (query.isEmpty()) {
         return {};
     }
-    return listed(toQuery(query, count, offset));
+    return listed(localQuery(query, count, offset));
 }
 
 int CatalogueAdapter::searchCount(const ui::model::SearchQuery& query) const
@@ -364,7 +438,7 @@ int CatalogueAdapter::searchCount(const ui::model::SearchQuery& query) const
     if (query.isEmpty() || !m_catalogue.isReady()) {
         return 0;
     }
-    return m_catalogue.reader().count(ruled(toQuery(query, 0, 0)));
+    return m_catalogue.reader().count(ruled(localQuery(query, 0, 0)));
 }
 
 QStringList CatalogueAdapter::suggestions(const QString& text) const

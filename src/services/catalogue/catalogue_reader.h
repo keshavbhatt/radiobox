@@ -30,11 +30,13 @@ enum class Sort
 /// What a list of stations asks for. Every part is optional; empty means any.
 struct StationQuery
 {
-    QString text;        ///< words, matched at word starts in name, tags, country, language
-    QString countryCode; ///< ISO 3166-1 alpha-2
-    QString language;    ///< a key from facets(Language)
-    QString tag;         ///< a key from facets(Tag)
-    QString codec;       ///< a key from facets(Codec)
+    QString text;          ///< words, matched at word starts in name, tags, country, language
+    QString countryCode;   ///< ISO 3166-1 alpha-2
+    QString language;      ///< a key from facets(Language)
+    QString tag;           ///< a key from facets(Tag)
+    QStringList languages; ///< any of these keys from facets(Language): one language and its spellings
+    QStringList tags;      ///< any of these keys from facets(Tag): one style and its spellings
+    QString codec;         ///< a key from facets(Codec)
     int minBitrate = 0;
     Sort sort = Sort::Relevance;
     int limit = 50;
@@ -71,6 +73,8 @@ public:
 
     /// Countries, languages, styles or formats, the largest first; limit < 0 for all.
     [[nodiscard]] QList<Facet> facets(schema::FacetKind kind, int limit = -1) const;
+    /// The states, regions and cities the stations name, folded, each named by `least` stations or more.
+    [[nodiscard]] QStringList stateNames(int least = 2) const;
 
     [[nodiscard]] std::optional<Station> station(const QString& uuid) const;
     /// The stations of those that are known, in the order asked.

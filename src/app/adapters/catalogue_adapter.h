@@ -1,9 +1,13 @@
 #pragma once
 
+#include "app/adapters/choice_lists.h"
 #include "ui/model/sources.h"
+
+#include <QHash>
 
 #include <atomic>
 #include <memory>
+#include <optional>
 
 class QThread;
 
@@ -66,6 +70,10 @@ public:
     /// The query as the catalogue takes it.
     [[nodiscard]] static services::catalogue::StationQuery toQuery(const ui::model::SearchQuery& query, int count,
                                                                     int offset);
+    /// The query as the list on this computer takes it: a style or a language stands for all its
+    /// spellings.
+    [[nodiscard]] services::catalogue::StationQuery localQuery(const ui::model::SearchQuery& query, int count,
+                                                               int offset) const;
 
 private:
     [[nodiscard]] ui::model::Stations listed(services::catalogue::StationQuery query) const;
@@ -74,6 +82,16 @@ private:
 
     struct Searcher;
     void startSearcher();
+
+    /// The styles and languages offered, cleaned once from the list's tags while it stays the same.
+    struct Lists
+    {
+        QList<choice_lists::Group> styles;
+        QList<choice_lists::Group> languages;
+        QHash<QString, qsizetype> styleNamed;
+        QHash<QString, qsizetype> languageNamed;
+    };
+    const Lists& lists() const;
 
     services::catalogue::Catalogue& m_catalogue;
     QString m_homeCode;
@@ -86,6 +104,7 @@ private:
     std::shared_ptr<Searcher> m_searcher;
     std::shared_ptr<std::atomic<quint64>> m_dropBelow = std::make_shared<std::atomic<quint64>>(0);
     quint64 m_ticket = 0;
+    mutable std::optional<Lists> m_lists;
 };
 
 } // namespace radiobird::app

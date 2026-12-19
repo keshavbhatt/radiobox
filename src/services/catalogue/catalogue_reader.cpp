@@ -122,6 +122,21 @@ CatalogueReader::Sql CatalogueReader::build(const StationQuery& query, bool coun
         where << u"s.id IN (SELECT station_id FROM station_tags WHERE tag = :tag)"_s;
         bind(u":tag"_s, text::key(query.tag));
     }
+    const auto anyOf = [&](const QString& table, const QString& column, const QStringList& keys) {
+        QStringList names;
+        for (qsizetype i = 0; i < keys.size(); ++i) {
+            names << u":%1%2"_s.arg(column).arg(i);
+            bind(names.last(), text::key(keys[i]));
+        }
+        where << u"s.id IN (SELECT station_id FROM %1 WHERE %2 IN (%3))"_s.arg(table, column,
+                                                                               names.join(u", "_s));
+    };
+    if (!query.languages.isEmpty()) {
+        anyOf(u"station_languages"_s, u"language"_s, query.languages);
+    }
+    if (!query.tags.isEmpty()) {
+        anyOf(u"station_tags"_s, u"tag"_s, query.tags);
+    }
     if (!query.codec.isEmpty()) {
         where << u"s.codec = :codec"_s;
         bind(u":codec"_s, query.codec.toUpper());
@@ -210,6 +225,24 @@ QList<Facet> CatalogueReader::facets(schema::FacetKind kind, int limit) const
         result.append(
             Facet{.key = q.value(0).toString(), .label = q.value(1).toString(), .count = q.value(2).toInt()});
     }
+    return result;
+}
+
+QStringList CatalogueReader::stateNames(int least) const
+{
+    QSqlQuery q = m_connection.query();
+    q.prepare(u"SELECT state FROM stations WHERE state <> '' GROUP BY lower(state) HAVING count(*) >= ?"_s);
+    q.addBindValue(least);
+    QStringList result;
+    if (!q.exec()) {
+        Connection::logError(q);
+        return result;
+    }
+    while (q.next()) {
+        result << text::key(q.value(0).toString());
+    }
+    result.removeAll(QString());
+    result.removeDuplicates();
     return result;
 }
 

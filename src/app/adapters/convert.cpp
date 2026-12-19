@@ -79,7 +79,8 @@ QString styleLine(const QString& tags)
 
 QString codecName(const QString& codec)
 {
-    const QString upper = codec.trimmed().toUpper();
+    // "AAC,H.264": the sound's format, before the picture's.
+    const QString upper = codec.section(u',', 0, 0).trimmed().toUpper();
     if (upper.isEmpty() || upper == u"UNKNOWN") {
         return {};
     }

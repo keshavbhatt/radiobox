@@ -107,10 +107,23 @@ private:
                  qPrintable(u"%1 rows made for %2 in sight"_s.arg(m_page->list()->madeRows()).arg(sightRows())));
     }
 
+    /// The list's height and the scroll bar's range follow its rows: the page lays itself out
+    /// a moment after the rows are counted, in the event loop.
+    bool extentSet() const
+    {
+        const ui::RecycleList* list = m_page->list();
+        const QScrollBar* bar = m_page->verticalScrollBar();
+        const int tall = list->sizeHint().height();
+        const int bottom = list->mapTo(m_page->widget(), QPoint(0, tall)).y();
+        return list->height() >= tall && bar->maximum() >= bottom - m_page->viewport()->height();
+    }
+
+    /// The first page answered, its rows filled and the list as long as its rows.
     void waitForRows()
     {
         QTRY_VERIFY(!m_page->isReading());
         QTRY_VERIFY(m_page->row(0) != nullptr && m_page->row(0)->station().isValid());
+        QTRY_VERIFY(extentSet());
     }
 
     void scrollBy(int steps, qint64* worst)
@@ -181,6 +194,8 @@ private Q_SLOTS:
 
     void scrollingToTheEndMakesNoRows()
     {
+        waitForRows();
+        QVERIFY(m_page->verticalScrollBar()->maximum() > 0);
         qint64 worst = 0;
         QElapsedTimer clock;
         clock.start();
@@ -234,6 +249,7 @@ private Q_SLOTS:
         QSignalSpy asked(m_page.get(), &ui::ResultsPage::playRequested);
         connect(m_page.get(), &ui::ResultsPage::playRequested, m_page.get(),
                 [this](const ui::model::Station& station) { m_page->setPlaying(station.id); });
+        waitForRows();
         m_page->verticalScrollBar()->setValue(0);
         QTRY_VERIFY(m_page->row(3) != nullptr && m_page->row(3)->station().isValid());
         const QMap<int, QWidget*> before = m_page->list()->rowsInSight();
@@ -263,7 +279,9 @@ private Q_SLOTS:
         if (residentKb() < 0) {
             QSKIP("the memory is read from /proc");
         }
+        waitForRows();
         QScrollBar* bar = m_page->verticalScrollBar();
+        QVERIFY(bar->maximum() > 0);
         bar->setValue(0);
         qint64 worst = 0;
         scrollBy(200, &worst);
