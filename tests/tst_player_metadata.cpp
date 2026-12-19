@@ -1,5 +1,6 @@
 #include "services/player/song_title.h"
 
+#include <QStringDecoder>
 #include <QTest>
 
 using namespace Qt::StringLiterals;
@@ -22,6 +23,11 @@ private Q_SLOTS:
         QTest::newRow("utf8 hindi") << QByteArray("\xE0\xA4\xB8\xE0\xA4\xBE\xE0\xA4\xB5\xE0\xA4\xA8")
                                     << u"\u0938\u093E\u0935\u0928"_s;
         QTest::newRow("latin1") << QByteArray("Beyonc\xE9 - D\xE9j\xE0 Vu") << u"Beyonc\u00E9 - D\u00E9j\u00E0 Vu"_s;
+        QTest::newRow("latin1 german") << QByteArray("Die \xC4rzte - Sch\xF6\xDF") << u"Die \u00C4rzte - Sch\u00F6\u00DF"_s;
+        QTest::newRow("latin1 all accents") << QByteArray("\xC9t\xE9 \xE0 Qu\xE9" "bec") << u"\u00C9t\u00E9 \u00E0 Qu\u00E9bec"_s;
+        QTest::newRow("cp1251") << QByteArray("\xCA\xE8\xED\xEE - \xC3\xF0\xF3\xEF\xEF\xE0 \xEA\xF0\xEE\xE2\xE8")
+                                << u"\u041A\u0438\u043D\u043E - \u0413\u0440\u0443\u043F\u043F\u0430 \u043A\u0440\u043E\u0432\u0438"_s;
+        QTest::newRow("cp1251 with yo") << QByteArray("\xC0\xEB\xB8\xED\xE0 - Hit") << u"\u0410\u043B\u0451\u043D\u0430 - Hit"_s;
         QTest::newRow("cp1252 quotes") << QByteArray("Don\x92t Stop \x96 Live") << u"Don\u2019t Stop \u2013 Live"_s;
         QTest::newRow("double utf8") << QByteArray("Beyonc\xC3\x83\xC2\xA9") << u"Beyonc\u00E9"_s;
         QTest::newRow("double utf8 via cp1252") << QByteArray("Don\xC3\xA2\xE2\x82\xAC\xE2\x84\xA2t")
@@ -34,6 +40,18 @@ private Q_SLOTS:
         QFETCH(QByteArray, bytes);
         QFETCH(QString, text);
         QCOMPARE(songtitle::decode(bytes), text);
+    }
+
+    void decodesShiftJis()
+    {
+        if (!QStringDecoder("Shift_JIS").isValid()) {
+            QSKIP("this Qt reads no Shift-JIS");
+        }
+        // "Utada Hikaru" in kanji, a dash, "First Love" in katakana.
+        const QByteArray bytes("\x89\x46\x91\xBD\x93\x63\x83\x71\x83\x4A\x83\x8B - \x83\x74\x83\x40\x81\x5B\x83\x58\x83\x67"
+                               "\x83\x89\x83\x75");
+        QCOMPARE(songtitle::decode(bytes),
+                 u"\u5B87\u591A\u7530\u30D2\u30AB\u30EB - \u30D5\u30A1\u30FC\u30B9\u30C8\u30E9\u30D6"_s);
     }
 
     void parse_data()

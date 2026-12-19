@@ -12,9 +12,10 @@
 
 namespace radiobird::services::songtitle {
 
-/// Stream metadata bytes to text. UTF-8 when the bytes are valid UTF-8, otherwise
-/// Windows-1252 (a superset of Latin-1 for what stations send). UTF-8 that was decoded once
-/// too often on the way ("BeyoncÃ©") is repaired.
+/// Stream metadata bytes to text. UTF-8 when the bytes are valid UTF-8; otherwise Shift-JIS
+/// when they read as Japanese (where Qt reads Shift-JIS), Windows-1251 when they read as
+/// Cyrillic words, else Windows-1252 (a superset of Latin-1 for what stations send). UTF-8
+/// that was decoded once too often on the way ("BeyoncÃ©") is repaired.
 [[nodiscard]] QString decode(const QByteArray& bytes);
 
 /// The song in a station's title text: "Artist - Title" split at the first dash with spaces

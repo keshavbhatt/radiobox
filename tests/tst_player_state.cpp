@@ -5,6 +5,7 @@
 
 #include <QElapsedTimer>
 #include <QSignalSpy>
+#include <QStringDecoder>
 #include <QTest>
 
 #include "player_fake_station.h"
@@ -133,6 +134,21 @@ private Q_SLOTS:
         m_station->setTitle("Beyonc\xE9 - D\xE9j\xE0 Vu");
         QTRY_COMPARE_WITH_TIMEOUT(m_player->song().artist, u"Beyonc\u00E9"_s, kWait);
         QCOMPARE(m_player->song().title, u"D\u00E9j\u00E0 Vu"_s);
+
+        // Windows-1251 from a Russian station, Shift-JIS from a Japanese one.
+        m_station->setTitle("\xCA\xE8\xED\xEE - \xC3\xF0\xF3\xEF\xEF\xE0 \xEA\xF0\xEE\xE2\xE8");
+        QTRY_COMPARE_WITH_TIMEOUT(m_player->song().artist, u"\u041A\u0438\u043D\u043E"_s, kWait);
+        QCOMPARE(m_player->song().title, u"\u0413\u0440\u0443\u043F\u043F\u0430 \u043A\u0440\u043E\u0432\u0438"_s);
+        if (QStringDecoder("Shift_JIS").isValid()) {
+            m_station->setTitle("\x89\x46\x91\xBD\x93\x63\x83\x71\x83\x4A\x83\x8B - \x83\x74\x83\x40\x81\x5B\x83\x58\x83\x67"
+                                "\x83\x89\x83\x75");
+            QTRY_COMPARE_WITH_TIMEOUT(m_player->song().artist, u"\u5B87\u591A\u7530\u30D2\u30AB\u30EB"_s, kWait);
+        }
+        // A title as long as a stream can send (255 blocks of 16 bytes) arrives whole.
+        const QByteArray longTitle = "Long Artist - " + QByteArray(4000, 'a');
+        m_station->setTitle(longTitle);
+        QTRY_COMPARE_WITH_TIMEOUT(m_player->song().title.size(), 4000, kWait);
+        QCOMPARE(m_player->state(), Player::State::Playing);
 
         // The station's own name is no song: the bar shows "no title".
         m_station->setTitle("Jazz Cellar");

@@ -59,6 +59,87 @@ bool toCp1252(const QString& text, QByteArray& out)
     return true;
 }
 
+/// Russian, Ukrainian, Bulgarian and Serbian stations often send Windows-1251: words made of
+/// bytes 0xC0 to 0xFF (and 0xA8, 0xB8, Yo) with no ASCII letter in them, where a Latin text
+/// has an accented letter now and then among plain ones. Returns the text, or nothing.
+QString fromCp1251(const QByteArray& bytes)
+{
+    const auto cyrillic = [](unsigned char byte) { return byte >= 0xC0 || byte == 0xA8 || byte == 0xB8; };
+    int cyrillicWords = 0;
+    int otherWords = 0;
+    int inWord = 0;
+    bool plain = false;
+    const auto endWord = [&] {
+        if (inWord >= 2 && !plain) {
+            ++cyrillicWords;
+        } else if (inWord > 0) {
+            ++otherWords;
+        }
+        inWord = 0;
+        plain = false;
+    };
+    for (const char c : bytes) {
+        const auto byte = static_cast<unsigned char>(c);
+        if (cyrillic(byte)) {
+            ++inWord;
+        } else if (byte < 0x80 && QChar::isLetter(byte)) {
+            plain = true;
+        } else {
+            endWord();
+        }
+    }
+    endWord();
+    if (cyrillicWords == 0 || otherWords > cyrillicWords) {
+        return {};
+    }
+    QString out;
+    out.reserve(bytes.size());
+    for (const char c : bytes) {
+        const auto byte = static_cast<unsigned char>(c);
+        if (byte >= 0xC0) {
+            out.append(QChar(static_cast<char16_t>(0x0410 + (byte - 0xC0))));
+        } else if (byte == 0xA8) {
+            out.append(QChar(0x0401));
+        } else if (byte == 0xB8) {
+            out.append(QChar(0x0451));
+        } else if (byte >= 0x80) {
+            out.append(fromCp1252(QByteArray(1, c)));
+        } else {
+            out.append(QChar(static_cast<char16_t>(byte)));
+        }
+    }
+    return out;
+}
+
+/// Japanese stations may send Shift-JIS. Taken as it only when it reads without a fault and
+/// every character it gives beyond ASCII is Japanese; and only where Qt can read Shift-JIS.
+QString fromShiftJis(const QByteArray& bytes)
+{
+    QStringDecoder decoder("Shift_JIS", QStringDecoder::Flag::Stateless);
+    if (!decoder.isValid()) {
+        return {};
+    }
+    const QString text = decoder.decode(bytes);
+    if (decoder.hasError()) {
+        return {};
+    }
+    int japanese = 0;
+    for (const QChar ch : text) {
+        const char16_t code = ch.unicode();
+        if (code < 0x80) {
+            continue;
+        }
+        const bool kana = code >= 0x3000 && code <= 0x30FF;
+        const bool kanji = code >= 0x4E00 && code <= 0x9FFF;
+        const bool wide = code >= 0xFF01 && code <= 0xFF9F;
+        if (!kana && !kanji && !wide) {
+            return {};
+        }
+        ++japanese;
+    }
+    return japanese >= 2 ? text : QString();
+}
+
 bool decodeUtf8(const QByteArray& bytes, QString& out)
 {
     QStringDecoder decoder(QStringDecoder::Utf8, QStringDecoder::Flag::Stateless);
@@ -235,6 +316,12 @@ QString songtitle::decode(const QByteArray& bytes)
 {
     QString text;
     if (!decodeUtf8(bytes, text)) {
+        if (QString japanese = fromShiftJis(bytes); !japanese.isEmpty()) {
+            return japanese;
+        }
+        if (QString russian = fromCp1251(bytes); !russian.isEmpty()) {
+            return russian;
+        }
         return fromCp1252(bytes);
     }
     // Valid UTF-8 whose characters, taken back to single bytes, are UTF-8 again with more than
