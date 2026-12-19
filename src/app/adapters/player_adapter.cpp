@@ -109,6 +109,12 @@ PlayerAdapter::PlayerAdapter(SvcPlayer& player, services::Recorder& recorder, se
                 }
             });
     connect(&m_recorder, &services::Recorder::stateChanged, this, &PlayerAdapter::onRecorder);
+    // Another station stops the recording (owner, 2026-12-19): a recording that went on out of
+    // sight, with no Stop where the listener looks, read as one that could not be stopped. Every
+    // way to another station (a click, next favourite, the alarm, the tray, media keys) goes
+    // through Player::play; another quality of the same station, a reconnect and the same station
+    // again do not, so they keep recording.
+    connect(&m_player, &services::Player::stationChanged, this, &PlayerAdapter::stopRecordingOfAnother);
     connect(&m_recorder, &services::Recorder::recordingFinished, this, [this] { ++m_recordingSaved; });
     connect(&m_recorder, &services::Recorder::stopped, this, [this] {
         // Recording 00:40 in the bar and then no file at all: say why, and how to keep one.
@@ -429,7 +435,15 @@ void PlayerAdapter::setRecording(bool recording)
     services::Station station = playable(m_state.station, m_player.currentUrl());
     m_recordingSaved = 0;
     m_recordingSkipsPart = options.perSong && options.skipIncompleteFirst;
+    m_recordingStation = m_player.station().id;
     m_recordingAsked = m_recorder.start(station, options);
+}
+
+void PlayerAdapter::stopRecordingOfAnother(const services::Station& playing)
+{
+    if (m_recorder.isActive() && m_recordingStation != playing.id) {
+        m_recorder.stop();
+    }
 }
 
 void PlayerAdapter::onRecorder()

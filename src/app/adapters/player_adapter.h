@@ -81,6 +81,7 @@ private:
     void start(const QUrl& address);
     void onPlayerState();
     void onSong(const services::SongInfo& song);
+    void stopRecordingOfAnother(const services::Station& playing);
     void onRecorder();
     void beginHistory();
     void endHistory();
@@ -106,6 +107,8 @@ private:
     bool m_recordingAsked = false;
     bool m_recordingSkipsPart = false;
     int m_recordingSaved = 0;
+    /// The station the player played when the recording began; another one stops it.
+    QString m_recordingStation;
 };
 
 } // namespace radiobox::app

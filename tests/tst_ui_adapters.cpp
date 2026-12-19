@@ -23,6 +23,7 @@
 #include "ui/model/fake_data.h"
 
 #include <QBuffer>
+#include <QFileInfo>
 #include <QImage>
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -355,6 +356,86 @@ private Q_SLOTS:
         QCOMPARE(finished.count(), 1);
         QCOMPARE(problems.count(), 1);
         QVERIFY(problems.at(0).first().toString().startsWith(u"Nothing was saved"_s));
+        library.close();
+        c->stop();
+    }
+
+    // Owner, 2026-12-19: a recording went on after the listener played another station, with no
+    // Stop where he looked. Another station now stops and saves it; another quality of the same
+    // station and the same station again keep recording.
+    void anotherStationStopsTheRecording()
+    {
+        auto c = catalogue(u"another.sqlite"_s);
+        QVERIFY(c);
+        services::library::Library library;
+        QVERIFY(library.open(m_dir.filePath(u"another-library.sqlite"_s)));
+        app::LibraryAdapter favourites(library, *c);
+        core::Settings settings(m_dir.filePath(u"another.conf"_s));
+        settings.setRecordingFolder(m_dir.filePath(u"another-recordings"_s));
+        services::Player player;
+        player.setAudioOutput(u"null"_s);
+        if (!player.isAvailable()) {
+            QSKIP("libmpv is not available");
+        }
+        services::Recorder recorder;
+        app::PlayerAdapter adapter(player, recorder, *c, favourites, settings);
+        QSignalSpy finished(&recorder, &services::Recorder::recordingFinished);
+        QSignalSpy stopped(&recorder, &services::Recorder::stopped);
+
+        FakeStation sound;
+        sound.setAudio(playerTestFile(u"tone-1k.mp3"_s), "audio/mpeg", 16000);
+        QVERIFY(sound.listen());
+        const auto station = [&](const QString& id, const QStringList& paths) {
+            services::Station s;
+            s.id = id;
+            s.name = id;
+            for (const QString& path : paths) {
+                QUrl url = sound.url();
+                url.setPath(path);
+                s.streams.append(services::StationStream{.url = url, .codec = {}, .bitrateKbps = 0});
+            }
+            return s;
+        };
+        const services::Station first = station(u"first"_s, {u"/high"_s, u"/low"_s});
+        const auto recordFirst = [&] {
+            player.play(first);
+            QTRY_COMPARE_WITH_TIMEOUT(adapter.state().phase, model::PlayingState::Phase::Playing, 15000);
+            QTest::qWait(1000);
+            adapter.setRecording(true);
+            QTRY_VERIFY_WITH_TIMEOUT(adapter.state().recording, 5000);
+            QTest::qWait(1500);
+        };
+
+        // Another quality of the same station, and the same station again: still recording.
+        recordFirst();
+        player.selectStream(1);
+        QTest::qWait(1500);
+        QVERIFY(recorder.isActive());
+        player.play(first);
+        QTest::qWait(1500);
+        QVERIFY(recorder.isActive());
+        QVERIFY(stopped.isEmpty());
+
+        // Another station: the recording stops, its file is saved, and nothing records out of sight.
+        player.play(station(u"second"_s, {u"/other"_s}));
+        QTRY_VERIFY_WITH_TIMEOUT(!stopped.isEmpty(), 15000);
+        QCOMPARE(finished.count(), 1);
+        QVERIFY(QFileInfo::exists(finished.at(0).first().value<services::RecordingInfo>().path));
+        QVERIFY(!recorder.isActive());
+        QVERIFY(!adapter.state().recording);
+        QVERIFY(adapter.state().recordingOther.isEmpty());
+
+        // The ways the app changes station itself go through the same door: next favourite.
+        stopped.clear();
+        app::CatalogueAdapter listed(*c);
+        model::SearchQuery q;
+        q.text = u"jazz cellar"_s;
+        favourites.setFavourite(listed.search(q, 1).first(), true);
+        recordFirst();
+        adapter.playNextFavourite();
+        QTRY_VERIFY_WITH_TIMEOUT(!stopped.isEmpty(), 15000);
+        QVERIFY(!recorder.isActive());
+        player.stop();
         library.close();
         c->stop();
     }
