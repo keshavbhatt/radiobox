@@ -36,6 +36,8 @@ public:
     [[nodiscard]] RecycleList* files() const { return m_files; }
     [[nodiscard]] RowFrame* liveRow() const { return m_live; }
     [[nodiscard]] bool isEmpty() const;
+    /// A narrow window keeps the icon of Open folder only.
+    void setNarrow(bool narrow) override;
 
     /// "7.4 MB", "96 MB": one decimal below ten.
     [[nodiscard]] static QString sizeText(qint64 bytes);

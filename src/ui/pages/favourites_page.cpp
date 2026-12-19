@@ -38,8 +38,6 @@ namespace radiobird::ui {
 
 namespace {
 
-constexpr int kColumns = 6;
-constexpr int kColumnsNarrow = 5;
 /// The gap between cards, as on the shelves of Home.
 constexpr int kCardGap = 4;
 constexpr int kMoreMenuWidth = 230;
@@ -126,7 +124,7 @@ FavouritesPage::FavouritesPage(model::Library& library, QWidget* parent)
                              [this](QWidget* row, int index) { fillRow(row, index); }, m_listHolder))
     , m_hint(new StatusLine(State::Note,
                             tr("Drag a station, or use Move up and Move down in its menu, to change the order. "
-                               "Pinned stations stay first. The first nine are the presets: Ctrl+1 to Ctrl+9."),
+                               "Pinned stations stay first. The first nine also play with Ctrl+1 to Ctrl+9."),
                             {}, m_listHolder))
     , m_empty(new EmptyState(u"heart"_s, tr("No favourites yet"),
                              tr("Click the heart on a station to keep it here. Your first nine favourites are also in "
@@ -250,7 +248,7 @@ void FavouritesPage::setView(View view)
 
 int FavouritesPage::columns() const
 {
-    return isNarrow() ? kColumnsNarrow : kColumns;
+    return cardColumns();
 }
 
 bool FavouritesPage::isEmpty() const
@@ -384,6 +382,11 @@ void FavouritesPage::setPlaying(const QString& stationId)
 void FavouritesPage::setNarrow(bool narrow)
 {
     Page::setNarrow(narrow);
+    m_cards->setColumns(columns());
+}
+
+void FavouritesPage::fitColumns()
+{
     m_cards->setColumns(columns());
 }
 

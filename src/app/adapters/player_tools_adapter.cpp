@@ -322,7 +322,7 @@ ui::model::StationFacts PlayerToolsAdapter::facts() const
             label = streamText(said, false);
         }
         if (label.isEmpty()) {
-            label = current ? facts.stream : tr("Stream %1").arg(i + 1);
+            label = current ? facts.stream : tr("Choice %1").arg(i + 1);
         }
         facts.streams << ui::model::StreamChoice{.label = label, .current = current};
     }

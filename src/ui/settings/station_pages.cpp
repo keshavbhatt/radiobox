@@ -76,7 +76,7 @@ void addSends(SettingsPage* page, model::Options& options)
     SettingsSection* sends = page->addSection(tr("What Radiobird sends"));
     addOptionSwitch(sends, options, Option::SearchOnline, tr("Search the online list too"),
                     tr("Sends what you type to radio-browser.info, to find stations added since the last update."));
-    addOptionSwitch(sends, options, Option::ReportPlays, tr("Count my plays in the station directory"),
+    addOptionSwitch(sends, options, Option::ReportPlays, tr("Count my plays in the station list"),
                     tr("Tells radio-browser.info which station plays, so the popular lists work."));
     addOptionSwitch(sends, options, Option::SongCovers, tr("Get covers for songs"),
                     tr("Sends the artist and title to MusicBrainz, and fetches the picture from the Cover Art "

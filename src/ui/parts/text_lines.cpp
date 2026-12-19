@@ -1,9 +1,16 @@
 #include "ui/parts/text_lines.h"
 
+#include "tk/ui/text.h"
+
 #include <QEvent>
 #include <QFontInfo>
 #include <QFontMetrics>
+#include <QPainter>
+#include <QStyle>
+#include <QStyleOption>
 #include <QtMath>
+
+#include <algorithm>
 
 namespace radiobird::ui {
 
@@ -20,6 +27,30 @@ qreal pixelSize(const QFont& font)
 int lineBox(const QFont& font, qreal ratio)
 {
     return qRound(pixelSize(font) * ratio);
+}
+
+bool hasRightToLeft(QStringView text)
+{
+    return std::ranges::any_of(text, [](QChar c) {
+        const QChar::Direction way = c.direction();
+        return way == QChar::DirR || way == QChar::DirAL;
+    });
+}
+
+QString cut(const QString& text, const QFont& font, int width)
+{
+    return isolated(QFontMetrics(font).elidedText(text, Qt::ElideRight, width));
+}
+
+QString isolated(const QString& text)
+{
+    if (!hasRightToLeft(text)) {
+        return text;
+    }
+    // FIRST STRONG ISOLATE ... POP DIRECTIONAL ISOLATE: drawn, never seen.
+    constexpr char16_t kFirstStrongIsolate = 0x2068;
+    constexpr char16_t kPopIsolate = 0x2069;
+    return QChar(kFirstStrongIsolate) + text + QChar(kPopIsolate);
 }
 
 Line::Line(const QString& text, tk::ui::Role role, tk::ui::Tone tone, qreal ratio, QWidget* parent)
@@ -51,6 +82,27 @@ void Line::changeEvent(QEvent* event)
     if (event->type() == QEvent::FontChange) {
         updateGeometry();
     }
+}
+
+void Line::paintEvent(QPaintEvent* event)
+{
+    if (!hasRightToLeft(text())) {
+        ElidedLabel::paintEvent(event);
+        return;
+    }
+    // As the label draws itself, with the shown words set apart in their own direction.
+    QPainter painter(this);
+    QStyleOption option;
+    option.initFrom(this);
+    style()->drawPrimitive(QStyle::PE_Widget, &option, &painter, this);
+    const QRect area = contentsRect();
+    const QString shown = shownText(area.width());
+    const QString tip = shown != text() ? tk::ui::plainTip(text()) : QString();
+    if (toolTip() != tip) {
+        setToolTip(tip);
+    }
+    style()->drawItemText(&painter, area, static_cast<int>(alignment()), palette(), isEnabled(), isolated(shown),
+                          foregroundRole());
 }
 
 } // namespace radiobird::ui

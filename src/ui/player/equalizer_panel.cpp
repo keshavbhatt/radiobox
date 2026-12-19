@@ -16,7 +16,10 @@
 #include <QLabel>
 #include <QPainter>
 #include <QPushButton>
+#include <QScreen>
 #include <QVBoxLayout>
+
+#include <algorithm>
 
 using namespace Qt::StringLiterals;
 using namespace tk::ui;
@@ -174,26 +177,37 @@ void EqualizerPanel::popUp(QWidget* window, int right)
 {
     // As high as its parts need at its width (the notes wrap), asked again once it stands on the
     // screen, where every part knows its width; then it is placed by its foot.
-    // In a low window the bands are shortened so the panel's head stays inside it.
+    // In a low window the bands are shortened so the panel's head stays inside it; still too
+    // tall, the panel comes down over the playing bar, and its head never leaves the screen.
     const auto fit = [this, window, right] {
         const QMargins shadow = shadowMargins();
-        const QPoint foot =
+        QPoint foot =
             window->mapToGlobal(QPoint(window->width() - scaled(right), window->height() - scaled(kAboveFoot)));
         const auto place = [this, &foot, &shadow] {
             layout()->activate();
             setFixedHeight(layout()->totalHeightForWidth(width()));
             move(foot.x() - width() + shadow.right(), foot.y() - height() + shadow.bottom());
         };
+        const int top = window->mapToGlobal(QPoint(0, 0)).y();
+        const auto over = [this, top, &shadow] { return top - (y() + shadow.top()); };
         for (BandSlider* band : std::as_const(m_bands)) {
             band->setShortenedBy(0);
         }
         place();
-        const int over = window->mapToGlobal(QPoint(0, 0)).y() - (y() + shadow.top());
-        if (over > 0) {
+        if (over() > 0) {
             for (BandSlider* band : std::as_const(m_bands)) {
-                band->setShortenedBy(over);
+                band->setShortenedBy(over());
             }
             place();
+        }
+        if (over() > 0) {
+            foot.ry() += std::min(over(), scaled(kAboveFoot));
+            place();
+        }
+        const QScreen* screen = window->screen();
+        const int screenTop = screen != nullptr ? screen->availableGeometry().top() : top;
+        if (y() + shadow.top() < screenTop) {
+            move(x(), screenTop - shadow.top());
         }
     };
     fit();

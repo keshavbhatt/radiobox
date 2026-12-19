@@ -20,6 +20,15 @@ inline constexpr qreal kBar = 1.3;
 [[nodiscard]] int lineBox(const QFont& font, qreal ratio = leading::kBody);
 /// The pixel size of `font`, not rounded.
 [[nodiscard]] qreal pixelSize(const QFont& font);
+/// Whether `text` holds a letter of a right-to-left script (Arabic, Hebrew and the like).
+[[nodiscard]] bool hasRightToLeft(QStringView text);
+/// `text` set apart from the words around it, in the direction of its own first letter, when it
+/// holds right-to-left letters: an Arabic name in the English window reads from the right, its
+/// cut mark at its end on the left, and a "88" after a Hebrew name stays where it belongs.
+[[nodiscard]] QString isolated(const QString& text);
+/// `text` cut with "..." to `width` px in `font`, and isolated: for a menu's heading or item,
+/// which would otherwise grow as wide as a long name.
+[[nodiscard]] QString cut(const QString& text, const QFont& font, int width);
 
 /// One line of text in a role and tone, as tall as the mocks' line, cut at the end with the whole
 /// text in a tooltip when it does not fit.
@@ -38,6 +47,7 @@ public:
 
 protected:
     void changeEvent(QEvent* event) override;
+    void paintEvent(QPaintEvent* event) override;
 
 private:
     qreal m_ratio;

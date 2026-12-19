@@ -181,7 +181,7 @@ private Q_SLOTS:
         QVERIFY(!bar->heart()->isVisible());
         w.data.apply(u"bar:reconnecting"_s);
         QVERIFY(bar->playButton()->isWaiting());
-        QCOMPARE(bar->subLine()->text(), u"The stream stopped. Reconnecting..."_s);
+        QCOMPARE(bar->subLine()->text(), u"The station dropped out. Reconnecting..."_s);
         w.data.apply(u"bar:recording"_s);
         QVERIFY(bar->recordButton()->toolTip().startsWith(u"Stop recording"_s));
         QVERIFY(bar->sleepButton()->toolTip().startsWith(u"Sleep timer: stops in 24 minutes"_s));

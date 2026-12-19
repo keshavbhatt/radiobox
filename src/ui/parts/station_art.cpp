@@ -15,6 +15,7 @@
 #include <QRadialGradient>
 #include <QRegularExpression>
 #include <QSet>
+#include <QTextBoundaryFinder>
 #include <QThreadPool>
 #include <QTimer>
 #include <QWidget>
@@ -371,24 +372,74 @@ QColor shadow()
 
 } // namespace onPicture
 
+namespace {
+
+/// The first letter of `word` with the marks that belong to it (Hindi "बॉ", Tamil "சூ"), or
+/// nothing when the word has no letter.
+QString firstLetterOf(QStringView word)
+{
+    QTextBoundaryFinder letters(QTextBoundaryFinder::Grapheme, word.data(), static_cast<int>(word.size()));
+    qsizetype from = 0;
+    for (qsizetype to = letters.toNextBoundary(); to > 0; to = letters.toNextBoundary()) {
+        if (word.at(from).isLetter()) {
+            return word.mid(from, to - from).toString();
+        }
+        from = to;
+    }
+    return {};
+}
+
+/// Scripts with capitals, whose names read well as two initials; others (Hindi, Arabic,
+/// Chinese, Thai and the rest) give the first letter of the name alone.
+bool hasCapitals(QStringView letter)
+{
+    if (letter.isEmpty()) {
+        return false;
+    }
+    const QChar::Script script = letter.front().script();
+    return script == QChar::Script_Latin || script == QChar::Script_Cyrillic || script == QChar::Script_Greek
+           || script == QChar::Script_Armenian;
+}
+
+} // namespace
+
 QString initialsOf(const QString& name)
 {
-    static const QRegularExpression kNotLetters(u"[^A-Za-z0-9 ]"_s);
     static const QRegularExpression kQuietWords(u"^(fm|radio|del)$"_s, QRegularExpression::CaseInsensitiveOption);
-    QString out;
-    const QStringList words = QString(name).remove(kNotLetters).split(u' ', Qt::SkipEmptyParts);
-    for (const QString& word : words) {
-        if (out.size() == 2) {
+    static const QRegularExpression kSpaces(u"[\\s\\p{P}\\p{S}]+"_s, QRegularExpression::UseUnicodePropertiesOption);
+    QStringList letters;
+    QString number;
+    // "D'Angelo" is one word.
+    const QString joined = QString(name).remove(u'\'').remove(QChar(0x2019));
+    for (const QString& word : joined.split(kSpaces, Qt::SkipEmptyParts)) {
+        const QString letter = firstLetterOf(word);
+        if (letter.isEmpty()) {
+            // "93.5" or "88" is kept only for a name with no word in it.
+            if (number.isEmpty() && word.front().isDigit()) {
+                number = word.front();
+            }
+            continue;
+        }
+        if (kQuietWords.match(word).hasMatch()) {
+            continue;
+        }
+        letters << letter.toUpper();
+        if (letters.size() == 2 || !hasCapitals(letters.front())) {
             break;
         }
-        if (!kQuietWords.match(word).hasMatch()) {
-            out += word.front().toUpper();
-        }
     }
-    if (out.isEmpty() && !name.trimmed().isEmpty()) {
-        out = name.trimmed().front().toUpper();
+    if (letters.size() == 2 && !hasCapitals(letters.at(1))) {
+        letters.removeLast();
     }
-    return out;
+    if (!letters.isEmpty()) {
+        return letters.join(QString());
+    }
+    if (!number.isEmpty()) {
+        return number;
+    }
+    // Only quiet words, as "Radio FM": its first letter.
+    const QString first = firstLetterOf(name);
+    return first.isEmpty() ? name.trimmed().left(1) : first.toUpper();
 }
 
 int hueOf(const model::Station& station)

@@ -28,6 +28,8 @@
 #include <QUrl>
 #include <QVBoxLayout>
 
+#include <algorithm>
+
 using namespace Qt::StringLiterals;
 using namespace tk::ui;
 using Phase = radiobird::ui::model::PlayingState::Phase;
@@ -44,6 +46,9 @@ constexpr int kBars = 72;
 constexpr int kBarsNarrow = 56;
 constexpr int kVizLeast = 64;
 constexpr int kVizMost = 160;
+/// In a tall window the visualizer may take this share of the window's height, so a large
+/// screen is not left empty under it.
+constexpr qreal kVizShare = 0.3;
 /// Below this many px of window height at the user's text size the picture is smaller and one
 /// earlier song is listed; below the second the page scrolls and the earlier songs go under the
 /// visualizer.
@@ -307,7 +312,8 @@ void NowPlayingPage::fit()
         m_vizHolder->setFixedHeight(scaled(kVizLeast));
     } else {
         m_vizHolder->setMinimumHeight(scaled(kVizLeast));
-        m_vizHolder->setMaximumHeight(scaled(kVizMost));
+        const int tall = top != nullptr ? qRound(top->height() * kVizShare) : 0;
+        m_vizHolder->setMaximumHeight(std::max(scaled(kVizMost), tall));
     }
     // Too short for it all: the visualizer keeps its height under the song, the earlier songs
     // go under it, and the page scrolls to them.
@@ -363,7 +369,7 @@ void NowPlayingPage::refresh()
         words = tr("This station does not say what it plays");
         break;
     case Phase::Reconnecting:
-        words = tr("The stream stopped. Reconnecting...");
+        words = tr("The station dropped out. Reconnecting...");
         break;
     case Phase::NotAnswering:
         words = notAnsweringText(s.why);
@@ -411,8 +417,7 @@ void NowPlayingPage::refreshFacts()
     m_stream->setVisible(!facts.stream.isEmpty() && m_state.hasStation());
     const auto count = facts.streams.size();
     m_stream->setEnabled(count > 1);
-    m_stream->setToolTip(count > 1 ? tr("%1 sends %2 streams: choose another").arg(m_state.station.name).arg(count)
-                                   : tr("The stream heard"));
+    m_stream->setToolTip(count > 1 ? tr("Choose another sound quality") : tr("The sound quality you hear"));
     m_stream->setAccessibleName(facts.stream);
 }
 
@@ -481,7 +486,7 @@ QMenu* NowPlayingPage::openStreams()
     menu->setObjectName(u"streamsMenu"_s);
     menu->setAttribute(Qt::WA_DeleteOnClose);
     setMenuBoxWidth(menu, kStreamsMenu);
-    addMenuHeading(menu, tr("%1 sends %2 streams").arg(m_state.station.name).arg(facts.streams.size()));
+    addMenuHeading(menu, tr("Sound quality"));
     for (int i = 0; i < facts.streams.size(); ++i) {
         const model::StreamChoice& choice = facts.streams.at(i);
         QAction* item = menu->addAction(choice.label);

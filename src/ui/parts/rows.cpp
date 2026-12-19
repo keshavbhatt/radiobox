@@ -209,6 +209,13 @@ void MarkedName::paintEvent(QPaintEvent* /*event*/)
         p.drawText(QRectF(x, box.top(), box.right() - x, box.height()), Qt::AlignLeft | Qt::AlignVCenter, piece);
         x += fm.horizontalAdvance(piece);
     };
+    if (hasRightToLeft(shown)) {
+        // Drawn whole in its own direction: pieces placed one after another from the left would
+        // put an Arabic or Hebrew name's words in the wrong order.
+        p.setPen(t.text);
+        p.drawText(box, Qt::AlignLeft | Qt::AlignVCenter, isolated(shown));
+        return;
+    }
     if (at < 0) {
         draw(0, kept, t.text);
     } else {

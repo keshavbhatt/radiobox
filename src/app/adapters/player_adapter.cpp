@@ -118,7 +118,7 @@ PlayerAdapter::PlayerAdapter(SvcPlayer& player, services::Recorder& recorder, se
                               "Recordings.")
                                .arg(m_recorder.station().name));
         } else {
-            Q_EMIT problem(tr("Cannot record: the station gives no stream to record."));
+            Q_EMIT problem(tr("Cannot record: the station sends no sound to record."));
         }
     });
     connect(&m_recorder, &services::Recorder::elapsedChanged, this, &PlayerAdapter::onRecorder);

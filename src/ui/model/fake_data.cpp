@@ -150,8 +150,62 @@ Stations stations(const QStringList& keys, int count)
     return out;
 }
 
+/// RADIOBIRD_DEBUG_HARD_TEXT=1: the stations named in long words and other scripts, and their
+/// songs, for checking clipping, elision and right to left text.
+bool hardText()
+{
+    static const bool hard = qEnvironmentVariableIsSet("RADIOBIRD_DEBUG_HARD_TEXT");
+    return hard;
+}
+
+struct HardRow
+{
+    const char16_t* key;
+    const char16_t* name;
+    const char16_t* country;
+    const char16_t* artist;
+    const char16_t* title;
+};
+
+constexpr std::array kHard{
+    HardRow{u"jazz", u"Jazz Cellar Late Night Sessions, Live from the Left Bank of Paris, Every Night 24h",
+            u"Saint Vincent and the Grenadines", u"Camille Darcy Trio with the Orchestre National de Lyon",
+            u"Blue Hour in Lyon (Live at the Cellar, Second Set, Recorded on a Rainy Tuesday Night in November "
+            u"with the Whole Band and a Few Friends Who Came Along), Including the Long Piano Introduction, the "
+            u"Bass Solo, the Drum Break and the Encore That Nobody Expected, Remastered for the Radio in 2026"},
+    HardRow{u"gold", u"बॉलीवुड गोल्ड रेडियो दिल्ली", u"India", u"लता मंगेशकर", u"लग जा गले"},
+    HardRow{u"lofi", u"東京ローファイ・ハーバー放送局", u"Japan", u"海斗", u"紙の灯籠と雨の夜"},
+    HardRow{u"nord", u"إذاعة نجوم إف إم القاهرة", u"Egypt", u"فيروز", u"Shatt Iskandaria شط اسكندرية"},
+    HardRow{u"vinyl", u"רדיו גלי ישראל 88", u"Israel", u"עומר אדם", u"תל אביב בלילה"},
+    HardRow{u"news", u"中央人民广播电台 中国之声", u"The United Kingdom Of Great Britain And Northern Ireland",
+            u"新闻", u"整点新闻"},
+    HardRow{u"dhun", u"สถานีวิทยุคลื่นความคิด กรุงเทพ", u"Thailand", u"บอดี้สแลม", u"ความเชื่อ"},
+    HardRow{u"sol", u"சூரியன் எஃப்எம் சென்னை 93.5", u"India", u"அனிருத்", u"வாத்தி கம்மிங்"},
+    HardRow{u"indie", u"🎧 Indie Shelf 🎸🔥 Berlin", u"Germany", u"Die Ärzte 🎤", u"Schrei nach Liebe 💔"},
+    HardRow{u"tide", u"Z\u0308e\u0301phyr De\u0301e\u0301p Ti\u0301de\u0301 Ra\u0308\u0323dio\u0301", u"Netherlands",
+            u"Ma\u0301re\u0303a\u0308", u"Lo\u0300w\u0301 Ti\u0303de"},
+    HardRow{u"raag", u"Raag Sagar راگ ساگر रागसागर", u"India", u"Pandit Jasraj", u"Raag Darbari دربار"},
+    HardRow{u"city", u"도쿄 시티 팝 라디오", u"Japan", u"竹内まりや", u"プラスティック・ラブ"},
+};
+
+const HardRow* hardRow(QStringView key)
+{
+    if (!hardText()) {
+        return nullptr;
+    }
+    for (const HardRow& row : kHard) {
+        if (key == QStringView(row.key)) {
+            return &row;
+        }
+    }
+    return nullptr;
+}
+
 Song songOf(const QString& key)
 {
+    if (const HardRow* hard = hardRow(key)) {
+        return {.artist = QString::fromUtf16(hard->artist), .title = QString::fromUtf16(hard->title), .coverFile = {}};
+    }
     if (key == u"gold") {
         return {.artist = u"Meera Kapoor, Arjun Sethi"_s, .title = u"Chaand Si Raat"_s, .coverFile = {}};
     }
@@ -763,8 +817,9 @@ QList<SongPlay> FakeLibrary::songHistory(const QString& search) const
     }
     for (const Heard& h : heard()) {
         const Station st = FakeData::station(h.station);
-        if (matches(search, {h.title, h.artist, st.name})) {
-            out << SongPlay{Song{.artist = h.artist, .title = h.title, .coverFile = {}}, st, dayAt(h.day, h.at)};
+        const Song song = hardRow(h.station) != nullptr ? songOf(h.station) : Song{h.artist, h.title, {}};
+        if (matches(search, {song.title, song.artist, st.name})) {
+            out << SongPlay{song, st, dayAt(h.day, h.at)};
         }
     }
     return out;
@@ -1092,8 +1147,9 @@ Station FakeData::station(const QString& key)
         if (key == QStringView(row.key)) {
             Station s;
             s.id = key;
-            s.name = QString::fromUtf16(row.name);
-            s.country = QString::fromUtf16(row.country);
+            const HardRow* hard = hardRow(key);
+            s.name = QString::fromUtf16(hard != nullptr ? hard->name : row.name);
+            s.country = QString::fromUtf16(hard != nullptr ? hard->country : row.country);
             s.styles = QString::fromUtf16(row.styles);
             s.codec = QString::fromUtf16(row.codec);
             s.bitrate = row.bitrate;

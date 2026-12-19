@@ -80,6 +80,15 @@ RecordingsPage::RecordingsPage(model::Recordings* recordings, model::Player& pla
 
 RecordingsPage::~RecordingsPage() = default;
 
+void RecordingsPage::setNarrow(bool narrow)
+{
+    Page::setNarrow(narrow);
+    m_openFolder->setText(narrow ? QString() : tr("Open folder"));
+    m_openFolder->setToolTip(narrow ? tr("Open folder") : QString());
+    // Its name stays for a screen reader when only its icon shows.
+    m_openFolder->setAccessibleName(tr("Open folder"));
+}
+
 void RecordingsPage::setSongs(bool songs)
 {
     if (songs == m_songs) {

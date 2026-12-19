@@ -8,6 +8,8 @@
 #include <QFontMetrics>
 #include <QVBoxLayout>
 
+#include <algorithm>
+
 using namespace Qt::StringLiterals;
 using namespace tk::ui;
 
@@ -63,6 +65,28 @@ void Page::setSubtitle(const QString& subtitle)
 void Page::setNarrow(bool narrow)
 {
     m_narrow = narrow;
+    m_columns = cardColumns();
+}
+
+int Page::cardColumns() const
+{
+    // At the base text size; a row never holds more than a shelf's twelve stations.
+    constexpr int kColumns = 6;
+    constexpr int kColumnsNarrow = 5;
+    constexpr int kCardMost = 200;
+    constexpr int kColumnsMost = 12;
+    const int least = m_narrow ? kColumnsNarrow : kColumns;
+    const int room = viewport()->width() - (2 * (pad::page() - pad::row()));
+    return std::clamp(room / scaled(kCardMost), least, std::max(least, kColumnsMost));
+}
+
+void Page::resizeEvent(QResizeEvent* event)
+{
+    QScrollArea::resizeEvent(event);
+    if (const int columns = cardColumns(); columns != m_columns) {
+        m_columns = columns;
+        fitColumns();
+    }
 }
 
 void Page::fitMargins()

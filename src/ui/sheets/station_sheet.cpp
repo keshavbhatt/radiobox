@@ -88,7 +88,7 @@ void StationSheet::build()
 {
     setObjectName(u"stationSheet"_s);
     setWidthPx(kSheetWidth);
-    m_address = Field::line(tr("Stream address"), tr("https://... or a link to an M3U or PLS file"), this);
+    m_address = Field::line(tr("Station address"), tr("https://... or a link to an M3U or PLS file"), this);
     m_checkLine = new StatusLine(State::Busy, tr("Checking the address..."), {}, this);
     m_name = Field::line(tr("Name"), {}, this);
     QStringList folders{tr("No folder")};
@@ -204,7 +204,7 @@ void StationSheet::build()
         style()->setText(m_station.styles);
         folder()->setCurrentIndex(std::max(0, folder()->findData(m_station.folderId)));
     } else {
-        m_address->setHelp(tr("Paste the address of the stream, or drop an M3U or PLS file here."));
+        m_address->setHelp(tr("Paste the address the station's own player uses, or drop an M3U or PLS file here."));
     }
 
     m_pause.setSingleShot(true);
@@ -289,15 +289,15 @@ void StationSheet::setState(Check state)
         m_checkLine->setState(State::Success);
     }
     m_address->setError(state == Check::Fails
-                            ? tr("This address has no audio stream. Paste the address the station's own player uses.")
+                            ? tr("Nothing plays at this address. Paste the address the station's own player uses.")
                             : QString());
     if (!m_editing) {
         m_address->setHelp(state == Check::None
-                               ? tr("Paste the address of the stream, or drop an M3U or PLS file here.")
+                               ? tr("Paste the address the station's own player uses, or drop an M3U or PLS file here.")
                                : QString());
     }
     name()->setPlaceholderText(state == Check::Checking && name()->text().isEmpty()
-                                   ? tr("Read from the stream when it answers")
+                                   ? tr("Read from the station when it answers")
                                    : QString());
     QString why;
     switch (state) {

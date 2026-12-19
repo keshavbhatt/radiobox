@@ -89,6 +89,7 @@ protected:
     void dragEnterEvent(QDragEnterEvent* event) override;
     void dragMoveEvent(QDragMoveEvent* event) override;
     void dropEvent(QDropEvent* event) override;
+    void fitColumns() override;
 
 private:
     /// Lets the station of the card or row `grip` is in be dragged by it, to another place in the

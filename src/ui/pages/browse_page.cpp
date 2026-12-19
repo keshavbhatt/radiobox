@@ -19,8 +19,6 @@ namespace radiobird::ui {
 
 namespace {
 
-constexpr int kColumns = 6;
-constexpr int kColumnsNarrow = 5;
 constexpr int kStyleRows = 2;
 constexpr int kCountries = 10;
 constexpr int kCountriesNarrow = 7;
@@ -95,7 +93,7 @@ void BrowsePage::fillChips(FlowRow* row, model::ChoiceKind kind, int count, bool
 void BrowsePage::rebuild()
 {
     const bool narrow = isNarrow();
-    const int columns = narrow ? kColumnsNarrow : kColumns;
+    const int columns = cardColumns();
     m_styles->setColumns(columns);
     m_styles->setStyles(m_catalogue.topStyles(columns * kStyleRows));
     m_styles->link()->setText(tr("All %1 styles").arg(number(m_catalogue.choiceCount(model::ChoiceKind::Style))));
@@ -116,6 +114,11 @@ void BrowsePage::setNarrow(bool narrow)
     if (changed) {
         rebuild();
     }
+}
+
+void BrowsePage::fitColumns()
+{
+    rebuild();
 }
 
 void BrowsePage::setPlaying(const QString& stationId)

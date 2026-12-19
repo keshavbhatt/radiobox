@@ -92,6 +92,9 @@ private Q_SLOTS:
         QTest::newRow("a dash in a word") << u"Jay-Z - Run-DMC"_s << QString() << u"Jay-Z"_s << u"Run-DMC"_s;
         QTest::newRow("slogan") << u"Listener-supported / Commercial-free"_s << QString() << QString()
                                 << QString();
+        // Radio Paradise between songs: the station's slogans, repeated, are not a song.
+        QTest::newRow("slogans around a dash") << u"Commercial-free - Listener-supported"_s << u"Radio Paradise"_s
+                                               << QString() << QString();
         QTest::newRow("title only") << u"Paper Lanterns"_s << u"Lofi Harbour"_s << QString() << u"Paper Lanterns"_s;
         QTest::newRow("spaces and quotes") << u"  'Kaito  -   Rain'  "_s << QString() << u"Kaito"_s << u"Rain"_s;
         QTest::newRow("stray StreamTitle") << u"StreamTitle='Kaito - Rain';"_s << QString() << u"Kaito"_s

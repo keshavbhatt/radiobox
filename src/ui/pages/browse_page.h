@@ -41,6 +41,9 @@ Q_SIGNALS:
     void playRequested(const radiobird::ui::model::Station& station);
     void stationMenuRequested(const radiobird::ui::model::Station& station, QWidget* anchor, const QPoint& globalPos);
 
+protected:
+    void fitColumns() override;
+
 private:
     void rebuild();
     QWidget* chipSection(const QString& title, model::ChoiceKind kind, FlowRow** row, QPushButton** link);

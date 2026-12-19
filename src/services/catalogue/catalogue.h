@@ -64,7 +64,7 @@ public:
     /// "Search the online list too" (on by default).
     void setSearchOnline(bool on) { m_searchOnline = on; }
     [[nodiscard]] bool searchesOnline() const { return m_searchOnline; }
-    /// "Count my plays in the station directory" (on by default).
+    /// "Count my plays in the station list" (on by default).
     void setReportPlays(bool on) { m_reportPlays = on; }
     [[nodiscard]] bool reportsPlays() const { return m_reportPlays; }
     /// "Update the list every day" (on by default), and how old the list may get.

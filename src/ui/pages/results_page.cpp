@@ -536,7 +536,7 @@ void ResultsPage::showNothing()
         m_nothing->deleteLater();
     }
     m_nothing = new EmptyState(u"search"_s, tr("No station matches %1").arg(quoted(text)),
-                               tr("Check the spelling, or search for fewer words. If you know the station's stream "
+                               tr("Check the spelling, or search for fewer words. If you know the station's "
                                   "address, you can add it yourself."),
                                EmptyKind::Neutral, m_nothingHolder);
     m_catalogue.requestSuggestions(text);

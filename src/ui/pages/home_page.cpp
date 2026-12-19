@@ -15,8 +15,6 @@ namespace radiobird::ui {
 
 namespace {
 
-constexpr int kColumns = 6;
-constexpr int kColumnsNarrow = 5;
 /// Enough for a full row at any width, so the row never has gaps.
 constexpr int kShelfStations = 12;
 
@@ -38,12 +36,19 @@ HomePage::~HomePage() = default;
 
 int HomePage::columns() const
 {
-    return isNarrow() ? kColumnsNarrow : kColumns;
+    return cardColumns();
 }
 
 void HomePage::setNarrow(bool narrow)
 {
     Page::setNarrow(narrow);
+    for (Shelf* shelf : std::as_const(m_shelves)) {
+        shelf->setColumns(columns());
+    }
+}
+
+void HomePage::fitColumns()
+{
     for (Shelf* shelf : std::as_const(m_shelves)) {
         shelf->setColumns(columns());
     }

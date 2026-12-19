@@ -9,8 +9,11 @@ class FakeData;
 
 namespace radiobird::app {
 
-/// RADIOBIRD_DEBUG_THEME=dark|light holds a theme for grabs and checks. Call after the look is
-/// set up and before the window is made.
+/// RADIOBIRD_DEBUG_THEME=dark|light holds a theme for grabs and checks,
+/// RADIOBIRD_DEBUG_DESKTOP_PT=13 stands in for the desktop's font size and
+/// RADIOBIRD_DEBUG_TEXT_SIZE=1.5 for the app's own text size. Call after the look is set up and
+/// before the window is made. RADIOBIRD_DEBUG_HARD_TEXT=1 names the invented stations in long
+/// words and other scripts (FakeData).
 void applyDebugLook();
 
 /// For grabs and checks, read from the environment:

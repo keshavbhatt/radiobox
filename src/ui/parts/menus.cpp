@@ -92,7 +92,7 @@ QMenu* stationMenu(const model::Station& station, bool favourite, QWidget* paren
     item(menu, u"wake"_s, u"alarm-clock"_s, tr("Wake me with this station..."));
     menu->addSeparator();
     item(menu, u"edit"_s, u"pencil"_s, tr("Edit..."), QKeySequence(Qt::Key_F2));
-    item(menu, u"copyAddress"_s, u"copy"_s, tr("Copy stream address"));
+    item(menu, u"copyAddress"_s, u"copy"_s, tr("Copy station address"));
     item(menu, u"website"_s, u"external-link"_s, tr("Open its website"));
     item(menu, u"vote"_s, u"thumbs-up"_s, tr("Vote for this station"));
     if (!place.inFavourites) {

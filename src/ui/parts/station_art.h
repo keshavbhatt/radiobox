@@ -33,7 +33,8 @@ namespace onPicture {
 /// The two ends of a CSS linear-gradient at `degrees` (0 points up, 90 right) across `box`.
 [[nodiscard]] QLinearGradient cssGradient(const QRectF& box, qreal degrees);
 
-/// One or two letters for a station's tile: "Jazz Cellar" is "JC", "Nordlys FM" is "N".
+/// One or two letters for a station's tile: "Jazz Cellar" is "JC", "Nordlys FM" is "N",
+/// "बॉलीवुड गोल्ड" is "बॉ" (scripts without capitals give the first letter alone).
 [[nodiscard]] QString initialsOf(const QString& name);
 /// The hue of a station's tile: its own, or one worked out from its name, always the same.
 [[nodiscard]] int hueOf(const model::Station& station);

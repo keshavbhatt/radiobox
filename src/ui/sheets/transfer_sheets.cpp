@@ -230,7 +230,7 @@ ExportSheet::ExportSheet(model::Library& library, QWidget* parent)
     details->addWidget(as);
     body()->addWidget(m_details);
     body()->addWidget(withNote(m_backup,
-                               tr("Favourites, folders, song history, settings and equalizer presets. For another "
+                               tr("Favourites, folders, song history, settings and equalizer sounds. For another "
                                   "computer, or after a new install."),
                                this));
     connect(group, &QButtonGroup::buttonToggled, this, [this] { refresh(); });

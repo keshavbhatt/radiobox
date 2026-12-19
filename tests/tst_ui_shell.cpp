@@ -277,7 +277,7 @@ private Q_SLOTS:
         const QList<QPair<QString, QString>> mock{
             {u"Play or stop"_s, u"Space"_s},
             {u"Next favourite, previous favourite"_s, u"Ctrl+Right;Ctrl+Left"_s},
-            {u"Presets 1 to 9"_s, u"Ctrl+1 to Ctrl+9"_s},
+            {u"Favourites 1 to 9"_s, u"Ctrl+1 to Ctrl+9"_s},
             {u"Louder, quieter"_s, u"Ctrl+Up;Ctrl+Down"_s},
             {u"Mute"_s, u"M"_s},
             {u"Record"_s, u"Ctrl+R"_s},

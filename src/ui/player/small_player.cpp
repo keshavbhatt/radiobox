@@ -113,7 +113,7 @@ void SmallPlayer::setState(const model::PlayingState& state, bool favourite)
         sub = withSong ? s.song.line() : s.station.placeAndStyle();
         break;
     case Phase::Reconnecting:
-        sub = tr("The stream stopped. Reconnecting...");
+        sub = tr("The station dropped out. Reconnecting...");
         tone = Tone::Warning;
         break;
     case Phase::NotAnswering:

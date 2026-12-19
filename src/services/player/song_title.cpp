@@ -249,6 +249,13 @@ bool isSlogan(const QString& text)
     return kSlogan.match(text).hasMatch();
 }
 
+/// Slogans on both sides of the dash ("Commercial-free - Listener-supported", which Radio
+/// Paradise sends between songs): no artist and no title, however it is split.
+bool isSloganPair(const QString& artist, const QString& title)
+{
+    return isSlogan(artist) && isSlogan(title);
+}
+
 /// Played from a file, as some stations send it: "34 Song Name -INH109335700.mp3".
 bool stripFileName(QString& text)
 {
@@ -343,7 +350,8 @@ bool songtitle::isFiller(const QString& text, const QString& stationName)
     const QString clean = tidy(text);
     return clean.isEmpty() || clean.startsWith(u"***"_s) || isFillerWords(clean) || isAddress(clean) ||
            isStationName(clean, stationName) ||
-           isIdentifier(clean) || (isSlogan(clean) && !clean.contains(u" - "_s));
+           isIdentifier(clean) || (isSlogan(clean) && !clean.contains(u" - "_s)) ||
+           isSloganPair(clean.section(u" - "_s, 0, 0), clean.section(u" - "_s, 1));
 }
 
 SongInfo songtitle::parse(const QString& text, const QString& stationName)
@@ -362,6 +370,10 @@ SongInfo songtitle::parse(const QString& text, const QString& stationName)
         if (split.hasMatch()) {
             song.artist = stripNumbers(said.left(split.capturedStart()), false);
             song.title = stripNumbers(said.mid(split.capturedEnd()), fromFile);
+            if (isSloganPair(song.artist, song.title)) {
+                song.artist.clear();
+                song.title.clear();
+            }
             // "Artist - Title - Station": the station's name at the end goes.
             const QRegularExpressionMatch again = kSeparator.match(song.title);
             if (again.hasMatch() && isStationName(song.title.mid(again.capturedEnd()), stationName)) {

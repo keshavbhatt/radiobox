@@ -27,6 +27,7 @@
 #include <QMouseEvent>
 #include <QApplication>
 #include <QElapsedTimer>
+#include <QFont>
 #include <QDir>
 #include <QRadioButton>
 #include <QLineEdit>
@@ -497,6 +498,11 @@ void applyDebugLook()
     const QString theme = qEnvironmentVariable("RADIOBIRD_DEBUG_THEME");
     if (!theme.isEmpty()) {
         tk::ui::setTheme(theme == u"light"_s ? tk::ui::Theme::Light : tk::ui::Theme::Dark);
+    }
+    if (const double pt = qEnvironmentVariable("RADIOBIRD_DEBUG_DESKTOP_PT").toDouble(); pt > 0) {
+        QFont font = QApplication::font();
+        font.setPointSizeF(pt);
+        QApplication::setFont(font);
     }
     if (const double size = qEnvironmentVariable("RADIOBIRD_DEBUG_TEXT_SIZE").toDouble(); size > 0) {
         tk::ui::setTextSize(size);

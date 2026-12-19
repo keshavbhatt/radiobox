@@ -99,8 +99,8 @@ void fillPlayback(SettingsPage* page, model::Options& options)
         {tr("Short"), tr("Normal"), tr("Long")}, options, Option::Buffer,
         [](const QVariant& v) { return std::clamp(v.toInt(), 0, 2); }, [](int index) { return QVariant(index); });
     buffer->setObjectName(u"buffer"_s);
-    addOptionRow(slow, tr("Buffer"), tr("A longer buffer starts later but stutters less."), buffer);
-    addOptionSwitch(slow, options, Option::LightStream, tr("Use the lighter stream when a station has one"),
+    addOptionRow(slow, tr("Head start"), tr("A longer head start begins playing later but stutters less."), buffer);
+    addOptionSwitch(slow, options, Option::LightStream, tr("Use a station's lighter quality when it has one"),
                     tr("Saves data on a metered connection."));
 }
 

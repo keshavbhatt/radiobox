@@ -284,12 +284,12 @@ void StationCard::paintWords(QPainter* painter, const QRectF& art) const
     painter->setFont(name);
     painter->setPen(m_playing ? t.accent : t.text);
     painter->drawText(nameBox, Qt::AlignLeft | Qt::AlignVCenter,
-                      QFontMetrics(name).elidedText(m_station.name, Qt::ElideRight, qFloor(nameBox.width())));
+                      isolated(QFontMetrics(name).elidedText(m_station.name, Qt::ElideRight, qFloor(nameBox.width()))));
     const QRectF placeBox(left, nameBox.bottom() + scaled(kNameToPlace), wide, lineBox(place));
     painter->setFont(place);
     painter->setPen(t.muted);
     painter->drawText(placeBox, Qt::AlignLeft | Qt::AlignVCenter,
-                      QFontMetrics(place).elidedText(m_station.placeAndStyle(), Qt::ElideRight, qFloor(wide)));
+                      isolated(QFontMetrics(place).elidedText(m_station.placeAndStyle(), Qt::ElideRight, qFloor(wide))));
 }
 
 } // namespace radiobird::ui

@@ -5,6 +5,7 @@
 #include "tk/ui/overlays.h"
 #include "tk/ui/style.h"
 #include "tk/ui/text.h"
+#include "ui/parts/text_lines.h"
 
 #include <QAction>
 #include <QActionGroup>
@@ -97,8 +98,8 @@ public:
         painter->setPen(t.text);
         const QRect words(left, row.top(), row.right() + 1 - pad::row() - left, row.height());
         painter->drawText(words, Qt::AlignVCenter | Qt::AlignLeft | Qt::TextSingleLine,
-                          painter->fontMetrics().elidedText(index.data(Qt::DisplayRole).toString(),
-                                                            Qt::ElideRight, words.width()));
+                          isolated(painter->fontMetrics().elidedText(index.data(Qt::DisplayRole).toString(),
+                                                                     Qt::ElideRight, words.width())));
         painter->restore();
     }
 

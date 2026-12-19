@@ -2,6 +2,7 @@
 
 #include "tk/ui/buttons.h"
 #include "tk/ui/style.h"
+#include "tk/ui/text.h"
 #include "ui/parts/station_art.h"
 #include "ui/parts/station_card.h"
 #include "ui/parts/text_lines.h"
@@ -180,7 +181,7 @@ StyleTile::StyleTile(const model::Style& style, QWidget* parent)
     , m_style(style)
 {
     setText(style.name);
-    setToolTip(style.name);
+    setToolTip(tk::ui::plainTip(style.name));
     setAccessibleName(style.name);
     setFocusPolicy(Qt::StrongFocus);
     setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
@@ -218,7 +219,7 @@ void StyleTile::paintEvent(QPaintEvent* /*event*/)
     p.setPen(color(Tone::White));
     const QRectF words = box.adjusted(scaled(kTilePadX), scaled(kTilePadY), -scaled(kTilePadX), 0);
     p.drawText(QRectF(words.topLeft(), QSizeF(words.width(), lineBox(f))), Qt::AlignLeft | Qt::AlignVCenter,
-               QFontMetrics(f).elidedText(m_style.name, Qt::ElideRight, qFloor(words.width())));
+               isolated(QFontMetrics(f).elidedText(m_style.name, Qt::ElideRight, qFloor(words.width()))));
 }
 
 int Shelf::bleed()

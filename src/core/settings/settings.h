@@ -147,7 +147,7 @@ public:
     /// "Search the online list too": typed searches go to radio-browser.info.
     [[nodiscard]] bool searchOnline() const;
     void setSearchOnline(bool on);
-    /// "Count my plays in the station directory".
+    /// "Count my plays in the station list".
     [[nodiscard]] bool reportPlays() const;
     void setReportPlays(bool on);
     /// How many days of song history are kept.

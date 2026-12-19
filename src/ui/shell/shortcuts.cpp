@@ -43,7 +43,7 @@ QList<Group> build()
                            .index = i};
     }
     Line presetLine{.id = u"presets"_s,
-                    .text = tr("Presets 1 to 9"),
+                    .text = tr("Favourites 1 to 9"),
                     .keys = tr("%1 to %2")
                                 .arg(QKeySequence(Qt::CTRL | Qt::Key_1).toString(QKeySequence::PortableText),
                                      QKeySequence(Qt::CTRL | Qt::Key_9).toString(QKeySequence::PortableText)),

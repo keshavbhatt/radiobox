@@ -40,6 +40,9 @@ Q_SIGNALS:
     void browseRequested();
     void styleRequested(const QString& style);
 
+protected:
+    void fitColumns() override;
+
 private:
     void rebuild();
     /// The shelf for `key`, made the first time, at its place among the shelves shown.
