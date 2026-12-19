@@ -7,6 +7,7 @@
 #include "app/adapters/catalogue_adapter.h"
 #include "catalogue_test_data.h"
 #include "core/db/connection.h"
+#include "core/db/gui_guard.h"
 #include "services/catalogue/catalogue.h"
 #include "services/catalogue/catalogue_schema.h"
 #include "services/catalogue/catalogue_writer.h"
@@ -19,6 +20,7 @@
 #include "ui/parts/rows.h"
 
 #include <QApplication>
+#include <QRegularExpression>
 #include <QElapsedTimer>
 #include <QFile>
 #include <QScrollBar>
@@ -164,10 +166,17 @@ private Q_SLOTS:
         m_adapter->setSearchFile(file);
         QTRY_VERIFY_WITH_TIMEOUT(m_adapter->hasOverview(), 10000);
         m_library = std::make_unique<ui::model::FakeLibrary>();
+        // From here a database call that holds the window's thread fails the test.
+        core::db::setGuardArmed(true);
         m_page = std::make_unique<ui::ResultsPage>(*m_adapter, *m_library);
         m_page->resize(1280, 800);
         m_page->show();
         QVERIFY(QTest::qWaitForWindowExposed(m_page.get()));
+    }
+
+    void init()
+    {
+        QTest::failOnWarning(QRegularExpression(u"on the window's thread"_s));
     }
 
     void cleanupTestCase()
