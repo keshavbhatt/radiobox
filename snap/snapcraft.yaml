@@ -1,0 +1,123 @@
+name: radiobird
+adopt-info: radiobird
+grade: stable
+confinement: strict
+base: core24
+compression: lzo
+license: GPL-3.0-or-later
+source-code: https://github.com/keshavbhatt/radiobird
+issues: https://github.com/keshavbhatt/radiobird/issues
+website: https://ktechpit.com
+
+platforms:
+  amd64:
+
+apps:
+  radiobird:
+    command: usr/bin/radiobird
+    desktop: usr/share/applications/com.ktechpit.radiobird.desktop
+    common-id: com.ktechpit.radiobird
+    extensions:
+      - kde-neon-6
+    environment:
+      RADIOBIRD_LIBMPV: $SNAP/usr/lib/$CRAFT_ARCH_TRIPLET_BUILD_FOR/libmpv.so.2
+      # libmpv's own libraries (libplacebo, libass) sit beside it.
+      LD_LIBRARY_PATH: $SNAP/usr/lib/$CRAFT_ARCH_TRIPLET_BUILD_FOR:$LD_LIBRARY_PATH
+    plugs:
+      - desktop
+      - desktop-legacy
+      - wayland
+      - x11
+      - unity7
+      - opengl
+      - audio-playback # the sound, through PipeWire or PulseAudio
+      - network # the streams, the station list, song covers
+      - network-manager-observe # plays on when the network comes back
+      - login-session-observe # reconnects after the computer wakes
+      - home # recordings, in the Music folder by default
+      - removable-media # recordings on another disk; connected by the user
+    slots:
+      - mpris # the desktop's media controls
+
+slots:
+  mpris:
+    interface: mpris
+    name: radiobird
+
+parts:
+  # The player library, built for sound only, with an FFmpeg of its own inside.
+  libmpv:
+    plugin: nil
+    source: packaging/player
+    build-packages:
+      - curl
+      - meson
+      - nasm
+      - ninja-build
+      - pkg-config
+      - python3
+      - libasound2-dev
+      - libass-dev
+      - libgnutls28-dev
+      - libpipewire-0.3-dev
+      - libplacebo-dev
+      - libpulse-dev
+      - zlib1g-dev
+    stage-packages:
+      - libass9
+      - libplacebo338
+    override-build: |
+      # The extension puts the Qt SDK snap's tools and libraries first, and the programs a
+      # configure script tries out do not run with them: this part uses the distribution's own.
+      unset LD_LIBRARY_PATH CMAKE_PREFIX_PATH PKG_CONFIG_PATH
+      export PATH="/usr/bin:/bin:${PATH}"
+      DESTDIR="${CRAFT_PART_INSTALL}" "${CRAFT_PART_SRC}/build-libmpv.sh" linux "${CRAFT_PART_BUILD}" \
+        /usr "lib/${CRAFT_ARCH_TRIPLET_BUILD_FOR}"
+    prime:
+      - usr/lib/*/libmpv.so.2*
+      - usr/lib/*/libass.so.9*
+      - usr/lib/*/libplacebo.so.338
+      - usr/share/licenses
+
+  radiobird:
+    plugin: cmake
+    source: .
+    parse-info:
+      - usr/share/metainfo/com.ktechpit.radiobird.metainfo.xml
+    build-snaps:
+      - cmake/latest/stable
+    build-packages:
+      - libxkbcommon-dev
+      - python3
+    stage-packages:
+      - libxcb-shape0 # Qt's X11 platform needs it
+    cmake-parameters:
+      - -DCMAKE_BUILD_TYPE=Release
+      - -DCMAKE_INSTALL_PREFIX=/usr
+      - -DRADIOBIRD_BUILD_TESTS=OFF
+    override-build: |
+      # The station list the app starts with. Without it the app still works and fetches the
+      # list at its first start.
+      seed="${CRAFT_PART_SRC}/data/stations.seed"
+      if [ ! -s "${seed}" ]; then
+        python3 "${CRAFT_PART_SRC}/scripts/fetch-stations.py" --out "${seed}" ||
+          echo "warning: no station list in this build"
+      fi
+      craftctl default
+      # The version comes from the CMake project. A build that is not exactly a version tag (the
+      # edge channel) carries the commit: 0.1.0+git1a2b3c4.
+      VER=$(grep -m1 '^CMAKE_PROJECT_VERSION:STATIC=' "${CRAFT_PART_BUILD}/CMakeCache.txt" | cut -d= -f2 | tr -d '[:space:]')
+      if ! git -c safe.directory="*" -C "${CRAFT_PART_SRC}" describe --exact-match --tags --match "v${VER}" >/dev/null 2>&1; then
+        HASH=$(git -c safe.directory="*" -C "${CRAFT_PART_SRC}" rev-parse --short=7 HEAD 2>/dev/null || true)
+        [ -n "${HASH}" ] && VER="${VER}+git${HASH}"
+      fi
+      craftctl set version="${VER}"
+      install -Dm644 "${CRAFT_PART_INSTALL}/usr/share/icons/hicolor/scalable/apps/com.ktechpit.radiobird.svg" \
+        "${CRAFT_PART_INSTALL}/meta/gui/icon.svg"
+    prime:
+      - -usr/include
+      - -usr/lib/*/cmake
+      - -usr/lib/*.a
+      - -usr/share/man
+      - -usr/share/doc
+      - -usr/share/lintian
