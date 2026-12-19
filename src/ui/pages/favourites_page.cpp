@@ -130,6 +130,7 @@ FavouritesPage::FavouritesPage(model::Library& library, QWidget* parent)
                              tr("Click the heart on a station to keep it here. Your first nine favourites are also in "
                                 "the tray menu."),
                              EmptyKind::Neutral, widget()))
+    , m_folderEmpty(new QWidget(widget()))
 {
     setObjectName(u"favouritesPage"_s);
     head()->addAction(m_more);
@@ -168,7 +169,18 @@ FavouritesPage::FavouritesPage(model::Library& library, QWidget* parent)
     m_empty->addAction(browse);
     m_empty->addAction(import);
 
+    auto* folderEmptyRow = new QHBoxLayout(m_folderEmpty);
+    folderEmptyRow->setContentsMargins(Shelf::bleed(), 0, Shelf::bleed(), 0);
+    auto* folderEmpty =
+        new StatusLine(State::Note,
+                       tr("Nothing in this folder yet. Drag a station onto its name, or choose Move to a folder "
+                          "in a favourite's menu."),
+                       {}, m_folderEmpty);
+    folderEmpty->setIcon(u"folder"_s);
+    folderEmptyRow->addWidget(folderEmpty);
+
     body()->addWidget(m_bar);
+    body()->addWidget(m_folderEmpty);
     body()->addWidget(m_cards);
     body()->addWidget(m_listHolder);
     body()->addWidget(m_empty, 1);
@@ -268,6 +280,8 @@ void FavouritesPage::rebuild()
     m_empty->setVisible(empty);
     m_cards->setVisible(known && !empty && m_view == View::Cards);
     m_listHolder->setVisible(known && !empty && m_view == View::List);
+    m_folderEmpty->setVisible(known && !empty && m_shown.isEmpty());
+    m_hint->setVisible(!m_shown.isEmpty());
     const int count = known && !empty ? static_cast<int>(m_shown.size()) : 0;
     m_cards->setColumns(columns());
     m_cards->setCount(m_view == View::Cards ? count : 0);

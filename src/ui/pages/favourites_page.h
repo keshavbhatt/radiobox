@@ -130,6 +130,8 @@ private:
     RecycleList* m_list;
     tk::ui::StatusLine* m_hint;
     tk::ui::EmptyState* m_empty;
+    /// Said in a folder that holds no station yet, where the page would be blank.
+    QWidget* m_folderEmpty;
 };
 
 } // namespace radiobird::ui
