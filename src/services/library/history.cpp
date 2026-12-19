@@ -1,6 +1,7 @@
 #include "services/library/history.h"
 
 #include "core/db/connection.h"
+#include "core/db/gui_guard.h"
 #include "core/db/search_text.h"
 #include "services/library/library_schema.h"
 
@@ -52,6 +53,7 @@ History::History(const Connection& connection, QObject* parent)
 
 qint64 History::startedPlaying(qint64 stationId, const QDateTime& when)
 {
+    RADIOBIRD_DB_GUARD();
     QSqlQuery q = m_connection.query();
     q.prepare(u"INSERT INTO station_history (station_id, started_at) VALUES (?, ?)"_s);
     q.addBindValue(stationId);
@@ -59,23 +61,27 @@ qint64 History::startedPlaying(qint64 stationId, const QDateTime& when)
     if (!run(q)) {
         return 0;
     }
+    RADIOBIRD_DB_DONE();
     Q_EMIT stationsChanged();
     return q.lastInsertId().toLongLong();
 }
 
 void History::stoppedPlaying(qint64 entry, const QDateTime& when)
 {
+    RADIOBIRD_DB_GUARD();
     QSqlQuery q = m_connection.query();
     q.prepare(u"UPDATE station_history SET seconds = MAX(0, ? - started_at) WHERE id = ?"_s);
     q.addBindValue(when.toSecsSinceEpoch());
     q.addBindValue(entry);
     if (run(q)) {
+        RADIOBIRD_DB_DONE();
         Q_EMIT stationsChanged();
     }
 }
 
 QList<StationPlay> History::stations(const QString& search, const QDateTime& since, int limit) const
 {
+    RADIOBIRD_DB_GUARD();
     QVariantList values;
     const QString match = wordsMatch(u"(' ' || s.name || ' ' || s.country || ' ' || s.tags)", search, values);
     QSqlQuery q = m_connection.query();
@@ -105,6 +111,7 @@ QList<StationPlay> History::stations(const QString& search, const QDateTime& sin
 
 QList<LibraryStation> History::recentStations(int limit) const
 {
+    RADIOBIRD_DB_GUARD();
     QSqlQuery q = m_connection.query();
     q.prepare(
         u"SELECT %1 FROM stations s LEFT JOIN favourites f ON f.station_id = s.id AND f.removed_at IS NULL "
@@ -124,9 +131,11 @@ QList<LibraryStation> History::recentStations(int limit) const
 
 bool History::clearStations()
 {
+    RADIOBIRD_DB_GUARD();
     if (!m_connection.exec(u"DELETE FROM station_history"_s)) {
         return false;
     }
+    RADIOBIRD_DB_DONE();
     Q_EMIT stationsChanged();
     return true;
 }
@@ -134,6 +143,7 @@ bool History::clearStations()
 qint64 History::addSong(qint64 stationId, const QString& stationName, const QString& artist,
                         const QString& title, const QDateTime& when)
 {
+    RADIOBIRD_DB_GUARD();
     if (title.trimmed().isEmpty()) {
         return 0;
     }
@@ -158,12 +168,14 @@ qint64 History::addSong(qint64 stationId, const QString& stationName, const QStr
     if (!run(q)) {
         return 0;
     }
+    RADIOBIRD_DB_DONE();
     Q_EMIT songsChanged();
     return q.lastInsertId().toLongLong();
 }
 
 QList<SongPlay> History::songs(const QString& search, const QDateTime& since, int limit, int offset) const
 {
+    RADIOBIRD_DB_GUARD();
     QVariantList values;
     const QString match = wordsMatch(u"search_key", search, values);
     QSqlQuery q = m_connection.query();
@@ -192,6 +204,7 @@ QList<SongPlay> History::songs(const QString& search, const QDateTime& since, in
 
 int History::songCount(const QString& search, const QDateTime& since) const
 {
+    RADIOBIRD_DB_GUARD();
     QVariantList values;
     const QString match = wordsMatch(u"search_key", search, values);
     QSqlQuery q = m_connection.query();
@@ -205,15 +218,18 @@ int History::songCount(const QString& search, const QDateTime& since) const
 
 bool History::clearSongs()
 {
+    RADIOBIRD_DB_GUARD();
     if (!m_connection.exec(u"DELETE FROM song_history"_s)) {
         return false;
     }
+    RADIOBIRD_DB_DONE();
     Q_EMIT songsChanged();
     return true;
 }
 
 int History::forgetSongsBefore(const QDateTime& before)
 {
+    RADIOBIRD_DB_GUARD();
     QSqlQuery q = m_connection.query();
     q.prepare(u"DELETE FROM song_history WHERE played_at < ?"_s);
     q.addBindValue(before.toSecsSinceEpoch());
@@ -222,6 +238,7 @@ int History::forgetSongsBefore(const QDateTime& before)
     }
     const int removed = q.numRowsAffected();
     if (removed > 0) {
+        RADIOBIRD_DB_DONE();
         Q_EMIT songsChanged();
     }
     return removed;
@@ -229,6 +246,7 @@ int History::forgetSongsBefore(const QDateTime& before)
 
 QList<SongPlay> History::allSongs() const
 {
+    RADIOBIRD_DB_GUARD();
     return songs({}, {}, -1, 0);
 }
 

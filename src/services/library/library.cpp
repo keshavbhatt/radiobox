@@ -2,6 +2,7 @@
 
 #include "core/app_paths.h"
 #include "core/db/connection.h"
+#include "core/db/gui_guard.h"
 #include "services/library/history.h"
 #include "services/library/library_schema.h"
 #include "services/library/logging.h"
@@ -49,6 +50,7 @@ Library::~Library()
 
 bool Library::open(const QString& path)
 {
+    RADIOBIRD_DB_GUARD();
     close();
     const QString file = path.isEmpty() ? QDir(core::paths::dataDir()).filePath(u"library.sqlite"_s) : path;
     QDir().mkpath(QFileInfo(file).absolutePath());
@@ -96,12 +98,14 @@ QList<LibraryStation> Library::selectStations(const QString& where, const QVaria
 
 std::optional<LibraryStation> Library::station(qint64 id) const
 {
+    RADIOBIRD_DB_GUARD();
     const auto found = selectStations(u"s.id = ? AND s.removed_at IS NULL"_s, {id});
     return found.isEmpty() ? std::nullopt : std::optional(found.first());
 }
 
 std::optional<LibraryStation> Library::stationByUuid(const QString& uuid) const
 {
+    RADIOBIRD_DB_GUARD();
     if (uuid.isEmpty()) {
         return std::nullopt;
     }
@@ -111,6 +115,7 @@ std::optional<LibraryStation> Library::stationByUuid(const QString& uuid) const
 
 qint64 Library::remember(const catalogue::Station& s)
 {
+    RADIOBIRD_DB_GUARD();
     const LibraryStation copy = LibraryStation::fromCatalogue(s);
     QSqlQuery q = m_connection->query();
     // The user's own changes (edited flags) win over the directory's.
@@ -148,6 +153,7 @@ qint64 Library::remember(const catalogue::Station& s)
 
 qint64 Library::addOwnStation(const NewStation& s)
 {
+    RADIOBIRD_DB_GUARD();
     if (s.url.trimmed().isEmpty()) {
         return 0;
     }
@@ -169,6 +175,7 @@ qint64 Library::addOwnStation(const NewStation& s)
 
 bool Library::editStation(qint64 id, const Edit& edit)
 {
+    RADIOBIRD_DB_GUARD();
     struct Change
     {
         const std::optional<QString>& value;
@@ -200,6 +207,7 @@ bool Library::editStation(qint64 id, const Edit& edit)
     if (!transaction.commit()) {
         return false;
     }
+    RADIOBIRD_DB_DONE();
     Q_EMIT stationChanged(id);
     Q_EMIT favouritesChanged();
     return true;
@@ -207,6 +215,7 @@ bool Library::editStation(qint64 id, const Edit& edit)
 
 bool Library::setLoudness(qint64 id, int percent)
 {
+    RADIOBIRD_DB_GUARD();
     QSqlQuery q = m_connection->query();
     q.prepare(u"UPDATE stations SET loudness = ? WHERE id = ?"_s);
     q.addBindValue(std::clamp(percent, kMinLoudness, kMaxLoudness));
@@ -214,12 +223,14 @@ bool Library::setLoudness(qint64 id, int percent)
     if (!run(q)) {
         return false;
     }
+    RADIOBIRD_DB_DONE();
     Q_EMIT stationChanged(id);
     return true;
 }
 
 bool Library::removeOwnStation(qint64 id)
 {
+    RADIOBIRD_DB_GUARD();
     QSqlQuery q = m_connection->query();
     q.prepare(u"UPDATE stations SET removed_at = ? WHERE id = ? AND own = 1"_s);
     q.addBindValue(nowSeconds());
@@ -228,12 +239,14 @@ bool Library::removeOwnStation(qint64 id)
         return false;
     }
     removeFavourite(id);
+    RADIOBIRD_DB_DONE();
     Q_EMIT stationChanged(id);
     return true;
 }
 
 bool Library::isFavourite(qint64 id) const
 {
+    RADIOBIRD_DB_GUARD();
     QSqlQuery q = m_connection->query();
     q.prepare(u"SELECT 1 FROM favourites WHERE station_id = ? AND removed_at IS NULL"_s);
     q.addBindValue(id);
@@ -242,6 +255,7 @@ bool Library::isFavourite(qint64 id) const
 
 bool Library::isFavouriteUuid(const QString& uuid) const
 {
+    RADIOBIRD_DB_GUARD();
     const auto s = stationByUuid(uuid);
     return s && s->favourite;
 }
@@ -255,12 +269,14 @@ int Library::nextPosition() const
 
 qint64 Library::addFavourite(const catalogue::Station& station, qint64 folderId)
 {
+    RADIOBIRD_DB_GUARD();
     const qint64 id = remember(station);
     return id != 0 && addFavourite(id, folderId) ? id : 0;
 }
 
 bool Library::addFavourite(qint64 id, qint64 folderId)
 {
+    RADIOBIRD_DB_GUARD();
     QSqlQuery q = m_connection->query();
     q.prepare(u"INSERT INTO favourites (station_id, folder_id, position, added_at) VALUES (?, ?, ?, ?) "
               "ON CONFLICT(station_id) DO UPDATE SET removed_at = NULL, "
@@ -272,12 +288,14 @@ bool Library::addFavourite(qint64 id, qint64 folderId)
     if (!run(q)) {
         return false;
     }
+    RADIOBIRD_DB_DONE();
     Q_EMIT favouritesChanged();
     return true;
 }
 
 bool Library::removeFavourite(qint64 id)
 {
+    RADIOBIRD_DB_GUARD();
     QSqlQuery q = m_connection->query();
     q.prepare(u"UPDATE favourites SET removed_at = ? WHERE station_id = ? AND removed_at IS NULL"_s);
     q.addBindValue(nowSeconds());
@@ -285,12 +303,14 @@ bool Library::removeFavourite(qint64 id)
     if (!run(q) || q.numRowsAffected() == 0) {
         return false;
     }
+    RADIOBIRD_DB_DONE();
     Q_EMIT favouritesChanged();
     return true;
 }
 
 bool Library::undoRemove(qint64 id)
 {
+    RADIOBIRD_DB_GUARD();
     Transaction transaction(*m_connection);
     QSqlQuery q = m_connection->query();
     q.prepare(u"UPDATE stations SET removed_at = NULL WHERE id = ?"_s);
@@ -301,6 +321,7 @@ bool Library::undoRemove(qint64 id)
     if (!run(q) || !run(f) || !transaction.commit()) {
         return false;
     }
+    RADIOBIRD_DB_DONE();
     Q_EMIT favouritesChanged();
     Q_EMIT stationChanged(id);
     return true;
@@ -308,6 +329,7 @@ bool Library::undoRemove(qint64 id)
 
 QList<LibraryStation> Library::favourites(qint64 folderId) const
 {
+    RADIOBIRD_DB_GUARD();
     const QString where = u"f.station_id IS NOT NULL AND s.removed_at IS NULL"_s +
                           (folderId > 0 ? u" AND f.folder_id = ?"_s : QString()) +
                           u" ORDER BY f.pinned DESC, f.position, s.id"_s;
@@ -316,6 +338,7 @@ QList<LibraryStation> Library::favourites(qint64 folderId) const
 
 int Library::favouriteCount(qint64 folderId) const
 {
+    RADIOBIRD_DB_GUARD();
     QSqlQuery q = m_connection->query();
     q.prepare(u"SELECT COUNT(*) FROM favourites f JOIN stations s ON s.id = f.station_id "
               "WHERE f.removed_at IS NULL AND s.removed_at IS NULL AND (? = 0 OR f.folder_id = ?)"_s);
@@ -326,6 +349,7 @@ int Library::favouriteCount(qint64 folderId) const
 
 bool Library::setPinned(qint64 id, bool pinned)
 {
+    RADIOBIRD_DB_GUARD();
     QSqlQuery q = m_connection->query();
     q.prepare(u"UPDATE favourites SET pinned = ? WHERE station_id = ?"_s);
     q.addBindValue(pinned ? 1 : 0);
@@ -333,6 +357,7 @@ bool Library::setPinned(qint64 id, bool pinned)
     if (!run(q)) {
         return false;
     }
+    RADIOBIRD_DB_DONE();
     Q_EMIT favouritesChanged();
     return true;
 }
@@ -361,12 +386,14 @@ bool Library::writeOrder(const QList<qint64>& ids)
     if (!transaction.commit()) {
         return false;
     }
+    RADIOBIRD_DB_DONE();
     Q_EMIT favouritesChanged();
     return true;
 }
 
 bool Library::moveFavourite(qint64 id, int index, qint64 folderId)
 {
+    RADIOBIRD_DB_GUARD();
     QList<qint64> view = orderedIds(folderId);
     const qsizetype from = view.indexOf(id);
     if (from < 0) {
@@ -387,12 +414,14 @@ bool Library::moveFavourite(qint64 id, int index, qint64 folderId)
 
 bool Library::moveUp(qint64 id, qint64 folderId)
 {
+    RADIOBIRD_DB_GUARD();
     const qsizetype at = orderedIds(folderId).indexOf(id);
     return at > 0 && moveFavourite(id, static_cast<int>(at - 1), folderId);
 }
 
 bool Library::moveDown(qint64 id, qint64 folderId)
 {
+    RADIOBIRD_DB_GUARD();
     const QList<qint64> view = orderedIds(folderId);
     const qsizetype at = view.indexOf(id);
     return at >= 0 && at + 1 < view.size() && moveFavourite(id, static_cast<int>(at + 1), folderId);
@@ -400,6 +429,7 @@ bool Library::moveDown(qint64 id, qint64 folderId)
 
 bool Library::setFolder(qint64 id, qint64 folderId)
 {
+    RADIOBIRD_DB_GUARD();
     QSqlQuery q = m_connection->query();
     q.prepare(u"UPDATE favourites SET folder_id = ? WHERE station_id = ?"_s);
     q.addBindValue(folderId > 0 ? QVariant(folderId) : QVariant(QMetaType::fromType<qint64>()));
@@ -407,6 +437,7 @@ bool Library::setFolder(qint64 id, qint64 folderId)
     if (!run(q)) {
         return false;
     }
+    RADIOBIRD_DB_DONE();
     Q_EMIT favouritesChanged();
     Q_EMIT foldersChanged();
     return true;
@@ -414,6 +445,7 @@ bool Library::setFolder(qint64 id, qint64 folderId)
 
 bool Library::sortFavourites(Order order)
 {
+    RADIOBIRD_DB_GUARD();
     const QString by =
         order == Order::Name
             ? u"s.name COLLATE NOCASE"_s
@@ -433,6 +465,7 @@ bool Library::sortFavourites(Order order)
 
 void Library::tidy()
 {
+    RADIOBIRD_DB_GUARD();
     m_connection->execAll({
         u"DELETE FROM favourites WHERE removed_at IS NOT NULL"_s,
         u"DELETE FROM stations WHERE removed_at IS NOT NULL"_s,
@@ -445,6 +478,8 @@ void Library::tidy()
 
 void Library::announceRestore()
 {
+    RADIOBIRD_DB_GUARD();
+    RADIOBIRD_DB_DONE();
     Q_EMIT foldersChanged();
     Q_EMIT favouritesChanged();
     Q_EMIT m_history->stationsChanged();

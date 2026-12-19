@@ -9,6 +9,7 @@
 #include "app/adapters/recordings_adapter.h"
 #include "app/adapters/real_data.h"
 #include "app/debug_hooks.h"
+#include "app/start_watch.h"
 #include "app/version.h"
 #include "platform/media_controls.h"
 #include "core/settings/settings.h"
@@ -81,6 +82,7 @@ QString changelog()
 
 int runWindow(QApplication& app, bool demo, const core::SingleInstance* instance, bool autostart)
 {
+    markStart("window code");
     core::Settings settings;
     tk::ui::Config config = ui::lookConfig();
     config.storeTheme = [&settings](tk::ui::Theme theme) { settings.setTheme(toSetting(theme)); };
@@ -112,6 +114,7 @@ int runWindow(QApplication& app, bool demo, const core::SingleInstance* instance
                                                               real->recordings(), real->tools(), real->options()});
     }
     window->resize(kStartWidth, kStartHeight);
+    watchStart(*window);
     // Favourites open as they were last shown, as cards or as a list.
     ui::FavouritesPage* favourites = window->favouritesPage();
     favourites->setView(settings.favouritesAsList() ? ui::FavouritesPage::View::List : ui::FavouritesPage::View::Cards);

@@ -1,6 +1,7 @@
 #include "services/library/library.h"
 
 #include "core/db/connection.h"
+#include "core/db/gui_guard.h"
 
 #include <QSqlQuery>
 #include <QVariant>
@@ -28,6 +29,7 @@ bool run(QSqlQuery& q)
 
 QList<Folder> Library::folders() const
 {
+    RADIOBIRD_DB_GUARD();
     QSqlQuery q = m_connection->query();
     QList<Folder> result;
     if (!q.exec(u"SELECT d.id, d.name, d.position, (SELECT COUNT(*) FROM favourites f JOIN stations s "
@@ -48,6 +50,7 @@ QList<Folder> Library::folders() const
 
 qint64 Library::addFolder(const QString& name)
 {
+    RADIOBIRD_DB_GUARD();
     if (name.trimmed().isEmpty()) {
         return 0;
     }
@@ -58,12 +61,14 @@ qint64 Library::addFolder(const QString& name)
     if (!run(q)) {
         return 0;
     }
+    RADIOBIRD_DB_DONE();
     Q_EMIT foldersChanged();
     return q.lastInsertId().toLongLong();
 }
 
 qint64 Library::folderNamed(const QString& name)
 {
+    RADIOBIRD_DB_GUARD();
     for (const Folder& f : folders()) {
         if (f.name.compare(name.trimmed(), Qt::CaseInsensitive) == 0) {
             return f.id;
@@ -74,6 +79,7 @@ qint64 Library::folderNamed(const QString& name)
 
 bool Library::renameFolder(qint64 id, const QString& name)
 {
+    RADIOBIRD_DB_GUARD();
     QSqlQuery q = m_connection->query();
     q.prepare(u"UPDATE folders SET name = ? WHERE id = ?"_s);
     q.addBindValue(name.trimmed());
@@ -81,18 +87,21 @@ bool Library::renameFolder(qint64 id, const QString& name)
     if (name.trimmed().isEmpty() || !run(q)) {
         return false;
     }
+    RADIOBIRD_DB_DONE();
     Q_EMIT foldersChanged();
     return true;
 }
 
 bool Library::removeFolder(qint64 id)
 {
+    RADIOBIRD_DB_GUARD();
     QSqlQuery q = m_connection->query();
     q.prepare(u"DELETE FROM folders WHERE id = ?"_s);
     q.addBindValue(id);
     if (!run(q)) {
         return false;
     }
+    RADIOBIRD_DB_DONE();
     Q_EMIT foldersChanged();
     Q_EMIT favouritesChanged();
     return true;
@@ -100,6 +109,7 @@ bool Library::removeFolder(qint64 id)
 
 bool Library::moveFolder(qint64 id, int index)
 {
+    RADIOBIRD_DB_GUARD();
     QList<qint64> ids;
     for (const Folder& f : folders()) {
         ids.append(f.id);
@@ -122,6 +132,7 @@ bool Library::moveFolder(qint64 id, int index)
     if (!transaction.commit()) {
         return false;
     }
+    RADIOBIRD_DB_DONE();
     Q_EMIT foldersChanged();
     return true;
 }

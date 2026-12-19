@@ -3,6 +3,8 @@
 qt_add_library(radiobird_core_db STATIC
     connection.cpp
     connection.h
+    gui_guard.cpp
+    gui_guard.h
     logging.cpp
     logging.h
     search_text.cpp

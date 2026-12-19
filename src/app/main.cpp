@@ -1,3 +1,4 @@
+#include "app/start_watch.h"
 #include "app/version.h"
 #include "app/window_start.h"
 #include "core/profile.h"
@@ -30,6 +31,7 @@ void printLine(std::FILE* stream, const QString& text)
 
 int main(int argc, char* argv[])
 {
+    app::markStart("main");
     QApplication app(argc, argv);
     QCoreApplication::setOrganizationName(QString::fromLatin1(app::version::kOrganizationName));
     QCoreApplication::setOrganizationDomain(QString::fromLatin1(app::version::kOrganizationDomain));

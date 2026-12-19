@@ -1,6 +1,7 @@
 #include "services/catalogue/catalogue_reader.h"
 
 #include "core/db/connection.h"
+#include "core/db/gui_guard.h"
 #include "core/db/search_text.h"
 #include "services/catalogue/catalogue_writer.h"
 
@@ -173,6 +174,7 @@ CatalogueReader::Sql CatalogueReader::build(const StationQuery& query, bool coun
 
 StationList CatalogueReader::search(const StationQuery& query) const
 {
+    RADIOBIRD_DB_GUARD();
     const Sql sql = build(query, false);
     QSqlQuery q = m_connection.query();
     q.prepare(sql.statement);
@@ -195,6 +197,7 @@ StationList CatalogueReader::search(const StationQuery& query) const
 
 int CatalogueReader::count(const StationQuery& query) const
 {
+    RADIOBIRD_DB_GUARD();
     const Sql sql = build(query, true);
     QSqlQuery q = m_connection.query();
     q.prepare(sql.statement);
@@ -212,6 +215,7 @@ int CatalogueReader::count(const StationQuery& query) const
 
 QList<Facet> CatalogueReader::facets(schema::FacetKind kind, int limit) const
 {
+    RADIOBIRD_DB_GUARD();
     QSqlQuery q = m_connection.query();
     q.prepare(u"SELECT key, label, count FROM facets WHERE kind = ? ORDER BY count DESC, key LIMIT ?"_s);
     q.addBindValue(static_cast<int>(kind));
@@ -230,6 +234,7 @@ QList<Facet> CatalogueReader::facets(schema::FacetKind kind, int limit) const
 
 QStringList CatalogueReader::stateNames(int least) const
 {
+    RADIOBIRD_DB_GUARD();
     QSqlQuery q = m_connection.query();
     q.prepare(u"SELECT state FROM stations WHERE state <> '' GROUP BY lower(state) HAVING count(*) >= ?"_s);
     q.addBindValue(least);
@@ -248,6 +253,7 @@ QStringList CatalogueReader::stateNames(int least) const
 
 std::optional<Station> CatalogueReader::station(const QString& uuid) const
 {
+    RADIOBIRD_DB_GUARD();
     const StationList found = stations({uuid});
     if (found.isEmpty()) {
         return std::nullopt;
@@ -257,6 +263,7 @@ std::optional<Station> CatalogueReader::station(const QString& uuid) const
 
 StationList CatalogueReader::stations(const QStringList& uuids) const
 {
+    RADIOBIRD_DB_GUARD();
     QSqlQuery q = m_connection.query();
     q.prepare(u"SELECT %1, COALESCE(h.failures, 0) FROM stations s LEFT JOIN health h ON h.uuid = s.uuid "
               "AND h.last_fail_at >= ? WHERE s.uuid = ?"_s.arg(schema::selectColumns()));
@@ -281,6 +288,7 @@ StationList CatalogueReader::stations(const QStringList& uuids) const
 
 StationList CatalogueReader::alternatives(const QString& uuid) const
 {
+    RADIOBIRD_DB_GUARD();
     QSqlQuery q = m_connection.query();
     q.prepare(u"SELECT %1 FROM stations s WHERE s.group_id = (SELECT group_id FROM stations WHERE uuid = ?) "
               "ORDER BY s.is_primary DESC, s.bitrate DESC, s.id"_s.arg(schema::selectColumns()));
@@ -332,6 +340,7 @@ QString CatalogueReader::correctedWord(const QString& word) const
 
 QStringList CatalogueReader::suggestions(const QString& searched, int max) const
 {
+    RADIOBIRD_DB_GUARD();
     const QStringList words = text::words(searched);
     QStringList corrected;
     for (const QString& w : words) {
@@ -368,6 +377,7 @@ QStringList CatalogueReader::suggestions(const QString& searched, int max) const
 
 int CatalogueReader::stationCount() const
 {
+    RADIOBIRD_DB_GUARD();
     QSqlQuery q = m_connection.query();
     if (!q.exec(u"SELECT COUNT(*) FROM stations WHERE is_primary = 1"_s) || !q.next()) {
         return 0;
@@ -377,6 +387,7 @@ int CatalogueReader::stationCount() const
 
 QString CatalogueReader::meta(QStringView key) const
 {
+    RADIOBIRD_DB_GUARD();
     QSqlQuery q = m_connection.query();
     q.prepare(u"SELECT value FROM meta WHERE key = ?"_s);
     q.addBindValue(key.toString());
@@ -388,6 +399,7 @@ QString CatalogueReader::meta(QStringView key) const
 
 QList<HiddenStation> CatalogueReader::hidden() const
 {
+    RADIOBIRD_DB_GUARD();
     QSqlQuery q = m_connection.query();
     QList<HiddenStation> result;
     if (!q.exec(u"SELECT uuid, name, hidden_at FROM hidden ORDER BY hidden_at DESC"_s)) {

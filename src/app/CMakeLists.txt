@@ -40,6 +40,8 @@ qt_add_executable(radiobird
     window_start.h
     shell_debug.cpp
     shell_debug.h
+    start_watch.cpp
+    start_watch.h
 )
 radiobird_set_warnings(radiobird)
 target_include_directories(radiobird PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/generated")
