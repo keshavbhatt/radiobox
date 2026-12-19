@@ -1,0 +1,54 @@
+#pragma once
+
+#include <memory>
+
+namespace radiobird::core {
+class Settings;
+}
+
+namespace radiobird::services {
+class Player;
+class Recorder;
+class RecordingsIndex;
+namespace catalogue {
+class Catalogue;
+}
+namespace library {
+class Library;
+}
+} // namespace radiobird::services
+
+namespace radiobird::app {
+
+class CatalogueAdapter;
+class LibraryAdapter;
+class PlayerAdapter;
+
+/// The services the window shows: the station list, the user's library and the player, started
+/// in the user's folders, each behind the interface's adapter.
+class RealData
+{
+public:
+    explicit RealData(core::Settings& settings);
+    ~RealData();
+    RealData(const RealData&) = delete;
+    RealData& operator=(const RealData&) = delete;
+    RealData(RealData&&) = delete;
+    RealData& operator=(RealData&&) = delete;
+
+    [[nodiscard]] CatalogueAdapter* catalogue() const { return m_catalogueAdapter.get(); }
+    [[nodiscard]] LibraryAdapter* library() const { return m_libraryAdapter.get(); }
+    [[nodiscard]] PlayerAdapter* player() const { return m_playerAdapter.get(); }
+
+private:
+    std::unique_ptr<services::catalogue::Catalogue> m_catalogue;
+    std::unique_ptr<services::library::Library> m_library;
+    std::unique_ptr<services::Player> m_player;
+    std::unique_ptr<services::Recorder> m_recorder;
+    std::unique_ptr<services::RecordingsIndex> m_recordings;
+    std::unique_ptr<CatalogueAdapter> m_catalogueAdapter;
+    std::unique_ptr<LibraryAdapter> m_libraryAdapter;
+    std::unique_ptr<PlayerAdapter> m_playerAdapter;
+};
+
+} // namespace radiobird::app

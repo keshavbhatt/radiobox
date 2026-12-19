@@ -9,12 +9,14 @@
 # A screen is home, home-hover, home-first, browse, favourites, history, recordings,
 # now-playing, settings, menu-main, menu-station, or bar-<state> with a state of the playing bar
 # (nothing, stopped, connecting, playing, nosong, reconnecting, error, recording, sleep,
-# equalizer, rec-other, muted). Pictures are <screen>-<theme>-<width>.png. Uses the build in
-# RADIOBIRD_BUILD_DIR (build/app by default).
+# equalizer, rec-other, muted). A screen may also be given as <name>=<step>;<step> with the steps
+# of RADIOBIRD_DEBUG_OPEN (src/app/debug_hooks.h). Pictures are <screen>-<theme>-<width>.png.
+# Uses the build in RADIOBIRD_BUILD_DIR (build/app by default) and the invented stations of the
+# mocks (--demo); REAL=1 grabs the real station list instead.
 set -euo pipefail
 
 DIR="$(cd "$(dirname "$0")/.." && pwd)"
-[ $# -ge 1 ] || { sed -n '2,13p' "$0" >&2; exit 2; }
+[ $# -ge 1 ] || { sed -n '2,16p' "$0" >&2; exit 2; }
 out="$(mkdir -p "$1" && cd "$1" && pwd)"
 shift
 
@@ -42,9 +44,16 @@ mkdir -m 700 -p "$home/run"
 cat > "$home/screen.json" <<'JSON'
 { "screens": [ { "name": "grab", "x": 0, "y": 0, "width": 2560, "height": 1600, "logicalDpi": 96, "dpr": 1 } ] }
 JSON
+demo=(--demo)
+[ "${REAL:-0}" = 1 ] && demo=()
 failed=0
 for screen in "${screens[@]}"; do
-    steps="${STEPS[$screen]:-}"
+    if [[ "$screen" == *=* ]]; then
+        steps="${screen#*=}"
+        screen="${screen%%=*}"
+    else
+        steps="${STEPS[$screen]:-}"
+    fi
     if [ -z "$steps" ]; then
         echo "no screen called $screen" >&2
         failed=1
@@ -59,7 +68,7 @@ for screen in "${screens[@]}"; do
                 XDG_RUNTIME_DIR="$home/run" QT_QPA_PLATFORM="offscreen:configfile=$home/screen.json" QT_QPA_PLATFORMTHEME=none \
                 RADIOBIRD_DEBUG_THEME="$theme" RADIOBIRD_DEBUG_WINDOW_SIZE="$size" \
                 RADIOBIRD_DEBUG_OPEN="$steps" RADIOBIRD_DEBUG_GRAB="$file" RADIOBIRD_DEBUG_GRAB_MS=600 \
-                timeout 60 "$DIR/scripts/dev-run.sh" -- --profile screenshots > "$log" 2>&1 || true
+                timeout 60 "$DIR/scripts/dev-run.sh" -- --profile screenshots "${demo[@]}" > "$log" 2>&1 || true
             grep -E "fault:|RADIOBIRD_DEBUG_OPEN|Warning|warning" "$log" >&2 || true
             if [ -f "$file" ]; then
                 echo "$file"

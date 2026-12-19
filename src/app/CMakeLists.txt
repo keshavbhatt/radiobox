@@ -1,6 +1,23 @@
 # app: the program itself. Version metadata is generated from CMake, never hand-written.
 configure_file(version.h.in "${CMAKE_CURRENT_BINARY_DIR}/generated/app/version.h" @ONLY)
 
+# The services behind the interface's model: a library of its own so the tests can use it.
+qt_add_library(radiobird_adapters STATIC
+    adapters/catalogue_adapter.cpp
+    adapters/catalogue_adapter.h
+    adapters/convert.cpp
+    adapters/convert.h
+    adapters/library_adapter.cpp
+    adapters/library_adapter.h
+    adapters/player_adapter.cpp
+    adapters/player_adapter.h
+    adapters/real_data.cpp
+    adapters/real_data.h
+)
+radiobird_set_warnings(radiobird_adapters)
+target_link_libraries(radiobird_adapters PUBLIC radiobird_ui radiobird_catalogue radiobird_library radiobird_player
+                                                radiobird_core)
+
 qt_add_executable(radiobird
     debug_hooks.cpp
     debug_hooks.h
@@ -10,7 +27,7 @@ qt_add_executable(radiobird
 )
 radiobird_set_warnings(radiobird)
 target_include_directories(radiobird PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/generated")
-target_link_libraries(radiobird PRIVATE radiobird_services radiobird_ui ktechpit::style_testing)
+target_link_libraries(radiobird PRIVATE radiobird_adapters radiobird_services radiobird_ui ktechpit::style_testing)
 set_target_properties(radiobird PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin")
 
 install(TARGETS radiobird RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}")

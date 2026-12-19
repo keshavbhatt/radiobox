@@ -43,7 +43,8 @@ int main(int argc, char* argv[])
     const QCommandLineOption versionOption({u"v"_s, u"version"_s}, u"Show the version and exit."_s);
     const QCommandLineOption profileOption(
         u"profile"_s, u"Keep settings and data apart from the usual ones, under <name>."_s, u"name"_s);
-    parser.addOptions({versionOption, profileOption});
+    const QCommandLineOption demoOption(u"demo"_s, u"Show invented stations instead of the real list, for pictures."_s);
+    parser.addOptions({versionOption, profileOption, demoOption});
     parser.process(app);
 
     if (parser.isSet(versionOption)) {
@@ -69,7 +70,8 @@ int main(int argc, char* argv[])
     services::Services services;
     services.start();
     qCDebug(lcApp) << "settings in" << settings.fileName();
-    const int code = app::runWindow(app);
+    const bool demo = parser.isSet(demoOption) || qEnvironmentVariableIntValue("RADIOBIRD_DEMO") == 1;
+    const int code = app::runWindow(app, demo);
     services.stop();
     return code;
 }

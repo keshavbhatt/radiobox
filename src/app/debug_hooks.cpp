@@ -44,7 +44,7 @@ ui::StationCard* cardOf(const MainWindow& window, const QString& key)
     return first;
 }
 
-void open(MainWindow& window, ui::model::FakeData& data, const QString& step)
+void open(MainWindow& window, ui::model::FakeData* data, const QString& step)
 {
     const QString what = step.section(u':', 0, 0);
     const QString rest = step.section(u':', 1);
@@ -55,14 +55,14 @@ void open(MainWindow& window, ui::model::FakeData& data, const QString& step)
             if (ui::StationCard* card = cardOf(window, u"gold"_s)) {
                 card->setForcedHover(true);
             }
-        } else if (!data.apply(step)) {
+        } else if (data == nullptr || !data->apply(step)) {
             qWarning("RADIOBIRD_DEBUG_OPEN: nothing called \"%s\"", qPrintable(step));
         }
         window.openPlace(MainWindow::Home);
     } else if (places.contains(what)) {
         window.openPlace(static_cast<int>(places.indexOf(what)));
     } else if (what == u"bar"_s) {
-        if (!data.apply(step)) {
+        if (data == nullptr || !data->apply(step)) {
             qWarning("RADIOBIRD_DEBUG_OPEN: no bar state \"%s\"", qPrintable(rest));
         }
     } else if (what == u"settings"_s) {
@@ -115,7 +115,7 @@ void run(MainWindow* window, ui::model::FakeData* data, QStringList steps)
         return;
     }
     const QString step = steps.takeFirst();
-    open(*window, *data, step);
+    open(*window, data, step);
     const int wait = step.startsWith(u"wait:"_s) ? step.section(u':', 1).toInt() : kStepMs;
     QTimer::singleShot(wait, window, [window, data, steps] { run(window, data, steps); });
 }
@@ -136,7 +136,7 @@ void applyDebugLook()
     }
 }
 
-void installDebugHooks(MainWindow& window, ui::model::FakeData& data)
+void installDebugHooks(MainWindow& window, ui::model::FakeData* data)
 {
     const QStringList size = qEnvironmentVariable("RADIOBIRD_DEBUG_WINDOW_SIZE").split(u'x');
     if (size.size() == 2) {
@@ -144,7 +144,7 @@ void installDebugHooks(MainWindow& window, ui::model::FakeData& data)
     }
     const QStringList steps = qEnvironmentVariable("RADIOBIRD_DEBUG_OPEN").split(u';', Qt::SkipEmptyParts);
     if (!steps.isEmpty() || qEnvironmentVariableIsSet("RADIOBIRD_DEBUG_GRAB")) {
-        QTimer::singleShot(kStepMs, &window, [w = &window, d = &data, steps] { run(w, d, steps); });
+        QTimer::singleShot(kStepMs, &window, [w = &window, data, steps] { run(w, data, steps); });
     }
 }
 

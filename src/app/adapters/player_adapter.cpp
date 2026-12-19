@@ -1,0 +1,345 @@
+#include "app/adapters/player_adapter.h"
+
+#include "app/adapters/convert.h"
+#include "app/adapters/library_adapter.h"
+#include "core/settings/settings.h"
+#include "services/catalogue/catalogue.h"
+#include "services/library/history.h"
+#include "services/library/library.h"
+#include "services/player/equalizer.h"
+#include "services/player/player.h"
+#include "services/player/recorder.h"
+
+#include <QDir>
+#include <QStandardPaths>
+
+#include <algorithm>
+#include <cmath>
+
+using namespace Qt::StringLiterals;
+
+namespace radiobird::app {
+
+using Phase = ui::model::PlayingState::Phase;
+using SvcPlayer = services::Player;
+
+namespace {
+
+constexpr double kQuietestFactor = 0.05;
+constexpr double kDecibelsPerDecade = 20.0;
+constexpr double kPercent = 100.0;
+
+Phase phaseOf(SvcPlayer::State state)
+{
+    switch (state) {
+    case SvcPlayer::State::Idle:
+        return Phase::Nothing;
+    case SvcPlayer::State::Stopped:
+        return Phase::Stopped;
+    case SvcPlayer::State::Connecting:
+        return Phase::Connecting;
+    case SvcPlayer::State::Playing:
+        return Phase::Playing;
+    case SvcPlayer::State::Reconnecting:
+        return Phase::Reconnecting;
+    case SvcPlayer::State::NotAnswering:
+        break;
+    }
+    return Phase::NotAnswering;
+}
+
+QString recordingFolder(const core::Settings& settings)
+{
+    const QString chosen = settings.recordingFolder();
+    if (!chosen.isEmpty()) {
+        return chosen;
+    }
+    return QDir(QStandardPaths::writableLocation(QStandardPaths::MusicLocation)).filePath(u"Radiobird"_s);
+}
+
+} // namespace
+
+PlayerAdapter::PlayerAdapter(SvcPlayer& player, services::Recorder& recorder, services::catalogue::Catalogue& catalogue,
+                             LibraryAdapter& library, core::Settings& settings, QObject* parent)
+    : ui::model::Player(parent)
+    , m_player(player)
+    , m_recorder(recorder)
+    , m_catalogue(catalogue)
+    , m_library(library)
+    , m_settings(settings)
+{
+    m_state.volume = m_settings.volume();
+    m_state.muted = m_settings.muted();
+    m_player.setVolume(m_state.volume);
+    m_player.setMuted(m_state.muted);
+    m_state.equalizerOn = m_player.equalizer() != nullptr && m_player.equalizer()->isEnabled();
+
+    connect(&m_player, &SvcPlayer::stateChanged, this, &PlayerAdapter::onPlayerState);
+    connect(&m_player, &SvcPlayer::songChanged, this, &PlayerAdapter::onSong);
+    connect(&m_player, &SvcPlayer::volumeChanged, this, [this](int volume) {
+        m_state.volume = volume;
+        publish();
+    });
+    connect(&m_player, &SvcPlayer::mutedChanged, this, [this](bool muted) {
+        m_state.muted = muted;
+        publish();
+    });
+    connect(&m_player, &SvcPlayer::streamChecked, this, [this](const QString& id, const QUrl& /*url*/, bool works) {
+        if (convert::libraryIdOf(id) == 0 && works) {
+            m_catalogue.recordPlaySuccess(id);
+        }
+    });
+    connect(&m_player, &SvcPlayer::stationNotAnswering, this, [this](const QString& id) {
+        if (convert::libraryIdOf(id) == 0) {
+            m_catalogue.recordPlayFailure(id);
+        }
+    });
+    connect(&m_catalogue, &services::catalogue::Catalogue::playAddress, this,
+            [this](const QString& uuid, const QUrl& stream, bool /*fresh*/) {
+                if (uuid == m_resolving) {
+                    m_resolving.clear();
+                    start(stream);
+                }
+            });
+    connect(&m_recorder, &services::Recorder::stateChanged, this, &PlayerAdapter::onRecorder);
+    connect(&m_recorder, &services::Recorder::elapsedChanged, this, &PlayerAdapter::onRecorder);
+}
+
+PlayerAdapter::~PlayerAdapter()
+{
+    endHistory();
+}
+
+void PlayerAdapter::publish()
+{
+    Q_EMIT stateChanged();
+}
+
+void PlayerAdapter::restoreLast()
+{
+    const ui::model::Stations last = m_library.recentlyPlayed(1);
+    if (last.isEmpty() || m_state.phase != Phase::Nothing) {
+        return;
+    }
+    m_state.station = last.constFirst();
+    m_state.phase = Phase::Stopped;
+    publish();
+}
+
+services::Station PlayerAdapter::playable(const ui::model::Station& station, const QUrl& first) const
+{
+    services::Station out;
+    out.id = station.id;
+    out.name = station.name;
+    const auto add = [&out](const QUrl& url, const QString& codec, int bitrate) {
+        if (url.isValid() && !url.isEmpty() &&
+            std::none_of(out.streams.cbegin(), out.streams.cend(),
+                         [&url](const services::StationStream& s) { return s.url == url; })) {
+            out.streams.append(services::StationStream{.url = url, .codec = codec, .bitrateKbps = bitrate});
+        }
+    };
+    add(first, station.codec, station.bitrate);
+    if (convert::libraryIdOf(station.id) == 0 && m_catalogue.isReady()) {
+        for (const services::catalogue::Station& alt : m_catalogue.reader().alternatives(station.id)) {
+            add(QUrl(alt.playUrl()), alt.codec, alt.bitrate);
+        }
+    }
+    if (const auto known = m_library.serviceStation(station.id)) {
+        add(QUrl(known->playUrl()), known->codec, known->bitrate);
+    }
+    if (const qint64 id = m_library.libraryId(station.id); id != 0) {
+        if (const auto kept = m_library.library().station(id); kept && kept->loudness != 0) {
+            const double factor = std::max(kQuietestFactor, 1.0 + (kept->loudness / kPercent));
+            out.volumeOffsetDb = kDecibelsPerDecade * std::log10(factor);
+        }
+    }
+    return out;
+}
+
+void PlayerAdapter::play(const ui::model::Station& station)
+{
+    if (!station.isValid()) {
+        return;
+    }
+    endHistory();
+    m_state.station = station;
+    m_state.song = {};
+    m_state.phase = Phase::Connecting;
+    publish();
+    // A station of the directory may have moved: its address is asked for first, within a short
+    // wait, and the saved one plays when the directory is slow or away.
+    if (convert::libraryIdOf(station.id) == 0 && m_catalogue.isReady() && m_catalogue.reader().station(station.id)) {
+        m_resolving = station.id;
+        m_catalogue.resolveForPlay(station.id);
+        return;
+    }
+    m_resolving.clear();
+    start({});
+}
+
+void PlayerAdapter::start(const QUrl& address)
+{
+    const services::Station station = playable(m_state.station, address);
+    if (!station.isValid()) {
+        m_state.phase = Phase::NotAnswering;
+        publish();
+        return;
+    }
+    m_player.play(station);
+}
+
+void PlayerAdapter::stop()
+{
+    m_resolving.clear();
+    m_player.stop();
+    if (m_state.hasStation()) {
+        m_state.phase = Phase::Stopped;
+        m_state.song = {};
+        publish();
+    }
+    endHistory();
+}
+
+void PlayerAdapter::playOrStop()
+{
+    if (m_state.isActive()) {
+        stop();
+    } else if (m_state.hasStation()) {
+        play(m_state.station);
+    }
+}
+
+void PlayerAdapter::retry()
+{
+    if (m_state.hasStation()) {
+        play(m_state.station);
+    }
+}
+
+void PlayerAdapter::step(int by)
+{
+    const ui::model::Stations favourites = m_library.favourites();
+    if (favourites.isEmpty()) {
+        return;
+    }
+    const auto at = std::find_if(favourites.cbegin(), favourites.cend(),
+                                 [this](const ui::model::Station& s) { return s.id == m_state.station.id; });
+    const auto size = favourites.size();
+    const auto from = at == favourites.cend() ? (by > 0 ? size - 1 : 0) : at - favourites.cbegin();
+    play(favourites.at(((from + by) % size + size) % size));
+}
+
+void PlayerAdapter::playPreviousFavourite()
+{
+    step(-1);
+}
+
+void PlayerAdapter::playNextFavourite()
+{
+    step(1);
+}
+
+void PlayerAdapter::setVolume(int volume)
+{
+    volume = std::clamp(volume, 0, 100);
+    m_settings.setVolume(volume);
+    m_player.setVolume(volume);
+    if (m_state.muted) {
+        setMuted(false);
+    }
+    m_state.volume = volume;
+    publish();
+}
+
+void PlayerAdapter::setMuted(bool muted)
+{
+    m_settings.setMuted(muted);
+    m_player.setMuted(muted);
+    m_state.muted = muted;
+    publish();
+}
+
+void PlayerAdapter::setRecording(bool recording)
+{
+    if (!recording) {
+        m_recorder.stop();
+        return;
+    }
+    if (m_state.phase != Phase::Playing || m_recorder.isActive()) {
+        return;
+    }
+    services::RecordingOptions options;
+    options.folder = recordingFolder(m_settings);
+    options.perSong = m_settings.recordingPerSong();
+    options.songPattern = m_settings.recordingNamePattern();
+    options.skipIncompleteFirst = m_settings.recordingSkipIncomplete();
+    if (!m_settings.recordingKeepMargin()) {
+        options.marginSeconds = 0;
+    }
+    QDir().mkpath(options.folder);
+    services::Station station = playable(m_state.station, m_player.currentUrl());
+    m_recorder.start(station, options);
+}
+
+void PlayerAdapter::onRecorder()
+{
+    const bool active = m_recorder.isActive();
+    const bool here = active && m_recorder.station().id == m_state.station.id;
+    m_state.recording = here;
+    m_state.recordingOther = active && !here ? m_recorder.station().name : QString();
+    m_state.recordedSeconds = active ? m_recorder.elapsedSeconds() : 0;
+    publish();
+}
+
+void PlayerAdapter::onPlayerState()
+{
+    const SvcPlayer::State state = m_player.state();
+    // Idle and Stopped before the address came: still connecting as far as the bar is concerned.
+    if (!m_resolving.isEmpty() && (state == SvcPlayer::State::Idle || state == SvcPlayer::State::Stopped)) {
+        return;
+    }
+    const Phase phase = phaseOf(state);
+    if (phase == Phase::Nothing && m_state.hasStation()) {
+        m_state.phase = Phase::Stopped;
+    } else {
+        m_state.phase = phase;
+    }
+    if (phase == Phase::Playing) {
+        beginHistory();
+    } else if (phase == Phase::Stopped || phase == Phase::NotAnswering) {
+        m_state.song = {};
+        endHistory();
+    }
+    onRecorder();
+}
+
+void PlayerAdapter::onSong(const services::SongInfo& song)
+{
+    m_state.song = ui::model::Song{.artist = song.artist, .title = song.title, .coverFile = {}};
+    if (!song.isEmpty() && m_historyStation != 0) {
+        m_library.library().history().addSong(m_historyStation, m_state.station.name, song.artist, song.title);
+    }
+    publish();
+}
+
+void PlayerAdapter::beginHistory()
+{
+    if (m_historyEntry != 0) {
+        return;
+    }
+    m_historyStation = m_library.remember(m_state.station);
+    if (m_historyStation != 0) {
+        m_historyEntry = m_library.library().history().startedPlaying(m_historyStation);
+    }
+}
+
+void PlayerAdapter::endHistory()
+{
+    if (m_historyEntry != 0 && m_library.library().isOpen()) {
+        m_library.library().history().stoppedPlaying(m_historyEntry);
+    }
+    m_historyEntry = 0;
+    m_historyStation = 0;
+}
+
+} // namespace radiobird::app

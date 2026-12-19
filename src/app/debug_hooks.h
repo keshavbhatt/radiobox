@@ -20,6 +20,7 @@ void applyDebugLook();
 ///       home:hover, bar:<state> (see FakeData::barStates), menu:main, menu:station, wait:<ms>
 ///   RADIOBIRD_DEBUG_GRAB=<file.png>        saves the window once it settles, then quits
 ///   RADIOBIRD_DEBUG_GRAB_MS=<ms>           how long it settles (1500)
-void installDebugHooks(ui::MainWindow& window, ui::model::FakeData& data);
+///   With real data (`data` null) the steps that set invented states do nothing.
+void installDebugHooks(ui::MainWindow& window, ui::model::FakeData* data);
 
 } // namespace radiobird::app

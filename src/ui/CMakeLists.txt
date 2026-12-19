@@ -5,6 +5,7 @@ qt_add_library(radiobird_ui STATIC
     model/fake_data.cpp
     model/fake_data.h
     model/playing_state.h
+    model/search.h
     model/sources.h
     model/station.cpp
     model/station.h

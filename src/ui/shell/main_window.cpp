@@ -105,6 +105,7 @@ MainWindow::MainWindow(const Sources& sources, QWidget* parent)
     connect(m_home, &HomePage::browseRequested, this, [this] { openPlace(Browse); });
     connect(m_home, &HomePage::styleRequested, this, [this] { openPlace(Browse); });
     connect(&m_library, &model::Library::favouritesChanged, this, &MainWindow::showState);
+    connect(&m_catalogue, &model::Catalogue::changed, this, [this] { m_top->setStationCount(m_catalogue.stationCount()); });
     wireBar();
     buildShortcuts();
     showState();

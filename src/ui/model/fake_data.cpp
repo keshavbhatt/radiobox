@@ -49,7 +49,15 @@ constexpr std::array kRows{
     Row{u"harlem", u"Harlem Nights Jazz", u"United States", u"Jazz, Soul", u"MP3", 128, 270},
     Row{u"kyoto", u"Kyoto Jazz Lounge", u"Japan", u"Jazz", u"AAC", 192, 170},
     Row{u"zind", u"Radio Zindagi Lucknow", u"India", u"Hindi pop", u"MP3", 128, 12},
+    Row{u"lis", u"Blue Note Lisboa", u"Portugal", u"Jazz", u"AAC", 256, 215},
+    Row{u"cph", u"Copenhagen Jazz Nights", u"Denmark", u"Jazz", u"MP3", 192, 190},
+    Row{u"sao", u"Sao Paulo Jazz", u"Brazil", u"Jazz, Bossa nova", u"AAC", 192, 140},
+    Row{u"berl", u"Jazz Radio Berlin", u"Germany", u"Jazz", u"AAC", 192, 60},
+    Row{u"mtl", u"Montreal Jazz Club", u"Canada", u"Jazz", u"AAC", 128, 320},
 };
+
+// Stations that have not answered lately, as the mocks grey them.
+const QStringList kNotAnswering{u"swing"_s};
 
 struct StyleRow
 {
@@ -75,6 +83,45 @@ const QStringList kRecent{u"gold"_s, u"lofi"_s, u"news"_s, u"tide"_s, u"punj"_s,
 const QStringList kPopularIndia{u"dhun"_s, u"punj"_s, u"raag"_s, u"sunr"_s, u"gold"_s, u"city"_s};
 const QStringList kPopularIndiaFirst{u"gold"_s, u"dhun"_s, u"punj"_s, u"raag"_s, u"sunr"_s, u"city"_s};
 const QStringList kTrending{u"sol"_s, u"attic"_s, u"vinyl"_s, u"nord"_s, u"indie"_s, u"bbop"_s};
+const QStringList kTopVoted{u"raag"_s, u"sol"_s, u"jazz"_s, u"vinyl"_s, u"tide"_s, u"city"_s};
+
+// The searches the mocks draw: "jazz", narrowed to 192 kbps, and to AAC; what the online list adds.
+const QStringList kJazz{u"jazz"_s, u"bbop"_s, u"smooth"_s, u"late"_s, u"swing"_s, u"milano"_s, u"jfm"_s, u"harlem"_s};
+const QStringList kJazzHigh{u"jazz"_s, u"late"_s, u"smooth"_s, u"milano"_s, u"kyoto"_s};
+const QStringList kJazzAac{u"jazz"_s, u"late"_s, u"swing"_s, u"kyoto"_s, u"berl"_s, u"lis"_s, u"sao"_s, u"mtl"_s};
+const QStringList kJazzOnline{u"lis"_s, u"cph"_s, u"sao"_s};
+constexpr int kJazzCount = 1284;
+constexpr int kJazzAacCount = 312;
+constexpr int kHighBitrate = 192;
+
+struct ChoiceRow
+{
+    const char16_t* key;
+    const char16_t* label;
+    int count;
+};
+
+constexpr std::array kCountries{
+    ChoiceRow{u"IN", u"India", 4180},          ChoiceRow{u"US", u"United States", 9420},
+    ChoiceRow{u"DE", u"Germany", 5310},        ChoiceRow{u"GB", u"United Kingdom", 2760},
+    ChoiceRow{u"FR", u"France", 2410},         ChoiceRow{u"BR", u"Brazil", 2150},
+    ChoiceRow{u"JP", u"Japan", 640},           ChoiceRow{u"ES", u"Spain", 1980},
+    ChoiceRow{u"IT", u"Italy", 1720},          ChoiceRow{u"CA", u"Canada", 1530},
+};
+constexpr std::array kLanguages{
+    ChoiceRow{u"hindi", u"Hindi", 3900},      ChoiceRow{u"english", u"English", 21000},
+    ChoiceRow{u"spanish", u"Spanish", 7400},  ChoiceRow{u"german", u"German", 5200},
+    ChoiceRow{u"french", u"French", 2600},    ChoiceRow{u"punjabi", u"Punjabi", 610},
+    ChoiceRow{u"tamil", u"Tamil", 540},       ChoiceRow{u"portuguese", u"Portuguese", 2300},
+    ChoiceRow{u"japanese", u"Japanese", 520}, ChoiceRow{u"arabic", u"Arabic", 1400},
+};
+constexpr std::array kFormats{
+    ChoiceRow{u"MP3", u"MP3", 41000}, ChoiceRow{u"AAC", u"AAC", 15200}, ChoiceRow{u"Opus", u"Opus", 1900},
+    ChoiceRow{u"Vorbis", u"Vorbis", 1200}, ChoiceRow{u"FLAC", u"FLAC", 160},
+};
+constexpr int kCountryCount = 234;
+constexpr int kLanguageCount = 631;
+constexpr int kStyleCount = 420;
 
 Stations stations(const QStringList& keys, int count)
 {
@@ -136,6 +183,154 @@ Stations FakeCatalogue::popularIn(const QString& country, int count) const
 Stations FakeCatalogue::trending(int count) const
 {
     return stations(kTrending, count);
+}
+
+Stations FakeCatalogue::topVoted(int count) const
+{
+    return stations(kTopVoted, count);
+}
+
+QList<Choice> FakeCatalogue::choices(ChoiceKind kind, int count) const
+{
+    QList<Choice> out;
+    const auto add = [&out, count](const auto& rows) {
+        for (const ChoiceRow& row : rows) {
+            if (count >= 0 && out.size() >= count) {
+                break;
+            }
+            out << Choice{.key = QString::fromUtf16(row.key), .label = QString::fromUtf16(row.label), .count = row.count};
+        }
+    };
+    switch (kind) {
+    case ChoiceKind::Country:
+        add(kCountries);
+        break;
+    case ChoiceKind::Language:
+        add(kLanguages);
+        break;
+    case ChoiceKind::Format:
+        add(kFormats);
+        break;
+    case ChoiceKind::Style:
+        for (const Style& style : topStyles(count < 0 ? static_cast<int>(kStyles.size()) : count)) {
+            out << Choice{.key = style.name.toLower(), .label = style.name, .count = 0};
+        }
+        break;
+    }
+    return out;
+}
+
+int FakeCatalogue::choiceCount(ChoiceKind kind) const
+{
+    switch (kind) {
+    case ChoiceKind::Country:
+        return kCountryCount;
+    case ChoiceKind::Language:
+        return kLanguageCount;
+    case ChoiceKind::Style:
+        return kStyleCount;
+    case ChoiceKind::Format:
+        break;
+    }
+    return static_cast<int>(kFormats.size());
+}
+
+QStringList FakeCatalogue::keysFor(const SearchQuery& query) const
+{
+    const bool jazz = query.text.trimmed().compare(u"jazz", Qt::CaseInsensitive) == 0 && query.country.isEmpty() &&
+                      query.language.isEmpty() && query.style.isEmpty();
+    if (jazz) {
+        if (query.format == u"AAC") {
+            return kJazzAac;
+        }
+        return query.minBitrate >= kHighBitrate ? kJazzHigh : kJazz;
+    }
+    QStringList keys;
+    const QString text = query.text.trimmed();
+    for (const Row& row : kRows) {
+        const Station s = FakeData::station(QString::fromUtf16(row.key));
+        const bool matches =
+            (text.isEmpty() || s.name.contains(text, Qt::CaseInsensitive) || s.styles.contains(text, Qt::CaseInsensitive) ||
+             s.country.contains(text, Qt::CaseInsensitive)) &&
+            (query.style.isEmpty() || s.styles.contains(query.style, Qt::CaseInsensitive)) &&
+            (query.country.isEmpty() || s.country == query.country ||
+             std::any_of(kCountries.cbegin(), kCountries.cend(),
+                         [&](const ChoiceRow& c) { return query.country == c.key && s.country == c.label; })) &&
+            (query.format.isEmpty() || s.codec == query.format) && s.bitrate >= query.minBitrate;
+        if (matches && !kJazzOnline.contains(s.id)) {
+            keys << s.id;
+        }
+    }
+    if (query.sort == Sort::Name) {
+        std::sort(keys.begin(), keys.end(),
+                  [](const QString& a, const QString& b) { return FakeData::station(a).name < FakeData::station(b).name; });
+    }
+    return keys;
+}
+
+Stations FakeCatalogue::search(const SearchQuery& query, int count, int offset) const
+{
+    if (query.isEmpty()) {
+        return {};
+    }
+    return stations(keysFor(query).mid(offset), count);
+}
+
+int FakeCatalogue::searchCount(const SearchQuery& query) const
+{
+    if (query.isEmpty()) {
+        return 0;
+    }
+    const QStringList keys = keysFor(query);
+    if (keys == kJazz) {
+        return kJazzCount;
+    }
+    if (keys == kJazzAac) {
+        return kJazzAacCount;
+    }
+    if (keys == kJazzHigh && m_onlineFound) {
+        return static_cast<int>(keys.size() + kJazzOnline.size());
+    }
+    return static_cast<int>(keys.size());
+}
+
+QStringList FakeCatalogue::suggestions(const QString& text) const
+{
+    if (text.contains(u"zindgi", Qt::CaseInsensitive)) {
+        return {u"radio zindagi"_s, u"lucknow"_s};
+    }
+    return {};
+}
+
+void FakeCatalogue::searchOnline(const SearchQuery& query)
+{
+    m_onlineText = query.text;
+    m_onlineFound = false;
+}
+
+void FakeCatalogue::cancelOnlineSearch()
+{
+    m_onlineText.clear();
+}
+
+void FakeCatalogue::vote(const Station& /*station*/) {}
+
+void FakeCatalogue::hide(const Station& /*station*/) {}
+
+void FakeCatalogue::answerOnline(const QString& how)
+{
+    if (how == u"checking") {
+        Q_EMIT onlineSearchStarted(m_onlineText);
+    } else if (how == u"found") {
+        Stations added = stations(kJazzOnline, static_cast<int>(kJazzOnline.size()));
+        for (Station& s : added) {
+            s.isNew = true;
+        }
+        m_onlineFound = true;
+        Q_EMIT onlineSearchFinished(m_onlineText, added);
+    } else {
+        Q_EMIT onlineSearchUnavailable(m_onlineText);
+    }
 }
 
 QList<Style> FakeCatalogue::topStyles(int count) const
@@ -328,6 +523,9 @@ Station FakeData::station(const QString& key)
             s.codec = QString::fromUtf16(row.codec);
             s.bitrate = row.bitrate;
             s.hue = row.hue;
+            s.answering = !kNotAnswering.contains(key);
+            s.address = u"https://stream."_s + key + u".example/live"_s;
+            s.homepage = u"https://"_s + key + u".example"_s;
             return s;
         }
     }
@@ -346,6 +544,14 @@ bool FakeData::apply(const QString& name)
         m_library.clear();
         m_catalogue.setFirstStart(true);
         m_player.setState(PlayingState{});
+        return true;
+    }
+    if (name.startsWith(u"online:")) {
+        const QString how = name.mid(7);
+        if (how != u"checking" && how != u"found" && how != u"offline") {
+            return false;
+        }
+        m_catalogue.answerOnline(how);
         return true;
     }
     if (!name.startsWith(u"bar:")) {

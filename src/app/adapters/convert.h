@@ -1,0 +1,31 @@
+#pragma once
+
+#include "services/catalogue/station.h"
+#include "services/library/library_types.h"
+#include "ui/model/station.h"
+
+#include <QString>
+
+/// How the services' stations become the stations the interface shows.
+namespace radiobird::app::convert {
+
+/// The id the interface knows a library station by when it has no directory id: "lib:<id>".
+[[nodiscard]] QString ownId(qint64 libraryId);
+/// The library id inside an ownId(), or 0 for a directory id.
+[[nodiscard]] qint64 libraryIdOf(const QString& stationId);
+
+/// "India" for "IN", in the user's language; `listed` when the code is unknown.
+[[nodiscard]] QString countryName(const QString& code, const QString& listed = {});
+/// The two-letter code of a country named as countryName() names it; empty when none is.
+[[nodiscard]] QString countryCode(const QString& name);
+/// "Swing, Jazz" from "swing,jazz,big band": the first two styles, each with a capital.
+[[nodiscard]] QString styleLine(const QString& tags);
+/// "Jazz" from "jazz", "Hip hop" from "hip hop".
+[[nodiscard]] QString capitalised(const QString& word);
+/// The stream format as people know it: "AAC" for "AAC+", "Opus" for "OPUS"; empty when unknown.
+[[nodiscard]] QString codecName(const QString& codec);
+
+[[nodiscard]] ui::model::Station toModel(const services::catalogue::Station& station);
+[[nodiscard]] ui::model::Station toModel(const services::library::LibraryStation& station);
+
+} // namespace radiobird::app::convert

@@ -1,5 +1,9 @@
 #include "app/window_start.h"
 
+#include "app/adapters/catalogue_adapter.h"
+#include "app/adapters/library_adapter.h"
+#include "app/adapters/player_adapter.h"
+#include "app/adapters/real_data.h"
 #include "app/debug_hooks.h"
 #include "core/settings/settings.h"
 #include "tk/ui/style.h"
@@ -10,6 +14,8 @@
 #include <QApplication>
 #include <QGuiApplication>
 #include <QStyleHints>
+
+#include <memory>
 
 namespace radiobird::app {
 
@@ -49,7 +55,7 @@ core::Settings::Theme toSetting(tk::ui::Theme theme)
 
 } // namespace
 
-int runWindow(QApplication& app)
+int runWindow(QApplication& app, bool demo)
 {
     core::Settings settings;
     tk::ui::Config config = ui::lookConfig();
@@ -58,12 +64,22 @@ int runWindow(QApplication& app)
     tk::ui::setTheme(toLook(settings.theme()));
     applyDebugLook();
 
-    ui::model::FakeData data;
-    ui::MainWindow window(ui::Sources{*data.catalogue(), *data.library(), *data.player()});
-    window.resize(kStartWidth, kStartHeight);
-    installDebugHooks(window, data);
-    window.show();
-    return QApplication::exec();
+    std::unique_ptr<ui::model::FakeData> fake;
+    std::unique_ptr<RealData> real;
+    std::unique_ptr<ui::MainWindow> window;
+    if (demo) {
+        fake = std::make_unique<ui::model::FakeData>();
+        window = std::make_unique<ui::MainWindow>(ui::Sources{*fake->catalogue(), *fake->library(), *fake->player()});
+    } else {
+        real = std::make_unique<RealData>(settings);
+        window = std::make_unique<ui::MainWindow>(ui::Sources{*real->catalogue(), *real->library(), *real->player()});
+    }
+    window->resize(kStartWidth, kStartHeight);
+    installDebugHooks(*window, fake.get());
+    window->show();
+    const int code = QApplication::exec();
+    window.reset();
+    return code;
 }
 
 } // namespace radiobird::app

@@ -34,6 +34,12 @@ struct Station
     bool isNew = false;
     /// A favourite pinned to the top of Favourites.
     bool pinned = false;
+    /// The stream's address as listed (Copy stream address); empty when not known.
+    QString address;
+    /// The station's own website; empty when it has none.
+    QString homepage;
+    /// Added by the user by its address, not from the station list.
+    bool own = false;
 
     [[nodiscard]] bool isValid() const { return !id.isEmpty(); }
     /// "France · Jazz": what a card and a row show under the name.

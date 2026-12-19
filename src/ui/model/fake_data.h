@@ -22,12 +22,28 @@ public:
     [[nodiscard]] Stations popularIn(const QString& country, int count) const override;
     [[nodiscard]] Stations trending(int count) const override;
     [[nodiscard]] QList<Style> topStyles(int count) const override;
+    [[nodiscard]] Stations topVoted(int count) const override;
+    [[nodiscard]] QList<Choice> choices(ChoiceKind kind, int count = -1) const override;
+    [[nodiscard]] int choiceCount(ChoiceKind kind) const override;
+    [[nodiscard]] Stations search(const SearchQuery& query, int count, int offset = 0) const override;
+    [[nodiscard]] int searchCount(const SearchQuery& query) const override;
+    [[nodiscard]] QStringList suggestions(const QString& text) const override;
+    void searchOnline(const SearchQuery& query) override;
+    void cancelOnlineSearch() override;
+    void vote(const Station& station) override;
+    void hide(const Station& station) override;
 
     /// The first start orders India's popular stations differently in the mocks.
     void setFirstStart(bool firstStart);
+    /// Answers the last online search as the mocks show: "checking", "found" or "offline".
+    void answerOnline(const QString& how);
 
 private:
+    [[nodiscard]] QStringList keysFor(const SearchQuery& query) const;
+
     bool m_firstStart = false;
+    QString m_onlineText;
+    bool m_onlineFound = false;
 };
 
 class FakeLibrary : public Library
@@ -98,7 +114,8 @@ public:
     /// connecting, playing, nosong, reconnecting, error, recording, sleep, equalizer, rec-other,
     /// muted.
     [[nodiscard]] static QStringList barStates();
-    /// Sets `bar:<name>` or `home:first-start`; false for a name it does not know.
+    /// Sets `bar:<name>`, `home:first-start` or `online:<checking|found|offline>`; false for a
+    /// name it does not know.
     bool apply(const QString& name);
 
 private:

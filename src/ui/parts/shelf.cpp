@@ -170,8 +170,12 @@ void StyleTile::paintEvent(QPaintEvent* /*event*/)
     QPainterPath shape;
     shape.addRoundedRect(box, radius::card(), radius::card());
     QLinearGradient fill = cssGradient(box, kTileAngle);
-    fill.setColorAt(0, hueColor(m_style.hue, kTileFrom[0], kTileFrom[1]));
-    fill.setColorAt(1, hueColor(m_style.hue + kTileShift, kTileTo[0], kTileTo[1]));
+    model::Station named;
+    named.name = m_style.name;
+    named.hue = m_style.hue;
+    const int hue = hueOf(named);
+    fill.setColorAt(0, hueColor(hue, kTileFrom[0], kTileFrom[1]));
+    fill.setColorAt(1, hueColor(hue + kTileShift, kTileTo[0], kTileTo[1]));
     p.fillPath(shape, fill);
     const QFont f = tk::ui::font(Role::BodyStrong);
     p.setFont(f);

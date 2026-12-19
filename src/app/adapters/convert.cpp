@@ -1,0 +1,130 @@
+#include "app/adapters/convert.h"
+
+#include <QHash>
+#include <QLocale>
+#include <QStringList>
+
+using namespace Qt::StringLiterals;
+
+namespace radiobird::app::convert {
+
+namespace {
+
+constexpr int kStylesShown = 2;
+constexpr QStringView kOwnPrefix = u"lib:";
+
+} // namespace
+
+QString ownId(qint64 libraryId)
+{
+    return kOwnPrefix + QString::number(libraryId);
+}
+
+qint64 libraryIdOf(const QString& stationId)
+{
+    if (!stationId.startsWith(kOwnPrefix)) {
+        return 0;
+    }
+    return stationId.mid(kOwnPrefix.size()).toLongLong();
+}
+
+QString countryName(const QString& code, const QString& listed)
+{
+    const QLocale::Territory territory = QLocale::codeToTerritory(code);
+    if (code.isEmpty() || territory == QLocale::AnyTerritory) {
+        return listed.trimmed();
+    }
+    return QLocale::territoryToString(territory);
+}
+
+QString countryCode(const QString& name)
+{
+    static QHash<QString, QString> codes;
+    if (codes.isEmpty()) {
+        for (int t = QLocale::AnyTerritory + 1; t <= QLocale::LastTerritory; ++t) {
+            const auto territory = static_cast<QLocale::Territory>(t);
+            const QString code = QLocale::territoryToCode(territory);
+            if (code.size() == 2) {
+                codes.insert(QLocale::territoryToString(territory), code);
+            }
+        }
+    }
+    return codes.value(name);
+}
+
+QString capitalised(const QString& word)
+{
+    QString out = word.trimmed();
+    if (!out.isEmpty()) {
+        out[0] = out.at(0).toUpper();
+    }
+    return out;
+}
+
+QString styleLine(const QString& tags)
+{
+    QStringList out;
+    for (const QString& tag : tags.split(u',', Qt::SkipEmptyParts)) {
+        const QString style = capitalised(tag);
+        if (style.isEmpty() || out.contains(style, Qt::CaseInsensitive)) {
+            continue;
+        }
+        out << style;
+        if (out.size() == kStylesShown) {
+            break;
+        }
+    }
+    return out.join(u", "_s);
+}
+
+QString codecName(const QString& codec)
+{
+    const QString upper = codec.trimmed().toUpper();
+    if (upper.isEmpty() || upper == u"UNKNOWN") {
+        return {};
+    }
+    if (upper.startsWith(u"AAC")) {
+        return u"AAC"_s;
+    }
+    if (upper == u"OPUS") {
+        return u"Opus"_s;
+    }
+    if (upper == u"OGG" || upper == u"VORBIS") {
+        return u"Vorbis"_s;
+    }
+    return upper;
+}
+
+ui::model::Station toModel(const services::catalogue::Station& s)
+{
+    ui::model::Station out;
+    out.id = s.uuid;
+    out.name = s.name.trimmed();
+    out.country = countryName(s.countryCode, s.country);
+    out.styles = styleLine(s.tags);
+    out.codec = codecName(s.codec);
+    out.bitrate = s.bitrate;
+    out.answering = !s.notAnswering;
+    out.address = s.url;
+    out.homepage = s.homepage;
+    return out;
+}
+
+ui::model::Station toModel(const services::library::LibraryStation& s)
+{
+    ui::model::Station out;
+    out.id = s.uuid.isEmpty() ? ownId(s.id) : s.uuid;
+    out.name = s.name.trimmed();
+    out.country = countryName(s.countryCode, s.country);
+    out.styles = styleLine(s.tags);
+    out.codec = codecName(s.codec);
+    out.bitrate = s.bitrate;
+    out.logoFile = s.picture;
+    out.pinned = s.pinned;
+    out.address = s.url;
+    out.homepage = s.homepage;
+    out.own = s.own;
+    return out;
+}
+
+} // namespace radiobird::app::convert
