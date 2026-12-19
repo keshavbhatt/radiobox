@@ -1,0 +1,189 @@
+// History and Recordings: songs and stations grouped by day with when and how long, the search,
+// clearing after a question, the empty states, the recording being made, and a recording
+// deleted with a way back.
+
+#include "tk/ui/overlays.h"
+#include "tk/ui/style.h"
+#include "tk/ui/testing.h"
+#include "ui/look.h"
+#include "ui/model/fake_data.h"
+#include "ui/model/sources.h"
+#include "ui/pages/history_page.h"
+#include "ui/pages/recordings_page.h"
+#include "ui/parts/rows.h"
+#include "ui/shell/main_window.h"
+
+#include <QApplication>
+#include <QLineEdit>
+#include <QPushButton>
+#include <QTest>
+
+using namespace Qt::StringLiterals;
+using namespace radiobird::ui;
+
+namespace {
+
+struct Window
+{
+    model::FakeData data;
+    MainWindow window{Sources{*data.catalogue(), *data.library(), *data.player(), data.recordings()}};
+
+    Window()
+    {
+        window.resize(1280, 800);
+        window.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&window));
+        QCoreApplication::processEvents();
+    }
+
+    [[nodiscard]] QStringList toasts() const
+    {
+        QStringList out;
+        for (const tk::ui::Toast* toast : window.findChildren<tk::ui::Toast*>()) {
+            if (toast->isVisible()) {
+                out << toast->text();
+            }
+        }
+        return out;
+    }
+
+    void faultless()
+    {
+        QTest::qWait(20);
+        const QStringList faults = tk::ui::testing::allFaults(&window);
+        QVERIFY2(faults.isEmpty(), qPrintable(faults.join(u'\n')));
+    }
+};
+
+model::StationPlay playOf(int startHour, int startMinute, int seconds)
+{
+    model::StationPlay play;
+    play.startedAt = QDateTime(QDate(2026, 12, 19), QTime(startHour, startMinute));
+    play.seconds = seconds;
+    return play;
+}
+
+} // namespace
+
+class TstUiHistory : public QObject
+{
+    Q_OBJECT
+
+private Q_SLOTS:
+    void initTestCase()
+    {
+        tk::ui::init(*qApp, lookConfig());
+        tk::ui::setAnimationsOff(true);
+        tk::ui::setTheme(tk::ui::Theme::Dark);
+    }
+
+    void wordsForWhenAndHowLong()
+    {
+        QCOMPARE(HistoryPage::playedText(playOf(21, 0, 15 * 60), false), u"21:00 · 15 min"_s);
+        QCOMPARE(HistoryPage::playedText(playOf(21, 30, 70 * 60), false), u"21:30 · 1 h 10 min"_s);
+        QCOMPARE(HistoryPage::playedText(playOf(18, 0, 120 * 60), false), u"18:00 · 2 h"_s);
+        QCOMPARE(HistoryPage::playedText(playOf(21, 15, 0), true), u"since 21:15"_s);
+        const QDate today(2026, 12, 19);
+        QCOMPARE(HistoryPage::dayText(today, today), u"Today"_s);
+        QCOMPARE(HistoryPage::dayText(today.addDays(-1), today), u"Yesterday"_s);
+        QVERIFY(!HistoryPage::dayText(today.addDays(-5), today).isEmpty());
+
+        QCOMPARE(RecordingsPage::sizeText(7'400'000), u"7.4 MB"_s);
+        QCOMPARE(RecordingsPage::sizeText(96'000'000), u"96 MB"_s);
+        QCOMPARE(RecordingsPage::sizeText(512), u"512 B"_s);
+        QCOMPARE(RecordingsPage::clockText(252), u"04:12"_s);
+        model::Recording r;
+        r.station.name = u"Jazz Cellar"_s;
+        r.seconds = 308;
+        r.finishedAt = QDateTime(today, QTime(21, 37));
+        QCOMPARE(RecordingsPage::fileLine(r, today), u"Jazz Cellar · 5:08 · today 21:37"_s);
+    }
+
+    void songsAndStationsByDay()
+    {
+        Window w;
+        w.window.openPlace(MainWindow::History);
+        HistoryPage* page = w.window.historyPage();
+        QCOMPARE(page->songRows().size(), w.data.library()->songHistory().size());
+        w.faultless();
+
+        page->searchBox()->setText(u"marea"_s);
+        QCOMPARE(page->songRows().size(), 2);
+        page->searchBox()->clear();
+
+        page->setView(HistoryPage::View::Stations);
+        QCOMPARE(page->stationRows().size(), w.data.library()->stationHistory().size());
+        w.faultless();
+    }
+
+    void clearingAsksFirst()
+    {
+        Window w;
+        w.window.openPlace(MainWindow::History);
+        HistoryPage* page = w.window.historyPage();
+        Q_EMIT page->clearSongsRequested();
+        QCoreApplication::processEvents();
+        QVERIFY(!w.data.library()->songHistory().isEmpty());
+        tk::ui::Sheet* ask = nullptr;
+        for (tk::ui::Sheet* sheet : w.window.findChildren<tk::ui::Sheet*>()) {
+            if (sheet->isOpen()) {
+                ask = sheet;
+            }
+        }
+        QVERIFY(ask != nullptr);
+        ask->primaryButton()->click();
+        QCoreApplication::processEvents();
+        QVERIFY(w.data.library()->songHistory().isEmpty());
+        QVERIFY(page->isEmpty());
+        QVERIFY(!page->searchBox()->isVisible());
+        w.faultless();
+    }
+
+    void recordingsWithTheOneBeingMade()
+    {
+        Window w;
+        w.data.apply(u"bar:rec-other"_s);
+        w.window.openPlace(MainWindow::Recordings);
+        RecordingsPage* page = w.window.recordingsPage();
+        QVERIFY(page->liveRow() != nullptr);
+        QCOMPARE(page->liveRow()->accessibleName(), u"Shreya Nair - Saawan Aaya"_s);
+        // The five songs and the one being made; whole recordings wait behind their choice.
+        QCOMPARE(page->rows().size(), 6);
+        w.faultless();
+        page->setSongs(false);
+        QCOMPARE(page->rows().size(), 1 + 13);
+        page->setSongs(true);
+
+        Q_EMIT page->stopRecordingRequested();
+        QCoreApplication::processEvents();
+        QVERIFY(page->liveRow() == nullptr);
+    }
+
+    void deletingCanBeUndone()
+    {
+        Window w;
+        w.window.openPlace(MainWindow::Recordings);
+        const QList<model::Recording> before = w.data.recordings()->recordings();
+        w.window.removeRecording(before.first().path);
+        QCoreApplication::processEvents();
+        QCOMPARE(w.data.recordings()->recordings().size(), before.size() - 1);
+        QCOMPARE(w.toasts(), QStringList{u"Deleted Elias Brandt Quartet - Round the Corner.m4a."_s});
+        auto* toast = w.window.findChild<tk::ui::Toast*>();
+        QVERIFY(toast != nullptr && toast->actionButton() != nullptr);
+        toast->actionButton()->click();
+        QCoreApplication::processEvents();
+        QCOMPARE(w.data.recordings()->recordings().size(), before.size());
+    }
+
+    void nothingRecordedYet()
+    {
+        Window w;
+        w.data.apply(u"rec:empty"_s);
+        w.window.openPlace(MainWindow::Recordings);
+        QVERIFY(w.window.recordingsPage()->isEmpty());
+        w.faultless();
+    }
+};
+
+QTEST_MAIN(TstUiHistory)
+#include "tst_ui_history.moc"

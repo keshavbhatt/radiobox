@@ -391,4 +391,98 @@ SongRow::SongRow(const model::Song& song, const Options& options, QWidget* paren
 
 SongRow::~SongRow() = default;
 
+namespace {
+
+/// As round as a song's picture.
+constexpr int kLiveCorner = 8;
+
+/// The mark of the recording being made: a red dot on a soft red square, as large as a picture.
+class LiveMark : public QWidget
+{
+public:
+    explicit LiveMark(QWidget* parent)
+        : QWidget(parent)
+    {
+        setFixedSize(scaled(kArt), scaled(kArt));
+        auto* centre = new QHBoxLayout(this);
+        centre->setContentsMargins(0, 0, 0, 0);
+        centre->addWidget(new Icon(u"circle-dot"_s, Tone::Danger, size::icon(), this), 0, Qt::AlignCenter);
+    }
+
+protected:
+    void paintEvent(QPaintEvent* /*event*/) override
+    {
+        QPainter p(this);
+        p.setRenderHint(QPainter::Antialiasing);
+        p.setPen(Qt::NoPen);
+        p.setBrush(tokens().dangerSoft);
+        const qreal corner = scaled(kLiveCorner);
+        p.drawRoundedRect(QRectF(rect()), corner, corner);
+    }
+};
+
+} // namespace
+
+RecordingRow::RecordingRow(const QString& name, const QString& line, int hue, const QString& size, QWidget* parent)
+    : RowFrame(parent)
+    , m_live(false)
+{
+    auto* art = new StationArt(kArt, this);
+    model::Station tint;
+    tint.hue = hue;
+    art->setStation(tint);
+    art->setSong(true);
+    row()->addWidget(art);
+    row()->addSpacing(scaled(kArtAfter));
+    build(name, line);
+    row()->addWidget(meta(size, this));
+    auto* actions = new QHBoxLayout;
+    actions->setSpacing(gap::small());
+    QToolButton* play = iconButton(u"play"_s, tr("Play"), {}, tk::ui::Kind::Flat, Size::Small, this);
+    QToolButton* show = iconButton(u"folder-open"_s, tr("Show in folder"), {}, tk::ui::Kind::Flat, Size::Small, this);
+    QToolButton* remove =
+        iconButton(u"trash"_s, tr("Delete"), QKeySequence::Delete, tk::ui::Kind::Flat, Size::Small, this);
+    actions->addWidget(play);
+    actions->addWidget(show);
+    actions->addWidget(remove);
+    connect(play, &QToolButton::clicked, this, &RecordingRow::playRequested);
+    connect(show, &QToolButton::clicked, this, &RecordingRow::showRequested);
+    connect(remove, &QToolButton::clicked, this, &RecordingRow::removeRequested);
+    row()->addLayout(actions);
+    connect(this, &RowFrame::clicked, this, &RecordingRow::playRequested);
+}
+
+RecordingRow::RecordingRow(const QString& name, const QString& line, QWidget* parent)
+    : RowFrame(parent)
+    , m_live(true)
+{
+    row()->addWidget(new LiveMark(this));
+    row()->addSpacing(scaled(kArtAfter));
+    build(name, line);
+    QPushButton* stop = button(tr("Stop"), tk::ui::Kind::Default, Size::Small, {}, this);
+    stop->setToolTip(tr("Stop recording"));
+    connect(stop, &QPushButton::clicked, this, &RecordingRow::stopRequested);
+    row()->addWidget(stop);
+}
+
+RecordingRow::~RecordingRow() = default;
+
+void RecordingRow::build(const QString& name, const QString& line)
+{
+    setObjectName(m_live ? u"liveRecordingRow"_s : u"recordingRow"_s);
+    setAccessibleName(name);
+    auto* title = new Line(name, Role::BodyStrong, Tone::Text, leading::kBody, this);
+    title->setToolTip(name);
+    m_line = label(line, Role::Small, m_live ? Tone::Danger : Tone::Muted, this);
+    m_line->setFont(numeric(m_line->font()));
+    QVBoxLayout* lines = words(title, m_line);
+    row()->addLayout(lines, 1);
+    row()->setAlignment(lines, Qt::AlignVCenter);
+}
+
+void RecordingRow::setLine(const QString& line)
+{
+    m_line->setText(line);
+}
+
 } // namespace radiobird::ui

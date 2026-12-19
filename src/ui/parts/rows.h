@@ -166,4 +166,34 @@ private:
     model::Song m_song;
 };
 
+/// A recording in Recordings: the file's name, the station, length and day under it, its size,
+/// and Play, Show in folder and Delete. The one being made has a red mark and Stop.
+class RecordingRow : public RowFrame
+{
+    Q_OBJECT
+    Q_DISABLE_COPY_MOVE(RecordingRow)
+
+public:
+    /// A file. `hue` is its station's, for the song's picture.
+    RecordingRow(const QString& name, const QString& line, int hue, const QString& size, QWidget* parent = nullptr);
+    /// The recording being made.
+    RecordingRow(const QString& name, const QString& line, QWidget* parent = nullptr);
+    ~RecordingRow() override;
+
+    [[nodiscard]] bool isLive() const { return m_live; }
+    void setLine(const QString& line);
+
+Q_SIGNALS:
+    void playRequested();
+    void showRequested();
+    void removeRequested();
+    void stopRequested();
+
+private:
+    void build(const QString& name, const QString& line);
+
+    bool m_live;
+    QLabel* m_line = nullptr;
+};
+
 } // namespace radiobird::ui

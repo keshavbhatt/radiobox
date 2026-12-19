@@ -24,11 +24,14 @@ namespace model {
 class Catalogue;
 class Library;
 class Player;
+class Recordings;
 } // namespace model
 
 class BrowsePage;
 class FavouritesPage;
 class StationSheet;
+class HistoryPage;
+class RecordingsPage;
 class ImportSheet;
 class ImportReadSheet;
 class ExportSheet;
@@ -44,6 +47,8 @@ struct Sources
     model::Catalogue& catalogue;
     model::Library& library;
     model::Player& player;
+    /// The recordings made; none in a window that has none to show.
+    model::Recordings* recordings = nullptr;
 };
 
 /// The window: the rail of places at the left, the top bar and the place at the right, and the
@@ -74,7 +79,8 @@ public:
     /// Back to the place before, as Alt+Left; false when there is none.
     bool goBack();
     void toggleNowPlaying();
-    void openSettings();
+    /// Settings, at `page` (0 Playback, 1 Recording, ...).
+    void openSettings(int page = 0);
     QMenu* openMainMenu();
     /// The station menu of `station`, under `anchor` or else at `globalPos`.
     QMenu* openStationMenu(const model::Station& station, QWidget* anchor, const QPoint& globalPos);
@@ -101,6 +107,12 @@ public:
     [[nodiscard]] model::Library& library() const { return m_library; }
     [[nodiscard]] BrowsePage* browsePage() const { return m_browse; }
     [[nodiscard]] FavouritesPage* favouritesPage() const { return m_favourites; }
+    [[nodiscard]] HistoryPage* historyPage() const { return m_history; }
+    [[nodiscard]] RecordingsPage* recordingsPage() const { return m_recordingsPage; }
+    /// Saves the song history where the listener says.
+    void exportSongs();
+    /// Moves a recording to the bin, with a way back.
+    void removeRecording(const QString& path);
     [[nodiscard]] ResultsPage* resultsPage() const { return m_results; }
     [[nodiscard]] Page* page(int place) const;
 
@@ -113,6 +125,7 @@ private:
     void wireBar();
     void wireBrowse();
     void wireFavourites();
+    void wireHistory();
     QMenu* buildStationMenu(const model::Station& station, bool inFavourites);
     /// The folders to put a station in, under the menu entry that opened it.
     void openFolderMenu(const model::Station& station, bool move);
@@ -133,6 +146,9 @@ private:
     HomePage* m_home;
     BrowsePage* m_browse;
     FavouritesPage* m_favourites;
+    HistoryPage* m_history;
+    RecordingsPage* m_recordingsPage;
+    model::Recordings* m_recordings;
     ResultsPage* m_results;
     PlayingBar* m_bar;
     QList<QAbstractButton*> m_places;

@@ -8,8 +8,10 @@
 #include "ui/model/sources.h"
 #include "ui/pages/browse_page.h"
 #include "ui/pages/favourites_page.h"
+#include "ui/pages/history_page.h"
 #include "ui/pages/home_page.h"
 #include "ui/pages/place_pages.h"
+#include "ui/pages/recordings_page.h"
 #include "ui/pages/results_page.h"
 #include "ui/parts/menus.h"
 #include "ui/sheets/settings_sheet.h"
@@ -26,6 +28,8 @@
 #include <QClipboard>
 #include <QCursor>
 #include <QDesktopServices>
+#include <QDir>
+#include <QFileDialog>
 #include <QFileInfo>
 #include <QGuiApplication>
 #include <QKeyEvent>
@@ -33,6 +37,7 @@
 #include <QMenu>
 #include <QPushButton>
 #include <QShortcut>
+#include <QStandardPaths>
 #include <QStackedWidget>
 #include <QTimer>
 #include <QToolButton>
@@ -63,6 +68,9 @@ MainWindow::MainWindow(const Sources& sources, QWidget* parent)
     , m_home(new HomePage(m_catalogue, m_library, m_pages))
     , m_browse(new BrowsePage(m_catalogue, m_pages))
     , m_favourites(new FavouritesPage(m_library, m_pages))
+    , m_history(new HistoryPage(m_library, sources.player, m_pages))
+    , m_recordingsPage(new RecordingsPage(sources.recordings, sources.player, m_pages))
+    , m_recordings(sources.recordings)
     , m_results(new ResultsPage(m_catalogue, m_library, m_pages))
     , m_bar(new PlayingBar(this))
 {
@@ -88,9 +96,8 @@ MainWindow::MainWindow(const Sources& sources, QWidget* parent)
     m_pages->addWidget(m_home);
     m_pages->addWidget(m_browse);
     m_pages->addWidget(m_favourites);
-    for (const QString& title : {tr("History"), tr("Recordings")}) {
-        m_pages->addWidget(new PlacePage(title, m_pages));
-    }
+    m_pages->addWidget(m_history);
+    m_pages->addWidget(m_recordingsPage);
     auto* nowPlaying = new NowPlayingPage(m_pages);
     m_pages->addWidget(nowPlaying);
     m_pages->addWidget(m_results);
@@ -134,6 +141,7 @@ MainWindow::MainWindow(const Sources& sources, QWidget* parent)
     wireBar();
     wireBrowse();
     wireFavourites();
+    wireHistory();
     buildShortcuts();
     showState();
     fitWidth();
@@ -195,6 +203,83 @@ void MainWindow::wireBrowse()
     connect(m_results, &ResultsPage::suggestionChosen, this, [this](const QString& text) {
         m_top->search()->setText(text);
     });
+}
+
+void MainWindow::wireHistory()
+{
+    connect(m_history, &HistoryPage::playRequested, this, [this](const model::Station& s) { m_player.play(s); });
+    connect(m_history, &HistoryPage::stationMenuRequested, this, &MainWindow::openStationMenu);
+    connect(m_history, &HistoryPage::favouriteChangeRequested, this, &MainWindow::changeFavourite);
+    connect(m_history, &HistoryPage::browseRequested, this, [this] { openPlace(Browse); });
+    connect(m_history, &HistoryPage::copyRequested, this, [this](const model::Song& song) {
+        QGuiApplication::clipboard()->setText(song.line());
+        toast(tr("Copied %1.").arg(song.line()));
+    });
+    connect(m_history, &HistoryPage::searchWebRequested, this, [](const model::Song& song) {
+        QUrl search(u"https://duckduckgo.com/"_s);
+        search.setQuery(u"q="_s + QString::fromLatin1(QUrl::toPercentEncoding(song.line())));
+        QDesktopServices::openUrl(search);
+    });
+    connect(m_history, &HistoryPage::exportRequested, this, &MainWindow::exportSongs);
+    connect(m_history, &HistoryPage::clearSongsRequested, this, [this] {
+        confirmDestructive(this, tr("Clear the song history?"),
+                           tr("The songs heard are forgotten. Recordings and favourites stay."), tr("Clear history"),
+                           [this] { m_library.clearSongHistory(); });
+    });
+    connect(m_history, &HistoryPage::clearStationsRequested, this, [this] {
+        confirmDestructive(this, tr("Clear the station history?"),
+                           tr("The stations played are forgotten. Favourites stay."), tr("Clear history"),
+                           [this] { m_library.clearStationHistory(); });
+    });
+
+    connect(m_recordingsPage, &RecordingsPage::playRequested, this,
+            [](const QString& path) { QDesktopServices::openUrl(QUrl::fromLocalFile(path)); });
+    connect(m_recordingsPage, &RecordingsPage::showRequested, this, [](const QString& path) {
+        QDesktopServices::openUrl(QUrl::fromLocalFile(QFileInfo(path).absolutePath()));
+    });
+    connect(m_recordingsPage, &RecordingsPage::openFolderRequested, this, [](const QString& folder) {
+        QDir().mkpath(folder);
+        QDesktopServices::openUrl(QUrl::fromLocalFile(folder));
+    });
+    connect(m_recordingsPage, &RecordingsPage::removeRequested, this, &MainWindow::removeRecording);
+    connect(m_recordingsPage, &RecordingsPage::stopRecordingRequested, this, [this] { m_player.setRecording(false); });
+    connect(m_recordingsPage, &RecordingsPage::settingsRequested, this, [this] { openSettings(1); });
+    connect(m_recordingsPage, &RecordingsPage::nowPlayingRequested, this, [this] { openPlace(NowPlaying); });
+}
+
+void MainWindow::exportSongs()
+{
+    const QString start = QDir(QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation))
+                              .filePath(u"radiobird-songs.txt"_s);
+    QString kind;
+    const QString path = QFileDialog::getSaveFileName(this, tr("Export the song history"), start,
+                                                      tr("Text (*.txt);;CSV (*.csv)"), &kind);
+    if (path.isEmpty()) {
+        return;
+    }
+    const bool csv = path.endsWith(u".csv"_s, Qt::CaseInsensitive) || kind.startsWith(u"CSV"_s);
+    const model::TransferResult result = m_library.exportSongs(path, csv);
+    if (!result.ok()) {
+        toast(tr("Could not save the file: %1").arg(result.error));
+        return;
+    }
+    const QString name = QFileInfo(path).fileName();
+    toast(result.count == 1 ? tr("Saved 1 song as %1.").arg(name) : tr("Saved %1 songs as %2.").arg(result.count).arg(name),
+          tr("Show in folder"),
+          [path] { QDesktopServices::openUrl(QUrl::fromLocalFile(QFileInfo(path).absolutePath())); });
+}
+
+void MainWindow::removeRecording(const QString& path)
+{
+    if (m_recordings == nullptr) {
+        return;
+    }
+    const QString name = QFileInfo(path).fileName();
+    if (!m_recordings->remove(path)) {
+        toast(tr("Could not delete %1.").arg(name));
+        return;
+    }
+    toast(tr("Deleted %1.").arg(name), tr("Undo"), [this] { m_recordings->undoRemove(); });
 }
 
 void MainWindow::wireFavourites()
@@ -447,9 +532,10 @@ void MainWindow::toggleNowPlaying()
     }
 }
 
-void MainWindow::openSettings()
+void MainWindow::openSettings(int page)
 {
     SettingsSheet* sheet = settingsSheet(this);
+    sheet->setCurrentPage(page);
     sheet->setAttribute(Qt::WA_DeleteOnClose);
     sheet->open(this);
 }

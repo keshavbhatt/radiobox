@@ -22,6 +22,9 @@ namespace radiobird::app {
 
 class LibraryAdapter;
 
+/// Where recordings go: the folder chosen in Settings, else Music/Radiobird.
+[[nodiscard]] QString recordingFolder(const core::Settings& settings);
+
 /// The player as the playing bar sees it, over the player service. Before a station of the
 /// directory plays, its current address is asked for; what plays goes into the history, and
 /// whether it answered goes back to the station list.

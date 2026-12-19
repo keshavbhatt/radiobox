@@ -4,6 +4,7 @@
 #include "app/adapters/library_adapter.h"
 #include "app/adapters/media_link.h"
 #include "app/adapters/player_adapter.h"
+#include "app/adapters/recordings_adapter.h"
 #include "app/adapters/real_data.h"
 #include "app/debug_hooks.h"
 #include "app/version.h"
@@ -72,10 +73,10 @@ int runWindow(QApplication& app, bool demo)
     std::unique_ptr<ui::MainWindow> window;
     if (demo) {
         fake = std::make_unique<ui::model::FakeData>();
-        window = std::make_unique<ui::MainWindow>(ui::Sources{*fake->catalogue(), *fake->library(), *fake->player()});
+        window = std::make_unique<ui::MainWindow>(ui::Sources{*fake->catalogue(), *fake->library(), *fake->player(), fake->recordings()});
     } else {
         real = std::make_unique<RealData>(settings);
-        window = std::make_unique<ui::MainWindow>(ui::Sources{*real->catalogue(), *real->library(), *real->player()});
+        window = std::make_unique<ui::MainWindow>(ui::Sources{*real->catalogue(), *real->library(), *real->player(), real->recordings()});
     }
     window->resize(kStartWidth, kStartHeight);
 

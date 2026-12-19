@@ -3,6 +3,7 @@
 #include "app/adapters/catalogue_adapter.h"
 #include "app/adapters/library_adapter.h"
 #include "app/adapters/player_adapter.h"
+#include "app/adapters/recordings_adapter.h"
 #include "core/settings/settings.h"
 #include "services/catalogue/catalogue.h"
 #include "services/library/library.h"
@@ -60,6 +61,7 @@ RealData::RealData(core::Settings& settings)
     m_catalogueAdapter = std::make_unique<CatalogueAdapter>(*m_catalogue);
     m_libraryAdapter = std::make_unique<LibraryAdapter>(*m_library, *m_catalogue);
     m_playerAdapter = std::make_unique<PlayerAdapter>(*m_player, *m_recorder, *m_catalogue, *m_libraryAdapter, settings);
+    m_recordingsAdapter = std::make_unique<RecordingsAdapter>(*m_recordings, settings);
     m_playerAdapter->setArtwork(artwork);
     m_playerAdapter->restoreLast(settings.playLastStation());
 

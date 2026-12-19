@@ -5,6 +5,8 @@
 #include "tk/ui/testing.h"
 #include "ui/model/fake_data.h"
 #include "ui/pages/favourites_page.h"
+#include "ui/pages/history_page.h"
+#include "ui/pages/recordings_page.h"
 #include "ui/pages/home_page.h"
 #include "ui/pages/results_page.h"
 #include "ui/sheets/station_sheet.h"
@@ -136,6 +138,55 @@ void openFavourites(MainWindow& window, ui::model::FakeData* data, const QString
     }
 }
 
+/// `hist:<what>`: songs, stations, hover=<index>, empty.
+void openHistory(MainWindow& window, ui::model::FakeData* data, const QString& rest)
+{
+    ui::HistoryPage* page = window.historyPage();
+    window.openPlace(MainWindow::History);
+    const QString what = rest.section(u'=', 0, 0);
+    const QString arg = rest.section(u'=', 1);
+    if (what == u"songs"_s) {
+        page->setView(ui::HistoryPage::View::Songs);
+    } else if (what == u"stations"_s) {
+        page->setView(ui::HistoryPage::View::Stations);
+    } else if (what == u"hover"_s) {
+        const int at = arg.toInt();
+        if (page->view() == ui::HistoryPage::View::Songs) {
+            if (ui::SongRow* row = page->songRows().value(at)) {
+                row->setForcedHover(true);
+            }
+        } else if (ui::StationRow* row = page->stationRows().value(at)) {
+            row->setForcedHover(true);
+        }
+    } else if (data == nullptr || !data->apply(u"hist:"_s + rest)) {
+        qWarning("RADIOBIRD_DEBUG_OPEN: nothing called \"hist:%s\"", qPrintable(rest));
+    }
+}
+
+/// `rec:<what>`: hover=<index>, whole, empty.
+void openRecordings(MainWindow& window, ui::model::FakeData* data, const QString& rest)
+{
+    ui::RecordingsPage* page = window.recordingsPage();
+    window.openPlace(MainWindow::Recordings);
+    const QString what = rest.section(u'=', 0, 0);
+    const QString arg = rest.section(u'=', 1);
+    if (what == u"hover"_s) {
+        QList<ui::RowFrame*> files;
+        for (ui::RowFrame* row : page->rows()) {
+            if (row != page->liveRow()) {
+                files << row;
+            }
+        }
+        if (ui::RowFrame* row = files.value(arg.toInt())) {
+            row->setForcedHover(true);
+        }
+    } else if (what == u"whole"_s) {
+        page->setSongs(false);
+    } else if (data == nullptr || !data->apply(u"rec:"_s + rest)) {
+        qWarning("RADIOBIRD_DEBUG_OPEN: nothing called \"rec:%s\"", qPrintable(rest));
+    }
+}
+
 /// `sheet:add`, `sheet:add=<address>`, `sheet:checking=<address>`, `sheet:edit=<key>`.
 void openSheet(MainWindow& window, ui::model::FakeData* data, const QString& rest)
 {
@@ -235,6 +286,10 @@ void open(MainWindow& window, ui::model::FakeData* data, const QString& step)
         openSheet(window, data, rest);
     } else if (what == u"fav"_s) {
         openFavourites(window, data, rest);
+    } else if (what == u"hist"_s) {
+        openHistory(window, data, rest);
+    } else if (what == u"rec"_s) {
+        openRecordings(window, data, rest);
     } else if (what == u"wait"_s) {
         return;
     } else {

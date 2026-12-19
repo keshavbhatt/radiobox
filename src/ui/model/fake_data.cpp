@@ -667,6 +667,218 @@ Stations FakeLibrary::recentlyPlayed(int count) const
     return stations(m_recent, count);
 }
 
+namespace {
+
+struct Heard
+{
+    int day; ///< 0 today, 1 yesterday
+    QTime at;
+    QString title;
+    QString artist;
+    QString station;
+};
+
+/// The songs of the mocks, then more of the same stations' evenings.
+const QList<Heard>& heard()
+{
+    static const QList<Heard> kHeard{
+        {0, QTime(21, 42), u"Blue Hour in Lyon"_s, u"Camille Darcy Trio"_s, u"jazz"_s},
+        {0, QTime(21, 37), u"Round the Corner"_s, u"Elias Brandt Quartet"_s, u"jazz"_s},
+        {0, QTime(21, 31), u"Night Tram"_s, u"Ines Morel"_s, u"jazz"_s},
+        {0, QTime(21, 12), u"Chaand Si Raat"_s, u"Meera Kapoor, Arjun Sethi"_s, u"gold"_s},
+        {0, QTime(21, 8), u"Dil Ki Gali"_s, u"Rohan Bedi"_s, u"gold"_s},
+        {0, QTime(20, 55), u"Paper Lanterns"_s, u"Kaito"_s, u"lofi"_s},
+        {0, QTime(20, 51), u"Rain on Tin"_s, u"Mellow Sato"_s, u"lofi"_s},
+        {0, QTime(20, 46), u"Harbour Lights"_s, u"Umi and the Gulls"_s, u"lofi"_s},
+        {1, QTime(22, 20), u"Evening Bulletin"_s, u"Newsline 24"_s, u"news"_s},
+        {1, QTime(21, 58), u"Low Tide"_s, u"Marea"_s, u"tide"_s},
+        {1, QTime(21, 44), u"Salt Air"_s, u"Marea"_s, u"tide"_s},
+        {1, QTime(19, 20), u"Gidha Night"_s, u"Jassi Brar"_s, u"punj"_s},
+    };
+    return kHeard;
+}
+
+/// What the mocks count, more than the rows the fake keeps.
+constexpr int kSongsHeard = 214;
+constexpr int kStationsPlayed = 36;
+
+struct Played
+{
+    int day;
+    QTime at;
+    int minutes; ///< 0 while it still plays
+    QString station;
+};
+
+const QList<Played>& played()
+{
+    static const QList<Played> kPlayed{
+        {0, QTime(21, 15), 0, u"jazz"_s},  {0, QTime(21, 0), 15, u"gold"_s},  {0, QTime(20, 40), 20, u"lofi"_s},
+        {1, QTime(22, 10), 15, u"news"_s}, {1, QTime(21, 30), 70, u"tide"_s}, {1, QTime(19, 2), 30, u"punj"_s},
+        {1, QTime(18, 40), 5, u"rock"_s},
+    };
+    return kPlayed;
+}
+
+QDateTime dayAt(int daysAgo, QTime at)
+{
+    return QDateTime(QDate::currentDate().addDays(-daysAgo), at);
+}
+
+bool matches(const QString& search, const QStringList& texts)
+{
+    const QString all = texts.join(u' ');
+    const QStringList words = search.split(u' ', Qt::SkipEmptyParts);
+    return std::all_of(words.cbegin(), words.cend(),
+                       [&all](const QString& w) { return all.contains(w, Qt::CaseInsensitive); });
+}
+
+} // namespace
+
+QList<SongPlay> FakeLibrary::songHistory(const QString& search) const
+{
+    QList<SongPlay> out;
+    if (m_songsCleared) {
+        return out;
+    }
+    for (const Heard& h : heard()) {
+        const Station st = FakeData::station(h.station);
+        if (matches(search, {h.title, h.artist, st.name})) {
+            out << SongPlay{Song{.artist = h.artist, .title = h.title, .coverFile = {}}, st, dayAt(h.day, h.at)};
+        }
+    }
+    return out;
+}
+
+int FakeLibrary::songHistoryCount(const QString& search) const
+{
+    if (m_songsCleared) {
+        return 0;
+    }
+    return search.trimmed().isEmpty() ? kSongsHeard : static_cast<int>(songHistory(search).size());
+}
+
+QList<StationPlay> FakeLibrary::stationHistory(const QString& search) const
+{
+    QList<StationPlay> out;
+    if (m_stationsCleared) {
+        return out;
+    }
+    for (const Played& p : played()) {
+        const Station st = FakeData::station(p.station);
+        if (matches(search, {st.name, st.country, st.styles})) {
+            out << StationPlay{st, dayAt(p.day, p.at), p.minutes * 60};
+        }
+    }
+    return out;
+}
+
+int FakeLibrary::stationHistoryCount() const
+{
+    return m_stationsCleared ? 0 : kStationsPlayed;
+}
+
+void FakeLibrary::clearSongHistory()
+{
+    m_songsCleared = true;
+    Q_EMIT historyChanged();
+}
+
+void FakeLibrary::clearStationHistory()
+{
+    m_stationsCleared = true;
+    m_recent.clear();
+    Q_EMIT historyChanged();
+}
+
+TransferResult FakeLibrary::exportSongs(const QString& /*path*/, bool /*csv*/)
+{
+    return TransferResult{{}, songHistoryCount(), {}};
+}
+
+// ---- Recordings ----
+
+namespace {
+
+constexpr qint64 kKilo = 1000;
+constexpr qint64 kMega = kKilo * kKilo;
+/// The whole recordings that make up the mocks' "18 files · 96 MB" with the five songs.
+constexpr int kWholeRecordings = 13;
+constexpr qint64 kWholeBytes = (96 * kMega) - (24 * kMega);
+
+Recording songFile(const QString& file, const QString& station, int seconds, qint64 bytes, int daysAgo, QTime at)
+{
+    return Recording{u"/home/asha/Music/Radiobird/"_s + file, FakeData::station(station), seconds, bytes,
+                     dayAt(daysAgo, at), false};
+}
+
+} // namespace
+
+FakeRecordings::FakeRecordings(QObject* parent)
+    : Recordings(parent)
+{
+    m_list = {
+        songFile(u"Elias Brandt Quartet - Round the Corner.m4a"_s, u"jazz"_s, (5 * 60) + 8, 7400 * kKilo, 0,
+                 QTime(21, 37)),
+        songFile(u"Ines Morel - Night Tram.m4a"_s, u"jazz"_s, (4 * 60) + 41, 6800 * kKilo, 0, QTime(21, 31)),
+        songFile(u"Meera Kapoor, Arjun Sethi - Chaand Si Raat.m4a"_s, u"gold"_s, (4 * 60) + 2, 3900 * kKilo, 0,
+                 QTime(21, 12)),
+        songFile(u"Kaito - Paper Lanterns.mp3"_s, u"lofi"_s, (2 * 60) + 58, 2800 * kKilo, 1, QTime(23, 4)),
+        songFile(u"Mellow Sato - Rain on Tin.mp3"_s, u"lofi"_s, (3 * 60) + 15, 3100 * kKilo, 1, QTime(23, 1)),
+    };
+    for (int i = 0; i < kWholeRecordings; ++i) {
+        Recording whole = songFile(u"Newsline 24 %1.mp3"_s.arg(i + 1), u"news"_s, 15 * 60,
+                                   kWholeBytes / kWholeRecordings, 2 + i, QTime(22, 10));
+        whole.whole = true;
+        m_list << whole;
+    }
+}
+
+FakeRecordings::~FakeRecordings() = default;
+
+qint64 FakeRecordings::totalBytes() const
+{
+    qint64 total = 0;
+    for (const Recording& r : m_list) {
+        total += r.bytes;
+    }
+    return total;
+}
+
+QString FakeRecordings::folder() const
+{
+    return u"/home/asha/Music/Radiobird"_s;
+}
+
+bool FakeRecordings::remove(const QString& path)
+{
+    for (int i = 0; i < m_list.size(); ++i) {
+        if (m_list.at(i).path == path) {
+            m_removed.append({i, m_list.takeAt(i)});
+            Q_EMIT changed();
+            return true;
+        }
+    }
+    return false;
+}
+
+bool FakeRecordings::undoRemove()
+{
+    if (m_removed.isEmpty()) {
+        return false;
+    }
+    const auto [at, recording] = m_removed.takeLast();
+    m_list.insert(std::min(at, static_cast<int>(m_list.size())), recording);
+    Q_EMIT changed();
+    return true;
+}
+
+void FakeRecordings::clear()
+{
+    m_list.clear();
+    Q_EMIT changed();
+}
+
 void FakeLibrary::clear()
 {
     m_favourites.clear();
@@ -798,6 +1010,14 @@ void FakePlayer::setMuted(bool muted)
 
 void FakePlayer::setRecording(bool recording)
 {
+    if (!recording && !m_state.recordingOther.isEmpty()) {
+        // Stop ends the recording of another station too, as the recorder does.
+        m_state.recordingOther.clear();
+        m_state.recordingOtherSong = {};
+        m_state.recordedSeconds = 0;
+        Q_EMIT stateChanged();
+        return;
+    }
     if (recording == m_state.recording || (recording && m_state.phase != PlayingState::Phase::Playing)) {
         return;
     }
@@ -854,6 +1074,17 @@ bool FakeData::apply(const QString& name)
         m_player.setState(s);
         return true;
     }
+    if (name == u"hist:empty") {
+        m_library.clearSongHistory();
+        PlayingState s = playing(u"news"_s, false);
+        s.phase = PlayingState::Phase::Stopped;
+        m_player.setState(s);
+        return true;
+    }
+    if (name == u"rec:empty") {
+        m_recordings.clear();
+        return true;
+    }
     if (name == u"fav:imported") {
         m_library.addImported();
         return true;
@@ -898,6 +1129,7 @@ bool FakeData::apply(const QString& name)
         s.equalizerOn = true;
     } else if (bar == u"rec-other") {
         s.recordingOther = station(u"gold"_s).name;
+        s.recordingOtherSong = Song{.artist = u"Shreya Nair"_s, .title = u"Saawan Aaya"_s, .coverFile = {}};
         s.recordedSeconds = kRecorded;
     } else if (bar == u"muted") {
         s.muted = true;

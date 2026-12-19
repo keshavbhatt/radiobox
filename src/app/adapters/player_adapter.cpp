@@ -49,6 +49,8 @@ Phase phaseOf(SvcPlayer::State state)
     return Phase::NotAnswering;
 }
 
+} // namespace
+
 QString recordingFolder(const core::Settings& settings)
 {
     const QString chosen = settings.recordingFolder();
@@ -57,8 +59,6 @@ QString recordingFolder(const core::Settings& settings)
     }
     return QDir(QStandardPaths::writableLocation(QStandardPaths::MusicLocation)).filePath(u"Radiobird"_s);
 }
-
-} // namespace
 
 PlayerAdapter::PlayerAdapter(SvcPlayer& player, services::Recorder& recorder, services::catalogue::Catalogue& catalogue,
                              LibraryAdapter& library, core::Settings& settings, QObject* parent)
@@ -104,6 +104,7 @@ PlayerAdapter::PlayerAdapter(SvcPlayer& player, services::Recorder& recorder, se
             });
     connect(&m_recorder, &services::Recorder::stateChanged, this, &PlayerAdapter::onRecorder);
     connect(&m_recorder, &services::Recorder::elapsedChanged, this, &PlayerAdapter::onRecorder);
+    connect(&m_recorder, &services::Recorder::songChanged, this, &PlayerAdapter::onRecorder);
 }
 
 PlayerAdapter::~PlayerAdapter()
@@ -342,6 +343,10 @@ void PlayerAdapter::onRecorder()
     const bool here = active && m_recorder.station().id == m_state.station.id;
     m_state.recording = here;
     m_state.recordingOther = active && !here ? m_recorder.station().name : QString();
+    const services::SongInfo& song = m_recorder.song();
+    m_state.recordingOtherSong = active && !here ? ui::model::Song{.artist = song.artist, .title = song.title,
+                                                                   .coverFile = {}}
+                                                 : ui::model::Song{};
     m_state.recordedSeconds = active ? m_recorder.elapsedSeconds() : 0;
     publish();
 }

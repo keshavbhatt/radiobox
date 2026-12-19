@@ -59,6 +59,15 @@ public:
     ui::model::TransferResult exportFavourites(const QString& folderId, ui::model::ExportFormat format,
                                                const QString& path) override;
     ui::model::TransferResult backUp(const QString& path) override;
+    [[nodiscard]] QList<ui::model::SongPlay> songHistory(const QString& search = {}) const override;
+    [[nodiscard]] int songHistoryCount(const QString& search = {}) const override;
+    [[nodiscard]] QList<ui::model::StationPlay> stationHistory(const QString& search = {}) const override;
+    [[nodiscard]] int stationHistoryCount() const override;
+    void clearSongHistory() override;
+    void clearStationHistory() override;
+    ui::model::TransferResult exportSongs(const QString& path, bool csv) override;
+    /// The songs as exportSongs() writes them.
+    [[nodiscard]] static QByteArray songsText(const QList<ui::model::SongPlay>& songs, bool csv);
     /// Where the pictures of a restored backup go.
     void setPictureFolder(const QString& folder) { m_pictureFolder = folder; }
     [[nodiscard]] ui::model::Stations recentlyPlayed(int count) const override;

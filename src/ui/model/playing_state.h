@@ -35,6 +35,8 @@ struct PlayingState
     bool recording = false;
     /// The name of another station being recorded in the background; empty when none.
     QString recordingOther;
+    /// The song that other station names, for Recordings.
+    Song recordingOtherSong;
     /// How long the recording (this station's or the other's) has run, in seconds.
     int recordedSeconds = 0;
 

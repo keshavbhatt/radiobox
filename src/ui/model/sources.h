@@ -4,6 +4,7 @@
 #include "ui/model/search.h"
 #include "ui/model/station.h"
 
+#include <QDateTime>
 #include <QObject>
 #include <QStringList>
 
@@ -144,6 +145,27 @@ enum class ExportFormat
     Json,
 };
 
+/// A song a station named, in History.
+struct SongPlay
+{
+    Song song;
+    /// The station that played it, for its name and its picture's hue.
+    Station station;
+    QDateTime playedAt;
+};
+
+/// A time a station played, in History.
+struct StationPlay
+{
+    Station station;
+    QDateTime startedAt;
+    /// How long it played; 0 while it still plays.
+    int seconds = 0;
+};
+
+/// How far back History looks, as its subtitle says.
+inline constexpr int kHistoryDays = 30;
+
 enum class FavouriteOrder
 {
     Name,
@@ -208,6 +230,20 @@ public:
     /// The stations played, latest first, each once, at most `count`.
     [[nodiscard]] virtual Stations recentlyPlayed(int count) const = 0;
 
+    /// The songs of the last kHistoryDays, newest first; every word of `search` must be in the
+    /// artist, title or station.
+    [[nodiscard]] virtual QList<SongPlay> songHistory(const QString& search = {}) const = 0;
+    [[nodiscard]] virtual int songHistoryCount(const QString& search = {}) const = 0;
+    /// The stations played in the last kHistoryDays, newest first.
+    [[nodiscard]] virtual QList<StationPlay> stationHistory(const QString& search = {}) const = 0;
+    /// How many stations, each counted once.
+    [[nodiscard]] virtual int stationHistoryCount() const = 0;
+    virtual void clearSongHistory() = 0;
+    /// Forgets the stations played; favourites stay.
+    virtual void clearStationHistory() = 0;
+    /// The songs as text ("21:42  Artist - Title  (Station)") or CSV.
+    virtual TransferResult exportSongs(const QString& path, bool csv) = 0;
+
 Q_SIGNALS:
     void favouritesChanged();
     void foldersChanged();
@@ -216,6 +252,42 @@ Q_SIGNALS:
 };
 
 /// The player, as far as the playing bar and the places see it.
+/// A file a recording made.
+struct Recording
+{
+    QString path;
+    Station station;
+    int seconds = 0;
+    qint64 bytes = 0;
+    QDateTime finishedAt;
+    /// A whole recording, until Stop; else one song.
+    bool whole = false;
+};
+
+/// The recordings made, as the Recordings place shows them.
+class Recordings : public QObject
+{
+    Q_OBJECT
+    Q_DISABLE_COPY_MOVE(Recordings)
+
+public:
+    using QObject::QObject;
+    ~Recordings() override = default;
+
+    /// Newest first.
+    [[nodiscard]] virtual QList<Recording> recordings() const = 0;
+    [[nodiscard]] virtual qint64 totalBytes() const = 0;
+    /// Where new recordings go.
+    [[nodiscard]] virtual QString folder() const = 0;
+    /// Moves the file to the desktop's bin; false when it could not.
+    virtual bool remove(const QString& path) = 0;
+    /// Brings back the file remove() took last.
+    virtual bool undoRemove() = 0;
+
+Q_SIGNALS:
+    void changed();
+};
+
 class Player : public QObject
 {
     Q_OBJECT

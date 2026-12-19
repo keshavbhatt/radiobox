@@ -53,6 +53,7 @@ LibraryAdapter::LibraryAdapter(lib::Library& library, services::catalogue::Catal
     connect(&m_library, &lib::Library::stationChanged, this, &LibraryAdapter::favouritesChanged);
     if (m_library.isOpen()) {
         connect(&m_library.history(), &lib::History::stationsChanged, this, &LibraryAdapter::historyChanged);
+        connect(&m_library.history(), &lib::History::songsChanged, this, &LibraryAdapter::historyChanged);
     }
     readFavourites();
 }
@@ -427,6 +428,115 @@ ui::model::TransferResult LibraryAdapter::backUp(const QString& path)
     }
     result.error = save(path, lib::backup::make(m_library, {}));
     result.count = m_library.favouriteCount();
+    return result;
+}
+
+namespace {
+
+QDateTime historyStart()
+{
+    return QDateTime::currentDateTimeUtc().addDays(-ui::model::kHistoryDays);
+}
+
+QString csvField(const QString& text)
+{
+    if (!text.contains(u',') && !text.contains(u'"') && !text.contains(u'\n')) {
+        return text;
+    }
+    return u'"' + QString(text).replace(u"\""_s, u"\"\""_s) + u'"';
+}
+
+} // namespace
+
+QList<ui::model::SongPlay> LibraryAdapter::songHistory(const QString& search) const
+{
+    QList<ui::model::SongPlay> out;
+    if (!m_library.isOpen()) {
+        return out;
+    }
+    QHash<qint64, ui::model::Station> stations;
+    for (const lib::SongPlay& song : m_library.history().songs(search, historyStart())) {
+        ui::model::SongPlay play;
+        play.song = ui::model::Song{.artist = song.artist, .title = song.title, .coverFile = {}};
+        if (song.stationId != 0 && !stations.contains(song.stationId)) {
+            const auto kept = m_library.station(song.stationId);
+            stations.insert(song.stationId, kept ? convert::toModel(*kept) : ui::model::Station{});
+        }
+        play.station = stations.value(song.stationId);
+        if (!play.station.isValid()) {
+            play.station.name = song.stationName;
+        }
+        play.playedAt = song.playedAt.toLocalTime();
+        out << play;
+    }
+    return out;
+}
+
+int LibraryAdapter::songHistoryCount(const QString& search) const
+{
+    return m_library.isOpen() ? m_library.history().songCount(search, historyStart()) : 0;
+}
+
+QList<ui::model::StationPlay> LibraryAdapter::stationHistory(const QString& search) const
+{
+    QList<ui::model::StationPlay> out;
+    if (!m_library.isOpen()) {
+        return out;
+    }
+    for (const lib::StationPlay& play : m_library.history().stations(search, historyStart())) {
+        out << ui::model::StationPlay{convert::toModel(play.station), play.startedAt.toLocalTime(), play.seconds};
+    }
+    return out;
+}
+
+int LibraryAdapter::stationHistoryCount() const
+{
+    QSet<qint64> seen;
+    if (m_library.isOpen()) {
+        for (const lib::StationPlay& play : m_library.history().stations({}, historyStart())) {
+            seen.insert(play.station.id);
+        }
+    }
+    return static_cast<int>(seen.size());
+}
+
+void LibraryAdapter::clearSongHistory()
+{
+    if (m_library.isOpen()) {
+        m_library.history().clearSongs();
+    }
+}
+
+void LibraryAdapter::clearStationHistory()
+{
+    if (m_library.isOpen()) {
+        m_library.history().clearStations();
+    }
+}
+
+QByteArray LibraryAdapter::songsText(const QList<ui::model::SongPlay>& songs, bool csv)
+{
+    QString text = csv ? u"Played,Artist,Title,Station\n"_s : QString();
+    for (const ui::model::SongPlay& play : songs) {
+        const QString when = play.playedAt.toString(u"yyyy-MM-dd HH:mm"_s);
+        if (csv) {
+            text += QStringList{when, csvField(play.song.artist), csvField(play.song.title),
+                                csvField(play.station.name)}
+                        .join(u',') +
+                    u'\n';
+        } else {
+            text += u"%1  %2  (%3)\n"_s.arg(when, play.song.line(), play.station.name);
+        }
+    }
+    return text.toUtf8();
+}
+
+ui::model::TransferResult LibraryAdapter::exportSongs(const QString& path, bool csv)
+{
+    const QList<ui::model::SongPlay> songs = songHistory();
+    ui::model::TransferResult result;
+    result.error = save(path, songsText(songs, csv));
+    result.count = static_cast<int>(songs.size());
     return result;
 }
 

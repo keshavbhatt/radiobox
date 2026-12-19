@@ -80,6 +80,13 @@ public:
     TransferResult exportFavourites(const QString& folderId, ExportFormat format, const QString& path) override;
     TransferResult backUp(const QString& path) override;
     [[nodiscard]] Stations recentlyPlayed(int count) const override;
+    [[nodiscard]] QList<SongPlay> songHistory(const QString& search = {}) const override;
+    [[nodiscard]] int songHistoryCount(const QString& search = {}) const override;
+    [[nodiscard]] QList<StationPlay> stationHistory(const QString& search = {}) const override;
+    [[nodiscard]] int stationHistoryCount() const override;
+    void clearSongHistory() override;
+    void clearStationHistory() override;
+    TransferResult exportSongs(const QString& path, bool csv) override;
 
     /// Address checks wait for answerCheck(), for pictures of a check under way.
     void setChecksHeld(bool held) { m_checksHeld = held; }
@@ -109,6 +116,8 @@ private:
     QHash<QString, Station> m_own;
     QHash<QString, int> m_loudness;
     QStringList m_recent;
+    bool m_songsCleared = false;
+    bool m_stationsCleared = false;
 };
 
 class FakePlayer : public Player
@@ -142,6 +151,28 @@ private:
 };
 
 /// The three stand-ins together, with the named states the debug hooks and the tests set.
+/// The recordings the mocks draw: five songs and the whole recordings that make up the rest.
+class FakeRecordings : public Recordings
+{
+    Q_OBJECT
+    Q_DISABLE_COPY_MOVE(FakeRecordings)
+
+public:
+    explicit FakeRecordings(QObject* parent = nullptr);
+    ~FakeRecordings() override;
+
+    [[nodiscard]] QList<Recording> recordings() const override { return m_list; }
+    [[nodiscard]] qint64 totalBytes() const override;
+    [[nodiscard]] QString folder() const override;
+    bool remove(const QString& path) override;
+    bool undoRemove() override;
+    void clear();
+
+private:
+    QList<Recording> m_list;
+    QList<std::pair<int, Recording>> m_removed;
+};
+
 class FakeData
 {
 public:
@@ -150,6 +181,7 @@ public:
     [[nodiscard]] FakeCatalogue* catalogue() { return &m_catalogue; }
     [[nodiscard]] FakeLibrary* library() { return &m_library; }
     [[nodiscard]] FakePlayer* player() { return &m_player; }
+    [[nodiscard]] FakeRecordings* recordings() { return &m_recordings; }
 
     /// The station the mocks call by `key` ("jazz", "gold", ...); invalid for an unknown key.
     [[nodiscard]] static Station station(const QString& key);
@@ -165,6 +197,7 @@ private:
     FakeCatalogue m_catalogue;
     FakeLibrary m_library;
     FakePlayer m_player;
+    FakeRecordings m_recordings;
 };
 
 } // namespace radiobird::ui::model

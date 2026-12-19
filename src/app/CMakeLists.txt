@@ -15,6 +15,8 @@ qt_add_library(radiobird_adapters STATIC
     adapters/media_link.h
     adapters/player_adapter.cpp
     adapters/player_adapter.h
+    adapters/recordings_adapter.cpp
+    adapters/recordings_adapter.h
     adapters/real_data.cpp
     adapters/real_data.h
 )

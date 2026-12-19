@@ -4,10 +4,16 @@
 
 #include "app/adapters/address_checker.h"
 #include "app/adapters/catalogue_adapter.h"
+#include "app/adapters/convert.h"
 #include "app/adapters/library_adapter.h"
+#include "app/adapters/recordings_adapter.h"
 #include "core/db/connection.h"
 #include "services/catalogue/catalogue.h"
+#include "core/settings/settings.h"
+#include "services/library/history.h"
 #include "services/library/library.h"
+#include "services/player/recording_file.h"
+#include "services/player/recordings_index.h"
 
 #include <QFile>
 #include <QSignalSpy>
@@ -90,8 +96,10 @@ private:
 private Q_SLOTS:
     void initTestCase()
     {
-        QStandardPaths::setTestModeEnabled(true);
         QVERIFY(m_dir.isValid());
+        // The bin a deleted recording goes to is the test's own, never the desktop's.
+        qputenv("XDG_DATA_HOME", m_dir.filePath(u"data"_s).toUtf8());
+        QStandardPaths::setTestModeEnabled(true);
         m_catalogue = std::make_unique<services::catalogue::Catalogue>();
         m_catalogue->directory()->setServers({QUrl(u"http://127.0.0.1:9"_s)});
         m_catalogue->setAutoRefresh(false);
@@ -209,6 +217,84 @@ private Q_SLOTS:
         QVERIFY(!target.readImport(broken.fileName()).error.isEmpty());
         from.close();
         to.close();
+    }
+
+    void keepsSongsAndStations()
+    {
+        services::library::Library library;
+        QVERIFY(library.open(m_dir.filePath(u"history.sqlite"_s)));
+        app::LibraryAdapter adapter(library, *m_catalogue);
+        const model::Station own = addOwn(adapter, u"Hotel"_s);
+        const qint64 id = app::convert::libraryIdOf(own.id);
+        QVERIFY(id != 0);
+        const QDateTime now = QDateTime::currentDateTimeUtc();
+        const qint64 entry = library.history().startedPlaying(id, now.addSecs(-900));
+        library.history().stoppedPlaying(entry, now);
+        library.history().addSong(id, own.name, u"Ines Morel"_s, u"Night Tram"_s, now.addSecs(-600));
+        library.history().addSong(id, own.name, u"Kaito, Umi"_s, u"Paper \"Lanterns\""_s, now.addSecs(-300));
+        library.history().addSong(id, own.name, u"Old"_s, u"Song"_s, now.addDays(-40));
+
+        const QList<model::SongPlay> songs = adapter.songHistory();
+        QCOMPARE(songs.size(), 2);
+        QCOMPARE(songs.first().song.title, u"Paper \"Lanterns\""_s);
+        QCOMPARE(songs.first().station.name, u"Hotel"_s);
+        QCOMPARE(adapter.songHistoryCount(), 2);
+        QCOMPARE(adapter.songHistory(u"tram"_s).size(), 1);
+
+        const QList<model::StationPlay> stations = adapter.stationHistory();
+        QCOMPARE(stations.size(), 1);
+        QCOMPARE(stations.first().seconds, 900);
+        QCOMPARE(adapter.stationHistoryCount(), 1);
+
+        const QByteArray csv = app::LibraryAdapter::songsText(songs, true);
+        QVERIFY(csv.startsWith("Played,Artist,Title,Station\n"));
+        QVERIFY(csv.contains(",\"Kaito, Umi\",\"Paper \"\"Lanterns\"\"\",Hotel"));
+        QVERIFY(app::LibraryAdapter::songsText(songs, false).contains("Ines Morel - Night Tram  (Hotel)"));
+        QVERIFY(adapter.exportSongs(m_dir.filePath(u"songs.txt"_s), false).ok());
+
+        QSignalSpy changed(&adapter, &model::Library::historyChanged);
+        adapter.clearSongHistory();
+        QVERIFY(adapter.songHistory().isEmpty());
+        adapter.clearStationHistory();
+        QVERIFY(adapter.stationHistory().isEmpty());
+        QVERIFY(adapter.isFavourite(own.id));
+        QVERIFY(changed.count() >= 2);
+        library.close();
+    }
+
+    void recordingsGoToTheBinAndBack()
+    {
+        QTemporaryDir music(m_dir.filePath(u"music-XXXXXX"_s));
+        const QString path = music.filePath(u"Ines Morel - Night Tram.m4a"_s);
+        QFile file(path);
+        QVERIFY(file.open(QIODevice::WriteOnly));
+        file.write(QByteArray(2048, 'x'));
+        file.close();
+
+        services::RecordingsIndex index(m_dir.filePath(u"recordings.json"_s));
+        services::RecordingInfo info;
+        info.path = path;
+        info.stationName = u"Jazz Cellar"_s;
+        info.seconds = 281.4;
+        info.bytes = 2048;
+        info.finishedAt = QDateTime::currentDateTimeUtc();
+        index.add(info);
+        core::Settings settings(m_dir.filePath(u"recordings.conf"_s));
+        settings.setRecordingFolder(music.path());
+        app::RecordingsAdapter recordings(index, settings);
+        QCOMPARE(recordings.folder(), music.path());
+        QCOMPARE(recordings.recordings().size(), 1);
+        QCOMPARE(recordings.recordings().first().seconds, 281);
+        QCOMPARE(recordings.totalBytes(), 2048);
+
+        if (!recordings.remove(path)) {
+            QSKIP("This system has no bin to move files to");
+        }
+        QVERIFY(!QFile::exists(path));
+        QVERIFY(recordings.recordings().isEmpty());
+        QVERIFY(recordings.undoRemove());
+        QVERIFY(QFile::exists(path));
+        QCOMPARE(recordings.recordings().size(), 1);
     }
 
     void checksAStream()
