@@ -124,6 +124,7 @@ RealData::RealData(core::Settings& settings)
     m_libraryAdapter = std::make_unique<LibraryAdapter>(
         *m_library, *m_catalogue, m_library->isOpen() ? m_library->connection().path() : QString());
     m_libraryAdapter->setSettings(&settings);
+    m_libraryAdapter->setPictureFolder(QDir(core::paths::dataDir()).filePath(u"pictures"_s));
     m_playerAdapter = std::make_unique<PlayerAdapter>(*m_player, *m_recorder, *m_catalogue, *m_libraryAdapter, settings);
     m_recordingsAdapter = std::make_unique<RecordingsAdapter>(*m_recordings, settings);
     m_playerAdapter->setArtwork(artwork);

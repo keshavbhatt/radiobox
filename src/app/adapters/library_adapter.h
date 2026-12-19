@@ -86,7 +86,8 @@ public:
     quint64 requestHistoryPage(bool songs, const QString& search, int offset, int count) override;
     /// The songs as exportSongs() writes them.
     [[nodiscard]] static QByteArray songsText(const QList<ui::model::SongPlay>& songs, bool csv);
-    /// Where the pictures of a restored backup go.
+    /// The library's own picture folder: a picture chosen for a station is copied there, a
+    /// backup carries pictures only from there and a restore writes them there.
     void setPictureFolder(const QString& folder) { m_pictureFolder = folder; }
     [[nodiscard]] ui::model::Stations recentlyPlayed(int count) const override;
 
@@ -104,6 +105,8 @@ public:
     static constexpr int kSongsKept = 500;
 
 private:
+    /// The picture the user chose for a station, as a copy in the picture folder.
+    [[nodiscard]] QString keepPicture(const QString& chosen) const;
     /// The favourites and folders as last read.
     struct Kept
     {

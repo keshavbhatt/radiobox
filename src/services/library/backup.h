@@ -29,7 +29,9 @@ struct Extras
     QJsonArray hiddenStations;
 };
 
-[[nodiscard]] QByteArray make(const Library& library, const Extras& extras);
+/// The backup's text. Station pictures go in only from `pictureDir`, the library's own picture
+/// folder, where a picture the user chooses is copied.
+[[nodiscard]] QByteArray make(const Library& library, const Extras& extras, const QString& pictureDir);
 
 struct Restored
 {
@@ -41,7 +43,8 @@ struct Restored
 };
 
 /// Replaces what the library holds with the backup (in one transaction: nothing changes when
-/// the file cannot be read). Pictures are written to `pictureDir`.
+/// the file cannot be read). Pictures are written to `pictureDir`; a station keeps no picture
+/// path the backup names, only one written there.
 Restored restore(Library& library, const QByteArray& data, const QString& pictureDir);
 
 } // namespace backup

@@ -105,14 +105,29 @@ bool loadTable(const Connection& c, QStringView table, const QJsonArray& rows)
     return true;
 }
 
-QJsonObject pictures(const QJsonArray& stations)
+/// Whether `path` is a file inside `dir`, links followed: the only pictures a backup carries
+/// and the only ones a restore keeps are the library's own, never another file of the computer.
+bool insideFolder(const QString& path, const QString& dir)
+{
+    if (path.isEmpty() || dir.isEmpty()) {
+        return false;
+    }
+    const QString folder = QDir(dir).canonicalPath();
+    const QString file = QFileInfo(path).canonicalFilePath();
+    return !folder.isEmpty() && !file.isEmpty() && file.startsWith(folder + u'/') && QFileInfo(file).isFile();
+}
+
+QJsonObject pictures(const QJsonArray& stations, const QString& pictureDir)
 {
     QJsonObject result;
     for (const QJsonValue& v : stations) {
         const QJsonObject s = v.toObject();
         const QString path = s.value(u"picture"_s).toString();
+        if (!insideFolder(path, pictureDir)) {
+            continue;
+        }
         QFile file(path);
-        if (path.isEmpty() || QFileInfo(path).size() > kLargestPicture || !file.open(QIODevice::ReadOnly)) {
+        if (QFileInfo(path).size() > kLargestPicture || !file.open(QIODevice::ReadOnly)) {
             continue;
         }
         result.insert(QString::number(s.value(u"id"_s).toInteger()),
@@ -122,10 +137,15 @@ QJsonObject pictures(const QJsonArray& stations)
     return result;
 }
 
-void writePictures(const Connection& c, const QJsonObject& pictures, const QString& dir)
+bool writePictures(const Connection& c, const QJsonObject& pictures, const QString& dir)
 {
-    if (pictures.isEmpty()) {
-        return;
+    // The paths in the backup's own rows name files of the computer it was made on, or any
+    // file at all: every station starts with its own picture, and gets one written here.
+    if (!c.exec(u"UPDATE stations SET picture = ''"_s)) {
+        return false;
+    }
+    if (pictures.isEmpty() || dir.isEmpty()) {
+        return true;
     }
     QDir().mkpath(dir);
     QSqlQuery q = c.query();
@@ -137,24 +157,29 @@ void writePictures(const Connection& c, const QJsonObject& pictures, const QStri
             continue;
         }
         const QJsonObject p = it.value().toObject();
+        const QByteArray data = QByteArray::fromBase64(p.value(u"data"_s).toString().toLatin1());
+        if (data.size() > kLargestPicture) {
+            continue;
+        }
         const QString path =
             QDir(dir).filePath(it.key() + u'-' + QFileInfo(p.value(u"name"_s).toString()).fileName());
         QFile file(path);
-        if (!file.open(QIODevice::WriteOnly)) {
+        if (!file.open(QIODevice::WriteOnly) || file.write(data) != data.size()) {
             continue;
         }
-        file.write(QByteArray::fromBase64(p.value(u"data"_s).toString().toLatin1()));
+        file.close();
         q.addBindValue(path);
         q.addBindValue(it.key().toLongLong());
         if (!q.exec()) {
             Connection::logError(q);
         }
     }
+    return true;
 }
 
 } // namespace
 
-QByteArray make(const Library& library, const Extras& extras)
+QByteArray make(const Library& library, const Extras& extras, const QString& pictureDir)
 {
     const Connection& c = library.connection();
     QJsonObject tables;
@@ -168,7 +193,7 @@ QByteArray make(const Library& library, const Extras& extras)
         {u"app"_s, QCoreApplication::applicationVersion()},
         {u"createdAt"_s, QDateTime::currentDateTimeUtc().toString(Qt::ISODate)},
         {u"library"_s, tables},
-        {u"pictures"_s, pictures(tables.value(u"stations"_s).toArray())},
+        {u"pictures"_s, pictures(tables.value(u"stations"_s).toArray(), pictureDir)},
         {u"settings"_s, extras.settings},
         {u"equalizerPresets"_s, QString::fromLatin1(extras.equalizerPresets.toBase64())},
         {u"hiddenStations"_s, extras.hiddenStations},
@@ -217,8 +242,7 @@ Restored restore(Library& library, const QByteArray& data, const QString& pictur
                 return result;
             }
         }
-        writePictures(c, root.value(u"pictures"_s).toObject(), pictureDir);
-        if (!transaction.commit()) {
+        if (!writePictures(c, root.value(u"pictures"_s).toObject(), pictureDir) || !transaction.commit()) {
             result.error = u"The library could not be replaced."_s;
             return result;
         }

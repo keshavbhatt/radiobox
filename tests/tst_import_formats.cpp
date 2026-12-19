@@ -256,7 +256,9 @@ private Q_SLOTS:
     {
         auto lib = library(u"backup.sqlite"_s);
         QVERIFY(lib);
-        const QString picture = m_dir.filePath(u"pic.png"_s);
+        const QString ownPictures = m_dir.filePath(u"own-pictures"_s);
+        QVERIFY(QDir().mkpath(ownPictures));
+        const QString picture = QDir(ownPictures).filePath(u"pic.png"_s);
         QFile pic(picture);
         QVERIFY(pic.open(QIODevice::WriteOnly));
         pic.write("not really a png");
@@ -275,7 +277,7 @@ private Q_SLOTS:
         extras.settings = QJsonObject{{u"player/volume"_s, 55}};
         extras.equalizerPresets = QByteArray("\x00\x01opaque", 8);
         extras.hiddenStations = QJsonArray{QJsonObject{{u"uuid"_s, u"h"_s}, {u"name"_s, u"Hidden"_s}}};
-        const QByteArray file = backup::make(*lib, extras);
+        const QByteArray file = backup::make(*lib, extras, ownPictures);
 
         auto other = library(u"restored.sqlite"_s);
         QVERIFY(other);
@@ -302,6 +304,46 @@ private Q_SLOTS:
         QCOMPARE(restoredPicture.readAll(), QByteArray("not really a png"));
         QCOMPARE(other->history().songCount(), 1);
         QCOMPARE(other->history().stations().size(), 1);
+    }
+
+    void backupCarriesNoOtherFile()
+    {
+        // A file of the computer's that no backup may carry away.
+        const QString secret = m_dir.filePath(u"secret.txt"_s);
+        QFile file(secret);
+        QVERIFY(file.open(QIODevice::WriteOnly));
+        file.write("private words");
+        file.close();
+        const QString pictures = m_dir.filePath(u"lib-pictures"_s);
+        QVERIFY(QDir().mkpath(pictures));
+        const QByteArray secretData = QByteArray("private words").toBase64();
+
+        // A shared backup that names the file as a station's picture, with no picture of its own.
+        auto lib = library(u"shared.sqlite"_s);
+        QVERIFY(lib);
+        const qint64 a = lib->addFavourite(station(u"a"_s, u"Alpha"_s));
+        lib->editStation(a, Library::Edit{.name = {}, .url = {}, .tags = {}, .picture = secret, .homepage = {}});
+        // Made by a Radiobird that read any path: the file would be in it.
+        QByteArray shared = backup::make(*lib, {}, pictures);
+        QVERIFY(!shared.contains(secretData));
+        QVERIFY(shared.contains(secret.toUtf8()));
+
+        auto other = library(u"victim.sqlite"_s);
+        QVERIFY(other);
+        const backup::Restored restored = backup::restore(*other, shared, pictures);
+        QVERIFY2(restored.ok, qPrintable(restored.error));
+        QCOMPARE(other->favourites().value(0).name, u"Alpha"_s);
+        QCOMPARE(other->favourites().value(0).picture, QString());
+        // The next backup of the restored library carries nothing of the file either.
+        const QByteArray next = backup::make(*other, {}, pictures);
+        QVERIFY(!next.contains(secretData));
+        QVERIFY(!next.contains(secret.toUtf8()));
+
+        // A link in the picture folder to a file outside it is no picture of the library's.
+        const QString link = QDir(pictures).filePath(u"logo.png"_s);
+        QVERIFY(QFile::link(secret, link));
+        lib->editStation(a, Library::Edit{.name = {}, .url = {}, .tags = {}, .picture = link, .homepage = {}});
+        QVERIFY(!backup::make(*lib, {}, pictures).contains(secretData));
     }
 };
 

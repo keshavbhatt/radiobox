@@ -16,6 +16,9 @@
 #include "services/player/recordings_index.h"
 
 #include <QFile>
+#include <QImage>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QSignalSpy>
 #include <QStandardPaths>
 #include <QTcpServer>
@@ -229,6 +232,33 @@ private Q_SLOTS:
         QVERIFY(!target.readImport(broken.fileName()).error.isEmpty());
         from.close();
         to.close();
+    }
+
+    void aChosenPictureIsKeptInTheLibrary()
+    {
+        services::library::Library library;
+        QVERIFY(library.open(m_dir.filePath(u"pictures.sqlite"_s)));
+        app::LibraryAdapter adapter(library, *m_catalogue);
+        const QString folder = m_dir.filePath(u"library-pictures"_s);
+        adapter.setPictureFolder(folder);
+        const QString chosen = m_dir.filePath(u"chosen.png"_s);
+        QImage image(64, 64, QImage::Format_RGB32);
+        image.fill(Qt::red);
+        QVERIFY(image.save(chosen));
+        const model::Station added = adapter.addStation(
+            model::StationDetails{u"https://india.example/live"_s, u"India"_s, {}, {}, chosen});
+        const QString kept = added.logoFile;
+        QVERIFY2(kept.startsWith(folder + u'/'), qPrintable(kept));
+        QVERIFY(QFile::remove(chosen));
+        QVERIFY(!QImage(kept).isNull());
+        // A backup carries it, and a restore keeps it in the restoring library's folder.
+        const QString backup = m_dir.filePath(u"pictures-backup.json"_s);
+        QVERIFY(adapter.backUp(backup).ok());
+        QFile file(backup);
+        QVERIFY(file.open(QIODevice::ReadOnly));
+        const QJsonObject pictures = QJsonDocument::fromJson(file.readAll()).object().value(u"pictures"_s).toObject();
+        QCOMPARE(pictures.size(), 1);
+        library.close();
     }
 
     void keepsSongsAndStations()

@@ -11,8 +11,12 @@
 #include "services/library/library.h"
 #include "services/library/other_apps.h"
 
+#include <QDateTime>
+#include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QImage>
+#include <QImageReader>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -207,6 +211,10 @@ namespace {
 
 /// How much of a file is read to tell a backup from a list of stations.
 constexpr qint64 kBackupPeek = 512;
+/// A chosen picture up to this size is kept as it is (a backup carries up to 2 MiB); a larger
+/// one is kept as a PNG of this many pixels a side at most.
+constexpr qint64 kLargestKeptPicture = 2LL * 1024 * 1024;
+constexpr int kKeptPictureSide = 1024;
 
 qint64 folderOf(const QString& folderId)
 {
@@ -379,6 +387,39 @@ void LibraryAdapter::cancelAddressCheck()
     m_checker->cancel();
 }
 
+QString LibraryAdapter::keepPicture(const QString& chosen) const
+{
+    if (chosen.isEmpty() || m_pictureFolder.isEmpty()) {
+        return chosen;
+    }
+    const QFileInfo info(chosen);
+    const QString folder = QDir(m_pictureFolder).canonicalPath();
+    if (!folder.isEmpty() && info.canonicalFilePath().startsWith(folder + u'/')) {
+        return chosen;
+    }
+    if (!info.isFile() || !QDir().mkpath(m_pictureFolder)) {
+        return {};
+    }
+    // A copy of its own: the station keeps its picture when the file moves, and a backup
+    // carries it. A large photo is kept as a picture the size a station needs.
+    const QString name = u"%1-%2"_s.arg(QString::number(QDateTime::currentMSecsSinceEpoch()), info.fileName());
+    const QString kept = QDir(m_pictureFolder).filePath(name);
+    if (info.size() <= kLargestKeptPicture) {
+        return QFile::copy(chosen, kept) ? kept : QString();
+    }
+    QImageReader reader(chosen);
+    reader.setAutoTransform(true);
+    QImage image = reader.read();
+    if (image.isNull()) {
+        return {};
+    }
+    if (std::max(image.width(), image.height()) > kKeptPictureSide) {
+        image = image.scaled(kKeptPictureSide, kKeptPictureSide, Qt::KeepAspectRatio, Qt::SmoothTransformation);
+    }
+    const QString png = QDir(m_pictureFolder).filePath(QFileInfo(name).completeBaseName() + u".png"_s);
+    return image.save(png, "PNG") ? png : QString();
+}
+
 ui::model::Station LibraryAdapter::addStation(const ui::model::StationDetails& details)
 {
     if (!m_library.isOpen()) {
@@ -387,7 +428,7 @@ ui::model::Station LibraryAdapter::addStation(const ui::model::StationDetails& d
     lib::Library::NewStation station;
     station.name = details.name.trimmed();
     station.url = details.address.trimmed();
-    station.picture = details.picture;
+    station.picture = keepPicture(details.picture);
     station.tags = details.style.trimmed();
     station.folderId = folderOf(details.folderId);
     const qint64 id = m_library.addOwnStation(station);
@@ -404,7 +445,7 @@ void LibraryAdapter::editStation(const ui::model::Station& station, const ui::mo
     lib::Library::Edit edit;
     edit.name = details.name.trimmed();
     edit.tags = details.style.trimmed();
-    edit.picture = details.picture;
+    edit.picture = keepPicture(details.picture);
     if (station.own) {
         edit.url = details.address.trimmed();
     }
@@ -604,7 +645,7 @@ ui::model::TransferResult LibraryAdapter::backUp(const QString& path)
             extras.hiddenStations.append(QJsonObject{{u"uuid"_s, hidden.uuid}, {u"name"_s, hidden.name}});
         }
     }
-    result.error = save(path, lib::backup::make(m_library, extras));
+    result.error = save(path, lib::backup::make(m_library, extras, m_pictureFolder));
     result.count = m_library.favouriteCount();
     return result;
 }
