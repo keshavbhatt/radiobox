@@ -54,9 +54,18 @@ struct Fields
 /// "{artist} - {title}" with no artist is the title alone. Each part is a safeName().
 [[nodiscard]] QString expand(const QString& pattern, const Fields& fields);
 
+/// A word made at random once per run: the names of a run's unfinished files carry it, not the
+/// process id, which in a Flatpak is the same at every run.
+[[nodiscard]] QString runToken();
+/// The file a recording is written to until it is done and named: hidden, in `folder`, with
+/// this run's token.
+[[nodiscard]] QString tempPath(const QString& folder, int counter, const QString& extension);
+/// The lock a run holds in `folder` while it writes files there (QLockFile).
+[[nodiscard]] QString runLockPath(const QString& folder, const QString& token);
+
 /// The files of recordings a Radiobird left unfinished in `folder` (it crashed, was killed, the
 /// power went), named "Recording cut off <date> <time>" so the listener finds them, and returned
-/// for the list. Files another running Radiobird is still writing are left alone.
+/// for the list. Files of a run that still holds its lock, or of this run, are left alone.
 [[nodiscard]] QList<RecordingInfo> recoverLeftovers(const QString& folder);
 
 /// folder/relative.extension, or with " (2)", " (3)" ... added when that file exists.

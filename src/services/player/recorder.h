@@ -13,6 +13,8 @@
 
 #include <memory>
 
+class QLockFile;
+
 namespace radiobird::services {
 
 class MpvHandle;
@@ -157,6 +159,8 @@ private:
     quint64 m_dump = 0;
     Segment m_current;
     QHash<quint64, Segment> m_running;
+    /// This run's lock in the folder it writes to, while it has files there.
+    std::unique_ptr<QLockFile> m_runLock;
     /// Songs' files waiting for their covers, by the object that waits.
     QHash<QObject*, RecordingInfo> m_coverWaits;
 };

@@ -10,6 +10,7 @@
 #include <QEventLoop>
 #include <QFile>
 #include <QFileInfo>
+#include <QLockFile>
 #include <QPointer>
 #include <QThreadPool>
 
@@ -295,10 +296,15 @@ void Recorder::beginSegment(double start, const SongInfo& song, bool complete)
         return;
     }
     ++m_counter;
+    if (!m_runLock || m_runLock->fileName() != recordingfile::runLockPath(m_options.folder, recordingfile::runToken())) {
+        // Held while this run writes files in the folder: a later start knows they are not left over.
+        m_runLock = std::make_unique<QLockFile>(recordingfile::runLockPath(m_options.folder, recordingfile::runToken()));
+        if (!m_runLock->tryLock(0)) {
+            qCWarning(lcRecorder) << "cannot lock" << m_runLock->fileName() << m_runLock->error();
+        }
+    }
     m_current = Segment{
-        .tempPath = QDir(m_options.folder)
-                        .filePath(u".radiobird-recording-"_s + QString::number(QCoreApplication::applicationPid()) +
-                                  u'-' + QString::number(m_counter) + u'.' + m_extension),
+        .tempPath = recordingfile::tempPath(m_options.folder, m_counter, m_extension),
         .song = song,
         .start = std::max(start, 0.0),
         .end = 0.0,
@@ -507,6 +513,8 @@ bool Recorder::stopAndWait(int milliseconds)
 void Recorder::finishStop()
 {
     m_mpv->command({u"stop"_s});
+    // Every file is closed and named.
+    m_runLock.reset();
     m_tick.stop();
     setState(State::Idle);
     qCInfo(lcRecorder) << "stopped recording" << m_station.name;

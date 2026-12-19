@@ -23,11 +23,13 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QLockFile>
 #include <QRandomGenerator>
 #include <QSqlQuery>
 #include <QTemporaryDir>
 #include <QTest>
 
+#include <algorithm>
 #include <memory>
 
 using namespace Qt::StringLiterals;
@@ -533,32 +535,53 @@ private Q_SLOTS:
     }
 
     // A recording a crash left half written is named and listed; one another Radiobird is
-    // writing, or one written moments ago, is left alone.
+    // writing, one of this run, or one written moments ago, is left alone.
     void recordingsLeftBehindAreFound()
     {
         const QString folder = m_dir.filePath(u"Left"_s);
         const QString old = folder + u"/.radiobird-recording-999999-1.mp3"_s;
         const QString fresh = folder + u"/.radiobird-recording-999998-2.mp3"_s;
-        const QString live = folder + u"/.radiobird-recording-%1-3.mp3"_s.arg(QCoreApplication::applicationPid());
+        const QString live = recordingfile::tempPath(folder, 3, u"mp3"_s);
         const QString empty = folder + u"/.radiobird-recording-999997-4.ogg"_s;
+        // A run in a Flatpak has the same process id every time: the last one's file is no
+        // file of this run's.
+        const QString samePid = folder + u"/.radiobird-recording-%1-5.mp3"_s.arg(QCoreApplication::applicationPid());
+        // Another Radiobird writing now, with the same process id in its own sandbox.
+        const QString other = folder + u"/.radiobird-recording-0123abcd-6.mp3"_s;
+        QLockFile otherRun(recordingfile::runLockPath(folder, u"0123abcd"_s));
+        QVERIFY(QDir().mkpath(folder));
+        QVERIFY(otherRun.tryLock(0));
         QVERIFY(write(old, QByteArray(4096, 'a')));
         QVERIFY(write(fresh, QByteArray(4096, 'b')));
         QVERIFY(write(live, QByteArray(4096, 'c')));
         QVERIFY(write(empty, {}));
+        QVERIFY(write(samePid, QByteArray(2048, 'd')));
+        QVERIFY(write(other, QByteArray(1024, 'e')));
         const QDateTime hourAgo = QDateTime::currentDateTime().addSecs(-3600);
-        for (const QString& file : {old, live, empty}) {
+        for (const QString& file : {old, live, empty, samePid, other, otherRun.fileName()}) {
             QFile f(file);
             QVERIFY(f.open(QIODevice::ReadWrite));
             QVERIFY(f.setFileTime(hourAgo, QFileDevice::FileModificationTime));
         }
-        const QList<RecordingInfo> found = recordingfile::recoverLeftovers(folder);
-        QCOMPARE(found.size(), 1);
+        QList<RecordingInfo> found = recordingfile::recoverLeftovers(folder);
+        QCOMPARE(found.size(), 2);
+        std::ranges::sort(found, {}, &RecordingInfo::bytes);
         QVERIFY(found[0].path.contains(u"Recording cut off "_s));
-        QCOMPARE(found[0].bytes, 4096);
+        QCOMPARE(found[0].bytes, 2048);
+        QCOMPARE(found[1].bytes, 4096);
         QVERIFY(!found[0].complete);
-        QVERIFY(QFile::exists(fresh) && QFile::exists(live));
-        QVERIFY(!QFile::exists(old) && !QFile::exists(empty));
+        QVERIFY(QFile::exists(fresh) && QFile::exists(live) && QFile::exists(other));
+        QVERIFY(!QFile::exists(old) && !QFile::exists(empty) && !QFile::exists(samePid));
         QVERIFY(recordingfile::recoverLeftovers(folder).isEmpty());
+        // Once that Radiobird is gone, its file is found too.
+        otherRun.unlock();
+        found = recordingfile::recoverLeftovers(folder);
+        QCOMPARE(found.size(), 1);
+        QCOMPARE(found[0].bytes, 1024);
+        QVERIFY(!QFile::exists(otherRun.fileName()));
+        // This run's own names never meet another run's.
+        QVERIFY(!recordingfile::runToken().isEmpty());
+        QVERIFY(!live.contains(QString::number(QCoreApplication::applicationPid()) + u'-'));
     }
 
     // Recordings on a disk that is not plugged in stay on the list for when it is back.

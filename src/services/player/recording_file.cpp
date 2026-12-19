@@ -7,6 +7,9 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QHash>
+#include <QLockFile>
+#include <QRandomGenerator>
 #include <QRegularExpression>
 #include <QSaveFile>
 #include <QtEndian>
@@ -324,22 +327,56 @@ QString recordingfile::uniquePath(const QString& folder, const QString& relative
     return path;
 }
 
+QString recordingfile::runToken()
+{
+    static const QString token = QString::number(QRandomGenerator::system()->generate64(), 16);
+    return token;
+}
+
+QString recordingfile::tempPath(const QString& folder, int counter, const QString& extension)
+{
+    return QDir(folder).filePath(u".radiobird-recording-"_s + runToken() + u'-' + QString::number(counter) + u'.' +
+                                 extension);
+}
+
+QString recordingfile::runLockPath(const QString& folder, const QString& token)
+{
+    return QDir(folder).filePath(u".radiobird-recording-"_s + token + u".lock"_s);
+}
+
 QList<RecordingInfo> recordingfile::recoverLeftovers(const QString& folder)
 {
     QList<RecordingInfo> found;
-    static const QRegularExpression kLeftover(u"^\\.radiobird-recording-(\\d+)-\\d+\\.(\\w+)$"_s);
+    static const QRegularExpression kLeftover(u"^\\.radiobird-recording-([0-9a-z]+)-\\d+\\.(\\w+)$"_s);
+    static const QRegularExpression kLock(u"^\\.radiobird-recording-([0-9a-z]+)\\.lock$"_s);
     const QDir dir(folder);
     const QFileInfoList files =
         dir.entryInfoList({u".radiobird-recording-*"_s}, QDir::Files | QDir::Hidden | QDir::NoSymLinks);
+    // The runs whose files these are: one still holding its lock is writing them now (another
+    // profile, another Radiobird); the lock of a run that ended goes too.
+    QHash<QString, bool> ended;
+    const auto runEnded = [&ended, &folder](const QString& token) {
+        if (const auto it = ended.constFind(token); it != ended.cend()) {
+            return it.value();
+        }
+        bool over = false;
+        if (token != runToken()) {
+            QLockFile lock(runLockPath(folder, token));
+            over = lock.tryLock(0);
+            if (over) {
+                lock.unlock();
+            }
+        }
+        ended.insert(token, over);
+        return over;
+    };
     for (const QFileInfo& file : files) {
-        const QRegularExpressionMatch match = kLeftover.match(file.fileName());
-        if (!match.hasMatch()) {
+        if (const QRegularExpressionMatch lock = kLock.match(file.fileName()); lock.hasMatch()) {
+            (void)runEnded(lock.captured(1));
             continue;
         }
-        const qint64 pid = match.captured(1).toLongLong();
-        // Another Radiobird (another profile) may be writing it right now.
-        if (pid == QCoreApplication::applicationPid() ||
-            QFileInfo::exists(u"/proc/"_s + QString::number(pid)) ||
+        const QRegularExpressionMatch match = kLeftover.match(file.fileName());
+        if (!match.hasMatch() || !runEnded(match.captured(1)) ||
             file.lastModified().secsTo(QDateTime::currentDateTime()) < kLiveWriteSeconds) {
             continue;
         }
