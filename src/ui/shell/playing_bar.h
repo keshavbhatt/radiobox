@@ -53,6 +53,7 @@ public:
     [[nodiscard]] LineSlider* volume() const { return m_volume; }
     [[nodiscard]] QToolButton* heart() const { return m_heart; }
     [[nodiscard]] QPushButton* tryAgain() const { return m_tryAgain; }
+    [[nodiscard]] StationArt* art() const { return m_art; }
     [[nodiscard]] QToolButton* nowPlayingButton() const { return m_nowPlaying; }
     [[nodiscard]] Line* subLine() const { return m_sub; }
 

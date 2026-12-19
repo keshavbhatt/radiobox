@@ -18,6 +18,7 @@
 #include <QPushButton>
 #include <QToolButton>
 #include <QToolTip>
+#include <QMouseEvent>
 #include <QWheelEvent>
 #include <QVBoxLayout>
 
@@ -172,6 +173,9 @@ void PlayingBar::buildExt()
     connect(m_equalizer, &QToolButton::clicked, this, [this] { Q_EMIT equalizerRequested(m_equalizer); });
     connect(m_mute, &QToolButton::clicked, this, [this] { Q_EMIT mutedToggled(!m_state.muted); });
     m_mute->installEventFilter(this);
+    // The picture opens Now playing, and closes it again, as the arrow at the end does.
+    m_art->setCursor(Qt::PointingHandCursor);
+    m_art->installEventFilter(this);
     connect(m_volume, &LineSlider::valueChanged, this, [this](int value) {
         m_volume->setToolTip(tk::ui::plainTip(tr("Volume %1%").arg(value)));
         if (value != m_state.volume || m_state.muted) {
@@ -184,6 +188,13 @@ void PlayingBar::buildExt()
 
 bool PlayingBar::eventFilter(QObject* watched, QEvent* event)
 {
+    if (watched == m_art && event->type() == QEvent::MouseButtonRelease) {
+        const auto* click = static_cast<QMouseEvent*>(event);
+        if (click->button() == Qt::LeftButton && m_art->rect().contains(click->position().toPoint())) {
+            Q_EMIT nowPlayingRequested();
+            return true;
+        }
+    }
     if (watched != m_mute || event->type() != QEvent::Wheel) {
         return QWidget::eventFilter(watched, event);
     }
@@ -256,6 +267,7 @@ void PlayingBar::refresh()
     m_ext->setVisible(any);
     m_art->setStation(s.station);
     m_art->setSong(withSong);
+    m_art->setCover(withSong ? s.song.coverFile : QString());
 
     QString sub;
     Tone tone = Tone::Muted;
@@ -342,6 +354,7 @@ void PlayingBar::refresh()
         retip(m_nowPlaying, u"chevron-up"_s, tr("Now playing"), QKeySequence(Qt::CTRL | Qt::Key_L));
     }
     setLit(m_nowPlaying, m_nowPlayingOpen);
+    m_art->setToolTip(tk::ui::plainTip(m_nowPlayingOpen ? tr("Close Now playing") : tr("Now playing")));
     place();
 }
 

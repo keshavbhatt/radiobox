@@ -200,16 +200,17 @@ void CatalogueAdapter::refresh()
 quint64 CatalogueAdapter::requestSearch(const ui::model::SearchQuery& query, int offset, int count, bool withCount)
 {
     const quint64 ticket = ++m_ticket;
-    const bool empty = query.isEmpty();
+    // No words and no filter is every station, in the order chosen ("All stations", and
+    // Show all beside Top voted and Trending worldwide).
     const cat::StationQuery asked = ruled(localQuery(query, count, offset));
-    if (m_searchContext == nullptr || empty) {
+    if (m_searchContext == nullptr) {
         QMetaObject::invokeMethod(
             this,
-            [this, ticket, asked, withCount, empty] {
+            [this, ticket, asked, withCount] {
                 if (ticket <= m_dropBelow->load()) {
                     return;
                 }
-                const bool read = !empty && m_catalogue.isReady();
+                const bool read = m_catalogue.isReady();
                 Q_EMIT searchAnswered(ticket,
                                       !withCount ? -1
                                       : read     ? m_catalogue.reader().count(asked)
@@ -297,6 +298,9 @@ cat::StationQuery CatalogueAdapter::toQuery(const ui::model::SearchQuery& query,
         break;
     case ui::model::Sort::Name:
         q.sort = cat::Sort::Name;
+        break;
+    case ui::model::Sort::Trending:
+        q.sort = cat::Sort::Trending;
         break;
     }
     return q;
@@ -523,15 +527,12 @@ int CatalogueAdapter::choiceCount(ChoiceKind kind) const
 
 Stations CatalogueAdapter::search(const ui::model::SearchQuery& query, int count, int offset) const
 {
-    if (query.isEmpty()) {
-        return {};
-    }
     return listed(localQuery(query, count, offset));
 }
 
 int CatalogueAdapter::searchCount(const ui::model::SearchQuery& query) const
 {
-    if (query.isEmpty() || !m_catalogue.isReady()) {
+    if (!m_catalogue.isReady()) {
         return 0;
     }
     return m_catalogue.reader().count(ruled(localQuery(query, 0, 0)));

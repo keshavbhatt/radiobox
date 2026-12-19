@@ -173,7 +173,20 @@ private Q_SLOTS:
         QCOMPARE(found.first().format(), u"AAC \u00b7 192 kbps"_s);
         q.minBitrate = 192;
         QCOMPARE(adapter.searchCount(q), 1);
-        QVERIFY(adapter.search(model::SearchQuery{}, 10).isEmpty());
+        // No words and no filter: every station, in the order chosen (owner, 2026-12-20: Show
+        // all beside Top voted opened an empty page).
+        model::SearchQuery all;
+        all.sort = model::Sort::Votes;
+        QCOMPARE(adapter.searchCount(all), 5);
+        QCOMPARE(adapter.search(all, 10).size(), 5);
+        QCOMPARE(adapter.search(all, 1).first().name, u"Bollywood Gold"_s);
+        QSignalSpy answered(&adapter, &model::Catalogue::searchAnswered);
+        const quint64 ticket = adapter.requestSearch(all, 0, 10, true);
+        QTRY_VERIFY(!answered.isEmpty());
+        QCOMPARE(answered.first().at(0).toULongLong(), ticket);
+        QCOMPARE(answered.first().at(1).toInt(), 5);
+        all.sort = model::Sort::Trending;
+        QCOMPARE(adapter.search(all, 10).size(), 5);
 
         const QList<model::Choice> countries = adapter.choices(model::ChoiceKind::Country);
         QCOMPARE(countries.first().label, u"India"_s);

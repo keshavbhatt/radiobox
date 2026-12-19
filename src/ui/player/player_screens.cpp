@@ -5,7 +5,6 @@
 #include "ui/model/player_tools.h"
 #include "ui/model/sources.h"
 #include "ui/parts/menus.h"
-#include "ui/parts/station_art.h"
 #include "ui/player/alarm_sheet.h"
 #include "ui/player/equalizer_panel.h"
 #include "ui/player/full_visualizer.h"
@@ -23,7 +22,6 @@
 #include <QDesktopServices>
 #include <QGuiApplication>
 #include <QMenu>
-#include <QMouseEvent>
 #include <QPushButton>
 #include <QShortcut>
 #include <QToolButton>
@@ -197,12 +195,6 @@ void PlayerScreens::wireBar()
             openFullScreen();
         }
     });
-    // A click on the picture in the bar opens Now playing, as its arrow does.
-    if (auto* art = bar->findChild<StationArt*>()) {
-        art->installEventFilter(this);
-        art->setCursor(Qt::PointingHandCursor);
-        art->setToolTip(tr("Now playing"));
-    }
     showState();
 }
 
@@ -219,12 +211,6 @@ bool PlayerScreens::eventFilter(QObject* watched, QEvent* event)
 {
     if (watched == &m_window && event->type() == QEvent::Resize) {
         placeFull();
-    } else if (watched != &m_window && event->type() == QEvent::MouseButtonRelease &&
-               static_cast<QMouseEvent*>(event)->button() == Qt::LeftButton) {
-        if (m_window.currentPlace() != MainWindow::NowPlaying) {
-            m_window.openPlace(MainWindow::NowPlaying);
-        }
-        return true;
     }
     return QObject::eventFilter(watched, event);
 }

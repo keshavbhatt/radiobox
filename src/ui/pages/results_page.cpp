@@ -82,9 +82,10 @@ ResultsPage::ResultsPage(model::Catalogue& catalogue, model::Library& library, Q
     m_country->setFindText(tr("Find a country"));
     m_language->setFindText(tr("Find a language"));
     m_style->setFindText(tr("Find a style"));
-    m_sort->setChoices({tr("Most popular"), tr("Most votes"), tr("Name")},
+    m_sort->setChoices({tr("Most popular"), tr("Most votes"), tr("Trending"), tr("Name")},
                        {QString::number(static_cast<int>(model::Sort::Popular)),
                         QString::number(static_cast<int>(model::Sort::Votes)),
+                        QString::number(static_cast<int>(model::Sort::Trending)),
                         QString::number(static_cast<int>(model::Sort::Name))});
     QStringList qualityNames{tr("Any quality")};
     QStringList qualityKeys{QString()};

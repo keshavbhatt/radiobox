@@ -11,6 +11,7 @@
 #include "ui/parts/controls.h"
 #include "ui/parts/menus.h"
 #include "ui/parts/rows.h"
+#include "ui/parts/station_art.h"
 #include "ui/parts/shelf.h"
 #include "ui/parts/station_card.h"
 #include "ui/parts/text_lines.h"
@@ -27,6 +28,7 @@
 #include <QMenu>
 #include <QPushButton>
 #include <QSignalSpy>
+#include <QTemporaryDir>
 #include <QTest>
 #include <QTextDocument>
 #include <QToolButton>
@@ -193,6 +195,40 @@ private Q_SLOTS:
         w.data.apply(u"bar:muted"_s);
         QVERIFY(bar->muteButton()->toolTip().startsWith(u"Sound on"_s));
         QVERIFY(bar->volume()->isQuiet());
+    }
+
+    // Owner, 2026-12-20: the bar showed the made-up song picture though Now playing had the cover,
+    // and its picture opened Now playing but did not close it.
+    void barPictureIsTheCoverAndOpensAndCloses()
+    {
+        Window w(QSize(1280, 800));
+        w.data.apply(u"bar:playing"_s);
+        PlayingBar* bar = w.window.playingBar();
+        QCoreApplication::processEvents();
+        const int was = w.window.currentPlace();
+        QTest::mouseClick(bar->art(), Qt::LeftButton);
+        QCOMPARE(w.window.currentPlace(), int(MainWindow::NowPlaying));
+        QCOMPARE(bar->art()->toolTip(), u"Close Now playing"_s);
+        QTest::mouseClick(bar->art(), Qt::LeftButton);
+        QCOMPARE(w.window.currentPlace(), was);
+
+        QTemporaryDir dir;
+        const QString file = dir.filePath(u"cover.png"_s);
+        QImage cover(500, 500, QImage::Format_RGB32);
+        cover.fill(QColor(20, 200, 90));
+        QVERIFY(cover.save(file));
+        StationArt art(48);
+        art.resize(48, 48);
+        model::Station station;
+        station.name = u"Jazz Cellar"_s;
+        art.setStation(station);
+        art.setSong(true);
+        art.setCover(file);
+        const QImage drawn = art.grab().toImage();
+        QCOMPARE(drawn.pixelColor(drawn.width() / 2, drawn.height() / 2).rgb(), QColor(20, 200, 90).rgb());
+        art.setCover({});
+        const QImage madeUp = art.grab().toImage();
+        QVERIFY(madeUp.pixelColor(madeUp.width() / 2, madeUp.height() / 2).rgb() != QColor(20, 200, 90).rgb());
     }
 
     void narrowBar()

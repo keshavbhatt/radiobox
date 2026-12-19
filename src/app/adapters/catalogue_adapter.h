@@ -58,7 +58,7 @@ public:
     /// The country Home starts from, by its two-letter code ("IN"); the desktop's region unless
     /// set.
     void setHomeCountryCode(const QString& code);
-    [[nodiscard]] QString homeCountryCode() const { return m_homeCode; }
+    [[nodiscard]] QString homeCountryCode() const override { return m_homeCode; }
 
     /// Settings, Stations, What is shown: stations that stopped answering are left out, and a
     /// station listed more than once shows once (both on by default).

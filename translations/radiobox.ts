@@ -1402,6 +1402,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Trending</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Any quality</source>
         <translation type="unfinished"></translation>
     </message>
@@ -2379,10 +2383,6 @@
     </message>
     <message>
         <source>Search the web</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Now playing</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

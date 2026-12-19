@@ -18,7 +18,8 @@ void installTimerCensus();
 /// place=<0..6> (the place opened and painted), settings, theme=<light|dark>, themes=<n> (light
 /// and dark in turn, then the style sheets alone), online-watch (waits up to 15 s for the online
 /// list's stations and says whether the rows in sight moved), census (the object count and the
-/// heap in use), trim (the heap given back, then census). False for a step it does not know.
+/// heap in use), trim (the heap given back, then census), list=<votes|trending|popular|name> (every station in that
+/// order, as Show all opens it). False for a step it does not know.
 bool openPerfStep(ui::MainWindow& window, const QString& what);
 
 } // namespace radiobox::app

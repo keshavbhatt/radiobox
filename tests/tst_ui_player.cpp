@@ -44,6 +44,7 @@
 #include <QPushButton>
 #include <QSignalSpy>
 #include <QTemporaryDir>
+#include <QPainter>
 #include <QTest>
 #include <QTimer>
 #include <QToolButton>
@@ -1121,6 +1122,35 @@ private Q_SLOTS:
 
     // The Lights look (owner, 2026-12-20): columns of round lights, lit from the bottom, green
     // there, red at the top, the unlit ones dark but there.
+    // Owner, 2026-12-20: the Mirror's loud columns ran to the picture's edges, cut flat there.
+    void mirrorStaysInsideItsPicture()
+    {
+        player::MirrorLook look;
+        QImage picture(400, 200, QImage::Format_ARGB32_Premultiplied);
+        for (const float loudness : {1.0F, 3.0F}) {
+            picture.fill(Qt::transparent);
+            player::VisualizerFrame frame;
+            frame.levels = QList<float>(64, loudness);
+            frame.colours = QList<QRgb>(64, qRgb(255, 160, 40));
+            {
+                QPainter p(&picture);
+                look.paint(p, picture.rect(), frame, 0.016);
+            }
+            int topLit = 0;
+            int middleLit = 0;
+            const int edge = picture.height() / 20;
+            for (int x = 40; x < 360; ++x) {
+                for (int y = 0; y < edge; ++y) {
+                    topLit += qAlpha(picture.pixel(x, y)) > 0 ? 1 : 0;
+                    topLit += qAlpha(picture.pixel(x, picture.height() - 1 - y)) > 0 ? 1 : 0;
+                }
+                middleLit += qAlpha(picture.pixel(x, picture.height() / 2)) > 0 ? 1 : 0;
+            }
+            QCOMPARE(topLit, 0);
+            QCOMPARE(middleLit, 320);
+        }
+    }
+
     void lightsStandInColumnsGreenToRed()
     {
         Window w;

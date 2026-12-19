@@ -63,6 +63,11 @@ constexpr int kTrailSprite = 16;
 // picture fades in and out over this share of its width at each end.
 constexpr float kMirrorFullAt = 0.25F;
 constexpr double kMirrorEnds = 0.04;
+// The tallest a column stands, of its half, and the level up to which it stands as loud as it
+// is; louder ones bend towards the tallest instead of being cut flat at the edge (owner,
+// 2026-12-20: the loud columns ran out of the picture, so a beat could not be seen).
+constexpr float kMirrorReach = 0.86F;
+constexpr float kMirrorKnee = 0.6F;
 
 // Ring, in units of a 400 wide square that the ring is drawn in, as the mock draws it: the
 // circle's radius, how far a mark reaches each way and a ray out, where rays start, the loop's
@@ -348,7 +353,11 @@ void MirrorLook::paint(QPainter& painter, const QRect& box, const VisualizerFram
         const int high = std::min(low + 1, count - 1);
         const auto t = static_cast<float>(at - low);
         const float level = (levels.at(low) * (1 - t)) + (levels.at(high) * t);
-        m_heights[x] = std::isfinite(level) ? std::max(0.0F, level) : 0.0F;
+        const float heard = std::isfinite(level) ? std::max(0.0F, level) : 0.0F;
+        const float bent = heard <= kMirrorKnee
+                               ? heard
+                               : kMirrorKnee + ((1 - kMirrorKnee) * std::tanh((heard - kMirrorKnee) / (1 - kMirrorKnee)));
+        m_heights[x] = kMirrorReach * bent;
         float r = 0;
         float g = 0;
         float b = 0;
@@ -367,7 +376,7 @@ void MirrorLook::paint(QPainter& painter, const QRect& box, const VisualizerFram
         // Fainter where quiet, and at the two ends of the picture.
         const double edge = std::min(x + 0.5, width - x - 0.5) / (width * kMirrorEnds);
         const auto ends = static_cast<float>(std::min(1.0, edge));
-        const float presence = std::sqrt(std::min(1.0F, m_heights[x] / kMirrorFullAt)) * ends * ends;
+        const float presence = std::sqrt(std::min(1.0F, heard / kMirrorFullAt)) * ends * ends;
         const float strength = std::max({r, g, b}) * presence;
         r *= presence;
         g *= presence;

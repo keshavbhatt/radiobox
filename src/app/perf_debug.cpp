@@ -214,6 +214,17 @@ bool openPerfStep(ui::MainWindow& window, const QString& what)
     QElapsedTimer clock;
     if (name == u"type"_s) {
         typeText(window, value);
+    } else if (name == u"list"_s) {
+        // Every station in an order (votes, trending, popular, name), as Show all opens it.
+        ui::model::SearchQuery query;
+        query.sort = value == u"votes"_s      ? ui::model::Sort::Votes
+                     : value == u"trending"_s ? ui::model::Sort::Trending
+                     : value == u"name"_s     ? ui::model::Sort::Name
+                                              : ui::model::Sort::Popular;
+        auto started = std::make_shared<QElapsedTimer>();
+        started->start();
+        window.openResults(query);
+        whenRead(window, u"all by "_s + value, started, 0);
     } else if (name == u"place"_s) {
         clock.start();
         window.openPlace(value.toInt());

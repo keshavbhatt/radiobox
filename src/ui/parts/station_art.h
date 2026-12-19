@@ -3,6 +3,7 @@
 #include "ui/model/station.h"
 
 #include <QColor>
+#include <QImage>
 #include <QLinearGradient>
 #include <QWidget>
 
@@ -100,6 +101,9 @@ public:
     void setStation(const model::Station& station);
     /// Draws the song's picture in place of the station's.
     void setSong(bool song);
+    /// The song's cover, a picture file, drawn while the song's picture is shown; empty draws
+    /// the made-up one.
+    void setCover(const QString& file);
     /// Draws it at half strength, for a station that has not answered lately.
     void setFaded(bool faded);
     [[nodiscard]] QSize sizeHint() const override;
@@ -113,6 +117,11 @@ private:
     model::Station m_station;
     bool m_song = false;
     bool m_faded = false;
+    QString m_cover;
+    /// The cover read and scaled for the last paint, read again only when it or the size changes.
+    QImage m_scaled;
+    QString m_scaledFrom;
+    QSize m_scaledFor;
 };
 
 } // namespace radiobox::ui

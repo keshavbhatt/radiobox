@@ -105,6 +105,7 @@ void SmallPlayer::setState(const model::PlayingState& state, bool favourite)
     const bool withSong = !s.song.isEmpty() && s.phase == Phase::Playing;
     m_art->setStation(s.station);
     m_art->setSong(withSong);
+    m_art->setCover(withSong ? s.song.coverFile : QString());
     m_name->setText(s.hasStation() ? s.station.name : tr("Nothing is playing"));
     QString sub;
     Tone tone = Tone::Muted;

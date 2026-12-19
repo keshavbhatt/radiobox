@@ -90,6 +90,19 @@ Shelf* HomePage::shelfFor(const QString& key, const QString& title, const QStrin
                 connect(shelf, &Shelf::linkClicked, this, &HomePage::favouritesRequested);
             } else if (key == u"recent"_s) {
                 connect(shelf, &Shelf::linkClicked, this, &HomePage::historyRequested);
+            } else if (key == u"popular"_s) {
+                connect(shelf, &Shelf::linkClicked, this, [this] {
+                    model::SearchQuery query;
+                    query.country = m_catalogue.homeCountryCode();
+                    query.sort = model::Sort::Popular;
+                    Q_EMIT listRequested(query);
+                });
+            } else if (key == u"trending"_s) {
+                connect(shelf, &Shelf::linkClicked, this, [this] {
+                    model::SearchQuery query;
+                    query.sort = model::Sort::Trending;
+                    Q_EMIT listRequested(query);
+                });
             } else {
                 connect(shelf, &Shelf::linkClicked, this, &HomePage::browseRequested);
             }

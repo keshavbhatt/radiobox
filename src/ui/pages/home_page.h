@@ -2,6 +2,7 @@
 
 #include <QHash>
 
+#include "ui/model/search.h"
 #include "ui/model/station.h"
 #include "ui/pages/page.h"
 
@@ -40,6 +41,8 @@ Q_SIGNALS:
     void historyRequested();
     void favouritesRequested();
     void browseRequested();
+    /// Show all beside Popular in or Trending worldwide: the whole list behind the shelf.
+    void listRequested(const radiobox::ui::model::SearchQuery& query);
     void styleRequested(const QString& style);
 
 protected:

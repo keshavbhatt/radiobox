@@ -11,6 +11,8 @@ enum class Sort
     Popular,
     Votes,
     Name,
+    /// Played most lately, as Home's Trending worldwide.
+    Trending,
 };
 
 /// A way into the station list, as the filters of the results offer it.

@@ -666,6 +666,14 @@ void StationArt::setSong(bool song)
     update();
 }
 
+void StationArt::setCover(const QString& file)
+{
+    if (file != m_cover) {
+        m_cover = file;
+        update();
+    }
+}
+
 void StationArt::setFaded(bool faded)
 {
     m_faded = faded;
@@ -684,8 +692,37 @@ void StationArt::paintEvent(QPaintEvent* /*event*/)
     constexpr qreal kFaded = 0.5;
     p.setOpacity(m_faded ? kFaded : 1.0);
     const qreal side = std::min(width(), height());
-    paintStationArt(&p, QRectF((width() - side) / 2, (height() - side) / 2, side, side), m_station,
-                    tk::ui::scaled(8), ArtLook{.letters = 0, .song = m_song});
+    const QRectF box((width() - side) / 2, (height() - side) / 2, side, side);
+    const qreal corner = tk::ui::scaled(8);
+    if (m_song && !m_cover.isEmpty()) {
+        const qreal dpr = devicePixelRatioF();
+        const QSize want = (box.size() * dpr).toSize();
+        if (m_scaledFrom != m_cover || m_scaledFor != want) {
+            // Read at the size drawn: a 500 px cover in a 48 px tile.
+            QImageReader reader(m_cover);
+            const QSize full = reader.size();
+            if (full.isValid()) {
+                reader.setScaledSize(full.scaled(want, Qt::KeepAspectRatioByExpanding));
+            }
+            m_scaled = reader.read();
+            m_scaledFrom = m_cover;
+            m_scaledFor = want;
+            m_scaled.setDevicePixelRatio(dpr);
+        }
+        if (!m_scaled.isNull()) {
+            p.setRenderHint(QPainter::Antialiasing);
+            p.setRenderHint(QPainter::SmoothPixmapTransform);
+            QPainterPath shape;
+            shape.addRoundedRect(box, corner, corner);
+            p.setClipPath(shape);
+            // Cut to a square from the middle.
+            const QSizeF shown = m_scaled.deviceIndependentSize();
+            p.drawImage(QPointF(box.center().x() - (shown.width() / 2), box.center().y() - (shown.height() / 2)),
+                        m_scaled);
+            return;
+        }
+    }
+    paintStationArt(&p, box, m_station, corner, ArtLook{.letters = 0, .song = m_song});
 }
 
 } // namespace radiobox::ui

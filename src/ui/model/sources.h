@@ -31,6 +31,8 @@ public:
     /// The country Home shows popular stations from: the user's choice, else the desktop's
     /// region. Never looked up from the network.
     [[nodiscard]] virtual QString homeCountry() const = 0;
+    /// Its code, as a search's country is given.
+    [[nodiscard]] virtual QString homeCountryCode() const = 0;
     /// The most played stations of `country`, best first, at most `count`.
     [[nodiscard]] virtual Stations popularIn(const QString& country, int count) const = 0;
     /// The stations played most worldwide lately, at most `count`.

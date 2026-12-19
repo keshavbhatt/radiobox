@@ -189,6 +189,7 @@ MainWindow::MainWindow(const Sources& sources, QWidget* parent)
     connect(m_home, &HomePage::historyRequested, this, [this] { openPlace(History); });
     connect(m_home, &HomePage::favouritesRequested, this, [this] { openPlace(Favourites); });
     connect(m_home, &HomePage::browseRequested, this, [this] { openPlace(Browse); });
+    connect(m_home, &HomePage::listRequested, this, &MainWindow::openResults);
     connect(m_home, &HomePage::styleRequested, this, [this](const QString& style) {
         model::SearchQuery query;
         query.style = style.toLower();

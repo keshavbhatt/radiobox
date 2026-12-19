@@ -248,6 +248,11 @@ QString FakeCatalogue::homeCountry() const
     return u"India"_s;
 }
 
+QString FakeCatalogue::homeCountryCode() const
+{
+    return u"IN"_s;
+}
+
 Stations FakeCatalogue::popularIn(const QString& country, int count) const
 {
     if (country != u"India") {
