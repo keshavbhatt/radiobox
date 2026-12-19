@@ -11,6 +11,7 @@
 #include <QProcess>
 #include <QSignalSpy>
 #include <QStandardPaths>
+#include <QElapsedTimer>
 #include <QTemporaryDir>
 #include <QTest>
 
@@ -275,6 +276,37 @@ private Q_SLOTS:
         const auto info = finished.first().first().value<RecordingInfo>();
         QCOMPARE(info.path, folder.filePath(u"Test FM/Artist A - Song A (incomplete).mp3"_s));
         QVERIFY(!info.complete);
+    }
+
+    void quittingWhileRecordingLeavesOneProperFile()
+    {
+        FakeStation station;
+        station.setAudio(playerTestFile(u"tone-1k.mp3"_s), "audio/mpeg", 4000);
+        station.setTitle("Artist A - Song A");
+        QVERIFY(station.listen());
+        QTemporaryDir folder;
+        QStringList files;
+        {
+            Recorder recorder;
+            QSignalSpy finished(&recorder, &Recorder::recordingFinished);
+            RecordingOptions keep = options(folder.path());
+            keep.skipIncompleteFirst = false;
+            QVERIFY(recorder.start(stationOf(station.url(), u"Test FM"_s), keep));
+            QTRY_COMPARE_WITH_TIMEOUT(recorder.state(), Recorder::State::Recording, kWait);
+            QTest::qWait(2000);
+            // As the app quits: stop, wait here a bounded time, and go.
+            QElapsedTimer clock;
+            clock.start();
+            QVERIFY(recorder.stopAndWait(5000));
+            QVERIFY2(clock.elapsed() < 5000, qPrintable(QString::number(clock.elapsed())));
+            QCOMPARE(finished.count(), 1);
+        }
+        files = QDir(folder.path()).entryList(QDir::Files | QDir::Hidden);
+        // The song's own file, and no half-written file left behind.
+        QCOMPARE(files, QStringList{u"Artist A - Song A (incomplete).mp3"_s});
+        if (m_probe) {
+            QVERIFY(probe(folder.filePath(files.first())).ok);
+        }
     }
 
     void wholeRecording()

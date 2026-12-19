@@ -304,8 +304,11 @@ int record(const QCommandLineParser& args, const QList<Entry>& entries)
     }
     const int quitAt = args.value(u"quit-at"_s).toInt();
     if (quitAt > 0) {
-        QTimer::singleShot(quitAt * 1000, qApp, [] {
+        QTimer::singleShot(quitAt * 1000, qApp, [&recorders] {
             qInfo() << "quitting while recording";
+            for (auto& recorder : recorders) {
+                qInfo() << "closed in time:" << recorder->stopAndWait(5000);
+            }
             QCoreApplication::quit();
         });
     } else {

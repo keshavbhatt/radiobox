@@ -7,6 +7,7 @@
 
 #include <QCoreApplication>
 #include <QDir>
+#include <QEventLoop>
 #include <QFile>
 #include <QFileInfo>
 #include <QPointer>
@@ -305,6 +306,12 @@ void Recorder::beginSegment(double start, const SongInfo& song, bool complete)
     };
     m_dump = m_mpv->command({u"dump-cache"_s, startArg(start), u"no"_s, m_current.tempPath});
     qCDebug(lcRecorder) << "file from" << startArg(start) << song.display();
+    // The cover is asked for as the song starts, so it is there when its file is done; the
+    // player asks only for the station it plays, which need not be this one.
+    if (m_options.perSong && m_options.writeTags && m_artwork != nullptr && !song.artist.isEmpty() &&
+        !song.title.isEmpty()) {
+        m_artwork->lookUp(song);
+    }
 }
 
 void Recorder::onDumpFinished(quint64 id)
@@ -371,8 +378,8 @@ void Recorder::finishSegment(Segment segment)
         tagInBackground(info, tags, {});
         return;
     }
-    if (const SongArtwork::Art* art = m_artwork->known(segment.song); art != nullptr) {
-        tagInBackground(info, tags, art->image);
+    if (const SongArtwork::Art* art = m_artwork->known(segment.song); art != nullptr || m_quitting) {
+        tagInBackground(info, tags, art != nullptr ? art->image : QByteArray());
         return;
     }
     // The cover is looked up (the player has usually done it already); the file waits for it
@@ -454,6 +461,27 @@ void Recorder::stop()
     } else if (m_running.isEmpty()) {
         finishStop();
     }
+}
+
+bool Recorder::stopAndWait(int milliseconds)
+{
+    m_quitting = true;
+    if (m_state == State::Idle && !m_stopPending && m_tagging == 0) {
+        return true;
+    }
+    QEventLoop loop;
+    bool done = false;
+    connect(this, &Recorder::stopped, &loop, [&loop, &done] {
+        done = true;
+        loop.quit();
+    });
+    QTimer::singleShot(milliseconds, &loop, &QEventLoop::quit);
+    stop();
+    loop.exec();
+    if (!done) {
+        qCWarning(lcRecorder) << "recording not closed in time at quit";
+    }
+    return done;
 }
 
 void Recorder::finishStop()

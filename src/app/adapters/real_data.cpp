@@ -23,7 +23,9 @@
 
 #include <QCoreApplication>
 #include <QDir>
+#include <QFileInfo>
 #include <QStandardPaths>
+#include <QTimer>
 
 using namespace Qt::StringLiterals;
 
@@ -33,6 +35,54 @@ namespace {
 
 /// How MusicBrainz can reach the maker, as its rules ask of every program.
 constexpr QStringView kContact = u"https://ktechpit.com";
+
+QString tr(const char* text)
+{
+    return QCoreApplication::translate("radiobird::app::RealData", text);
+}
+
+/// What the listener is told when the library file could not be used as it was.
+QString libraryProblem(const services::library::Library::Problem& problem)
+{
+    using core::db::Trouble;
+    switch (problem.trouble) {
+    case Trouble::Damaged:
+        return tr("Your favourites and history could not be read: the file was damaged. Radiobird started a new "
+                  "one and kept the old file as %1. A backup can be brought back with Import in Favourites.")
+            .arg(QFileInfo(problem.keptAs).fileName());
+    case Trouble::Newer:
+        return tr("Your favourites were saved by a newer Radiobird. Update Radiobird to see them. Until then, what "
+                  "you change here is not kept.");
+    case Trouble::Busy:
+        return tr("Your favourites are in use by another program. Close it and start Radiobird again. Until then, "
+                  "what you change here is not kept.");
+    case Trouble::Unwritable:
+        return tr("Radiobird cannot save in %1, so what you change is not kept. Check that the folder is yours and "
+                  "that the disk has room.")
+            .arg(QDir::toNativeSeparators(QFileInfo(problem.file).absolutePath()));
+    case Trouble::None:
+        break;
+    }
+    return {};
+}
+
+QString catalogueProblem(core::db::Trouble trouble)
+{
+    using core::db::Trouble;
+    switch (trouble) {
+    case Trouble::Damaged:
+    case Trouble::Newer:
+        return tr("The station list on this computer could not be read and was made again. Stations you hid "
+                  "show again.");
+    case Trouble::Busy:
+        return tr("The station list is in use by another program, so Radiobird uses a copy of its own until it "
+                  "is closed.");
+    case Trouble::Unwritable:
+    case Trouble::None:
+        break;
+    }
+    return {};
+}
 
 } // namespace
 
@@ -91,6 +141,26 @@ RealData::RealData(core::Settings& settings)
     QObject::connect(m_wake.get(), &platform::WakeWatcher::woke, player, [player] { player->wake(false); });
     QObject::connect(m_wake.get(), &platform::WakeWatcher::networkReturned, player, [player] { player->wake(true); });
     m_wake->start();
+
+    // What could not be used as it was is said once the window is there to show it.
+    if (const QString text = libraryProblem(m_library->problem()); !text.isEmpty()) {
+        QTimer::singleShot(0, m_libraryAdapter.get(),
+                           [adapter = m_libraryAdapter.get(), text] { Q_EMIT adapter->problem(text); });
+    }
+    const bool libraryUnwritable = m_library->problem().trouble == core::db::Trouble::Unwritable;
+    QObject::connect(m_catalogue.get(), &services::catalogue::Catalogue::trouble, m_catalogueAdapter.get(),
+                     [adapter = m_catalogueAdapter.get(), libraryUnwritable](int trouble) {
+                         const auto kind = static_cast<core::db::Trouble>(trouble);
+                         QString text = catalogueProblem(kind);
+                         if (kind == core::db::Trouble::Unwritable && !libraryUnwritable) {
+                             text = tr("Radiobird cannot save the station list in %1, so it is made again at each "
+                                       "start. Check that the folder is yours and that the disk has room.")
+                                        .arg(QDir::toNativeSeparators(core::paths::dataDir()));
+                         }
+                         if (!text.isEmpty()) {
+                             Q_EMIT adapter->problem(text);
+                         }
+                     });
     m_catalogue->start();
 }
 
@@ -98,7 +168,8 @@ RealData::~RealData()
 {
     ui::setLogos(nullptr);
     m_playerAdapter->stop();
-    m_recorder->stop();
+    // A recording is closed properly, its last song named and tagged, before the app goes.
+    m_recorder->stopAndWait(5000);
     m_catalogue->stop();
     m_library->close();
 }

@@ -74,6 +74,9 @@ public:
     bool start(const radiobird::services::Station& station, const radiobird::services::RecordingOptions& options);
     /// Ends the recording; the last file arrives with recordingFinished(), then stopped().
     void stop();
+    /// For quitting: stops and waits here, at most this long, until every file is closed,
+    /// renamed and tagged (with a cover only if it is already known). False when time ran out.
+    bool stopAndWait(int milliseconds);
 
     [[nodiscard]] State state() const { return m_state; }
     [[nodiscard]] bool isActive() const { return m_state != State::Idle; }
@@ -136,6 +139,8 @@ private:
     int m_counter = 0;
     int m_tagging = 0;
     bool m_stopPending = false;
+    /// Quitting: files are tagged at once, without waiting for a cover.
+    bool m_quitting = false;
 
     SongInfo m_song;
     bool m_sawTitles = false;
