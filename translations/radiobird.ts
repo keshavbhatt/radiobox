@@ -41,7 +41,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>The library could not be opened.</source>
+        <source>Your favourites could not be opened. Start Radiobird again.</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
