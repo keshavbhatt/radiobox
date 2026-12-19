@@ -100,6 +100,10 @@ void ArrayStream::feed(QByteArrayView bytes)
             continue;
         }
         m_current.append(c);
+        if (m_current.size() > kLargestObject) {
+            fail();
+            return;
+        }
         if (m_inString) {
             if (m_escape) {
                 m_escape = false;
@@ -116,11 +120,22 @@ void ArrayStream::feed(QByteArrayView bytes)
             ++m_depth;
         } else if (c == '}' || c == ']') {
             if (--m_depth == 0) {
+                if (++m_objects > kMostObjects) {
+                    fail();
+                    return;
+                }
                 m_ready.append(m_current);
                 m_current.clear();
             }
         }
     }
+}
+
+void ArrayStream::fail()
+{
+    m_error = true;
+    m_current = QByteArray();
+    m_ready.clear();
 }
 
 QList<QByteArray> ArrayStream::takeObjects()

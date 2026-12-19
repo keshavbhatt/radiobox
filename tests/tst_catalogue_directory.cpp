@@ -3,6 +3,7 @@
 #include "services/catalogue/catalogue.h"
 #include "services/catalogue/catalogue_reader.h"
 #include "services/catalogue/directory_client.h"
+#include "services/catalogue/radio_browser_json.h"
 
 #include <QElapsedTimer>
 #include <QJsonArray>
@@ -380,6 +381,73 @@ private Q_SLOTS:
         QVERIFY(!finished.last().at(0).toBool()); // 10 stations cannot replace 5000
         QCOMPARE(c->reader().stationCount(), 5000);
         QVERIFY(!c->isRefreshing());
+    }
+
+    // A server that sends one endless object, or far more stations than the directory has,
+    // is a broken answer: reading stops early, with only a little kept in memory.
+    void anOversizedAnswerIsRefused()
+    {
+        using radio_browser::ArrayStream;
+        {
+            ArrayStream stream;
+            stream.feed("[{\"name\":\"");
+            const QByteArray chunk(64 * 1024, 'a');
+            for (qsizetype sent = 0; sent < ArrayStream::kLargestObject * 2 && !stream.hasError();
+                 sent += chunk.size()) {
+                stream.feed(chunk);
+            }
+            QVERIFY(stream.hasError());
+            QVERIFY(stream.takeObjects().isEmpty());
+        }
+        {
+            ArrayStream stream;
+            stream.feed("[");
+            QByteArray many;
+            for (int i = 0; i < 1000; ++i) {
+                many += "{\"a\":1},";
+            }
+            qsizetype taken = 0;
+            for (int round = 0; round * 1000 <= ArrayStream::kMostObjects + 1000 && !stream.hasError(); ++round) {
+                stream.feed(many);
+                taken += stream.takeObjects().size();
+            }
+            QVERIFY(stream.hasError());
+            QVERIFY(taken <= ArrayStream::kMostObjects);
+        }
+        {
+            // A large but real station is read.
+            ArrayStream stream;
+            const QByteArray big = "[{\"tags\":\"" + QByteArray(16 * 1024, 'x') + "\"}]";
+            stream.feed(big);
+            QVERIFY(!stream.hasError());
+            QVERIFY(stream.isFinished());
+            QCOMPARE(stream.takeObjects().size(), 1);
+        }
+
+        // Through the refresh: the list in place stays.
+        int served = 0;
+        FakeDirectory server([&served](const FakeRequest& r) {
+            if (r.path != u"/json/stations"_s) {
+                return status(404);
+            }
+            if (++served == 1) {
+                return ok(list(20));
+            }
+            QByteArray endless = list(20);
+            endless.chop(1); // the closing bracket
+            endless += ",{\"name\":\"" + QByteArray(ArrayStream::kLargestObject + 1024, 'b') + "\"}]";
+            return ok(endless);
+        });
+        auto c = catalogue({server.url()});
+        QVERIFY(c);
+        QSignalSpy finished(c.get(), &Catalogue::refreshFinished);
+        c->refreshNow();
+        QVERIFY(finished.wait(30000));
+        QVERIFY(finished.last().at(0).toBool());
+        c->refreshNow();
+        QVERIFY(finished.wait(30000));
+        QVERIFY(!finished.last().at(0).toBool());
+        QCOMPARE(c->reader().stationCount(), 20);
     }
 };
 
