@@ -66,6 +66,12 @@ private Q_SLOTS:
                                                     << u"99 Luftballons"_s;
         QTest::newRow("a number in the artist") << u"50 Cent - In Da Club"_s << QString() << u"50 Cent"_s
                                                 << u"In Da Club"_s;
+        QTest::newRow("programme id") << u"News Radio - 2026-12-18-2200-hi-v2"_s << u"News Radio Hindi"_s << QString()
+                                      << QString();
+        QTest::newRow("file id alone") << u"news_0612_2200"_s << QString() << QString() << QString();
+        QTest::newRow("date and time") << u"2026-12-18 22:00"_s << QString() << QString() << QString();
+        QTest::newRow("a year is a title") << u"Prince - 1999"_s << QString() << u"Prince"_s << u"1999"_s;
+        QTest::newRow("a dash in a word") << u"Jay-Z - Run-DMC"_s << QString() << u"Jay-Z"_s << u"Run-DMC"_s;
         QTest::newRow("slogan") << u"Listener-supported / Commercial-free"_s << QString() << QString()
                                 << QString();
         QTest::newRow("title only") << u"Paper Lanterns"_s << u"Lofi Harbour"_s << QString() << u"Paper Lanterns"_s;

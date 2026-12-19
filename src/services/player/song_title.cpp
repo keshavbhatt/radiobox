@@ -193,6 +193,34 @@ QString stripNumbers(QString part, bool fromFile)
     return part.trimmed();
 }
 
+/// A programme's id, a file's name or a date sent as the title ("2026-12-18-2200-hi-v2",
+/// "news_0612_final"): one word of letters, digits, dashes and underscores with a date in it, or
+/// with more digits than letters split by dashes or underscores; or a date and time alone.
+/// "1999" and "Jay-Z" stay songs and artists.
+bool isIdentifier(const QString& text)
+{
+    static const QRegularExpression kDate(u"(?:19|20)\\d{2}[-_./]?[01]\\d[-_./]?[0-3]\\d"_s);
+    static const QRegularExpression kWord(u"^[\\w.-]+$"_s);
+    static const QRegularExpression kDateTime(u"^[\\d\\s:./_-]+$"_s);
+    if (kDateTime.match(text).hasMatch()) {
+        return kDate.match(text).hasMatch();
+    }
+    if (!kWord.match(text).hasMatch()) {
+        return false;
+    }
+    if (kDate.match(text).hasMatch()) {
+        return true;
+    }
+    int digits = 0;
+    int letters = 0;
+    for (const QChar ch : text) {
+        digits += ch.isDigit() ? 1 : 0;
+        letters += ch.isLetter() ? 1 : 0;
+    }
+    const bool split = text.contains(u'-') || text.contains(u'_');
+    return split && digits >= 4 && digits >= letters;
+}
+
 /// "Title song" or "Theme song" names no song by itself: the film's name beside it is the title.
 bool isTitleSong(const QString& part)
 {
@@ -223,7 +251,7 @@ bool songtitle::isFiller(const QString& text, const QString& stationName)
 {
     const QString clean = tidy(text);
     return clean.isEmpty() || isFillerWords(clean) || isAddress(clean) || isStationName(clean, stationName) ||
-           (isSlogan(clean) && !clean.contains(u" - "_s));
+           isIdentifier(clean) || (isSlogan(clean) && !clean.contains(u" - "_s));
 }
 
 SongInfo songtitle::parse(const QString& text, const QString& stationName)
@@ -272,8 +300,8 @@ SongInfo songtitle::parse(const QString& text, const QString& stationName)
     }
     const bool artistFiller = !song.artist.isEmpty() && (isFillerWords(song.artist) || isAddress(song.artist) ||
                                                          isStationName(song.artist, stationName));
-    const bool titleNoSong =
-        song.title.isEmpty() || isAddress(song.title) || isStationName(song.title, stationName);
+    const bool titleNoSong = song.title.isEmpty() || isAddress(song.title) ||
+                             isStationName(song.title, stationName) || isIdentifier(song.title);
     // A filler word as the title counts only without a real artist: "Prince - 1999" is a song.
     const bool titleFiller = isFillerWords(song.title) && (song.artist.isEmpty() || artistFiller);
     if (isFillerWords(song.raw) || titleNoSong || titleFiller) {
