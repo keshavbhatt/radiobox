@@ -288,9 +288,12 @@ void PlayerToolsAdapter::readStation()
     }
     // One look in the saved list, by its key, when the station changes.
     if (const std::optional<services::catalogue::Station> listed = m_catalogue.reader().station(id)) {
-        m_place = listed->state.isEmpty() || listed->state == listed->country
-                      ? listed->country
-                      : u"%1, %2"_s.arg(listed->state, listed->country);
+        // The country named as everywhere else ("United States", not "The United States Of
+        // America" as some listings spell it).
+        const QString country = convert::countryName(listed->countryCode, listed->country);
+        m_place = listed->state.isEmpty() || listed->state == listed->country || listed->state == country
+                      ? country
+                      : u"%1, %2"_s.arg(listed->state, country);
         m_language = languagesText(listed->language);
         m_styles = stylesText(listed->tags);
     }
