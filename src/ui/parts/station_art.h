@@ -6,6 +6,8 @@
 #include <QLinearGradient>
 #include <QWidget>
 
+#include <optional>
+
 class QPainter;
 class QRectF;
 
@@ -38,6 +40,33 @@ namespace onPicture {
 [[nodiscard]] QString initialsOf(const QString& name);
 /// The hue of a station's tile: its own, or one worked out from its name, always the same.
 [[nodiscard]] int hueOf(const model::Station& station);
+
+/// What a logo shows where it meets its tile, worked out once from its pixels (when it is kept,
+/// and on reading a logo file that does not say), so it is drawn to show in either theme.
+struct LogoEdge
+{
+    /// Its edge is see-through: its own marks meet the tile's ground.
+    bool cutOut = false;
+    /// Of what meets the ground (a cut-out logo's marks, any other's edge), the share in per cent
+    /// that is near white and near black.
+    int light = 0;
+    int dark = 0;
+
+    [[nodiscard]] QString toText() const;
+    [[nodiscard]] static std::optional<LogoEdge> fromText(const QString& text);
+    bool operator==(const LogoEdge&) const = default;
+};
+
+/// The text a kept logo file carries its edge under.
+inline constexpr QLatin1StringView kLogoEdgeKey{"Radiobird-Edge"};
+[[nodiscard]] LogoEdge logoEdgeOf(const QImage& image);
+
+/// What a logo is drawn on: the tile's ground; the same with a hairline round it, when the logo's
+/// own edge is near the ground's colour (a white square on the light ground); or a plate of the
+/// other theme's ground, when its marks are (a white logo cut out on the light ground, a black one
+/// on the dark).
+enum class LogoBacking : quint8 { Ground, Hairline, Plate };
+[[nodiscard]] LogoBacking logoBacking(const LogoEdge& edge, bool dark);
 
 /// How a station's picture is drawn.
 struct ArtLook

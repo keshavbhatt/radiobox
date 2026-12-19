@@ -63,6 +63,39 @@ constexpr int kSlowMs = 1500;
 constexpr int kMostOpen = 16;
 /// How far from square a logo may be and still fill its tile, cut at the sides.
 constexpr qreal kSquareEnough = 1.25;
+/// A logo's edge is read on a copy this many pixels on its longer side, in a ring this share of
+/// the shorter side wide. A pixel half see-through or more is not the logo's.
+constexpr int kEdgeSide = 64;
+constexpr int kEdgeRing = 16;
+constexpr int kSeeThrough = 128;
+/// Near white and near black, as relative luminance: within about 1.3:1 of either ground.
+constexpr qreal kNearWhite = 0.70;
+constexpr qreal kNearBlack = 0.03;
+/// The share in per cent of what meets the ground that must be near its colour for a plate (a
+/// cut-out logo's marks: text in the ground's colour already reads poorly) or a hairline.
+constexpr int kPlateShare = 40;
+constexpr int kHairlineShare = 50;
+
+qreal luminance(QRgb pixel)
+{
+    const auto channel = [](int value) {
+        const qreal c = value / 255.0;
+        return c <= 0.04045 ? c / 12.92 : std::pow((c + 0.055) / 1.055, 2.4);
+    };
+    return (0.2126 * channel(qRed(pixel))) + (0.7152 * channel(qGreen(pixel))) + (0.0722 * channel(qBlue(pixel)));
+}
+
+/// The ground of the other theme, a logo's plate when its marks are near this theme's ground.
+QColor plateFor(bool dark)
+{
+    static QColor plates[2];
+    QColor& plate = plates[dark ? 1 : 0];
+    if (!plate.isValid()) {
+        const tk::ui::Config& config = tk::ui::config();
+        plate = tk::ui::tokensFor(config.brand, config.mood, !dark).panel;
+    }
+    return plate;
+}
 
 /// Reads the pictures of stations away from the window's thread. A picture not read yet is
 /// asked for and the station's tile shows meanwhile; once read, it is kept in the pixmap cache
@@ -108,16 +141,23 @@ public:
             QImageReader reader(file);
             reader.setAutoTransform(true);
             QImage image = reader.read();
+            LogoEdge edge;
             if (!image.isNull()) {
+                // Kept with the logo when it was fetched; worked out here for any other file.
+                edge = LogoEdge::fromText(image.text(kLogoEdgeKey)).value_or(logoEdgeOf(image));
                 // A square-ish logo fills the tile; a wide or tall one shows whole across it.
                 const qreal shape = static_cast<qreal>(image.width()) / std::max(1, image.height());
                 const bool square = shape > 1 / kSquareEnough && shape < kSquareEnough;
                 image = image.scaled(pixels, square ? Qt::KeepAspectRatioByExpanding : Qt::KeepAspectRatio,
                                      Qt::SmoothTransformation);
             }
-            QMetaObject::invokeMethod(this, [this, key, image] { take(key, image); }, Qt::QueuedConnection);
+            QMetaObject::invokeMethod(
+                this, [this, key, file, image, edge] { take(key, file, image, edge); }, Qt::QueuedConnection);
         });
     }
+
+    /// The edge of the logo in `file`, once it has been read.
+    [[nodiscard]] LogoEdge edgeOf(const QString& file) const { return m_edges.value(file); }
 
     /// The file the logo at `address` is kept in, once fetched; until then empty, and asked for
     /// on behalf of `asker`.
@@ -267,12 +307,13 @@ private:
         pump();
     }
 
-    void take(const QString& key, const QImage& image)
+    void take(const QString& key, const QString& file, const QImage& image, const LogoEdge& edge)
     {
         const QList<QPointer<QWidget>> askers = m_askers.take(key);
         if (image.isNull()) {
             return;
         }
+        m_edges.insert(file, edge);
         QPixmapCache::insert(key, QPixmap::fromImage(image));
         // Read again when the cache lets it go.
         m_asked.remove(key);
@@ -285,6 +326,7 @@ private:
 
     QSet<QString> m_asked;
     QHash<QString, QList<QPointer<QWidget>>> m_askers;
+    QHash<QString, LogoEdge> m_edges;
     QPointer<model::Logos> m_logos;
     QHash<QString, Remote> m_remote;
     QStringList m_queue;
@@ -295,7 +337,7 @@ private:
     QTimer m_sweep;
 };
 
-QPixmap logoPixmap(const QString& file, const QSizeF& size, qreal ratio, QWidget* asker)
+QPixmap logoPixmap(const QString& file, const QSizeF& size, qreal ratio, QWidget* asker, LogoEdge* edge)
 {
     const QSize pixels = (size * ratio).toSize();
     const QString key = u"rb-logo:"_s + file + u':' + QString::number(pixels.width());
@@ -305,11 +347,12 @@ QPixmap logoPixmap(const QString& file, const QSizeF& size, qreal ratio, QWidget
         return {};
     }
     out.setDevicePixelRatio(ratio);
+    *edge = LogoLoader::instance().edgeOf(file);
     return out;
 }
 
-/// The logo to paint for `station`, if it has one ready; asks for it otherwise.
-QPixmap logoOf(QPainter* painter, const model::Station& station, const QSizeF& size)
+/// The logo to paint for `station` and its edge, if it has one ready; asks for it otherwise.
+QPixmap logoOf(QPainter* painter, const model::Station& station, const QSizeF& size, LogoEdge* edge)
 {
     auto* asker = dynamic_cast<QWidget*>(painter->device());
     if (asker != nullptr && asker->property(kWantsLogo).toString() != station.logoAddress) {
@@ -317,13 +360,13 @@ QPixmap logoOf(QPainter* painter, const model::Station& station, const QSizeF& s
     }
     const qreal ratio = painter->device()->devicePixelRatioF();
     if (!station.logoFile.isEmpty()) {
-        return logoPixmap(station.logoFile, size, ratio, asker);
+        return logoPixmap(station.logoFile, size, ratio, asker, edge);
     }
     if (station.logoAddress.isEmpty()) {
         return {};
     }
     const QString file = LogoLoader::instance().remoteFile(station.logoAddress, asker);
-    return file.isEmpty() ? QPixmap() : logoPixmap(file, size, ratio, asker);
+    return file.isEmpty() ? QPixmap() : logoPixmap(file, size, ratio, asker, edge);
 }
 
 } // namespace
@@ -331,6 +374,83 @@ QPixmap logoOf(QPainter* painter, const model::Station& station, const QSizeF& s
 void setLogos(model::Logos* logos)
 {
     LogoLoader::instance().setLogos(logos);
+}
+
+QString LogoEdge::toText() const
+{
+    return u"%1 %2 %3"_s.arg(cutOut ? u"cut"_s : u"edge"_s).arg(light).arg(dark);
+}
+
+std::optional<LogoEdge> LogoEdge::fromText(const QString& text)
+{
+    const QStringList parts = text.split(u' ');
+    bool lightOk = false;
+    bool darkOk = false;
+    if (parts.size() != 3 || (parts.at(0) != u"cut" && parts.at(0) != u"edge")) {
+        return std::nullopt;
+    }
+    LogoEdge edge{.cutOut = parts.at(0) == u"cut", .light = parts.at(1).toInt(&lightOk), .dark = parts.at(2).toInt(&darkOk)};
+    if (!lightOk || !darkOk || edge.light < 0 || edge.dark < 0 || edge.light + edge.dark > 100) {
+        return std::nullopt;
+    }
+    return edge;
+}
+
+LogoEdge logoEdgeOf(const QImage& source)
+{
+    if (source.isNull()) {
+        return {};
+    }
+    QImage image = source.convertToFormat(QImage::Format_ARGB32);
+    if (std::max(image.width(), image.height()) > kEdgeSide) {
+        image = image.scaled(kEdgeSide, kEdgeSide, Qt::KeepAspectRatio, Qt::SmoothTransformation);
+    }
+    const int w = image.width();
+    const int h = image.height();
+    const int ring = std::max(1, std::min(w, h) / kEdgeRing);
+    const auto inRing = [w, h, ring](int x, int y) { return x < ring || y < ring || x >= w - ring || y >= h - ring; };
+    int ringPixels = 0;
+    int ringSeeThrough = 0;
+    for (int y = 0; y < h; ++y) {
+        const auto* line = reinterpret_cast<const QRgb*>(image.constScanLine(y));
+        for (int x = 0; x < w; ++x) {
+            if (inRing(x, y)) {
+                ++ringPixels;
+                ringSeeThrough += qAlpha(line[x]) < kSeeThrough ? 1 : 0;
+            }
+        }
+    }
+    LogoEdge edge;
+    edge.cutOut = ringSeeThrough * 2 > ringPixels;
+    int meeting = 0;
+    int light = 0;
+    int dark = 0;
+    for (int y = 0; y < h; ++y) {
+        const auto* line = reinterpret_cast<const QRgb*>(image.constScanLine(y));
+        for (int x = 0; x < w; ++x) {
+            if (qAlpha(line[x]) < kSeeThrough || (!edge.cutOut && !inRing(x, y))) {
+                continue;
+            }
+            ++meeting;
+            const qreal lum = luminance(line[x]);
+            light += lum >= kNearWhite ? 1 : 0;
+            dark += lum <= kNearBlack ? 1 : 0;
+        }
+    }
+    if (meeting > 0) {
+        edge.light = static_cast<int>(std::lround(100.0 * light / meeting));
+        edge.dark = static_cast<int>(std::lround(100.0 * dark / meeting));
+    }
+    return edge;
+}
+
+LogoBacking logoBacking(const LogoEdge& edge, bool dark)
+{
+    const int near = dark ? edge.dark : edge.light;
+    if (edge.cutOut) {
+        return near >= kPlateShare ? LogoBacking::Plate : LogoBacking::Ground;
+    }
+    return near >= kHairlineShare ? LogoBacking::Hairline : LogoBacking::Ground;
 }
 
 QColor hueColor(int hue, qreal saturation, qreal lightness)
@@ -466,11 +586,23 @@ void paintStationArt(QPainter* painter, const QRectF& box, const model::Station&
     shape.addRoundedRect(box, corner, corner);
     painter->setClipPath(shape);
     const int hue = hueOf(station);
-    const QPixmap logo = look.song ? QPixmap() : logoOf(painter, station, box.size());
+    LogoEdge edge;
+    const QPixmap logo = look.song ? QPixmap() : logoOf(painter, station, box.size(), &edge);
     if (!logo.isNull()) {
-        painter->fillPath(shape, tk::ui::tokens().panel);
+        const bool dark = tk::ui::isDark();
+        const LogoBacking backing = logoBacking(edge, dark);
+        painter->fillPath(shape, backing == LogoBacking::Plate ? plateFor(dark) : tk::ui::tokens().panel);
         const QSizeF shown = logo.deviceIndependentSize();
         painter->drawPixmap(QPointF(box.center().x() - (shown.width() / 2), box.center().y() - (shown.height() / 2)), logo);
+        if (backing == LogoBacking::Hairline) {
+            // Inside the tile, so the clip keeps it whole.
+            QPen line(tk::ui::tokens().border, 1);
+            line.setCosmetic(true);
+            painter->setPen(line);
+            painter->setBrush(Qt::NoBrush);
+            const qreal round = std::max(0.0, corner - 0.5);
+            painter->drawRoundedRect(box.adjusted(0.5, 0.5, -0.5, -0.5), round, round);
+        }
     } else if (look.song) {
         QRadialGradient light(box.left() + (box.width() * kSongLightX), box.top() + (box.height() * kSongLightY),
                               std::hypot(box.width() * (1 - kSongLightX), box.height() * (1 - kSongLightY)));

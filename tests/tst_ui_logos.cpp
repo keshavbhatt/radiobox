@@ -14,6 +14,7 @@
 #include <QBuffer>
 #include <QFile>
 #include <QImage>
+#include <QPainter>
 #include <QScrollBar>
 #include <QSignalSpy>
 #include <QTemporaryDir>
@@ -76,6 +77,39 @@ public:
     using Page::body;
     using Page::Page;
 };
+
+/// A logo of `side` px: a mark in `ink` in its middle, on a see-through ground or on `ground`.
+QImage logoImage(const QColor& ink, const QColor& ground = Qt::transparent, int side = 96)
+{
+    QImage image(side, side, QImage::Format_ARGB32);
+    image.fill(ground);
+    QPainter painter(&image);
+    painter.fillRect(QRect(side / 4, side / 3, side / 2, side / 3), ink);
+    return image;
+}
+
+/// The art of a station whose logo is the file `file`, grabbed.
+QImage artOf(const QString& file)
+{
+    ui::model::Station station;
+    station.id = file;
+    station.name = u"Logo"_s;
+    station.logoFile = file;
+    ui::StationArt art(64);
+    art.resize(art.sizeHint());
+    art.setStation(station);
+    art.grab();
+    // The file is read away from the window's thread.
+    QImage shot;
+    for (int i = 0; i < 100; ++i) {
+        QTest::qWait(20);
+        shot = art.grab().toImage();
+        if (shot.pixelColor(shot.width() / 2, shot.height() / 2) != shot.pixelColor(shot.width() / 2, 2)) {
+            break;
+        }
+    }
+    return shot;
+}
 
 /// The station index whose logo an address is.
 int indexOf(const QString& address)
@@ -205,6 +239,80 @@ private Q_SLOTS:
         ui::setLogos(nullptr);
     }
 
+    // A logo's edge is read once from its pixels: a white or black mark cut out, or a square
+    // whose own ground is white or black.
+    void aLogosEdgeIsReadFromItsPixels()
+    {
+        const ui::LogoEdge whiteCut = ui::logoEdgeOf(logoImage(Qt::white));
+        QVERIFY(whiteCut.cutOut);
+        QCOMPARE(whiteCut.light, 100);
+        QCOMPARE(whiteCut.dark, 0);
+        const ui::LogoEdge blackCut = ui::logoEdgeOf(logoImage(Qt::black));
+        QVERIFY(blackCut.cutOut);
+        QCOMPARE(blackCut.dark, 100);
+        const ui::LogoEdge whiteSquare = ui::logoEdgeOf(logoImage(Qt::red, Qt::white));
+        QVERIFY(!whiteSquare.cutOut);
+        QCOMPARE(whiteSquare.light, 100);
+        const ui::LogoEdge colour = ui::logoEdgeOf(logoImage(Qt::white, QColor(0x1d, 0x6f, 0xb8)));
+        QVERIFY(!colour.cutOut);
+        QCOMPARE(colour.light, 0);
+        QCOMPARE(colour.dark, 0);
+        QCOMPARE(ui::LogoEdge::fromText(whiteCut.toText()), whiteCut);
+        QCOMPARE(ui::LogoEdge::fromText(blackCut.toText()), blackCut);
+        QVERIFY(!ui::LogoEdge::fromText(u"cut 80 80"_s).has_value());
+        QVERIFY(!ui::LogoEdge::fromText(u"<b>"_s).has_value());
+
+        using ui::LogoBacking;
+        QCOMPARE(ui::logoBacking(whiteCut, false), LogoBacking::Plate);
+        QCOMPARE(ui::logoBacking(whiteCut, true), LogoBacking::Ground);
+        QCOMPARE(ui::logoBacking(blackCut, true), LogoBacking::Plate);
+        QCOMPARE(ui::logoBacking(blackCut, false), LogoBacking::Ground);
+        QCOMPARE(ui::logoBacking(whiteSquare, false), LogoBacking::Hairline);
+        QCOMPARE(ui::logoBacking(whiteSquare, true), LogoBacking::Ground);
+        QCOMPARE(ui::logoBacking(ui::logoEdgeOf(logoImage(Qt::red, Qt::black)), true), LogoBacking::Hairline);
+        QCOMPARE(ui::logoBacking(colour, false), LogoBacking::Ground);
+        QCOMPARE(ui::logoBacking(colour, true), LogoBacking::Ground);
+    }
+
+    // A white logo shows in the light theme and a black one in the dark: each on a plate of the
+    // other theme's ground, and a logo whose own white ground meets the light ground gets a
+    // hairline. Every mark stays readable against what is round it.
+    void whiteAndBlackLogosShowInBothThemes()
+    {
+        const QString white = m_dir.filePath(u"white-cut.png"_s);
+        const QString black = m_dir.filePath(u"black-cut.png"_s);
+        const QString square = m_dir.filePath(u"white-square.png"_s);
+        QVERIFY(logoImage(Qt::white).save(white));
+        QVERIFY(logoImage(Qt::black).save(black));
+        QVERIFY(logoImage(Qt::red, Qt::white).save(square));
+        const auto contrastAtCentre = [](const QImage& shot) {
+            return tk::ui::contrast(shot.pixelColor(shot.width() / 2, shot.height() / 2),
+                                    shot.pixelColor(shot.width() / 2, shot.height() / 8));
+        };
+        for (const tk::ui::Theme theme : {tk::ui::Theme::Light, tk::ui::Theme::Dark}) {
+            tk::ui::setTheme(theme);
+            const bool dark = theme == tk::ui::Theme::Dark;
+            const QColor ground = tk::ui::tokens().panel;
+            for (const QString& file : {white, black}) {
+                const QImage shot = artOf(file);
+                const QColor round = shot.pixelColor(shot.width() / 2, shot.height() / 8);
+                const bool plate = (file == white) != dark;
+                QVERIFY2(plate ? round != ground : round == ground, qPrintable(file + round.name()));
+                QVERIFY2(contrastAtCentre(shot) >= 3.0,
+                         qPrintable(file + u" in "_s + (dark ? u"dark"_s : u"light"_s)));
+            }
+            // The hairline: at the tile's edge, in the border's colour where the logo is white.
+            const QImage shot = artOf(square);
+            const QColor edge = shot.pixelColor(shot.width() / 2, 0);
+            if (dark) {
+                QCOMPARE(edge, QColor(Qt::white));
+            } else {
+                QCOMPARE(edge, tk::ui::tokens().border);
+            }
+        }
+        tk::ui::setTheme(tk::ui::Theme::Dark);
+    }
+
     void keptOnDiskAndNotAskedAgain()
     {
         app::LogoFetcher fetcher(m_dir.filePath(u"logos"_s));
@@ -250,6 +358,9 @@ private Q_SLOTS:
         QTRY_COMPARE_WITH_TIMEOUT(fetched.size(), 2, 5000);
         QCOMPARE(asked.size(), 1);
         QCOMPARE(asked.first().acceptLanguage, QByteArray("en"));
+        // Kept with how its edge meets the tile, worked out once.
+        const QImage keptRed(fetched.last().value(1).toString());
+        QCOMPARE(ui::LogoEdge::fromText(keptRed.text(ui::kLogoEdgeKey.toString())), ui::logoEdgeOf(red));
 
         // The formats logos come in are read whatever the address says; anything else from the
         // network is no picture, and no reader is tried on it.

@@ -1,6 +1,7 @@
 #include "app/adapters/logo_fetcher.h"
 
 #include "services/plain_request.h"
+#include "ui/parts/station_art.h"
 
 #include <QBuffer>
 #include <QCoreApplication>
@@ -263,6 +264,8 @@ void LogoFetcher::finished(const QString& address, QNetworkReply* reply)
             if (std::max(picture.width(), picture.height()) > kSide) {
                 picture = picture.scaled(kSide, kSide, Qt::KeepAspectRatio, Qt::SmoothTransformation);
             }
+            // How it meets its tile, worked out once and kept in the file.
+            picture.setText(ui::kLogoEdgeKey.toString(), ui::logoEdgeOf(picture).toText());
             // Whole or not at all: a full disk or a quit half way leaves no broken picture.
             QSaveFile out(file);
             kept = out.open(QIODevice::WriteOnly) && picture.save(&out, "PNG") && out.commit();
