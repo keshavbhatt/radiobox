@@ -21,6 +21,10 @@ public:
     [[nodiscard]] const QList<QWidget*>& parts() const { return m_parts; }
     /// Lines up the parts in the middle of each line, not at its start.
     void setCentred(bool centred);
+    /// Puts the last part at the end of its line, as an order beside a row of filters.
+    void setLastAtEnd(bool atEnd);
+    /// The room between parts on a line; the related gap unless set. Lines keep the related gap.
+    void setGap(int pixels);
 
     [[nodiscard]] bool hasHeightForWidth() const override { return true; }
     [[nodiscard]] int heightForWidth(int width) const override;
@@ -28,6 +32,7 @@ public:
     [[nodiscard]] QSize minimumSizeHint() const override;
 
 protected:
+    bool event(QEvent* event) override;
     void resizeEvent(QResizeEvent* event) override;
 
 private:
@@ -36,6 +41,8 @@ private:
 
     QList<QWidget*> m_parts;
     bool m_centred = false;
+    bool m_lastAtEnd = false;
+    int m_gap = -1;
 };
 
 } // namespace radiobird::ui

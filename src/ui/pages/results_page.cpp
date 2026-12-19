@@ -195,15 +195,23 @@ QWidget* ResultsPage::buildHeadLine()
 QWidget* ResultsPage::buildFilters()
 {
     auto* filters = new QWidget(widget());
-    auto* row = new QHBoxLayout(filters);
-    row->setContentsMargins(Shelf::bleed(), 0, Shelf::bleed(), 0);
-    row->setSpacing(gap::related());
+    auto* holder = new QHBoxLayout(filters);
+    holder->setContentsMargins(Shelf::bleed(), 0, Shelf::bleed(), 0);
+    // The filters go on to a second line where the window is narrow or the text large; the order
+    // stays at the end of the last line.
+    auto* row = new FlowRow(filters);
+    row->setLastAtEnd(true);
+    holder->addWidget(row);
     for (ChoiceBox* box : {m_country, m_language, m_style, m_quality, m_format}) {
-        row->addWidget(box);
+        row->addPart(box);
     }
-    row->addStretch(1);
-    row->addWidget(label(tr("Sort"), Role::Small, Tone::Muted, filters));
-    row->addWidget(m_sort);
+    auto* order = new QWidget(filters);
+    auto* orderRow = new QHBoxLayout(order);
+    orderRow->setContentsMargins(0, 0, 0, 0);
+    orderRow->setSpacing(gap::related());
+    orderRow->addWidget(label(tr("Sort"), Role::Small, Tone::Muted, order));
+    orderRow->addWidget(m_sort);
+    row->addPart(order);
     return filters;
 }
 

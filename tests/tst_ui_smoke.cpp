@@ -20,6 +20,7 @@
 
 #include <QAction>
 #include <QApplication>
+#include <QComboBox>
 #include <QLineEdit>
 #include <QMenu>
 #include <QPushButton>
@@ -104,6 +105,53 @@ private Q_SLOTS:
         QCOMPARE(w.window.homePage()->shelves().first()->cards().size() > 0, true);
         const QStringList faults = tk::ui::testing::allFaults(&w.window);
         QVERIFY2(faults.isEmpty(), qPrintable(faults.join(u'\n')));
+    }
+
+    // Every place, Now playing and the search's filters at the smallest window with large text,
+    // and in a narrow one: nothing cut, every icon button named, the filters inside the page.
+    void everyPlaceLarge_data()
+    {
+        QTest::addColumn<QSize>("size");
+        QTest::addColumn<qreal>("text");
+        QTest::newRow("1024 at 13 pt") << QSize(1024, 640) << 13.0;
+        QTest::newRow("900 at 10 pt") << QSize(900, 600) << 10.0;
+    }
+
+    void everyPlaceLarge()
+    {
+        QFETCH(QSize, size);
+        QFETCH(qreal, text);
+        const qreal was = tk::ui::textSize();
+        tk::ui::setTextSize(text);
+        tk::ui::setTheme(tk::ui::Theme::Light);
+        {
+            Window w(size);
+            w.data.apply(u"bar:playing"_s);
+            const auto check = [&w](const QString& where) {
+                // The results come after a pause in typing, then the head is laid out again.
+                QTest::qWait(400);
+                const QStringList faults = tk::ui::testing::allFaults(&w.window);
+                QVERIFY2(faults.isEmpty(), qPrintable(where + u": "_s + faults.join(u'\n')));
+            };
+            for (int place : {MainWindow::Home, MainWindow::Browse, MainWindow::Favourites, MainWindow::History,
+                              MainWindow::Recordings}) {
+                w.window.openPlace(place);
+                check(u"place %1"_s.arg(place));
+            }
+            model::SearchQuery query;
+            query.text = u"jazz"_s;
+            w.window.openResults(query);
+            check(u"results"_s);
+            for (const QComboBox* box : w.window.findChildren<QComboBox*>()) {
+                if (box->isVisible() && box->window() == &w.window) {
+                    const QRect at(box->mapTo(&w.window, QPoint(0, 0)), box->size());
+                    QVERIFY2(at.right() < w.window.width(), qPrintable(box->currentText() + u" goes past the window"_s));
+                }
+            }
+            w.window.toggleNowPlaying();
+            check(u"now playing"_s);
+        }
+        tk::ui::setTextSize(was);
     }
 
     void everyBarState()

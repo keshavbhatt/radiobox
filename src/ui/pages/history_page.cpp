@@ -141,6 +141,8 @@ void HistoryPage::setNarrow(bool narrow)
 {
     Page::setNarrow(narrow);
     m_export->setText(narrow ? QString() : tr("Export..."));
+    // Its name stays for a screen reader when only its icon shows.
+    m_export->setAccessibleName(tr("Export..."));
     fitSearch();
 }
 

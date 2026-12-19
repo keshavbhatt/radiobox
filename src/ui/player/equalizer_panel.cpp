@@ -174,13 +174,27 @@ void EqualizerPanel::popUp(QWidget* window, int right)
 {
     // As high as its parts need at its width (the notes wrap), asked again once it stands on the
     // screen, where every part knows its width; then it is placed by its foot.
+    // In a low window the bands are shortened so the panel's head stays inside it.
     const auto fit = [this, window, right] {
-        layout()->activate();
-        setFixedHeight(layout()->totalHeightForWidth(width()));
         const QMargins shadow = shadowMargins();
         const QPoint foot =
             window->mapToGlobal(QPoint(window->width() - scaled(right), window->height() - scaled(kAboveFoot)));
-        move(foot.x() - width() + shadow.right(), foot.y() - height() + shadow.bottom());
+        const auto place = [this, &foot, &shadow] {
+            layout()->activate();
+            setFixedHeight(layout()->totalHeightForWidth(width()));
+            move(foot.x() - width() + shadow.right(), foot.y() - height() + shadow.bottom());
+        };
+        for (BandSlider* band : std::as_const(m_bands)) {
+            band->setShortenedBy(0);
+        }
+        place();
+        const int over = window->mapToGlobal(QPoint(0, 0)).y() - (y() + shadow.top());
+        if (over > 0) {
+            for (BandSlider* band : std::as_const(m_bands)) {
+                band->setShortenedBy(over);
+            }
+            place();
+        }
     };
     fit();
     show();

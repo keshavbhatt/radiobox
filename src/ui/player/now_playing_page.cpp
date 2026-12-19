@@ -9,6 +9,7 @@
 #include "ui/model/player_tools.h"
 #include "ui/model/sources.h"
 #include "ui/parts/controls.h"
+#include "ui/parts/flow_row.h"
 #include "ui/parts/rows.h"
 #include "ui/parts/station_art.h"
 #include "ui/parts/text_lines.h"
@@ -207,19 +208,19 @@ void NowPlayingPage::buildBody()
     who->addWidget(m_noSong);
     m_upper->addLayout(who);
 
-    auto* facts = new QWidget(m_main);
+    // The facts go on to a second line where there is no room for them, as drawn for large text.
+    auto* facts = new FlowRow(m_main);
     facts->setObjectName(u"facts"_s);
-    QHBoxLayout* factRow = rowIn(facts, gap::groups());
+    facts->setGap(gap::groups());
     m_facts << factLine(u"map-pin"_s, {}, facts) << factLine(u"languages"_s, {}, facts)
             << factLine(u"tag"_s, {}, facts);
     for (QWidget* fact : std::as_const(m_facts)) {
-        factRow->addWidget(fact);
+        facts->addPart(fact);
     }
     m_stream = button({}, tk::ui::Kind::Flat, Size::Small, u"audio-lines"_s, facts);
     m_stream->setObjectName(u"streams"_s);
     setOpensMenu(m_stream);
-    factRow->addWidget(m_stream);
-    factRow->addStretch(1);
+    facts->addPart(m_stream);
     connect(m_stream, &QPushButton::clicked, this, &NowPlayingPage::openStreams);
     m_upper->addWidget(facts);
 

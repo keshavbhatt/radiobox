@@ -2,6 +2,8 @@
 
 #include "tk/ui/style.h"
 
+#include <QEvent>
+
 #include <algorithm>
 
 using namespace tk::ui;
@@ -47,9 +49,23 @@ void FlowRow::setCentred(bool centred)
     arrange(width(), true);
 }
 
+void FlowRow::setLastAtEnd(bool atEnd)
+{
+    m_lastAtEnd = atEnd;
+    arrange(width(), true);
+}
+
+void FlowRow::setGap(int pixels)
+{
+    m_gap = pixels;
+    updateGeometry();
+    arrange(width(), true);
+}
+
 int FlowRow::arrange(int width, bool apply) const
 {
-    const int gap = gap::related();
+    const int gap = m_gap >= 0 ? m_gap : gap::related();
+    const int down = gap::related();
     // Lines of parts: each part's place on its line, then the line's height.
     struct Placed
     {
@@ -60,13 +76,22 @@ int FlowRow::arrange(int width, bool apply) const
     QList<QList<Placed>> lines(1);
     int x = 0;
     for (QWidget* part : m_parts) {
-        const QSize size = part->sizeHint();
+        // A hidden part takes no room; a part wider than the row is cut to it (its text elides).
+        if (part->isHidden()) {
+            continue;
+        }
+        QSize size = part->sizeHint();
+        size.setWidth(std::min(size.width(), std::max(1, width)));
         if (x > 0 && x + size.width() > width) {
             lines.append(QList<Placed>());
             x = 0;
         }
         lines.last().append({part, x, size});
         x += size.width() + gap;
+    }
+    if (m_lastAtEnd && !lines.last().isEmpty()) {
+        Placed& last = lines.last().last();
+        last.x = std::max(last.x, width - last.size.width());
     }
     int y = 0;
     for (const QList<Placed>& line : std::as_const(lines)) {
@@ -84,9 +109,9 @@ int FlowRow::arrange(int width, bool apply) const
                 p.part->setGeometry(p.x + shift, y + ((high - p.size.height()) / 2), p.size.width(), p.size.height());
             }
         }
-        y += high + gap;
+        y += high + down;
     }
-    return std::max(0, y - gap);
+    return std::max(0, y - down);
 }
 
 int FlowRow::heightForWidth(int width) const
@@ -98,7 +123,7 @@ QSize FlowRow::sizeHint() const
 {
     int wide = 0;
     for (const QWidget* part : m_parts) {
-        wide += part->sizeHint().width() + gap::related();
+        wide += part->sizeHint().width() + (m_gap >= 0 ? m_gap : gap::related());
     }
     return {wide, heightForWidth(std::max(1, width()))};
 }
@@ -110,6 +135,16 @@ QSize FlowRow::minimumSizeHint() const
         wide = std::max(wide, part->sizeHint().width());
     }
     return {wide, 0};
+}
+
+bool FlowRow::event(QEvent* event)
+{
+    // A part grew or shrank (a filter that now names its choice): the lines change.
+    if (event->type() == QEvent::LayoutRequest) {
+        updateGeometry();
+        arrange(width(), true);
+    }
+    return QWidget::event(event);
 }
 
 void FlowRow::resizeEvent(QResizeEvent* event)

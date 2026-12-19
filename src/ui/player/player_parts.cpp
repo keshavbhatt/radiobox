@@ -140,9 +140,20 @@ void BandSlider::setQuiet(bool quiet)
     update();
 }
 
+void BandSlider::setShortenedBy(int pixels)
+{
+    // At least half its drawn length stays, so a band can still be set by hand.
+    const int most = scaled(kBandHeight) / 2;
+    const int by = std::clamp(pixels, 0, most);
+    if (by != m_shortenedBy) {
+        m_shortenedBy = by;
+        updateGeometry();
+    }
+}
+
 QSize BandSlider::sizeHint() const
 {
-    return {scaled(kBandWidth), scaled(kBandHeight)};
+    return {scaled(kBandWidth), scaled(kBandHeight) - m_shortenedBy};
 }
 
 QRectF BandSlider::track() const

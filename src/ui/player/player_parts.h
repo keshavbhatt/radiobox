@@ -56,6 +56,8 @@ public:
 
     /// Drawn faint, as while the equalizer is off.
     void setQuiet(bool quiet);
+    /// Shorter than drawn, in pixels taken off, when the window has no room for the panel.
+    void setShortenedBy(int pixels);
     [[nodiscard]] QSize sizeHint() const override;
     [[nodiscard]] QSize minimumSizeHint() const override { return sizeHint(); }
 
@@ -69,6 +71,7 @@ private:
     [[nodiscard]] QRectF track() const;
     [[nodiscard]] int valueAt(qreal y) const;
     bool m_quiet = false;
+    int m_shortenedBy = 0;
 };
 
 /// A day of the week the alarm may ring on: a pill, in the app colour while chosen.
