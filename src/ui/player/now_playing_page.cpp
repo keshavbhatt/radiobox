@@ -419,7 +419,10 @@ void NowPlayingPage::refresh()
     } else {
         m_record->setText(tr("Record"));
         setButtonIcon(m_record, u"circle-dot"_s);
-        m_record->setToolTip(tipWithKey(tr("Record"), QKeySequence(Qt::CTRL | Qt::Key_R)));
+        // Grey while the station connects or is silent, and says why.
+        const bool canRecord = s.phase == Phase::Playing || s.phase == Phase::Reconnecting;
+        m_record->setToolTip(tipWithKey(canRecord ? tr("Record") : tr("Record, once the station plays"),
+                                        QKeySequence(Qt::CTRL | Qt::Key_R)));
     }
     m_record->setEnabled(recording || s.phase == Phase::Playing || s.phase == Phase::Reconnecting);
     m_copy->setVisible(withSong);

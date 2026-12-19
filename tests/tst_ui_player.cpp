@@ -318,6 +318,12 @@ private Q_SLOTS:
         QVERIFY(w.page().streamButton()->isEnabled());
         QCOMPARE(w.page().earlierCount(), 2);
         QCOMPARE(w.page().recordButton()->text(), u"Record"_s);
+        QVERIFY(!w.page().recordButton()->toolTip().contains(u"once"_s));
+        // Grey while the station connects, and says why.
+        w.data.apply(u"bar:connecting"_s);
+        QCoreApplication::processEvents();
+        QVERIFY(!w.page().recordButton()->isEnabled());
+        QVERIFY(w.page().recordButton()->toolTip().contains(u"Record, once the station plays"_s));
         w.faultless();
     }
 

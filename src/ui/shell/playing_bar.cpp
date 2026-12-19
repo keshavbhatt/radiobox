@@ -313,12 +313,15 @@ void PlayingBar::refresh()
     m_savingWords->setVisible(!m_narrow);
     m_saving->setToolTip(saving ? tk::ui::plainTip(tr("Saving the recording of %1").arg(s.savingRecording)) : QString());
     m_saving->setAccessibleName(m_saving->toolTip());
+    const bool canRecord = s.phase == Phase::Playing || s.phase == Phase::Reconnecting;
     if (s.recording) {
         retip(m_record, u"circle-stop"_s, tr("Stop recording"), QKeySequence(Qt::CTRL | Qt::Key_R));
     } else {
-        retip(m_record, u"circle-dot"_s, tr("Record"), QKeySequence(Qt::CTRL | Qt::Key_R));
+        // Grey while nothing plays, and says why.
+        retip(m_record, u"circle-dot"_s, canRecord ? tr("Record") : tr("Record, once a station plays"),
+              QKeySequence(Qt::CTRL | Qt::Key_R));
     }
-    m_record->setEnabled(s.phase == Phase::Playing || s.phase == Phase::Reconnecting);
+    m_record->setEnabled(canRecord);
 
     const bool sleeping = s.sleepSecondsLeft >= 0;
     m_sleep->setVisible(!sleeping);

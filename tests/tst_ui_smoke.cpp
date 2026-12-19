@@ -180,6 +180,8 @@ private Q_SLOTS:
         QVERIFY(bar->playButton()->isWaiting());
         QVERIFY(bar->playButton()->isStop());
         QVERIFY(!bar->recordButton()->isEnabled());
+        // A grey button says why.
+        QVERIFY(bar->recordButton()->toolTip().startsWith(u"Record, once a station plays"_s));
         w.data.apply(u"bar:stopped"_s);
         QVERIFY(!bar->playButton()->isStop());
         QVERIFY(bar->playButton()->toolTip().startsWith(u"Play Bollywood Gold"_s));

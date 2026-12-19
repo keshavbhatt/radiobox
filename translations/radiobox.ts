@@ -1229,6 +1229,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Record, once a station plays</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Fading out %1</source>
         <translation type="unfinished"></translation>
     </message>
@@ -2344,6 +2348,10 @@
     </message>
     <message>
         <source>Stop recording</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Record, once the station plays</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
