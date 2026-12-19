@@ -180,6 +180,7 @@ void NowPlayingPage::buildBody()
     columns->addLayout(left);
 
     auto* right = new QVBoxLayout;
+    m_right = right;
     right->setSpacing(gap::groups());
     m_upper = new QVBoxLayout;
     m_upper->setSpacing(gap::groups());
@@ -308,8 +309,26 @@ void NowPlayingPage::fit()
         m_vizHolder->setMinimumHeight(scaled(kVizLeast));
         m_vizHolder->setMaximumHeight(scaled(kVizMost));
     }
+    // Too short for it all: the visualizer keeps its height under the song, the earlier songs
+    // go under it, and the page scrolls to them.
+    placeEarlier(shortWindow);
     m_earlierFor.clear();
     refreshEarlier();
+}
+
+void NowPlayingPage::placeEarlier(bool under)
+{
+    QVBoxLayout* to = under ? body() : m_right;
+    if (to->indexOf(m_earlier) >= 0) {
+        return;
+    }
+    (under ? m_right : body())->removeWidget(m_earlier);
+    if (under) {
+        body()->insertWidget(body()->indexOf(m_vizHolder) + 1, m_earlier);
+    } else {
+        // Before the column's closing stretch.
+        m_right->insertWidget(m_right->count() - 1, m_earlier);
+    }
 }
 
 void NowPlayingPage::refresh()
@@ -424,7 +443,8 @@ void NowPlayingPage::refreshEarlier()
     }
     const QWidget* top = window();
     const qreal high = (top != nullptr ? top->height() : height()) / textScale();
-    const int most = isNarrow() || high < kLowBelow ? kEarlierLow : kEarlier;
+    // Under the visualizer in a short window there is room for as many as in a tall one.
+    const int most = high >= kShortBelow && (isNarrow() || high < kLowBelow) ? kEarlierLow : kEarlier;
     int shown = 0;
     // The song playing heads the history: the ones before it are listed.
     bool skippedNow = false;

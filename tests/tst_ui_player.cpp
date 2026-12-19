@@ -34,9 +34,11 @@
 #include <QButtonGroup>
 #include <QComboBox>
 #include <QElapsedTimer>
+#include <QImage>
 #include <QMenu>
 #include <QPushButton>
 #include <QSignalSpy>
+#include <QTemporaryDir>
 #include <QTest>
 #include <QToolButton>
 
@@ -263,6 +265,29 @@ private Q_SLOTS:
         w.faultless();
     }
 
+    void shortWindowPutsEarlierSongsUnderTheVisualizer()
+    {
+        Window w;
+        w.openNowPlaying();
+        auto* earlier = w.page().findChild<QWidget*>(u"earlier"_s);
+        auto* viz = w.page().findChild<QWidget*>(u"visualizerHolder"_s);
+        QVERIFY(earlier != nullptr && viz != nullptr);
+        const auto top = [](const QWidget* part) { return part->mapTo(part->window(), QPoint()).y(); };
+        const auto rows = [&w] { return w.page().earlierCount(); };
+        QVERIFY(top(earlier) < top(viz));
+        QCOMPARE(rows(), 2);
+        // Too short for it all: under the visualizer, with as many songs, the page scrolling.
+        w.window.resize(1280, 520);
+        QCoreApplication::processEvents();
+        QVERIFY2(top(earlier) > top(viz), qPrintable(u"%1 %2"_s.arg(top(earlier)).arg(top(viz))));
+        QCOMPARE(rows(), 2);
+        // And back beside the picture when the window grows.
+        w.window.resize(1280, 800);
+        QCoreApplication::processEvents();
+        QVERIFY(top(earlier) < top(viz));
+        w.faultless();
+    }
+
     void streamsMenu()
     {
         Window w;
@@ -367,6 +392,20 @@ private Q_SLOTS:
         QCOMPARE(full->geometry(), w.window.rect());
         QVERIFY(w.shownLines(full).contains(u"Blue Hour in Lyon"_s));
         QVERIFY(w.shownLines(full).contains(u"Camille Darcy Trio · Jazz Cellar"_s));
+        // The song's cover under the bars, as in Now playing, not the song's tile.
+        QTemporaryDir covers;
+        QImage red(64, 64, QImage::Format_RGB32);
+        red.fill(QColor(200, 20, 20));
+        const QString coverFile = covers.filePath(u"cover.png"_s);
+        QVERIFY(red.save(coverFile));
+        model::PlayingState state = w.data.player()->state();
+        state.song.coverFile = coverFile;
+        w.data.player()->setState(state);
+        QCoreApplication::processEvents();
+        auto* art = full->findChild<QWidget*>(u"nowArt"_s);
+        QVERIFY(art != nullptr && art->isVisible());
+        const QImage shown = art->grab().toImage();
+        QCOMPARE(QColor(shown.pixel(shown.width() / 2, shown.height() / 2)), QColor(200, 20, 20));
 
         // At rest the top and the pointer go; a move brings them back.
         full->rest();

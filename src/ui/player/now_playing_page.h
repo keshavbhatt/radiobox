@@ -78,6 +78,8 @@ private:
     void refreshFacts();
     void refreshEarlier();
     void fit();
+    /// The earlier songs in the right column, or under the visualizer in a short window.
+    void placeEarlier(bool under);
     void fitHead();
 
     model::Player& m_player;
@@ -112,6 +114,7 @@ private:
     QWidget* m_vizHolder = nullptr;
     QHBoxLayout* m_columns = nullptr;
     QVBoxLayout* m_upper = nullptr;
+    QVBoxLayout* m_right = nullptr;
     QVBoxLayout* m_earlierHead = nullptr;
     QString m_earlierFor;
 };

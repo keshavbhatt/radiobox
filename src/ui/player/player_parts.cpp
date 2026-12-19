@@ -82,13 +82,20 @@ void NowArt::paintEvent(QPaintEvent* /*event*/)
     const QRectF box(0, 0, width(), height());
     const qreal corner = radius::card();
     if (!m_cover.isEmpty()) {
-        QImageReader reader(m_cover);
         const qreal dpr = devicePixelRatioF();
         const QSize want = (box.size() * dpr).toSize();
-        QImage cover = reader.read();
+        if (m_scaledFrom != m_cover || m_scaledFor != want) {
+            QImageReader reader(m_cover);
+            m_scaled = reader.read();
+            m_scaledFrom = m_cover;
+            m_scaledFor = want;
+            if (!m_scaled.isNull()) {
+                m_scaled = m_scaled.scaled(want, Qt::KeepAspectRatioByExpanding, Qt::SmoothTransformation);
+                m_scaled.setDevicePixelRatio(dpr);
+            }
+        }
+        const QImage& cover = m_scaled;
         if (!cover.isNull()) {
-            cover = cover.scaled(want, Qt::KeepAspectRatioByExpanding, Qt::SmoothTransformation);
-            cover.setDevicePixelRatio(dpr);
             p.setRenderHint(QPainter::Antialiasing);
             QPainterPath shape;
             shape.addRoundedRect(box, corner, corner);

@@ -6,8 +6,8 @@
 #include "tk/ui/text.h"
 #include "tk/ui/tokens.h"
 #include "ui/model/player_tools.h"
-#include "ui/parts/station_art.h"
 #include "ui/parts/text_lines.h"
+#include "ui/player/player_parts.h"
 #include "ui/player/visualizer_view.h"
 
 #include <QApplication>
@@ -40,7 +40,7 @@ FullVisualizer::FullVisualizer(model::PlayerTools& tools, VisualizerFeed& feed, 
     , m_choiceLabel(label(tr("Visualizer"), Role::Small, Tone::Muted, m_top))
     , m_choice(segmentBox({tr("Bars"), tr("Wave"), tr("Mirror"), tr("Off")}, static_cast<int>(tools.visualizerMode()), nullptr, m_top))
     , m_view(new VisualizerView(feed, kBars, this))
-    , m_art(new StationArt(kArt, this))
+    , m_art(new NowArt(kArt, this))
     , m_title(new Line({}, Role::Title, Tone::Text, leading::kTitle, this))
     , m_sub(new Line({}, Role::Body, Tone::Muted, leading::kBody, this))
 {
@@ -116,8 +116,8 @@ void FullVisualizer::fit()
 void FullVisualizer::setState(const model::PlayingState& state)
 {
     const bool withSong = !state.song.isEmpty();
-    m_art->setStation(state.station);
-    m_art->setSong(withSong);
+    // The song's cover, as Now playing shows it.
+    m_art->setArt(state.station, state.song, withSong);
     if (withSong) {
         m_title->setText(state.song.title.isEmpty() ? state.song.artist : state.song.title);
         const QString artist = state.song.title.isEmpty() ? QString() : state.song.artist;

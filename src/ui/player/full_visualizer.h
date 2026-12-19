@@ -15,13 +15,14 @@ class SegmentBox;
 
 namespace radiobird::ui {
 class Line;
-class StationArt;
 namespace model {
 class PlayerTools;
 } // namespace model
 } // namespace radiobird::ui
 
 namespace radiobird::ui::player {
+
+class NowArt;
 
 class VisualizerFeed;
 class VisualizerView;
@@ -71,7 +72,7 @@ private:
     QLabel* m_choiceLabel;
     tk::ui::SegmentBox* m_choice;
     VisualizerView* m_view;
-    StationArt* m_art;
+    NowArt* m_art;
     Line* m_title;
     Line* m_sub;
     QTimer m_idle;

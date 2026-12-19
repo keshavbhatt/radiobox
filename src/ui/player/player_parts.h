@@ -4,6 +4,7 @@
 
 #include <QAbstractButton>
 #include <QCoreApplication>
+#include <QImage>
 #include <QAbstractSlider>
 #include <QList>
 #include <QWidget>
@@ -38,6 +39,10 @@ private:
     model::Station m_station;
     QString m_cover;
     bool m_song = false;
+    /// The cover read and scaled for the last paint, read again only when it or the size changes.
+    QImage m_scaled;
+    QString m_scaledFrom;
+    QSize m_scaledFor;
 };
 
 /// A fact about the station with its icon before it, in small muted type: "Lyon, France".
