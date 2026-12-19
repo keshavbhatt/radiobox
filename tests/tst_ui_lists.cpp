@@ -14,7 +14,10 @@
 #include "tk/ui/style.h"
 #include "ui/look.h"
 #include "ui/model/fake_data.h"
+#include "ui/pages/home_page.h"
 #include "ui/pages/results_page.h"
+#include "ui/parts/shelf.h"
+#include "ui/parts/station_card.h"
 #include "ui/parts/choice_box.h"
 #include "ui/parts/recycle_list.h"
 #include "ui/parts/rows.h"
@@ -271,6 +274,28 @@ private Q_SLOTS:
         QTRY_VERIFY2(m_page->list()->rowsInSight().size() >= fits,
                      qPrintable(u"%1 rows in sight, %2 fit"_s.arg(m_page->list()->rowsInSight().size()).arg(fits)));
         checkOneWidgetPerRow();
+    }
+
+    // Before the station list is read (the first start), Home shows no shelf heading over an
+    // empty row; the shelves come once there are stations to put on them.
+    void homeShowsNoEmptyShelf()
+    {
+        core::db::setGuardArmed(false);
+        app::CatalogueAdapter fresh(*m_catalogue);
+        ui::HomePage home(fresh, *m_library);
+        home.resize(1280, 800);
+        home.show();
+        QVERIFY(!fresh.hasOverview());
+        const auto noneEmpty = [&home] {
+            for (const ui::Shelf* shelf : home.shelves()) {
+                QVERIFY2(!shelf->cards().isEmpty(), "a shelf with no cards");
+            }
+        };
+        noneEmpty();
+        const auto before = home.shelves().size();
+        QTRY_VERIFY_WITH_TIMEOUT(home.shelves().size() > before, 10000);
+        noneEmpty();
+        core::db::setGuardArmed(true);
     }
 
     void aPlayTouchesTwoRows()

@@ -137,14 +137,18 @@ void HomePage::rebuild()
     if (!recent.isEmpty()) {
         shelfFor(u"recent"_s, tr("Recently played"), tr("Show all"))->setStations(recent);
     }
-    if (!country.isEmpty()) {
-        shelfFor(u"popular"_s, tr("Popular in %1").arg(country), tr("Show all"))
-            ->setStations(m_catalogue.popularIn(country, kShelfStations));
+    // A shelf with nothing on it is not shown: a heading over an empty row (the moment before
+    // the station list is read at the first start) looks broken.
+    if (const model::Stations popular = country.isEmpty() ? model::Stations() : m_catalogue.popularIn(country, kShelfStations);
+        !popular.isEmpty()) {
+        shelfFor(u"popular"_s, tr("Popular in %1").arg(country), tr("Show all"))->setStations(popular);
     }
-    shelfFor(u"trending"_s, tr("Trending worldwide"), tr("Show all"))
-        ->setStations(m_catalogue.trending(kShelfStations));
-    if (m_firstStart) {
-        shelfFor(u"styles"_s, tr("By style"), tr("All styles"))->setStyles(m_catalogue.topStyles(kShelfStations));
+    if (const model::Stations trending = m_catalogue.trending(kShelfStations); !trending.isEmpty()) {
+        shelfFor(u"trending"_s, tr("Trending worldwide"), tr("Show all"))->setStations(trending);
+    }
+    if (const QList<model::Style> styles = m_firstStart ? m_catalogue.topStyles(kShelfStations) : QList<model::Style>();
+        !styles.isEmpty()) {
+        shelfFor(u"styles"_s, tr("By style"), tr("All styles"))->setStyles(styles);
     }
     for (Shelf* gone : before) {
         if (m_shelves.contains(gone)) {
