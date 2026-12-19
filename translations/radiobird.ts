@@ -70,6 +70,10 @@
 <context>
     <name>radiobird::app::PlayerAdapter</name>
     <message>
+        <source>Nothing was saved: no song started from its beginning while recording. To keep a song joined in the middle, turn off &quot;Leave out songs that did not play from their start&quot; in Settings, Recording.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>The recording of %1 stopped: the station stopped answering. What was recorded is in Recordings.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -477,6 +481,10 @@
     </message>
     <message>
         <source>Import stations...</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Nothing in this folder yet. Drag a station onto its name, or choose Move to a folder in a favourite&apos;s menu.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -1241,11 +1249,23 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Not with these filters: %1. Clear them to look among every station.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>No station matches %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Check the spelling, or search for fewer words. If you know the station&apos;s address, you can add it yourself.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No station has all of these</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Clear filters</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

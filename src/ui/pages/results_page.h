@@ -91,6 +91,8 @@ private:
     void adoptChosen();
     void run();
     void readFilters();
+    /// Every filter back to "any", the words kept: from Clear filters when nothing was found.
+    void clearFilters();
     void showCount();
     void setOnline(Online online, int found = 0);
     QWidget* makeRow(QWidget* parent);

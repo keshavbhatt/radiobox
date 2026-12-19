@@ -554,11 +554,28 @@ void ResultsPage::showNothing()
         m_nothing->hide();
         m_nothing->deleteLater();
     }
-    m_nothing = new EmptyState(u"search"_s, tr("No station matches %1").arg(quoted(text)),
-                               tr("Check the spelling, or search for fewer words. If you know the station's "
-                                  "address, you can add it yourself."),
-                               EmptyKind::Neutral, m_nothingHolder);
+    // The filters chosen on another search stay for this one: said, with a way out, when they
+    // are what finds nothing ("kexp" with India and Lo-fi still on).
+    QStringList filters;
+    for (ChoiceBox* box : {m_country, m_language, m_style, m_quality, m_format}) {
+        if (!box->currentKey().isEmpty()) {
+            filters << box->currentText();
+        }
+    }
+    const QString why = filters.isEmpty()
+                            ? tr("Check the spelling, or search for fewer words. If you know the station's "
+                                 "address, you can add it yourself.")
+                            : tr("Not with these filters: %1. Clear them to look among every station.")
+                                  .arg(QLocale().createSeparatedList(filters));
+    m_nothing = new EmptyState(u"search"_s,
+                               text.isEmpty() ? tr("No station has all of these") : tr("No station matches %1").arg(quoted(text)),
+                               why, EmptyKind::Neutral, m_nothingHolder);
     m_catalogue.requestSuggestions(text);
+    if (!filters.isEmpty()) {
+        QPushButton* clear = button(tr("Clear filters"), tk::ui::Kind::Primary, Size::Default, u"x"_s);
+        connect(clear, &QPushButton::clicked, this, &ResultsPage::clearFilters);
+        m_nothing->addAction(clear);
+    }
     QPushButton* add = button(tr("Add station by address"), tk::ui::Kind::Default, Size::Default, u"plus"_s);
     connect(add, &QPushButton::clicked, this, &ResultsPage::addStationRequested);
     m_nothing->addAction(add);
@@ -567,9 +584,22 @@ void ResultsPage::showNothing()
     m_nothingHolder->show();
 }
 
+void ResultsPage::clearFilters()
+{
+    for (ChoiceBox* box : {m_country, m_language, m_style, m_quality, m_format}) {
+        box->setCurrentKey({});
+    }
+    readFilters();
+    run();
+}
+
 void ResultsPage::showSuggestions(const QString& text, const QStringList& offers)
 {
-    if (m_nothing == nullptr || m_nothingHolder->isHidden() || text != m_query.text.trimmed() || offers.isEmpty()) {
+    // Spellings are looked up among every station; with filters on, Clear filters comes first.
+    const bool filtered = !m_query.country.isEmpty() || !m_query.language.isEmpty() || !m_query.style.isEmpty() ||
+                          m_query.minBitrate > 0 || !m_query.format.isEmpty();
+    if (filtered || m_nothing == nullptr || m_nothingHolder->isHidden() || text != m_query.text.trimmed() ||
+        offers.isEmpty()) {
         return;
     }
     auto* row = new FlowRow(m_nothing);

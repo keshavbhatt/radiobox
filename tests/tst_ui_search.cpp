@@ -16,6 +16,7 @@
 #include "ui/shell/top_bar.h"
 
 #include <QApplication>
+#include <QLabel>
 #include <QLineEdit>
 #include <QPushButton>
 #include <QTest>
@@ -204,6 +205,41 @@ private Q_SLOTS:
         QVERIFY(w.window.topBar()->search()->text().isEmpty());
         w.window.goBack();
         QCOMPARE(w.window.currentPlace(), int(MainWindow::Browse));
+    }
+
+    // Filters chosen on one search stay for the next: when they are why nothing is found, the
+    // page says so and offers to clear them, not a spelling that is fine (round 12).
+    void nothingFoundWithFiltersOffersToClearThem()
+    {
+        Window w;
+        w.type(u"jazz"_s);
+        ChoiceBox* country = w.results()->filter(radiobird::ui::model::ChoiceKind::Country);
+        country->setCurrentIndex(1);
+        Q_EMIT country->chosen();
+        const QString chosen = country->currentText();
+        w.type(u"radio zindgi lucknow"_s);
+        QVERIFY(w.results()->showsNothingFound());
+        QPushButton* clear = nullptr;
+        for (QPushButton* b : w.results()->findChildren<QPushButton*>()) {
+            if (b->isVisible() && b->text() == u"Clear filters") {
+                clear = b;
+            }
+        }
+        QVERIFY(clear != nullptr);
+        QVERIFY(w.results()->findChild<QLabel*>() != nullptr);
+        bool named = false;
+        for (QLabel* l : w.results()->findChildren<QLabel*>()) {
+            named = named || (l->isVisible() && l->text().contains(chosen));
+        }
+        QVERIFY2(named, qPrintable(chosen));
+        // Spellings are not offered while the filters are why.
+        QTest::qWait(200);
+        QVERIFY(w.results()->findChild<QWidget*>(u"suggestions"_s) == nullptr);
+        w.faultless();
+        clear->click();
+        QCoreApplication::processEvents();
+        QVERIFY(w.results()->query().country.isEmpty());
+        QCOMPARE(country->currentIndex(), 0);
     }
 
     // A style's tile asks for it by the name it shows; the Style filter shows it chosen, and a
