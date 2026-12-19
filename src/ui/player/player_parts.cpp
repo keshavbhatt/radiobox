@@ -230,7 +230,7 @@ DayButton::DayButton(const QString& shortName, const QString& name, QWidget* par
 {
     setText(shortName);
     setCheckable(true);
-    setToolTip(name);
+    setToolTip(tk::ui::plainTip(name));
     setAccessibleName(name);
     setFocusPolicy(Qt::StrongFocus);
     setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);

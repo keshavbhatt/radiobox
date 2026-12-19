@@ -136,9 +136,9 @@ void StationSheet::build()
         row->addStretch(1);
         const auto tip = [this](int value) {
             m_loudnessWords->setText(loudnessText(value));
-            m_loudness->setToolTip(value == 0 ? tr("As loud as the other stations")
-                                   : value > 0 ? tr("%1% louder than the other stations").arg(value)
-                                               : tr("%1% quieter than the other stations").arg(-value));
+            m_loudness->setToolTip(tk::ui::plainTip(value == 0  ? tr("As loud as the other stations")
+                                                    : value > 0 ? tr("%1% louder than the other stations").arg(value)
+                                                                : tr("%1% quieter than the other stations").arg(-value)));
         };
         tip(m_station.loudness);
         connect(m_loudness, &QAbstractSlider::valueChanged, this, tip);

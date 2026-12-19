@@ -163,7 +163,7 @@ void HistoryPage::setView(View view)
     m_views->setCurrent(view == View::Songs ? 0 : 1);
     m_search->clear();
     m_search->setPlaceholderText(view == View::Songs ? tr("Search songs") : tr("Search stations"));
-    m_searchButton->setToolTip(m_search->placeholderText());
+    m_searchButton->setToolTip(tk::ui::plainTip(m_search->placeholderText()));
     rebuild();
 }
 

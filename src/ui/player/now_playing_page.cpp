@@ -394,7 +394,7 @@ void NowPlayingPage::refresh()
     const bool web = site.isValid() && (site.scheme() == u"https" || site.scheme() == u"http");
     m_website->setVisible(!narrow);
     m_website->setEnabled(web);
-    m_website->setToolTip(web ? site.host() : tr("This station has no website"));
+    m_website->setToolTip(web ? tk::ui::plainTip(site.host()) : tr("This station has no website"));
     m_more->setToolTip(narrow ? tr("More: search the web, the station's website") : tr("More"));
     m_more->setAccessibleName(m_more->toolTip());
     m_more->setEnabled(s.hasStation());

@@ -1,7 +1,9 @@
 #include "ui/shell/tray.h"
 
+#include "tk/ui/buttons.h"
 #include "tk/ui/icons.h"
 #include "tk/ui/overlays.h"
+#include "tk/ui/text.h"
 #include "ui/model/player_tools.h"
 #include "ui/model/sources.h"
 #include "ui/player/sleep_menu.h"
@@ -77,7 +79,7 @@ void Tray::showMessage(const QString& title, const QString& text)
 void Tray::showState()
 {
     const model::PlayingState state = m_player.state();
-    m_icon->setToolTip(state.hasStation() ? tr("Radiobird: %1").arg(state.station.name) : u"Radiobird"_s);
+    m_icon->setToolTip(state.hasStation() ? tk::ui::plainTip(tr("Radiobird: %1").arg(state.station.name)) : u"Radiobird"_s);
 }
 
 void Tray::fill()
@@ -110,7 +112,7 @@ void Tray::fill()
         addMenuHeading(m_menu, tr("Favourites"));
         for (const model::Station& station : favourites) {
             const bool playing = active && station.id == state.station.id;
-            QAction* item = m_menu->addAction(station.name);
+            QAction* item = m_menu->addAction(tk::ui::buttonText(station.name));
             if (playing) {
                 item->setIcon(icons::themed(u"check"_s, Tone::Accent));
             }

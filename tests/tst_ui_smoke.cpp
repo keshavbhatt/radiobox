@@ -21,11 +21,14 @@
 #include <QAction>
 #include <QApplication>
 #include <QComboBox>
+#include <QLabel>
 #include <QLineEdit>
 #include <QMenu>
 #include <QPushButton>
 #include <QTest>
+#include <QTextDocument>
 #include <QToolButton>
+#include <QVBoxLayout>
 
 using namespace Qt::StringLiterals;
 using namespace radiobird::ui;
@@ -277,6 +280,51 @@ private Q_SLOTS:
         song.resize(900, song.sizeHint().height());
         song.show();
         const QStringList faults = tk::ui::testing::allFaults(&song) + tk::ui::testing::allFaults(&row);
+        QVERIFY2(faults.isEmpty(), qPrintable(faults.join(u'\n')));
+    }
+
+    // A station's name, place and style come from the directory, where anyone writes them: tags
+    // in them show as written, in the words and in the tooltips, and make no link or picture.
+    void outsideWordsShowAsWritten()
+    {
+        const QString tags = u"<b>x</b><a href='http://e'>y</a><img src='z.png'>"_s;
+        model::Station station = model::FakeData::station(u"jazz"_s);
+        station.name = tags + u" FM with a name long enough to be cut in a narrow row"_s;
+        station.country = tags;
+        station.styles = tags;
+        QWidget holder;
+        auto* column = new QVBoxLayout(&holder);
+        auto* row = new StationRow(station, &holder);
+        auto* card = new StationCard(station, &holder);
+        auto* file = new RecordingRow(station.name, tags, 30, u"1 MB"_s, &holder);
+        column->addWidget(row);
+        column->addWidget(card);
+        column->addWidget(file);
+        holder.resize(260, 600);
+        holder.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&holder));
+        holder.repaint();
+        QStringList faults;
+        const auto all = holder.findChildren<QWidget*>();
+        for (QWidget* w : all) {
+            if (auto* words = qobject_cast<QLabel*>(w);
+                words != nullptr && Qt::mightBeRichText(words->text()) && words->textFormat() != Qt::PlainText) {
+                faults << u"words read as rich text: "_s + words->text();
+            }
+            const QString tip = w->toolTip();
+            if (tip.contains(u"<b>"_s) || tip.contains(u"&lt;b&gt;"_s)) {
+                QTextDocument shown;
+                if (Qt::mightBeRichText(tip)) {
+                    shown.setHtml(tip);
+                } else {
+                    shown.setPlainText(tip);
+                }
+                if (!shown.toPlainText().contains(u"<b>x</b>"_s)) {
+                    faults << u"a tooltip reads the name as rich text: "_s + tip;
+                }
+            }
+        }
+        QVERIFY(!card->toolTip().isEmpty());
         QVERIFY2(faults.isEmpty(), qPrintable(faults.join(u'\n')));
     }
 };

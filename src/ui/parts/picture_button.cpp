@@ -2,6 +2,7 @@
 
 #include "tk/ui/icons.h"
 #include "tk/ui/style.h"
+#include "tk/ui/text.h"
 #include "ui/parts/station_art.h"
 
 #include <QEvent>
@@ -14,7 +15,7 @@ PictureButton::PictureButton(const QString& glyph, const QString& tooltip, int s
     , m_glyph(glyph)
     , m_side(side)
 {
-    setToolTip(tooltip);
+    setToolTip(tk::ui::plainTip(tooltip));
     setAccessibleName(tooltip);
     setFocusPolicy(Qt::StrongFocus);
     setAttribute(Qt::WA_Hover);

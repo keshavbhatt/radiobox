@@ -2,6 +2,7 @@
 
 #include "tk/ui/icons.h"
 #include "tk/ui/style.h"
+#include "tk/ui/text.h"
 #include "tk/ui/tokens.h"
 #include "ui/parts/controls.h"
 #include "ui/parts/picture_button.h"
@@ -84,7 +85,7 @@ StationCard::~StationCard() = default;
 void StationCard::setStation(const model::Station& station)
 {
     m_station = station;
-    setToolTip(station.name);
+    setToolTip(tk::ui::plainTip(station.name));
     setAccessibleName(station.name);
     refresh();
 }

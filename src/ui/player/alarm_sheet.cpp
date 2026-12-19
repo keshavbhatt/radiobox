@@ -109,7 +109,7 @@ AlarmSheet::AlarmSheet(model::PlayerTools& tools, const model::Stations& station
     row->addStretch(1);
     const auto words = [this](int value) {
         m_loudnessWords->setText(u"%1%"_s.arg(value));
-        m_loudness->setToolTip(u"%1%"_s.arg(value));
+        m_loudness->setToolTip(tk::ui::plainTip(u"%1%"_s.arg(value)));
     };
     words(alarm.volume);
     connect(m_loudness, &LineSlider::valueChanged, this, words);

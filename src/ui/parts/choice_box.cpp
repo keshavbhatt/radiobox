@@ -202,7 +202,7 @@ ChoiceBox::ChoiceBox(QWidget* parent, bool asMenu)
     styleComboPopup(this);
     connect(this, &QComboBox::activated, this, [this] { Q_EMIT chosen(); });
     connect(this, &QComboBox::currentIndexChanged, this, [this] {
-        setToolTip(currentText());
+        setToolTip(tk::ui::plainTip(currentText()));
         updateGeometry();
     });
     connect(notifier(), &StyleNotifier::scaleChanged, this, [this] { updateGeometry(); });
@@ -225,7 +225,7 @@ void ChoiceBox::setChoices(const QStringList& names, const QStringList& keys)
         auto* item = new QStandardItem(names.at(i));
         item->setData(keys.value(i), Qt::UserRole);
         item->setData(folded(names.at(i)), kFoldedRole);
-        item->setToolTip(names.at(i));
+        item->setToolTip(tk::ui::plainTip(names.at(i)));
         item->setEditable(false);
         items << item;
     }
@@ -248,7 +248,7 @@ void ChoiceBox::setCurrentKey(const QString& key)
 {
     const QSignalBlocker block(this);
     setCurrentIndex(std::max(0, findData(key)));
-    setToolTip(currentText());
+    setToolTip(tk::ui::plainTip(currentText()));
     updateGeometry();
 }
 

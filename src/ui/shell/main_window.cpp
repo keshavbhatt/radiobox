@@ -1,10 +1,12 @@
 #include "ui/shell/main_window.h"
 
+#include "tk/ui/buttons.h"
 #include "tk/ui/fields.h"
 #include "tk/ui/overlays.h"
 #include "tk/ui/shared.h"
 #include "tk/ui/style.h"
 #include "tk/ui/surfaces.h"
+#include "tk/ui/text.h"
 #include "ui/model/sources.h"
 #include "ui/pages/browse_page.h"
 #include "ui/pages/favourites_page.h"
@@ -121,7 +123,7 @@ MainWindow::MainWindow(const Sources& sources, QWidget* parent)
         m_places << place;
         // Ctrl+1 to Ctrl+9 play the presets in this app, so the places go without them.
         place->setShortcut({});
-        place->setToolTip(name);
+        place->setToolTip(tk::ui::plainTip(name));
     }
     m_rail->addStretch();
     QAbstractButton* settings = m_rail->addAction(u"settings"_s, tr("Settings"));
@@ -715,7 +717,8 @@ void MainWindow::openFolderMenu(const model::Station& station, bool move)
         m_library.moveToFolder(station, folderId);
     };
     for (const model::Folder& f : m_library.folders()) {
-        connect(addMenuItem(menu, u"folder"_s, f.name), &QAction::triggered, this, [put, id = f.id] { put(id); });
+        // A name's "&" is a letter, not a key to underline.
+        connect(addMenuItem(menu, u"folder"_s, tk::ui::buttonText(f.name)), &QAction::triggered, this, [put, id = f.id] { put(id); });
     }
     if (move) {
         connect(addMenuItem(menu, u"x"_s, tr("No folder")), &QAction::triggered, this, [put] { put({}); });

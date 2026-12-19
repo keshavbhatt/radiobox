@@ -4,6 +4,7 @@
 #include "tk/ui/icons.h"
 #include "tk/ui/style.h"
 #include "tk/ui/surfaces.h"
+#include "tk/ui/text.h"
 #include "tk/ui/tokens.h"
 #include "ui/parts/controls.h"
 #include "ui/parts/station_art.h"
@@ -159,7 +160,7 @@ void PlayingBar::buildExt()
     connect(m_equalizer, &QToolButton::clicked, this, [this] { Q_EMIT equalizerRequested(m_equalizer); });
     connect(m_mute, &QToolButton::clicked, this, [this] { Q_EMIT mutedToggled(!m_state.muted); });
     connect(m_volume, &LineSlider::valueChanged, this, [this](int value) {
-        m_volume->setToolTip(tr("Volume %1%").arg(value));
+        m_volume->setToolTip(tk::ui::plainTip(tr("Volume %1%").arg(value)));
         if (value != m_state.volume || m_state.muted) {
             Q_EMIT volumeChanged(value);
         }
@@ -255,7 +256,7 @@ void PlayingBar::refresh()
     m_recMark->setToolTip(tr("Recording"));
     m_otherMark->setVisible(!s.recordingOther.isEmpty());
     m_otherMark->setText(m_narrow ? time : s.recordingOther + u' ' + time);
-    m_otherMark->setToolTip(tr("Recording %1, %2. It is in Recordings").arg(s.recordingOther, time));
+    m_otherMark->setToolTip(tk::ui::plainTip(tr("Recording %1, %2. It is in Recordings").arg(s.recordingOther, time)));
     if (s.recording) {
         retip(m_record, u"circle-stop"_s, tr("Stop recording"), QKeySequence(Qt::CTRL | Qt::Key_R));
     } else {
@@ -271,7 +272,7 @@ void PlayingBar::refresh()
         m_sleepOn->setText(clock(s.sleepSecondsLeft));
         const QString left = minutes == 1 ? tr("Sleep timer: stops in 1 minute. Click to change or turn it off")
                                           : tr("Sleep timer: stops in %1 minutes. Click to change or turn it off").arg(minutes);
-        m_sleepOn->setToolTip(left);
+        m_sleepOn->setToolTip(tk::ui::plainTip(left));
         m_sleepOn->setAccessibleName(left);
         m_sleepOn->updateGeometry();
     }
@@ -286,7 +287,7 @@ void PlayingBar::refresh()
         m_volume->setValue(s.muted ? 0 : s.volume);
     }
     m_volume->setQuiet(s.muted);
-    m_volume->setToolTip(tr("Volume %1%").arg(s.volume));
+    m_volume->setToolTip(tk::ui::plainTip(tr("Volume %1%").arg(s.volume)));
     m_volume->setVisible(!m_narrow);
     if (m_nowPlayingOpen) {
         retip(m_nowPlaying, u"chevron-down"_s, tr("Close Now playing"), QKeySequence(Qt::CTRL | Qt::Key_L));

@@ -79,7 +79,7 @@ EqualizerPanel::EqualizerPanel(model::PlayerTools& tools, QWidget* parent)
         auto* slider = new BandSlider(this);
         slider->setObjectName(u"band%1"_s.arg(i));
         slider->setAccessibleName(tr("%1 Hz").arg(hertz));
-        slider->setToolTip(tr("%1 Hz").arg(hertz));
+        slider->setToolTip(tk::ui::plainTip(tr("%1 Hz").arg(hertz)));
         QLabel* name = label(hertz, Role::Small, Tone::Muted, this);
         name->setAlignment(Qt::AlignCenter);
         band->addWidget(gain);

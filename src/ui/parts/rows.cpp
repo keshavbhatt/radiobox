@@ -199,7 +199,10 @@ void MarkedName::paintEvent(QPaintEvent* /*event*/)
     }
     const QFontMetrics fm(font());
     const QString shown = fm.elidedText(m_name, Qt::ElideRight, qFloor(box.width()));
-    setToolTip(shown != m_name ? m_name : QString());
+    const QString tip = shown != m_name ? tk::ui::plainTip(m_name) : QString();
+    if (toolTip() != tip) {
+        setToolTip(tip);
+    }
     const qsizetype at = m_match.isEmpty() ? -1 : m_name.indexOf(m_match, 0, Qt::CaseInsensitive);
     // The words up to the cut keep their places, so the marked part is drawn where it stands.
     const qsizetype kept = shown == m_name ? m_name.size() : std::max<qsizetype>(0, shown.size() - 1);
@@ -253,7 +256,7 @@ StationRow::StationRow(const model::Station& station, QWidget* parent)
     setAccessibleName(station.name);
     m_art->setStation(station);
     m_name->setName(station.name);
-    m_place->setToolTip(station.placeAndStyle());
+    m_place->setToolTip(tk::ui::plainTip(station.placeAndStyle()));
     m_live->setToolTip(tr("Playing"));
     m_try->setToolTip(tr("Play it now: it may answer again"));
 
@@ -302,7 +305,7 @@ void StationRow::setStation(const model::Station& station)
     m_name->setName(station.name);
     m_name->setPinned(m_pinShown && station.pinned);
     m_place->setText(station.placeAndStyle());
-    m_place->setToolTip(station.placeAndStyle());
+    m_place->setToolTip(tk::ui::plainTip(station.placeAndStyle()));
     m_meta->setText(station.format());
     refresh();
     const bool blank = !station.isValid();
@@ -439,7 +442,7 @@ void SongRow::setSong(const model::Song& song, const Options& options)
     }
     if (m_play != nullptr) {
         const QString tip = tr("Play %1").arg(options.station);
-        m_play->setToolTip(tip);
+        m_play->setToolTip(tk::ui::plainTip(tip));
         m_play->setAccessibleName(tip);
         m_play->setVisible(options.playAction && !options.station.isEmpty());
     }
@@ -529,7 +532,7 @@ void RecordingRow::build(const QString& name, const QString& line)
     setObjectName(m_live ? u"liveRecordingRow"_s : u"recordingRow"_s);
     setAccessibleName(name);
     m_title = new Line(name, Role::BodyStrong, Tone::Text, leading::kBody, this);
-    m_title->setToolTip(name);
+    m_title->setToolTip(tk::ui::plainTip(name));
     m_line = label(line, Role::Small, m_live ? Tone::Danger : Tone::Muted, this);
     m_line->setFont(numeric(m_line->font()));
     QVBoxLayout* lines = words(m_title, m_line);
@@ -546,7 +549,7 @@ void RecordingRow::setFile(const QString& name, const QString& line, int hue, co
 {
     setAccessibleName(name);
     m_title->setText(name);
-    m_title->setToolTip(name);
+    m_title->setToolTip(tk::ui::plainTip(name));
     m_line->setText(line);
     if (m_art != nullptr) {
         model::Station tint;
