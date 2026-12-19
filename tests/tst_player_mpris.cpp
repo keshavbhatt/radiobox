@@ -348,6 +348,22 @@ private Q_SLOTS:
         clocks.total -= 600 * 1000;
         watcher.checkClocks();
         QCOMPARE(woke.count(), 1);
+
+        // Read only while wanted (a station plays): nothing wakes the app while it rests, and a
+        // sleep while they were not read is no wake when reading starts again.
+        watcher.setClocksWanted(false);
+        watcher.start();
+        QVERIFY(!watcher.readsClocks());
+        pass(1000, 3600 * 1000);
+        watcher.setClocksWanted(true);
+        QVERIFY(watcher.readsClocks());
+        watcher.checkClocks();
+        QCOMPARE(woke.count(), 1);
+        pass(60 * 1000, 3600 * 1000);
+        watcher.checkClocks();
+        QCOMPARE(woke.count(), 2);
+        watcher.setClocksWanted(false);
+        QVERIFY(!watcher.readsClocks());
     }
 
     void noticesShowTitlesAsWritten()

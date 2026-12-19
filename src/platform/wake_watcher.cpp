@@ -78,12 +78,26 @@ void WakeWatcher::announceWake(const char* how)
 
 void WakeWatcher::start()
 {
-    checkClocks();
-    m_check.start();
+    m_started = true;
+    setClocksWanted(m_clocksWanted);
     watchNetwork();
 #ifdef RADIOBIRD_HAVE_DBUS
     watchSleep(QDBusConnection::systemBus());
 #endif
+}
+
+void WakeWatcher::setClocksWanted(bool wanted)
+{
+    m_clocksWanted = wanted;
+    if (!m_started || wanted == m_check.isActive()) {
+        return;
+    }
+    if (wanted) {
+        m_last = m_clocks();
+        m_check.start();
+    } else {
+        m_check.stop();
+    }
 }
 
 #ifdef RADIOBIRD_HAVE_DBUS

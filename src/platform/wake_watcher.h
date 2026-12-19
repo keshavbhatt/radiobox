@@ -42,8 +42,14 @@ public:
     /// Reads the clocks now (the timer does it every kCheckMs; tests call it).
     void checkClocks();
 
-    /// Starts watching: the clocks always, logind and the network where they can be.
+    /// Starts watching: logind and the network where they can be, and the clocks while they are
+    /// wanted.
     void start();
+    /// Whether the clocks are read every kCheckMs: only while a wake has something to do (a
+    /// station plays), so nothing wakes the app every few seconds while it rests. Reading starts
+    /// from the clocks as they are now: a sleep before it is not taken for a wake.
+    void setClocksWanted(bool wanted);
+    [[nodiscard]] bool readsClocks() const { return m_check.isActive(); }
 #ifdef RADIOBIRD_HAVE_DBUS
     /// Watches logind on this bus instead of the system bus (tests use a private one).
     bool watchSleep(const QDBusConnection& bus);
@@ -65,6 +71,8 @@ private:
     void announceWake(const char* how);
 
     bool m_offline = false;
+    bool m_started = false;
+    bool m_clocksWanted = true;
     ClockSource m_clocks;
     Clocks m_last;
     QTimer m_check;

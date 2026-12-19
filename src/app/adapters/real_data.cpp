@@ -143,6 +143,15 @@ RealData::RealData(core::Settings& settings)
     PlayerAdapter* player = m_playerAdapter.get();
     QObject::connect(m_wake.get(), &platform::WakeWatcher::woke, player, [player] { player->wake(false); });
     QObject::connect(m_wake.get(), &platform::WakeWatcher::networkReturned, player, [player] { player->wake(true); });
+    // The clocks are read only while a wake would fetch a stream again.
+    const auto clocksFor = [](services::Player::State state) {
+        return PlayerAdapter::wakeStep(state, false) != PlayerAdapter::WakeStep::Nothing;
+    };
+    m_wake->setClocksWanted(clocksFor(m_player->state()));
+    QObject::connect(m_player.get(), &services::Player::stateChanged, m_wake.get(),
+                     [wake = m_wake.get(), clocksFor](services::Player::State state) {
+                         wake->setClocksWanted(clocksFor(state));
+                     });
     m_wake->start();
 
     // Recordings a run that ended abruptly left unfinished get their names and their place.
