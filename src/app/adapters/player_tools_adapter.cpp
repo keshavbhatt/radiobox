@@ -13,6 +13,7 @@
 
 #include <QCoreApplication>
 #include <QLocale>
+#include <QSet>
 
 #include <cmath>
 
@@ -315,8 +316,30 @@ ui::model::StationFacts PlayerToolsAdapter::facts() const
     }
     const QList<services::StationStream>& listed = m_player.station().streams;
     const int count = static_cast<int>(m_player.streams().size());
+    // One stream reached two ways (its address and the playlist that leads to it) is one choice:
+    // a format already offered is kept only as a fallback, not offered again.
+    const auto formatOf = [&listed](int i) -> QString {
+        if (i < 0 || i >= listed.size() || listed.at(i).bitrateKbps <= 0 || listed.at(i).codec.isEmpty() ||
+            listed.at(i).codec.compare(u"unknown", Qt::CaseInsensitive) == 0) {
+            return {};
+        }
+        return listed.at(i).codec.toCaseFolded() + u'/' + QString::number(listed.at(i).bitrateKbps);
+    };
+    QSet<QString> offered;
+    if (const QString playing = formatOf(m_player.streamIndex()); count > 1 && !playing.isEmpty()) {
+        offered.insert(playing);
+    }
+    m_choiceStreams.clear();
     for (int i = 0; i < std::max(count, 1); ++i) {
         const bool current = i == m_player.streamIndex() || count <= 1;
+        if (!current) {
+            const QString format = formatOf(i);
+            if (!format.isEmpty() && offered.contains(format)) {
+                continue;
+            }
+            offered.insert(format);
+        }
+        m_choiceStreams.append(i);
         // The stream heard says all it is; the others what the list says of them, or their place.
         QString label;
         if (current) {
@@ -339,7 +362,8 @@ ui::model::StationFacts PlayerToolsAdapter::facts() const
 
 void PlayerToolsAdapter::chooseStream(int index)
 {
-    m_player.selectStream(index);
+    // The menu offers the choices facts() named, some streams left out.
+    m_player.selectStream(m_choiceStreams.value(index, index));
 }
 
 // ---- visualizer ----

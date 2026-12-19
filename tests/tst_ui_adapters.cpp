@@ -501,6 +501,49 @@ private Q_SLOTS:
         c->stop();
     }
 
+    // One stream reached two ways is one choice in Sound quality, and a choice plays its own
+    // stream (a real station listed "MP3 · 128 kbps" twice).
+    void soundQualityOffersEachFormatOnce()
+    {
+        auto c = catalogue(u"formats.sqlite"_s);
+        QVERIFY(c);
+        services::library::Library library;
+        QVERIFY(library.open(m_dir.filePath(u"formats-library.sqlite"_s)));
+        app::LibraryAdapter favourites(library, *c);
+        core::Settings settings;
+        settings.setVisualizer(u"off"_s);
+        services::Player player;
+        player.setAudioOutput(u"null"_s);
+        if (!player.isAvailable()) {
+            QSKIP("libmpv is not available");
+        }
+        services::Recorder recorder;
+        app::PlayerAdapter adapter(player, recorder, *c, favourites, settings);
+        app::PlayerToolsAdapter tools(player, adapter, *c, favourites, settings);
+        FakeStation station;
+        station.setAudio(playerTestFile(u"tone-1k.mp3"_s), "audio/mpeg", 4000);
+        QVERIFY(station.listen());
+        services::Station played;
+        played.id = u"formats"_s;
+        played.name = u"Formats FM"_s;
+        played.streams = {
+            services::StationStream{.url = station.url(u"/mp3"_s), .codec = u"MP3"_s, .bitrateKbps = 128},
+            services::StationStream{.url = station.url(u"/mp3-again"_s), .codec = u"MP3"_s, .bitrateKbps = 128},
+            services::StationStream{.url = station.url(u"/small"_s), .codec = u"AAC"_s, .bitrateKbps = 64},
+        };
+        player.play(played);
+        QTRY_COMPARE_WITH_TIMEOUT(player.state(), services::Player::State::Playing, 15000);
+        const QList<model::StreamChoice> choices = tools.facts().streams;
+        QCOMPARE(choices.size(), 2);
+        QVERIFY(choices.at(0).current);
+        QCOMPARE(choices.at(1).label, u"AAC · 64 kbps"_s);
+        tools.chooseStream(1);
+        QTRY_COMPARE_WITH_TIMEOUT(player.streamIndex(), 2, 15000);
+        player.stop();
+        library.close();
+        c->stop();
+    }
+
     void aLookChosenMidPlayAppears()
     {
         auto c = catalogue(u"looks.sqlite"_s);

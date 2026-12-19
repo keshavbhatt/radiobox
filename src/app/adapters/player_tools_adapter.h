@@ -86,6 +86,8 @@ private:
     services::SleepTimer m_sleep;
     services::AlarmClock m_alarm;
     QString m_factsFor;
+    /// The stream each choice of facts() stands for.
+    mutable QList<int> m_choiceStreams;
     QString m_place;
     QString m_language;
     QString m_styles;

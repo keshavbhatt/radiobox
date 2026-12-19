@@ -2386,6 +2386,10 @@
         <source>If one stops answering, Radiobox moves to the next by itself.</source>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <source>If it stops answering, Radiobox connects again by itself.</source>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>radiobox::ui::player::PlayerScreens</name>

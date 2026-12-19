@@ -46,6 +46,7 @@
 #include <QTemporaryDir>
 #include <QPainter>
 #include <QTest>
+#include <QTextDocumentFragment>
 #include <QTimer>
 #include <QToolButton>
 
@@ -485,6 +486,22 @@ private Q_SLOTS:
         menu->close();
         QCoreApplication::processEvents();
         QVERIFY(w.page().streamButton()->text().startsWith(u"MP3 · 128 kbps"_s));
+
+        // Its note names a "next" only when there is one.
+        const auto noteOf = [](const QMenu* shown) {
+            const auto* note = shown->findChild<QWidget*>(u"menuNote"_s);
+            const QLabel* words = note != nullptr ? note->findChild<QLabel*>() : nullptr;
+            return words != nullptr ? QTextDocumentFragment::fromHtml(words->text()).toPlainText() : QString();
+        };
+        menu = w.page().openStreams();
+        QCOMPARE(noteOf(menu), u"If one stops answering, Radiobox moves to the next by itself."_s);
+        menu->close();
+        w.data.player()->play(model::FakeData::station(u"gold"_s));
+        QCoreApplication::processEvents();
+        menu = w.page().openStreams();
+        QVERIFY(menu != nullptr);
+        QCOMPARE(noteOf(menu), u"If it stops answering, Radiobox connects again by itself."_s);
+        menu->close();
     }
 
     void visualizerChoiceIsKept()

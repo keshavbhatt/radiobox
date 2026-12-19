@@ -532,7 +532,9 @@ QMenu* NowPlayingPage::openStreams()
         item->setChecked(choice.current);
         connect(item, &QAction::triggered, this, [this, i] { m_tools.chooseStream(i); });
     }
-    addMenuNote(menu, tr("If one stops answering, Radiobox moves to the next by itself."));
+    // With one choice there is no "next" to name: the note says what happens instead.
+    addMenuNote(menu, facts.streams.size() > 1 ? tr("If one stops answering, Radiobox moves to the next by itself.")
+                                               : tr("If it stops answering, Radiobox connects again by itself."));
     m_stream->setDown(true);
     connect(menu, &QMenu::aboutToHide, m_stream, [button = m_stream] { button->setDown(false); });
     popUnder(menu, m_stream);
