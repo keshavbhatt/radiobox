@@ -189,6 +189,8 @@ private:
     QList<QAbstractButton*> m_places;
     QList<int> m_trail;
     QPointer<QWidget> m_menuAnchor;
+    /// Where the last station menu was asked for, for a list it opens after it.
+    QPoint m_menuAt;
     bool m_narrow = false;
     bool m_fitted = false;
 };

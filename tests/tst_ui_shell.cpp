@@ -614,6 +614,39 @@ private Q_SLOTS:
         folders->close();
     }
 
+    // A menu opened by a right press or the keys, with no button under it, opens its list of
+    // folders where it stood, not wherever the pointer is (it came up in the window's corner).
+    void theFoldersOpenWhereTheMenuStood()
+    {
+        Window w;
+        w.window.resize(1024, 640);
+        w.window.openPlace(MainWindow::Favourites);
+        w.window.favouritesPage()->setView(FavouritesPage::View::List);
+        QCoreApplication::processEvents();
+        StationRow* row = w.window.favouritesPage()->row(1);
+        QVERIFY(row != nullptr);
+        const QPoint at = row->mapToGlobal(QPoint(row->width() / 2, row->height() / 2));
+        QCursor::setPos(w.window.mapToGlobal(QPoint(2, 2)));
+        QMenu* menu = w.window.openFavouriteMenu(row->station(), nullptr, at);
+        QAction* folder = menuAction(menu, u"folder"_s);
+        QVERIFY(folder != nullptr);
+        folder->setParent(&w.window);
+        menu->close();
+        QCoreApplication::processEvents();
+        folder->trigger();
+        QCoreApplication::processEvents();
+        QMenu* folders = nullptr;
+        for (QWidget* top : QApplication::topLevelWidgets()) {
+            if (top->objectName() == u"folderMenu" && top->isVisible()) {
+                folders = qobject_cast<QMenu*>(top);
+            }
+        }
+        QVERIFY(folders != nullptr);
+        const QPoint off = folders->geometry().topLeft() - at;
+        QVERIFY2(off.manhattanLength() < 80, qPrintable(u"%1,%2 from %3,%4"_s.arg(folders->x()).arg(folders->y()).arg(at.x()).arg(at.y())));
+        folders->close();
+    }
+
     // Settings opens with its search field taken, not the first page's first control.
     void settingsOpensOnItsSearch()
     {

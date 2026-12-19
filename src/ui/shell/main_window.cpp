@@ -829,6 +829,7 @@ QMenu* MainWindow::openStationMenu(const model::Station& station, QWidget* ancho
     QMenu* menu = buildStationMenu(station, false);
     popMenu(menu, anchor, globalPos);
     m_menuAnchor = anchor;
+    m_menuAt = globalPos;
     return menu;
 }
 
@@ -837,6 +838,7 @@ QMenu* MainWindow::openFavouriteMenu(const model::Station& station, QWidget* anc
     QMenu* menu = buildStationMenu(station, true);
     popMenu(menu, anchor, globalPos);
     m_menuAnchor = anchor;
+    m_menuAt = globalPos;
     return menu;
 }
 
@@ -862,7 +864,8 @@ void MainWindow::openFolderMenu(const model::Station& station, bool move)
     menu->addSeparator();
     connect(addMenuItem(menu, u"folder-plus"_s, tr("New folder...")), &QAction::triggered, this,
             [this, station] { askNewFolder(station); });
-    popMenu(menu, m_menuAnchor, QCursor::pos());
+    // Where the station's menu stood: the pointer may be anywhere when it was opened by the keys.
+    popMenu(menu, m_menuAnchor, m_menuAt);
 }
 
 namespace {
