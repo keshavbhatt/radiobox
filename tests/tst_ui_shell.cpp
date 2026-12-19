@@ -18,6 +18,9 @@
 #include "ui/shell/playing_bar.h"
 #include "ui/parts/menus.h"
 #include "ui/parts/rows.h"
+#include "ui/player/alarm_sheet.h"
+#include "ui/player/player_screens.h"
+#include "ui/player/sleep_menu.h"
 #include "ui/shell/desk.h"
 #include "ui/shell/info_sheets.h"
 #include "ui/shell/main_window.h"
@@ -33,12 +36,14 @@
 #include <QLabel>
 #include <QLineEdit>
 #include <QMenu>
+#include <QPointer>
 #include <QPushButton>
 #include <QShortcut>
 #include <QToolButton>
 #include <QSignalSpy>
 #include <QTest>
 
+#include <functional>
 #include <memory>
 
 using namespace Qt::StringLiterals;
@@ -503,6 +508,68 @@ private Q_SLOTS:
         QVERIFY(sheet != nullptr);
         QVERIFY(sheet->searchField()->hasFocus());
         sheet->close();
+    }
+
+    // Every sheet closes by Escape and by its Close button, leaves nothing over the window, and
+    // gives the keyboard back to the window.
+    void everySheetClosesByEscapeAndByItsButton()
+    {
+        Window w;
+        player::PlayerScreens* screens = w.window.playerScreens();
+        const QList<std::pair<QString, std::function<tk::ui::Sheet*()>>> doors{
+            {u"Settings"_s, [&w] { return w.desk().openSettings(0); }},
+            {u"Keyboard shortcuts"_s, [&w] { return w.desk().openShortcuts(); }},
+            {u"What's new"_s, [&w] { return w.desk().openWhatsNew(); }},
+            {u"Report a problem"_s, [&w] { return w.desk().openReport(); }},
+            {u"More apps"_s, [&w] { return w.desk().openMoreApps(); }},
+            {u"About"_s, [&w] { return w.desk().openAbout(); }},
+            {u"Welcome"_s, [&w] { return w.desk().openWelcome(true); }},
+            {u"Sleep time"_s, [screens] { return screens->openSleepTime(); }},
+            {u"Alarm"_s, [screens] { return screens->openAlarm(); }},
+        };
+        const auto openSheets = [&w] {
+            int open = 0;
+            for (const tk::ui::Sheet* sheet : w.window.findChildren<tk::ui::Sheet*>()) {
+                open += sheet->isVisible() ? 1 : 0;
+            }
+            return open;
+        };
+        for (const auto& [name, open] : doors) {
+            for (const bool byKey : {true, false}) {
+                tk::ui::Sheet* opened = open();
+                if (opened == nullptr && name == u"What's new"_s) {
+                    // No changelog is given to the window in a test.
+                    break;
+                }
+                if (opened == nullptr) {
+                    QFAIL(qPrintable(name + u": no sheet"_s));
+                }
+                const QPointer<tk::ui::Sheet> sheet(opened);
+                QCoreApplication::processEvents();
+                QVERIFY2(opened->isVisible(), qPrintable(name));
+                QWidget* focus = QApplication::focusWidget();
+                if (focus == nullptr || !opened->isAncestorOf(focus)) {
+                    QFAIL(qPrintable(name + u": the keyboard is not in it"_s));
+                }
+                if (byKey) {
+                    QTest::keyClick(focus, Qt::Key_Escape);
+                } else {
+                    QTest::mouseClick(opened->closeButton(), Qt::LeftButton);
+                }
+                QTest::qWait(10);
+                const tk::ui::Sheet* still = sheet.data();
+                QVERIFY2(still == nullptr || !still->isVisible(),
+                         qPrintable(name + (byKey ? u": Escape"_s : u": Close"_s) + u" left it open"_s));
+                QCOMPARE(openSheets(), 0);
+                const QWidget* back = QApplication::focusWidget();
+                QVERIFY2(back != nullptr && w.window.isAncestorOf(back) && back->isVisible(),
+                         qPrintable(name + u": the keyboard is lost after it closes: "_s +
+                                    (back == nullptr ? u"nowhere"_s
+                                                     : QString::fromLatin1(back->metaObject()->className()) + u' ' +
+                                                           back->objectName() + u' ' +
+                                                           QString::fromLatin1(back->parentWidget()->metaObject()->className()))));
+            }
+        }
     }
 
     void trayMenuFollowsThePlayer()
