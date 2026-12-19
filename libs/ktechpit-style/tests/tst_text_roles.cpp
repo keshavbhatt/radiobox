@@ -15,10 +15,12 @@
 #include <QMenu>
 #include <QVBoxLayout>
 #include <QTest>
+#include <QPainter>
 #include <QPushButton>
 #include <QToolButton>
 #include <QTextCursor>
 #include <QTextDocument>
+#include <QTextLayout>
 
 using namespace Qt::StringLiterals;
 using namespace tk::ui;
@@ -378,6 +380,71 @@ private Q_SLOTS:
         const auto* heading = menu.findChild<QLabel*>(u"menuHeading"_s);
         QVERIFY(heading != nullptr);
         QCOMPARE(heading->textFormat(), Qt::PlainText);
+    }
+
+    // `text` drawn on white in a line of `direction`.
+    static QImage inkOf(const QString& text, Qt::LayoutDirection direction)
+    {
+        QImage image(240, 40, QImage::Format_ARGB32);
+        image.fill(Qt::white);
+        QPainter p(&image);
+        p.setLayoutDirection(direction);
+        p.setPen(Qt::black);
+        p.drawText(image.rect(), Qt::AlignVCenter | Qt::AlignRight | Qt::AlignAbsolute, text);
+        return image;
+    }
+
+    // In a right-to-left menu a key still reads "Ctrl+,", not ",+Ctrl"; the menu draws it so.
+    void aKeyReadsLeftToRightInARightToLeftLine()
+    {
+        const QString key = u"Ctrl+,"_s;
+        // Bare, a right-to-left line reorders it; in its run it reads as in an English line.
+        QVERIFY(inkOf(key, Qt::RightToLeft) != inkOf(key, Qt::LeftToRight));
+        QCOMPARE(inkOf(leftToRightRun(key), Qt::RightToLeft), inkOf(key, Qt::LeftToRight));
+        // The menu draws its keys through it: in a right-to-left window the key's end of the menu
+        // looks as it does in a left-to-right one.
+        const auto keyEnd = [](Qt::LayoutDirection direction) {
+            QMenu menu;
+            menu.setLayoutDirection(direction);
+            QAction* item = menu.addAction(u"Settings"_s);
+            item->setShortcut(QKeySequence(u"Ctrl+,"_s));
+            item->setShortcutVisibleInContextMenu(true);
+            menu.setFixedWidth(scaled(260));
+            const QImage shot = menu.grab().toImage();
+            return shot.copy(shot.width() / 2, 0, shot.width() / 2, shot.height());
+        };
+        QCOMPARE(keyEnd(Qt::RightToLeft), keyEnd(Qt::LeftToRight));
+    }
+
+    // A cut Arabic name in an English line keeps its "..." at its own end, its left.
+    void aCutNameKeepsItsOwnDirection()
+    {
+        const QString name = QString::fromUtf8("\u0625\u0630\u0627\u0639\u0629 99 \u0627\u0644\u0642\u0627\u0647\u0631\u0629");
+        const QString cut = name.left(9) + QChar(0x2026);
+        // Bare, the "..." takes the English line's direction; in its own run, the name's.
+        QVERIFY(inkOf(cut, Qt::LeftToRight) != inkOf(cut, Qt::RightToLeft));
+        QCOMPARE(inkOf(ownDirectionRun(cut), Qt::LeftToRight), inkOf(cut, Qt::RightToLeft));
+        // And the label draws it so: as the run in its own direction, not as the bare cut text.
+        ElidedLabel label(name);
+        label.setStyleSheet(u"background: white; color: black;"_s);
+        label.resize(label.fontMetrics().horizontalAdvance(name) * 2 / 3, label.fontMetrics().height() + 4);
+        QVERIFY(label.isCut());
+        const QImage drawn = label.grab().toImage();
+        const auto inkOf = [&](const QString& text) {
+            QImage expected(drawn.size(), drawn.format());
+            expected.setDevicePixelRatio(drawn.devicePixelRatio());
+            expected.fill(Qt::white);
+            QPainter p(&expected);
+            // As a widget's painter: in the widget's direction, not guessed from the words.
+            p.setLayoutDirection(label.layoutDirection());
+            p.setFont(label.font());
+            p.setPen(Qt::black);
+            p.drawText(label.contentsRect(), static_cast<int>(label.alignment()), text);
+            return expected;
+        };
+        const QString shown = label.fontMetrics().elidedText(name, Qt::ElideRight, label.contentsRect().width());
+        QVERIFY(inkOf(ownDirectionRun(shown)) != inkOf(shown));
+        QCOMPARE(drawn, inkOf(ownDirectionRun(shown)));
     }
 
     void aTooltipShowsOutsideWordsAsWritten()

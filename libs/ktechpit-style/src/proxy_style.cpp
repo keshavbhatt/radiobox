@@ -157,7 +157,8 @@ void drawMenuItem(const QStyleOptionMenuItem& item, QPainter* painter, const QWi
     if (!shortcut.isEmpty()) {
         painter->setFont(ui::font(Role::Small));
         painter->setPen(t.faint);
-        painter->drawText(area, kFlags | Qt::AlignRight, shortcut);
+        // A key reads left to right, in a right-to-left menu too.
+        painter->drawText(area, kFlags | Qt::AlignRight, leftToRightRun(shortcut));
     }
     QFont f = item.font;
     if (checked) {
