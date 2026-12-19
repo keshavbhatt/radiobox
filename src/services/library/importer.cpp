@@ -1,5 +1,6 @@
 #include "services/library/importer.h"
 
+#include "core/db/connection.h"
 #include "services/library/library.h"
 #include "services/library/logging.h"
 
@@ -84,6 +85,8 @@ Summary importStations(Library& library, const QList<formats::ImportedStation>& 
     Summary summary;
     Known known(library);
     QHash<QString, qint64> folders;
+    // All of it or nothing: a import cut off half way (the app killed, the power gone) leaves no half.
+    core::db::Transaction transaction(library.connection());
     for (const formats::ImportedStation& imported : stations) {
         if (known.has(imported)) {
             ++summary.alreadyThere;
@@ -117,10 +120,21 @@ Summary importStations(Library& library, const QList<formats::ImportedStation>& 
             ++summary.unusable;
             continue;
         }
+        if (imported.pinned) {
+            library.setPinned(id, true);
+        }
         known.add(imported.uuid, fromDirectory ? fromDirectory->playUrl() : imported.url);
         summary.addedIds.append(id);
         ++summary.added;
     }
+    if (!transaction.commit()) {
+        qCWarning(lcImport) << "the import could not be saved; nothing was added";
+        return Summary{.added = 0, .alreadyThere = summary.alreadyThere, .unusable = summary.unusable + summary.added,
+                       .addedIds = {}};
+    }
+    // What was told inside the transaction was read before it was saved: once more, now.
+    Q_EMIT library.foldersChanged();
+    Q_EMIT library.favouritesChanged();
     qCInfo(lcImport) << "imported" << summary.added << "stations," << summary.alreadyThere << "already there,"
                      << summary.unusable << "unusable";
     return summary;

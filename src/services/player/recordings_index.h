@@ -27,8 +27,8 @@ public:
 
     void load();
     void add(const RecordingInfo& info);
-    /// Takes the recording off the list and, with deleteFile, moves its file to the trash
-    /// (deletes it where there is no trash). False when it was not on the list.
+    /// Takes the recording off the list and, with deleteFile, moves its file to the trash (a
+    /// file the trash refuses stays). False when it was not on the list.
     bool remove(const QString& path, bool deleteFile);
 
 Q_SIGNALS:
@@ -39,6 +39,8 @@ private:
 
     QString m_file;
     QList<RecordingInfo> m_recordings;
+    /// Recordings on a disk that is not there now (unplugged): not shown, still kept in the file.
+    QList<RecordingInfo> m_away;
 };
 
 } // namespace radiobird::services

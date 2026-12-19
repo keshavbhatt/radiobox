@@ -1,5 +1,6 @@
 #pragma once
 
+#include "core/db/trouble.h"
 #include "services/catalogue/station.h"
 #include "services/library/library_types.h"
 
@@ -9,6 +10,8 @@
 
 #include <memory>
 #include <optional>
+
+class QTemporaryDir;
 
 namespace radiobird::core::db {
 class Connection;
@@ -40,7 +43,23 @@ public:
     ~Library() override;
 
     /// Opens (creating, migrating) the library; default: library.sqlite in the data folder.
+    /// A damaged file is moved aside and a new one made; a file that cannot be used (newer,
+    /// locked, in a folder that cannot be written) is left alone and an empty stand-in in a
+    /// temporary folder takes its place for the session. problem() says which.
     bool open(const QString& path = {});
+
+    /// What went wrong at the last open(), for the listener to be told.
+    struct Problem
+    {
+        core::db::Trouble trouble = core::db::Trouble::None;
+        /// The user's library file.
+        QString file;
+        /// Where a damaged file was moved to.
+        QString keptAs;
+    };
+    [[nodiscard]] const Problem& problem() const { return m_problem; }
+    /// The session's changes go to a stand-in and are lost at the end.
+    [[nodiscard]] bool isStandIn() const { return m_standIn != nullptr; }
     /// Opens a library another Library keeps open, to read it on another thread: nothing is
     /// tidied, and nothing should be written through this one.
     bool openToRead(const QString& path);
@@ -134,8 +153,13 @@ private:
     [[nodiscard]] QList<LibraryStation> selectStations(const QString& where,
                                                        const QVariantList& values) const;
 
+    bool openFile(const QString& file);
+    [[nodiscard]] bool writable() const;
+
     std::unique_ptr<core::db::Connection> m_connection;
     std::unique_ptr<History> m_history;
+    std::unique_ptr<QTemporaryDir> m_standIn;
+    Problem m_problem;
 };
 
 } // namespace radiobird::services::library

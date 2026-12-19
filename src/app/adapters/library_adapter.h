@@ -13,6 +13,10 @@
 
 class QThread;
 
+namespace radiobird::core {
+class Settings;
+}
+
 namespace radiobird::services::catalogue {
 class Catalogue;
 struct Station;
@@ -43,6 +47,8 @@ public:
     LibraryAdapter(services::library::Library& library, services::catalogue::Catalogue& catalogue,
                    const QString& readerFile = {}, QObject* parent = nullptr);
     ~LibraryAdapter() override;
+    /// The settings a full backup carries and a restore brings back.
+    void setSettings(core::Settings* settings) { m_settings = settings; }
 
     [[nodiscard]] bool favouritesKnown() const override { return m_kept != nullptr; }
     [[nodiscard]] ui::model::Stations favourites() const override;
@@ -130,6 +136,7 @@ private:
 
     services::library::Library& m_library;
     services::catalogue::Catalogue& m_catalogue;
+    core::Settings* m_settings = nullptr;
     QSet<QString> m_favouriteIds;
     std::shared_ptr<const Kept> m_kept;
     std::shared_ptr<const Played> m_played;

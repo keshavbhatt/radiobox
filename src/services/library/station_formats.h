@@ -25,6 +25,7 @@ struct ImportedStation
     QString codec;
     int bitrate = 0;
     QString folder; ///< the folder it was in, when the source has folders
+    bool pinned = false; ///< pinned to the top of the favourites (Radiobird's own list)
 };
 
 struct ImportResult
@@ -32,6 +33,7 @@ struct ImportResult
     QString format; ///< "M3U", "PLS", "OPML", "JSON", "Shortwave", "Tuner", "Olivia"
     QList<ImportedStation> stations;
     QString error; ///< why nothing could be read; empty when it worked
+    int skipped = 0; ///< entries left out: no address a radio can play
     [[nodiscard]] bool ok() const { return error.isEmpty(); }
 };
 
@@ -55,7 +57,8 @@ struct ExportedStation
 [[nodiscard]] QByteArray writePls(const QList<ExportedStation>& stations);
 /// OPML 2.0, one outline per folder holding its stations.
 [[nodiscard]] QByteArray writeOpml(const QList<ExportedStation>& stations, const QString& title);
-/// {"format": "radiobird-stations", "version": 1, "stations": [radio-browser style objects + "folder"]}
+/// {"format": "radiobird-stations", "version": 1, "stations": [radio-browser style objects + "folder"
+/// and "pinned"]}, in the favourites' order.
 [[nodiscard]] QByteArray writeJson(const QList<ExportedStation>& stations);
 
 /// The plain address of a playlist line: trimmed, only http, https, mms, rtmp, rtsp, icyx.

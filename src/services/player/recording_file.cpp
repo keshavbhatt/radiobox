@@ -2,6 +2,8 @@
 
 #include "services/player/player_logging.h"
 
+#include <QCoreApplication>
+#include <QDateTime>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -18,6 +20,10 @@ namespace radiobird::services {
 namespace {
 
 constexpr qsizetype kMaxNameLength = 120;
+// File systems take 255 bytes a name; the rest is for " (incomplete)", " (2)" and the ending.
+constexpr qsizetype kMaxNameBytes = 200;
+// A recording still being written is touched at least this often.
+constexpr qint64 kLiveWriteSeconds = 120;
 constexpr qint64 kMaxTaggedFile = 512LL * 1024 * 1024;
 
 void appendBe32(QByteArray& out, quint32 value)
@@ -241,9 +247,15 @@ QString recordingfile::extensionFor(const QString& codec)
 
 QString recordingfile::safeName(const QString& text)
 {
+    // Marks that turn text right to left would make "song\u202Egpj.mp3" show as "song3pm.jpg".
+    static constexpr QStringView kDirectionMarks = u"\u200E\u200F\u202A\u202B\u202C\u202D\u202E\u2066\u2067"
+                                                   u"\u2068\u2069\u061C\uFEFF";
     QString out;
     out.reserve(text.size());
     for (const QChar ch : text) {
+        if (kDirectionMarks.contains(ch)) {
+            continue;
+        }
         if (ch.category() == QChar::Other_Control || QStringView(u"/\\:*?\"<>|").contains(ch)) {
             out.append(u' ');
         } else {
@@ -260,6 +272,10 @@ QString recordingfile::safeName(const QString& text)
         if (out.back().isHighSurrogate()) {
             out.chop(1);
         }
+    }
+    // Names in other scripts take two to four bytes a letter.
+    while (out.toUtf8().size() > kMaxNameBytes) {
+        out.chop(out.size() >= 2 && out.at(out.size() - 1).isLowSurrogate() ? 2 : 1);
     }
     while (!out.isEmpty() && (out.back() == u'.' || out.back() == u' ')) {
         out.chop(1);
@@ -306,6 +322,51 @@ QString recordingfile::uniquePath(const QString& folder, const QString& relative
         path = base + u" ("_s + QString::number(n) + u")."_s + extension;
     }
     return path;
+}
+
+QList<RecordingInfo> recordingfile::recoverLeftovers(const QString& folder)
+{
+    QList<RecordingInfo> found;
+    static const QRegularExpression kLeftover(u"^\\.radiobird-recording-(\\d+)-\\d+\\.(\\w+)$"_s);
+    const QDir dir(folder);
+    const QFileInfoList files =
+        dir.entryInfoList({u".radiobird-recording-*"_s}, QDir::Files | QDir::Hidden | QDir::NoSymLinks);
+    for (const QFileInfo& file : files) {
+        const QRegularExpressionMatch match = kLeftover.match(file.fileName());
+        if (!match.hasMatch()) {
+            continue;
+        }
+        const qint64 pid = match.captured(1).toLongLong();
+        // Another Radiobird (another profile) may be writing it right now.
+        if (pid == QCoreApplication::applicationPid() ||
+            QFileInfo::exists(u"/proc/"_s + QString::number(pid)) ||
+            file.lastModified().secsTo(QDateTime::currentDateTime()) < kLiveWriteSeconds) {
+            continue;
+        }
+        if (file.size() == 0) {
+            QFile::remove(file.absoluteFilePath());
+            continue;
+        }
+        const QDateTime when = file.lastModified();
+        const QString path = uniquePath(folder, safeName(u"Recording cut off "_s + when.toString(u"yyyy-MM-dd HH-mm"_s)),
+                                        match.captured(2));
+        if (!QFile::rename(file.absoluteFilePath(), path)) {
+            qCWarning(lcRecorder) << "cannot name the recording left behind" << file.absoluteFilePath();
+            continue;
+        }
+        qCInfo(lcRecorder) << "a recording left behind is now" << path;
+        found.append(RecordingInfo{.path = path,
+                                   .stationId = {},
+                                   .stationName = {},
+                                   .artist = {},
+                                   .title = QFileInfo(path).completeBaseName(),
+                                   .seconds = 0.0,
+                                   .bytes = QFileInfo(path).size(),
+                                   .finishedAt = when,
+                                   .complete = false,
+                                   .whole = true});
+    }
+    return found;
 }
 
 bool recordingfile::writeTags(const QString& path, const RecordingInfo& info, const QByteArray& cover)

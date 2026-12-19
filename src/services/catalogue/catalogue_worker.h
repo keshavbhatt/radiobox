@@ -1,5 +1,6 @@
 #pragma once
 
+#include "core/db/trouble.h"
 #include "services/catalogue/radio_browser_json.h"
 #include "services/catalogue/station.h"
 
@@ -14,6 +15,7 @@
 #include <memory>
 
 class QNetworkAccessManager;
+class QTemporaryDir;
 
 namespace radiobird::core::db {
 class Connection;
@@ -52,7 +54,9 @@ public:
     void cancelRefresh();
 
 Q_SIGNALS:
-    void opened(bool ok);
+    /// `path`: the file in use (a stand-in in a temporary folder when the user's could not be
+    /// used); `trouble`: what was wrong with the user's file (core::db::Trouble).
+    void opened(bool ok, const QString& path, int trouble);
     /// The most played stations of the seed are in; the rest follow (seeded()).
     void seedStarted(int stations);
     void seeded(bool ok, int stations, qint64 milliseconds);
@@ -66,8 +70,10 @@ private:
     void onRefreshChunk(const QByteArray& bytes);
     void onRefreshFinished(bool ok, bool unreachable);
     bool stagePending();
+    bool openAt(const QString& path);
 
     QString m_path;
+    std::unique_ptr<QTemporaryDir> m_standIn;
     std::unique_ptr<core::db::Connection> m_connection;
     std::unique_ptr<CatalogueWriter> m_writer;
     QNetworkAccessManager* m_network = nullptr;

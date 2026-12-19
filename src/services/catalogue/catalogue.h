@@ -54,6 +54,8 @@ public:
     void start(const QString& databasePath = {}, const QString& seedPath = {});
     void stop();
     [[nodiscard]] bool isReady() const { return m_reader != nullptr; }
+    /// The file the list is kept in, once ready (a stand-in when the usual one could not be used).
+    [[nodiscard]] QString databasePath() const { return m_databasePath; }
     /// Valid after ready().
     [[nodiscard]] const CatalogueReader& reader() const { return *m_reader; }
     [[nodiscard]] DirectoryClient* directory() const { return m_directory; }
@@ -89,6 +91,9 @@ public:
 
 Q_SIGNALS:
     void ready();
+    /// The usual file could not be used as it was (core::db::Trouble): the list was made again,
+    /// or this session keeps it in a temporary folder.
+    void trouble(int trouble);
     /// The list was replaced (bundled list installed, refresh done): views ask again. At the
     /// first start it comes twice: the most played stations at once, then the whole list.
     void stationsChanged();
@@ -105,7 +110,7 @@ Q_SIGNALS:
     void voted(const QString& uuid, bool ok);
 
 private:
-    void onOpened(bool ok);
+    void onOpened(bool ok, const QString& path, int trouble);
     void startLiveSearch();
     void onStationsReceived(DirectoryClient::Id id, const StationList& stations);
     void onFailed(DirectoryClient::Id id);

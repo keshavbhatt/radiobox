@@ -82,6 +82,9 @@ Q_SIGNALS:
     void searchAnswered(quint64 ticket, int total, const radiobird::ui::model::Stations& stations);
     /// The answer to requestSuggestions(`text`).
     void suggestionsAnswered(const QString& text, const QStringList& offers);
+    /// Something went wrong that the listener must know about, said in plain words with what to
+    /// do: the window shows it as a toast that stays until it is put away.
+    void problem(const QString& text);
 };
 
 /// The user's own stations: favourites and what was played.
@@ -126,6 +129,9 @@ struct ImportSource
     int stations = 0;
 };
 
+/// The folder id importRead() takes to keep the stations in the folders the file has.
+inline constexpr QStringView kSourceFolders = u"source";
+
 /// A file or app read for import, waiting for the user's word.
 struct ImportRead
 {
@@ -135,6 +141,11 @@ struct ImportRead
     int stations = 0;
     /// Already favourites: they are left out.
     int alreadyThere = 0;
+    /// Entries of the file with no address a radio can play (a local file, a web page, nothing):
+    /// left out.
+    int skipped = 0;
+    /// The folders the file keeps its stations in, when it has any.
+    QStringList sourceFolders;
     /// The folder the stations would go into, named after the file or the app.
     QString folderName;
     /// A Radiobird full backup: importing it replaces what the library holds.
@@ -147,6 +158,11 @@ struct TransferResult
     QString error;
     int count = 0;
     QString folderId;
+    /// A full backup was restored: count is its favourites, songs its songs.
+    bool restored = false;
+    int songs = 0;
+    /// Imported stations left out: already favourites, or the same station twice in the file.
+    int alreadyThere = 0;
     [[nodiscard]] bool ok() const { return error.isEmpty(); }
 };
 
@@ -243,8 +259,8 @@ public:
     /// Reads a file, or an app's list when `app` is given, and keeps it until importRead().
     virtual ImportRead readImport(const QString& path, const QString& app = {}) = 0;
     /// Imports what readImport() read into a folder (an empty id: `newFolder`, or none when
-    /// that is empty too). With `check`, each station's address is tried after, and those
-    /// that do not play are marked.
+    /// that is empty too; kSourceFolders: the folders the file has, made when missing). With
+    /// `check`, each station's address is tried after, and those that do not play are marked.
     virtual TransferResult importRead(const QString& folderId, const QString& newFolder, bool check) = 0;
     virtual TransferResult exportFavourites(const QString& folderId, ExportFormat format, const QString& path) = 0;
     /// Favourites, folders, histories and pictures in one file.
@@ -283,6 +299,9 @@ Q_SIGNALS:
     /// The answer to requestHistoryPage() number `ticket`: songs or station plays, as asked.
     void historyPageAnswered(quint64 ticket, const QList<radiobird::ui::model::SongPlay>& songs,
                              const QList<radiobird::ui::model::StationPlay>& stations);
+    /// Something went wrong that the listener must know about, said in plain words with what to
+    /// do: the window shows it as a toast that stays until it is put away.
+    void problem(const QString& text);
 };
 
 /// The player, as far as the playing bar and the places see it.
@@ -371,6 +390,9 @@ public:
 Q_SIGNALS:
     /// Any part of state() changed.
     void stateChanged();
+    /// Something went wrong that the listener must know about, said in plain words with what to
+    /// do: the window shows it as a toast that stays until it is put away.
+    void problem(const QString& text);
 };
 
 } // namespace radiobird::ui::model

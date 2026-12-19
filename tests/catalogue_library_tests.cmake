@@ -12,3 +12,7 @@ set_tests_properties(tst_catalogue_directory PROPERTIES TIMEOUT 180)
 # Talks to radio-browser.info only when RADIOBIRD_NETWORK_TESTS=1; skips otherwise.
 radiobird_add_test(tst_catalogue_network radiobird_catalogue)
 set_tests_properties(tst_catalogue_network PROPERTIES TIMEOUT 400 SKIP_REGULAR_EXPRESSION "SKIP   : ")
+# The listener's data when things go wrong: damaged, newer, locked files, backups, imports,
+# recordings left behind, upgrades from every schema version.
+radiobird_add_test(tst_user_data radiobird_library radiobird_catalogue radiobird_player)
+set_tests_properties(tst_user_data PROPERTIES TIMEOUT 120)

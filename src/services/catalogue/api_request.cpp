@@ -115,9 +115,18 @@ void ApiRequest::onFinished()
         if (m_options.stream) {
             onReadyRead();
             finish(true, {}, false);
-        } else {
-            finish(true, reply->readAll(), false);
+            return;
         }
+        const QByteArray body = reply->readAll();
+        // The directory answers in JSON; a page in its place (a hotel's or a station's sign-in
+        // page, a proxy's notice) is no answer, so the next server is asked.
+        const QByteArray start = body.left(64).trimmed();
+        if (start.startsWith('[') || start.startsWith('{')) {
+            finish(true, body, false);
+            return;
+        }
+        qCInfo(lcDirectory) << m_options.servers.at(m_next - 1).host() << "answered with something that is not JSON";
+        tryNext();
         return;
     }
     const QUrl server = m_options.servers.at(m_next - 1);

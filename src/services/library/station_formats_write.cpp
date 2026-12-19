@@ -135,6 +135,9 @@ QByteArray writeJson(const QList<ExportedStation>& stations)
         if (!e.folder.isEmpty()) {
             o.insert(u"folder"_s, e.folder);
         }
+        if (s.pinned) {
+            o.insert(u"pinned"_s, true);
+        }
         list.append(o);
     }
     const QJsonObject root{{u"format"_s, u"radiobird-stations"_s}, {u"version"_s, 1}, {u"stations"_s, list}};

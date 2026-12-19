@@ -353,11 +353,19 @@ void Recorder::finishSegment(Segment segment)
     if (m_options.perSong && !segment.complete) {
         relative += u" (incomplete)"_s;
     }
-    const QString path = recordingfile::uniquePath(m_options.folder, relative, temp.suffix());
+    QString path = recordingfile::uniquePath(m_options.folder, relative, temp.suffix());
     QDir().mkpath(QFileInfo(path).absolutePath());
     if (!QFile::rename(segment.tempPath, path)) {
+        // A name the disk refuses (its rules for names, a folder of the pattern that cannot be
+        // made): the station and the time, in the recordings folder itself.
         qCWarning(lcRecorder) << "cannot name the recording" << path;
-        return;
+        path = recordingfile::uniquePath(
+            m_options.folder, recordingfile::safeName(m_station.name + u' ' + now.toString(u"yyyy-MM-dd HH-mm-ss"_s)),
+            temp.suffix());
+        if (!QFile::rename(segment.tempPath, path)) {
+            qCWarning(lcRecorder) << "cannot name the recording" << path << "either; it stays as" << segment.tempPath;
+            return;
+        }
     }
     RecordingInfo info{
         .path = path,

@@ -122,6 +122,7 @@ RealData::RealData(core::Settings& settings)
     ui::setLogos(m_logos.get());
     m_libraryAdapter = std::make_unique<LibraryAdapter>(
         *m_library, *m_catalogue, m_library->isOpen() ? m_library->connection().path() : QString());
+    m_libraryAdapter->setSettings(&settings);
     m_playerAdapter = std::make_unique<PlayerAdapter>(*m_player, *m_recorder, *m_catalogue, *m_libraryAdapter, settings);
     m_recordingsAdapter = std::make_unique<RecordingsAdapter>(*m_recordings, settings);
     m_playerAdapter->setArtwork(artwork);
@@ -141,6 +142,23 @@ RealData::RealData(core::Settings& settings)
     QObject::connect(m_wake.get(), &platform::WakeWatcher::woke, player, [player] { player->wake(false); });
     QObject::connect(m_wake.get(), &platform::WakeWatcher::networkReturned, player, [player] { player->wake(true); });
     m_wake->start();
+
+    // Recordings a run that ended abruptly left unfinished get their names and their place.
+    QStringList recovered;
+    for (const services::RecordingInfo& info :
+         services::recordingfile::recoverLeftovers(recordingFolder(settings))) {
+        m_recordings->add(info);
+        recovered << QFileInfo(info.path).fileName();
+    }
+    if (!recovered.isEmpty()) {
+        const QString text = recovered.size() == 1
+                                 ? tr("A recording was cut off when Radiobird last ended. It is in Recordings as %1.")
+                                       .arg(recovered.first())
+                                 : tr("%1 recordings were cut off when Radiobird last ended. They are in Recordings.")
+                                       .arg(recovered.size());
+        QTimer::singleShot(0, m_playerAdapter.get(),
+                           [adapter = m_playerAdapter.get(), text] { Q_EMIT adapter->problem(text); });
+    }
 
     // What could not be used as it was is said once the window is there to show it.
     if (const QString text = libraryProblem(m_library->problem()); !text.isEmpty()) {

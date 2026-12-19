@@ -8,8 +8,10 @@
 #include "services/library/logging.h"
 
 #include <QDir>
+#include <QFile>
 #include <QHash>
 #include <QFileInfo>
+#include <QTemporaryDir>
 #include <QVariant>
 
 #include <algorithm>
@@ -53,11 +55,65 @@ bool Library::open(const QString& path)
 {
     RADIOBIRD_DB_GUARD();
     close();
+    m_problem = {};
     const QString file = path.isEmpty() ? QDir(core::paths::dataDir()).filePath(u"library.sqlite"_s) : path;
     QDir().mkpath(QFileInfo(file).absolutePath());
+    if (openFile(file)) {
+        return true;
+    }
+    using core::db::Trouble;
+    m_problem.file = file;
+    m_problem.trouble = core::db::diagnose(file, kSchemaVersion);
+    if (m_problem.trouble == Trouble::None) {
+        m_problem.trouble = Trouble::Damaged;
+    }
+    qCWarning(lcLibrary) << "the library cannot be opened at" << file << "trouble"
+                         << static_cast<int>(m_problem.trouble);
+    if (m_problem.trouble == Trouble::Damaged) {
+        // Nothing of it is deleted: it stays beside the new one.
+        m_problem.keptAs = core::db::setAside(file, u"damaged");
+        if (!m_problem.keptAs.isEmpty() && openFile(file)) {
+            return true;
+        }
+        if (m_problem.keptAs.isEmpty()) {
+            m_problem.trouble = Trouble::Unwritable;
+        }
+    }
+    m_standIn = std::make_unique<QTemporaryDir>();
+    if (!m_standIn->isValid()) {
+        m_standIn.reset();
+        return false;
+    }
+    const QString standIn = m_standIn->filePath(u"library.sqlite"_s);
+    // A file that can be read but not written (or is held by another program) is shown as it
+    // is: a copy of it stands in.
+    if (m_problem.trouble == Trouble::Unwritable || m_problem.trouble == Trouble::Busy) {
+        if (QFile::copy(file, standIn)) {
+            QFile::copy(file + u"-wal"_s, standIn + u"-wal"_s);
+            QFile::setPermissions(standIn, QFile::ReadOwner | QFile::WriteOwner);
+            QFile::setPermissions(standIn + u"-wal"_s, QFile::ReadOwner | QFile::WriteOwner);
+        }
+        if (openFile(standIn)) {
+            qCWarning(lcLibrary) << "this session works on a copy at" << standIn;
+            return true;
+        }
+        QFile::remove(standIn);
+        QFile::remove(standIn + u"-wal"_s);
+        QFile::remove(standIn + u"-shm"_s);
+    }
+    if (openFile(standIn)) {
+        qCWarning(lcLibrary) << "this session keeps its changes in a stand-in at" << standIn;
+        return true;
+    }
+    m_standIn.reset();
+    return false;
+}
+
+bool Library::openFile(const QString& file)
+{
+    m_history.reset();
     m_connection = std::make_unique<Connection>();
-    if (!schema::open(*m_connection, file)) {
-        qCWarning(lcLibrary) << "the library cannot be opened at" << file;
+    if (!schema::open(*m_connection, file) || !writable()) {
         m_connection.reset();
         return false;
     }
@@ -65,6 +121,15 @@ bool Library::open(const QString& path)
     // What was removed in an earlier session can no longer be undone.
     tidy();
     return true;
+}
+
+bool Library::writable() const
+{
+    // Another program holding the file locked would make every change wait and then fail.
+    m_connection->exec(u"PRAGMA busy_timeout = 300"_s);
+    const bool ok = m_connection->exec(u"BEGIN IMMEDIATE"_s) && m_connection->exec(u"ROLLBACK"_s);
+    m_connection->exec(u"PRAGMA busy_timeout = 5000"_s);
+    return ok;
 }
 
 bool Library::openToRead(const QString& path)
@@ -84,6 +149,7 @@ void Library::close()
 {
     m_history.reset();
     m_connection.reset();
+    m_standIn.reset();
 }
 
 bool Library::isOpen() const

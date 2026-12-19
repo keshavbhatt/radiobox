@@ -113,7 +113,8 @@ ImportReadSheet::ImportReadSheet(model::Library& library, const model::ImportRea
     if (read.backup) {
         body()->addWidget(new StatusLine(State::Success, tr("A Radiobird full backup."), {}, this));
         body()->addWidget(new StatusLine(
-            State::Warning, tr("Its favourites, folders and history take the place of the ones here."), {}, this));
+            State::Warning, tr("Its favourites, folders, history and settings take the place of the ones here."), {},
+            this));
     } else {
         body()->addWidget(new StatusLine(
             State::Success,
@@ -126,8 +127,22 @@ ImportReadSheet::ImportReadSheet(model::Library& library, const model::ImportRea
                                                        .arg(read.alreadyThere),
                                              {}, this));
         }
+        if (read.skipped > 0) {
+            body()->addWidget(new StatusLine(State::Note,
+                                             read.skipped == 1
+                                                 ? tr("1 has no address a radio can play and is left out.")
+                                                 : tr("%1 have no address a radio can play and are left out.")
+                                                       .arg(read.skipped),
+                                             {}, this));
+        }
         QStringList names;
         QStringList keys;
+        if (!read.sourceFolders.isEmpty()) {
+            names << (read.sourceFolders.size() == 1
+                          ? tr("Its folder in the file: %1").arg(read.sourceFolders.first())
+                          : tr("Their %1 folders in the file").arg(read.sourceFolders.size()));
+            keys << model::kSourceFolders.toString();
+        }
         if (!read.folderName.isEmpty()) {
             names << tr("A new folder: %1").arg(read.folderName);
             keys << u"new"_s;

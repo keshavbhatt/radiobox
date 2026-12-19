@@ -50,6 +50,35 @@
 using namespace Qt::StringLiterals;
 using namespace tk::ui;
 
+namespace {
+
+/// Keeps a toast up until the listener puts it away.
+class ToastStays : public QObject
+{
+public:
+    using QObject::QObject;
+    /// Stops the timer of the place that shows the toast.
+    static void stop(QWidget* toast)
+    {
+        if (QWidget* host = toast->parentWidget()) {
+            for (QTimer* timer : host->findChildren<QTimer*>(Qt::FindDirectChildrenOnly)) {
+                timer->stop();
+            }
+        }
+    }
+
+protected:
+    bool eventFilter(QObject* watched, QEvent* event) override
+    {
+        if (event->type() == QEvent::ParentChange || event->type() == QEvent::Show) {
+            stop(static_cast<QWidget*>(watched));
+        }
+        return false;
+    }
+};
+
+} // namespace
+
 namespace radiobird::ui {
 
 namespace {
@@ -143,6 +172,9 @@ MainWindow::MainWindow(const Sources& sources, QWidget* parent)
     });
     connect(&m_library, &model::Library::favouritesChanged, this, &MainWindow::showState);
     connect(&m_catalogue, &model::Catalogue::changed, this, [this] { m_top->setStationCount(m_catalogue.stationCount()); });
+    connect(&m_catalogue, &model::Catalogue::problem, this, &MainWindow::showProblem);
+    connect(&m_library, &model::Library::problem, this, &MainWindow::showProblem);
+    connect(&m_player, &model::Player::problem, this, &MainWindow::showProblem);
     wireBar();
     wireBrowse();
     wireFavourites();
@@ -324,7 +356,12 @@ ImportReadSheet* MainWindow::openImportRead(const QString& path, const QString& 
                 }
                 openPlace(Favourites);
                 m_favourites->openFolder(result.folderId);
-                if (folderName.isEmpty()) {
+                if (result.restored) {
+                    const QString favourites = result.count == 1 ? tr("1 favourite") : tr("%1 favourites").arg(result.count);
+                    const QString songs = result.songs == 1 ? tr("1 song") : tr("%1 songs").arg(result.songs);
+                    toast(tr("Restored the backup: %1 and %2. Its settings apply from the next start.")
+                              .arg(favourites, songs));
+                } else if (folderName.isEmpty()) {
                     toast(result.count == 1 ? tr("Imported 1 station.") : tr("Imported %1 stations.").arg(result.count));
                 } else {
                     toast(result.count == 1 ? tr("Imported 1 station into %1.").arg(folderName)
@@ -687,6 +724,15 @@ void MainWindow::openFolderMenu(const model::Station& station, bool move)
 Toast* MainWindow::toast(const QString& text, const QString& action, std::function<void()> onAction)
 {
     return showToast(m_pages, text, action, std::move(onAction));
+}
+
+void MainWindow::showProblem(const QString& text)
+{
+    Toast* shown = showToast(m_pages, text, {}, {}, tk::ui::State::Error);
+    // Read at the listener's pace: it stays until put away, not the usual few seconds. One held
+    // while a sheet is open gets its place when the sheet closes.
+    shown->installEventFilter(new ToastStays(shown));
+    ToastStays::stop(shown);
 }
 
 void MainWindow::changeFavourite(const model::Station& station, bool favourite)

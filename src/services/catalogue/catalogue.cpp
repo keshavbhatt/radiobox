@@ -106,8 +106,12 @@ void Catalogue::start(const QString& databasePath, const QString& seedPath)
     onWorker([worker = m_worker] { worker->open(); });
 }
 
-void Catalogue::onOpened(bool ok)
+void Catalogue::onOpened(bool ok, const QString& path, int trouble)
 {
+    m_databasePath = path;
+    if (trouble != 0) {
+        Q_EMIT this->trouble(trouble);
+    }
     if (!ok) {
         qCWarning(lcCatalogue) << "the station list cannot be opened at" << m_databasePath;
         return;
@@ -296,7 +300,9 @@ void Catalogue::refreshIfDue()
         return;
     }
     const QDateTime last = refreshedAt();
-    if (!last.isValid() || last.secsTo(QDateTime::currentDateTimeUtc()) >= qint64{m_refreshHours} * 3600) {
+    const qint64 age = last.isValid() ? last.secsTo(QDateTime::currentDateTimeUtc()) : -1;
+    // A last update in the future means the clock was set back: its age is not known, so it is due.
+    if (!last.isValid() || age < 0 || age >= qint64{m_refreshHours} * 3600) {
         refreshNow();
     }
 }

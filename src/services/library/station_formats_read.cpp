@@ -22,12 +22,14 @@ namespace {
 
 constexpr qint64 kLargestFile = 64LL * 1024 * 1024;
 
+QByteArray withoutMark(const QByteArray& data)
+{
+    return data.startsWith("\xEF\xBB\xBF") ? data.mid(3) : data;
+}
+
 QString decode(const QByteArray& data)
 {
-    QByteArray bytes = data;
-    if (bytes.startsWith("\xEF\xBB\xBF")) {
-        bytes.remove(0, 3);
-    }
+    const QByteArray bytes = withoutMark(data);
     const QString text = QString::fromUtf8(bytes);
     // Old M3U and PLS files are often Latin-1; a replacement character says it was not UTF-8.
     return text.contains(QChar::ReplacementCharacter) ? QString::fromLatin1(bytes) : text;
@@ -36,7 +38,9 @@ QString decode(const QByteArray& data)
 QStringList lines(const QByteArray& data)
 {
     QStringList result;
-    for (const QStringView line : QStringView(decode(data)).split(QRegularExpression(u"\r\n|\n|\r"_s))) {
+    // The text must outlive the views split() returns into it.
+    const QString text = decode(data);
+    for (const QStringView line : QStringView(text).split(QRegularExpression(u"\r\n|\n|\r"_s))) {
         result.append(line.trimmed().toString());
     }
     return result;
@@ -84,6 +88,7 @@ ImportedStation fromJsonObject(const QJsonObject& o)
     s.codec = member(o, {u"codec"}).toUpper();
     s.bitrate = o.value(u"bitrate"_s).toInt();
     s.folder = member(o, {u"folder"});
+    s.pinned = o.value(u"pinned"_s).toBool();
     return s;
 }
 
@@ -92,6 +97,7 @@ void keepValid(ImportResult& result)
     QList<ImportedStation> kept;
     for (ImportedStation& s : result.stations) {
         if (!isStreamAddress(s.url) && s.uuid.isEmpty()) {
+            ++result.skipped;
             continue;
         }
         if (s.name.isEmpty()) {
@@ -123,8 +129,17 @@ ImportResult readM3u(const QByteArray& data)
             continue;
         }
         if (line.startsWith(u"#EXTINF:"_s, Qt::CaseInsensitive)) {
-            // #EXTINF:-1 tvg-logo="..." group-title="...",Name
-            const qsizetype comma = line.indexOf(u',');
+            // #EXTINF:-1 tvg-logo="..." group-title="A, B",Name: the comma after the attributes.
+            qsizetype comma = -1;
+            bool quoted = false;
+            for (qsizetype i = 0; i < line.size(); ++i) {
+                if (line.at(i) == u'"') {
+                    quoted = !quoted;
+                } else if (line.at(i) == u',' && !quoted) {
+                    comma = i;
+                    break;
+                }
+            }
             pending.name = comma >= 0 ? line.mid(comma + 1).trimmed() : QString();
             const QString head = comma >= 0 ? line.left(comma) : line;
             pending.favicon = attribute(head, u"tvg-logo");
@@ -212,7 +227,7 @@ ImportResult readOpml(const QByteArray& data)
         }
     }
     if (xml.hasError() && result.stations.isEmpty()) {
-        result.error = xml.errorString();
+        result.error = u"The file is not a list of stations Radiobird can read."_s;
         return result;
     }
     keepValid(result);
@@ -224,9 +239,9 @@ ImportResult readJson(const QByteArray& data)
     ImportResult result;
     result.format = u"JSON"_s;
     QJsonParseError error{};
-    const QJsonDocument doc = QJsonDocument::fromJson(data, &error);
+    const QJsonDocument doc = QJsonDocument::fromJson(withoutMark(data), &error);
     if (error.error != QJsonParseError::NoError) {
-        result.error = error.errorString();
+        result.error = u"The file is not a list of stations Radiobird can read."_s;
         return result;
     }
     // A bare array (radio-browser, Tuner's first format), or an object holding "stations"
@@ -251,7 +266,7 @@ ImportResult readFile(const QString& path)
         return unreadable;
     }
     const QByteArray data = file.readAll();
-    const QByteArray head = data.left(512).trimmed().toLower();
+    const QByteArray head = withoutMark(data.left(512)).trimmed().toLower();
     const QString suffix = QFileInfo(path).suffix().toLower();
     if (head.startsWith("[playlist]") || suffix == u"pls"_s) {
         return readPls(data);

@@ -111,6 +111,37 @@ QVariant Settings::defaultValue(QStringView key)
     return it == table.end() ? QVariant() : it->value;
 }
 
+QJsonObject Settings::exported() const
+{
+    QJsonObject values;
+    for (const QStringView key : keys::kAll) {
+        if (m_store.contains(key)) {
+            const QVariant value = m_store.value(key);
+            values.insert(key.toString(), value.typeId() == QMetaType::QByteArray
+                                              ? QJsonValue(QString::fromUtf8(value.toByteArray()))
+                                              : QJsonValue::fromVariant(value));
+        }
+    }
+    return values;
+}
+
+int Settings::imported(const QJsonObject& values)
+{
+    static constexpr std::array kThisComputer{keys::kAudioDevice, keys::kRecordingFolder, keys::kStartWithComputer,
+                                              keys::kWelcomeDone, keys::kWhatsNewSeen};
+    int taken = 0;
+    for (const QStringView key : keys::kAll) {
+        const QJsonValue value = values.value(key);
+        if (value.isUndefined() || value.isNull() || value.isObject() || std::ranges::find(kThisComputer, key) != kThisComputer.end()) {
+            continue;
+        }
+        write(key, value.toVariant());
+        ++taken;
+    }
+    m_store.sync();
+    return taken;
+}
+
 QVariant Settings::read(QStringView key) const
 {
     return m_store.value(key, defaultValue(key));

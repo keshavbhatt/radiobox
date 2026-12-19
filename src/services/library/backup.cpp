@@ -10,6 +10,7 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QJsonDocument>
+#include <QRegularExpression>
 #include <QSqlQuery>
 #include <QSqlRecord>
 #include <QStringList>
@@ -129,7 +130,12 @@ void writePictures(const Connection& c, const QJsonObject& pictures, const QStri
     QDir().mkpath(dir);
     QSqlQuery q = c.query();
     q.prepare(u"UPDATE stations SET picture = ? WHERE id = ?"_s);
+    static const QRegularExpression kId(u"^\\d{1,18}$"_s);
     for (auto it = pictures.begin(); it != pictures.end(); ++it) {
+        // The key becomes part of a file name: a station id, nothing that could leave the folder.
+        if (!kId.match(it.key()).hasMatch()) {
+            continue;
+        }
         const QJsonObject p = it.value().toObject();
         const QString path =
             QDir(dir).filePath(it.key() + u'-' + QFileInfo(p.value(u"name"_s).toString()).fileName());
@@ -175,7 +181,12 @@ Restored restore(Library& library, const QByteArray& data, const QString& pictur
     Restored result;
     QJsonParseError error{};
     const QJsonObject root = QJsonDocument::fromJson(data, &error).object();
-    if (error.error != QJsonParseError::NoError || root.value(u"format"_s).toString() != kFormat) {
+    if (error.error != QJsonParseError::NoError) {
+        result.error = data.contains(kFormat.toUtf8()) ? u"This backup is damaged or cut short, so nothing was changed."_s
+                                                       : u"This is not a Radiobird backup."_s;
+        return result;
+    }
+    if (root.value(u"format"_s).toString() != kFormat) {
         result.error = u"This is not a Radiobird backup."_s;
         return result;
     }
@@ -183,8 +194,15 @@ Restored restore(Library& library, const QByteArray& data, const QString& pictur
         result.error = u"This backup was made by a newer Radiobird. Update Radiobird to restore it."_s;
         return result;
     }
-    const Connection& c = library.connection();
     const QJsonObject tables = root.value(u"library"_s).toObject();
+    // A backup missing a part would empty it here: nothing is replaced unless every part is there.
+    for (const QStringView table : kTables) {
+        if (!tables.value(table).isArray()) {
+            result.error = u"This backup is incomplete, so nothing was changed."_s;
+            return result;
+        }
+    }
+    const Connection& c = library.connection();
     {
         core::db::Transaction transaction(c);
         for (auto it = kTables.rbegin(); it != kTables.rend(); ++it) {

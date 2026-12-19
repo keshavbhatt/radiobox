@@ -74,6 +74,8 @@ public:
     [[nodiscard]] services::Station playable(const ui::model::Station& station, const QUrl& first) const;
 
 private:
+    /// Why nothing can play, for the listener: the player library missing, too old, or not starting.
+    [[nodiscard]] QString playerProblem() const;
     void start(const QUrl& address);
     void onPlayerState();
     void onSong(const services::SongInfo& song);

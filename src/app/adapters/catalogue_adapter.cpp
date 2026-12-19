@@ -106,6 +106,10 @@ void CatalogueAdapter::setSearchFile(const QString& file)
 
 void CatalogueAdapter::startSearcher()
 {
+    // The catalogue may keep its list elsewhere this session (its usual file could not be used).
+    if (!m_catalogue.databasePath().isEmpty()) {
+        m_searchFile = m_catalogue.databasePath();
+    }
     if (m_searchThread != nullptr || m_searchFile.isEmpty()) {
         return;
     }

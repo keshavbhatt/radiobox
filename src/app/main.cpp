@@ -1,3 +1,4 @@
+#include "app/quit_signals.h"
 #include "app/start_watch.h"
 #include "app/version.h"
 #include "app/window_start.h"
@@ -17,6 +18,7 @@
 
 using namespace Qt::StringLiterals;
 using namespace radiobird;
+using radiobird::app::quitOnSignals;
 
 namespace {
 
@@ -74,6 +76,7 @@ int main(int argc, char* argv[])
         return instance.sendToPrimary(QJsonObject{{u"command"_s, u"activate"_s}}) ? 0 : 1;
     }
 
+    quitOnSignals(app);
     const core::Settings settings;
     services::Services services;
     services.start();

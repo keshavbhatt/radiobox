@@ -1,5 +1,6 @@
 #pragma once
 
+#include <QJsonObject>
 #include <QObject>
 #include <QSettings>
 #include <QString>
@@ -48,6 +49,14 @@ public:
 
     /// The default of a key from settings_keys.h; invalid for an unknown key.
     [[nodiscard]] static QVariant defaultValue(QStringView key);
+
+    /// Every key of settings_keys.h set to a value of its own, for a full backup.
+    [[nodiscard]] QJsonObject exported() const;
+    /// Takes the values of a full backup. Keys this version does not know are left out, and so
+    /// are those that belong to one computer: the sound output, the recordings folder, starting
+    /// with the computer, and whether the welcome and What's new were seen. A change shows from
+    /// the next start. Returns how many values were taken.
+    int imported(const QJsonObject& values);
 
     [[nodiscard]] Theme theme() const;
     void setTheme(Theme theme);

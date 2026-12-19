@@ -9,6 +9,8 @@ qt_add_library(radiobird_core_db STATIC
     logging.h
     search_text.cpp
     search_text.h
+    trouble.cpp
+    trouble.h
 )
 radiobird_set_warnings(radiobird_core_db)
 target_include_directories(radiobird_core_db PUBLIC "${PROJECT_SOURCE_DIR}/src")

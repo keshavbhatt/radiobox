@@ -15,6 +15,9 @@ class Connection;
 /// writer.
 namespace radiobird::services::catalogue::schema {
 
+/// The newest schema version this build makes (PRAGMA user_version).
+inline constexpr int kVersion = 1;
+
 /// Opens the catalogue database at `path` on `connection` and brings its schema up to date.
 /// Station rows are thrown away when the schema of the stations changes (they come back from
 /// the bundled list or the next refresh); what the user did here (failed plays, hidden

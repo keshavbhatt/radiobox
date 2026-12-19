@@ -110,6 +110,8 @@ public:
     void changeFavourite(const model::Station& station, bool favourite);
     /// A toast over the place, above the playing bar, as the mocks place it.
     tk::ui::Toast* toast(const QString& text, const QString& action = {}, std::function<void()> onAction = {});
+    /// What went wrong, from the places' sources: a toast in the failed look.
+    void showProblem(const QString& text);
     /// Below 1000 px of window at the user's text size.
     [[nodiscard]] bool isNarrow() const { return m_narrow; }
 

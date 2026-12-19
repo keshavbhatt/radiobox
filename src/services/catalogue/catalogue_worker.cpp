@@ -12,6 +12,7 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QNetworkAccessManager>
+#include <QTemporaryDir>
 #include <QTimeZone>
 #include <QUrlQuery>
 
@@ -28,14 +29,50 @@ CatalogueWorker::~CatalogueWorker()
     close();
 }
 
+bool CatalogueWorker::openAt(const QString& path)
+{
+    m_writer.reset();
+    m_connection = std::make_unique<core::db::Connection>();
+    if (!schema::open(*m_connection, path)) {
+        m_connection.reset();
+        return false;
+    }
+    m_writer = std::make_unique<CatalogueWriter>(*m_connection);
+    return true;
+}
+
 void CatalogueWorker::open()
 {
-    m_connection = std::make_unique<core::db::Connection>();
-    const bool ok = schema::open(*m_connection, m_path);
-    if (ok) {
-        m_writer = std::make_unique<CatalogueWriter>(*m_connection);
+    using core::db::Trouble;
+    if (openAt(m_path)) {
+        Q_EMIT opened(true, m_path, static_cast<int>(Trouble::None));
+        return;
     }
-    Q_EMIT opened(ok);
+    // The list is a copy of the directory's, made again from the bundled one; what the user
+    // marked in it (hidden stations) stays in the file set aside.
+    Trouble trouble = core::db::diagnose(m_path, schema::kVersion);
+    if (trouble == Trouble::None) {
+        trouble = Trouble::Damaged;
+    }
+    qCWarning(lcCatalogue) << "the station list cannot be opened at" << m_path << "trouble"
+                           << static_cast<int>(trouble);
+    if (trouble == Trouble::Damaged || trouble == Trouble::Newer) {
+        const QString kept = core::db::setAside(m_path, trouble == Trouble::Damaged ? u"damaged" : u"newer");
+        if (!kept.isEmpty() && openAt(m_path)) {
+            Q_EMIT opened(true, m_path, static_cast<int>(trouble));
+            return;
+        }
+    }
+    // Locked by another program, or in a folder that cannot be written: a list of this
+    // session's own, in a temporary folder.
+    m_standIn = std::make_unique<QTemporaryDir>();
+    if (m_standIn->isValid() && openAt(m_standIn->filePath(u"catalogue.sqlite"_s))) {
+        m_path = m_standIn->filePath(u"catalogue.sqlite"_s);
+        qCWarning(lcCatalogue) << "this session's station list is at" << m_path;
+        Q_EMIT opened(true, m_path, static_cast<int>(trouble));
+        return;
+    }
+    Q_EMIT opened(false, m_path, static_cast<int>(trouble));
 }
 
 void CatalogueWorker::close()

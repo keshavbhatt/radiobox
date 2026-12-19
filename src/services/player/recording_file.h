@@ -54,6 +54,11 @@ struct Fields
 /// "{artist} - {title}" with no artist is the title alone. Each part is a safeName().
 [[nodiscard]] QString expand(const QString& pattern, const Fields& fields);
 
+/// The files of recordings a Radiobird left unfinished in `folder` (it crashed, was killed, the
+/// power went), named "Recording cut off <date> <time>" so the listener finds them, and returned
+/// for the list. Files another running Radiobird is still writing are left alone.
+[[nodiscard]] QList<RecordingInfo> recoverLeftovers(const QString& folder);
+
 /// folder/relative.extension, or with " (2)", " (3)" ... added when that file exists.
 [[nodiscard]] QString uniquePath(const QString& folder, const QString& relative, const QString& extension);
 

@@ -2,7 +2,9 @@
 
 #include "app/adapters/address_checker.h"
 #include "app/adapters/convert.h"
+#include "core/settings/settings.h"
 #include "services/catalogue/catalogue.h"
+#include "services/catalogue/catalogue_reader.h"
 #include "services/library/history.h"
 #include "services/library/backup.h"
 #include "services/library/importer.h"
@@ -11,6 +13,7 @@
 
 #include <QFile>
 #include <QFileInfo>
+#include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QSaveFile>
@@ -455,12 +458,17 @@ ui::model::ImportRead LibraryAdapter::readImport(const QString& path, const QStr
         const QByteArray head = file.open(QIODevice::ReadOnly) ? file.peek(kBackupPeek) : QByteArray();
         if (head.contains("\"radiobird-backup\"")) {
             m_pendingBackup = file.readAll();
-            const QJsonObject root = QJsonDocument::fromJson(m_pendingBackup).object();
+            QJsonParseError error{};
+            const QJsonObject root = QJsonDocument::fromJson(m_pendingBackup, &error).object();
             if (root.value(u"format"_s).toString() == u"radiobird-backup") {
                 read.backup = true;
                 return read;
             }
             m_pendingBackup.clear();
+            if (error.error != QJsonParseError::NoError) {
+                read.error = tr("This backup is damaged or cut short, so nothing can be restored from it.");
+                return read;
+            }
         }
         result = lib::formats::readFile(path);
     }
@@ -470,6 +478,12 @@ ui::model::ImportRead LibraryAdapter::readImport(const QString& path, const QStr
     }
     m_pending = result.stations;
     read.stations = static_cast<int>(m_pending.size());
+    read.skipped = result.skipped;
+    for (const lib::formats::ImportedStation& station : std::as_const(m_pending)) {
+        if (!station.folder.isEmpty() && !read.sourceFolders.contains(station.folder)) {
+            read.sourceFolders << station.folder;
+        }
+    }
     read.alreadyThere = m_library.isOpen() ? lib::importer::countAlreadyFavourite(m_library, m_pending) : 0;
     return read;
 }
@@ -488,13 +502,27 @@ ui::model::TransferResult LibraryAdapter::importRead(const QString& folderId, co
             result.error = restored.error;
             return result;
         }
+        // The settings and the stations hidden from the list come back with the rest.
+        if (m_settings != nullptr) {
+            m_settings->imported(restored.extras.settings);
+        }
+        for (const QJsonValue& hidden : restored.extras.hiddenStations) {
+            const QJsonObject station = hidden.toObject();
+            if (!station.value(u"uuid"_s).toString().isEmpty()) {
+                m_catalogue.hideStation(station.value(u"uuid"_s).toString(), station.value(u"name"_s).toString());
+            }
+        }
         m_library.announceRestore();
         result.count = restored.favourites;
+        result.restored = true;
+        result.songs = restored.songs;
         return result;
     }
     lib::importer::Options options;
-    options.folderId = folderOf(folderId);
-    if (options.folderId == 0 && !newFolder.trimmed().isEmpty()) {
+    // The folders the file keeps its stations in, made here when missing.
+    options.keepSourceFolders = folderId == ui::model::kSourceFolders;
+    options.folderId = options.keepSourceFolders ? 0 : folderOf(folderId);
+    if (options.folderId == 0 && !options.keepSourceFolders && !newFolder.trimmed().isEmpty()) {
         options.folderId = m_library.folderNamed(newFolder.trimmed());
     }
     options.lookup = [this](const QString& uuid) -> std::optional<services::catalogue::Station> {
@@ -503,6 +531,7 @@ ui::model::TransferResult LibraryAdapter::importRead(const QString& folderId, co
     const lib::importer::Summary summary = lib::importer::importStations(m_library, m_pending, options);
     m_pending.clear();
     result.count = summary.added;
+    result.alreadyThere = summary.alreadyThere;
     result.folderId = options.folderId != 0 ? QString::number(options.folderId) : QString();
     if (check) {
         for (const qint64 id : summary.addedIds) {
@@ -565,7 +594,17 @@ ui::model::TransferResult LibraryAdapter::backUp(const QString& path)
         result.error = tr("The library could not be opened.");
         return result;
     }
-    result.error = save(path, lib::backup::make(m_library, {}));
+    lib::backup::Extras extras;
+    if (m_settings != nullptr) {
+        m_settings->sync();
+        extras.settings = m_settings->exported();
+    }
+    if (m_catalogue.isReady()) {
+        for (const services::catalogue::HiddenStation& hidden : m_catalogue.reader().hidden()) {
+            extras.hiddenStations.append(QJsonObject{{u"uuid"_s, hidden.uuid}, {u"name"_s, hidden.name}});
+        }
+    }
+    result.error = save(path, lib::backup::make(m_library, extras));
     result.count = m_library.favouriteCount();
     return result;
 }

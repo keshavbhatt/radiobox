@@ -35,13 +35,20 @@ qint64 RecordingsIndex::totalBytes() const
 void RecordingsIndex::load()
 {
     m_recordings.clear();
+    m_away.clear();
     QFile file(m_file);
     if (file.open(QIODevice::ReadOnly)) {
         const QJsonArray list = QJsonDocument::fromJson(file.readAll()).object().value(u"recordings").toArray();
         for (const QJsonValue& value : list) {
             RecordingInfo info = RecordingInfo::fromJson(value.toObject());
-            if (!info.path.isEmpty() && QFileInfo::exists(info.path)) {
+            if (info.path.isEmpty()) {
+                continue;
+            }
+            if (QFileInfo::exists(info.path)) {
                 m_recordings.append(info);
+            } else if (!QFileInfo(info.path).dir().exists()) {
+                // On a disk that is not plugged in now: kept for when it is.
+                m_away.append(info);
             }
         }
     }
@@ -60,8 +67,9 @@ bool RecordingsIndex::remove(const QString& path, bool deleteFile)
     if (m_recordings.removeIf([&path](const RecordingInfo& info) { return info.path == path; }) == 0) {
         return false;
     }
+    // Only ever to the bin: a file the bin refuses stays where it is.
     if (deleteFile && QFileInfo::exists(path) && !QFile::moveToTrash(path)) {
-        QFile::remove(path);
+        qCWarning(lcRecorder) << "the bin refused" << path << "so it stays";
     }
     save();
     Q_EMIT changed();
@@ -72,6 +80,9 @@ void RecordingsIndex::save() const
 {
     QJsonArray list;
     for (const RecordingInfo& info : m_recordings) {
+        list.append(info.toJson());
+    }
+    for (const RecordingInfo& info : m_away) {
         list.append(info.toJson());
     }
     QDir().mkpath(QFileInfo(m_file).absolutePath());

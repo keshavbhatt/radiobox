@@ -7,11 +7,13 @@
 #include "services/library/history.h"
 #include "services/library/library.h"
 #include "services/player/equalizer.h"
+#include "services/player/mpv_library.h"
 #include "services/player/player.h"
 #include "services/player/recorder.h"
 #include "services/player/song_artwork.h"
 
 #include <QDir>
+#include <QFileInfo>
 #include <QStandardPaths>
 
 #include <algorithm>
@@ -107,6 +109,18 @@ PlayerAdapter::PlayerAdapter(SvcPlayer& player, services::Recorder& recorder, se
                 }
             });
     connect(&m_recorder, &services::Recorder::stateChanged, this, &PlayerAdapter::onRecorder);
+    connect(&m_recorder, &services::Recorder::failed, this, [this](const QString& reason) {
+        // A folder that cannot be written is told before the start.
+        if (!m_player.isAvailable()) {
+            Q_EMIT problem(playerProblem());
+        } else if (reason.contains(u"stopped answering"_s)) {
+            Q_EMIT problem(tr("The recording of %1 stopped: the station stopped answering. What was recorded is in "
+                              "Recordings.")
+                               .arg(m_recorder.station().name));
+        } else {
+            Q_EMIT problem(tr("Cannot record: the station gives no stream to record."));
+        }
+    });
     connect(&m_recorder, &services::Recorder::elapsedChanged, this, &PlayerAdapter::onRecorder);
     connect(&m_recorder, &services::Recorder::songChanged, this, &PlayerAdapter::onRecorder);
 }
@@ -230,9 +244,33 @@ services::Station PlayerAdapter::playable(const ui::model::Station& station, con
     return out;
 }
 
+QString PlayerAdapter::playerProblem() const
+{
+    if (services::MpvLibrary::instance() == nullptr) {
+        const QString why = services::MpvLibrary::lastError();
+        if (why.contains(u" lacks "_s) || why.contains(u"client API"_s)) {
+            return tr("Radiobird cannot play: the player library libmpv on this computer is too old or not the "
+                      "right one. Update mpv, then start Radiobird again.");
+        }
+        return tr("Radiobird cannot play: the player library libmpv was not found. Install mpv from your system's "
+                  "software source, then start Radiobird again.");
+    }
+    return tr("Radiobird cannot play: the player did not start (%1). Start Radiobird again; if it keeps "
+              "happening, tell us with Report a problem in the main menu.")
+        .arg(m_player.errorText());
+}
+
 void PlayerAdapter::play(const ui::model::Station& station)
 {
     if (!station.isValid()) {
+        return;
+    }
+    if (!m_player.isAvailable()) {
+        // Nothing would ever answer: the bar must not wait, and no station is marked as failing.
+        m_state.station = station;
+        m_state.phase = Phase::Stopped;
+        publish();
+        Q_EMIT problem(playerProblem());
         return;
     }
     endHistory();
@@ -346,6 +384,12 @@ void PlayerAdapter::setRecording(bool recording)
     }
     services::RecordingOptions options;
     options.folder = recordingFolder(m_settings);
+    // A folder on a disk that was taken away, or that cannot be written: say so before anything starts.
+    if (!QDir().mkpath(options.folder) || !QFileInfo(options.folder).isWritable()) {
+        Q_EMIT problem(tr("Cannot record: the folder %1 cannot be written. Choose another in Settings, Recording.")
+                           .arg(QDir::toNativeSeparators(options.folder)));
+        return;
+    }
     options.perSong = m_settings.recordingPerSong();
     options.songPattern = m_settings.recordingNamePattern();
     options.skipIncompleteFirst = m_settings.recordingSkipIncomplete();
