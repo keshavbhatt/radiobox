@@ -175,9 +175,11 @@ private Q_SLOTS:
         QVERIFY(!w.window.isVisible());
         QCOMPARE(quit.size(), 0);
         QVERIFY(w.options.value(Option::CloseNoteOff).toBool());
-        // Back, and closed again: no note this time.
+        // Back, and closed again: no note this time. Back, the keyboard is in the window, though
+        // the part that had it (the note's button) is gone.
         w.desk().raiseWindow();
         QVERIFY(w.window.isVisible());
+        QVERIFY(w.window.focusWidget() != nullptr && w.window.focusWidget()->isVisible());
         w.window.close();
         QCoreApplication::processEvents();
         QCOMPARE(hidden.size(), 2);

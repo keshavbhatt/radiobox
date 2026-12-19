@@ -353,6 +353,7 @@ void Desk::raiseWindow()
     }
     m_window.raise();
     m_window.activateWindow();
+    m_window.takeKeyboard();
 }
 
 void Desk::quit()

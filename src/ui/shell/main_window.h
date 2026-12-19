@@ -86,6 +86,9 @@ public:
     ~MainWindow() override;
 
     void openPlace(int place);
+    /// Gives the keyboard to the page in sight when the window has none to give back (its last
+    /// part was a note put away before the window went to the tray).
+    void takeKeyboard();
     [[nodiscard]] int currentPlace() const;
     /// Back to the place before, as Alt+Left; false when there is none.
     bool goBack();

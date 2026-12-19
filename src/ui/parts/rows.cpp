@@ -16,6 +16,7 @@
 #include <QPainter>
 #include <QPainterPath>
 #include <QPushButton>
+#include <QShortcut>
 #include <QToolButton>
 #include <QVBoxLayout>
 
@@ -510,6 +511,12 @@ RecordingRow::RecordingRow(const QString& name, const QString& line, int hue, co
     connect(play, &QToolButton::clicked, this, &RecordingRow::playRequested);
     connect(show, &QToolButton::clicked, this, &RecordingRow::showRequested);
     connect(remove, &QToolButton::clicked, this, &RecordingRow::removeRequested);
+    // Delete deletes the row that has the keyboard. Held by every row's button, the key was
+    // the window's many times over, so Qt let none of them have it.
+    remove->setShortcut({});
+    auto* deleteKey = new QShortcut(QKeySequence::Delete, this);
+    deleteKey->setContext(Qt::WidgetWithChildrenShortcut);
+    connect(deleteKey, &QShortcut::activated, this, &RecordingRow::removeRequested);
     row()->addLayout(actions);
     connect(this, &RowFrame::clicked, this, &RecordingRow::playRequested);
 }

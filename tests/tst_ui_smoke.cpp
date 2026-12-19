@@ -18,6 +18,7 @@
 #include "ui/shell/playing_bar.h"
 #include "ui/shell/top_bar.h"
 
+#include <QAccessible>
 #include <QAction>
 #include <QApplication>
 #include <QComboBox>
@@ -25,6 +26,7 @@
 #include <QLineEdit>
 #include <QMenu>
 #include <QPushButton>
+#include <QSignalSpy>
 #include <QTest>
 #include <QTextDocument>
 #include <QToolButton>
@@ -285,6 +287,51 @@ private Q_SLOTS:
 
     // A station's name, place and style come from the directory, where anyone writes them: tags
     // in them show as written, in the words and in the tooltips, and make no link or picture.
+    // Delete deletes the recording that has the keyboard, among many.
+    void deleteDeletesTheRecordingInFocus()
+    {
+        QWidget holder;
+        auto* rows = new QVBoxLayout(&holder);
+        auto* first = new RecordingRow(u"one.mp3"_s, u"Jazz Cellar"_s, 30, u"1 MB"_s, &holder);
+        auto* second = new RecordingRow(u"two.mp3"_s, u"Jazz Cellar"_s, 30, u"1 MB"_s, &holder);
+        rows->addWidget(first);
+        rows->addWidget(second);
+        holder.show();
+        holder.activateWindow();
+        QVERIFY(QTest::qWaitForWindowActive(&holder));
+        QSignalSpy firstGone(first, &RecordingRow::removeRequested);
+        QSignalSpy secondGone(second, &RecordingRow::removeRequested);
+        second->setFocus(Qt::TabFocusReason);
+        QTest::keyClick(second, Qt::Key_Delete);
+        QCOMPARE(secondGone.size(), 1);
+        QCOMPARE(firstGone.size(), 0);
+    }
+
+    // The recording's time is drawn; a screen reader hears it through the mark's name. Play
+    // turning into Stop is told the same way.
+    void theRecordingTimeAndPlayingAreHeard()
+    {
+        static QList<std::pair<const QObject*, QAccessible::Event>> told;
+        told.clear();
+        QAccessible::installUpdateHandler([](QAccessibleEvent* event) { told.append({event->object(), event->type()}); });
+        const auto heard = [](const QObject* object) {
+            return std::any_of(told.begin(), told.end(), [object](const auto& each) {
+                return each.first == object && each.second == QAccessible::NameChanged;
+            });
+        };
+        RecordingMark mark;
+        mark.setText(u"Recording 00:07"_s);
+        QCOMPARE(mark.accessibleName(), u"Recording 00:07"_s);
+        QVERIFY(heard(&mark));
+        PlayButton play(48);
+        play.setStop(false);
+        told.clear();
+        play.setStop(true);
+        QCOMPARE(play.accessibleName(), u"Stop"_s);
+        QVERIFY(heard(&play));
+        QAccessible::installUpdateHandler(nullptr);
+    }
+
     void outsideWordsShowAsWritten()
     {
         const QString tags = u"<b>x</b><a href='http://e'>y</a><img src='z.png'>"_s;

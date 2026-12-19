@@ -332,6 +332,8 @@ QFont RecordingMark::words()
 void RecordingMark::setText(const QString& text)
 {
     m_text = text;
+    // Drawn, not a label: a screen reader reads the time from its name.
+    setAccessibleName(text);
     updateGeometry();
     update();
 }

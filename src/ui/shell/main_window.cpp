@@ -527,6 +527,14 @@ int MainWindow::currentPlace() const
     return m_pages->currentIndex();
 }
 
+void MainWindow::takeKeyboard()
+{
+    const QWidget* had = focusWidget();
+    if ((had == nullptr || !had->isVisible()) && m_pages->currentWidget() != nullptr) {
+        m_pages->currentWidget()->setFocus(Qt::ActiveWindowFocusReason);
+    }
+}
+
 void MainWindow::openPlace(int place)
 {
     if (place < 0 || place >= m_pages->count()) {
