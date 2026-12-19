@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT
+#include "internal.h"
 #include "paint.h"
 #include "tk/ui/overlays.h"
 
@@ -639,7 +640,9 @@ void Sheet::open(QWidget* window)
             }
         }
     }
-    m_opener = QApplication::focusWidget();
+    // A control of this sheet is never where the keyboard goes back to.
+    QWidget* focused = QApplication::focusWidget();
+    m_opener = (focused != nullptr && (focused == this || isAncestorOf(focused))) ? nullptr : focused;
     auto* scrim = new Scrim(window, this);
     m_scrim = scrim;
     setParent(scrim);
@@ -736,7 +739,8 @@ void Sheet::finish(bool wasAccepted)
     }
     restoreUnder();
     if (m_opener) {
-        m_opener->setFocus(Qt::OtherFocusReason);
+        // Closed from the keyboard, the part it goes back to shows where it is.
+        m_opener->setFocus(internal::keyboardWasLast() ? Qt::ShortcutFocusReason : Qt::OtherFocusReason);
     }
     if (wasAccepted) {
         Q_EMIT accepted();

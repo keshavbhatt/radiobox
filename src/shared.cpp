@@ -769,7 +769,6 @@ MoreAppsSheet::MoreAppsSheet(QWidget* parent)
     setCloseFoot();
     addFootLead(m_status);
     connect(m_search, &QLineEdit::textChanged, this, &MoreAppsSheet::refresh);
-    m_search->setFocus();
 }
 
 MoreAppsSheet::~MoreAppsSheet() = default;
@@ -926,7 +925,6 @@ ShortcutSheet::ShortcutSheet(const QList<ShortcutGroup>& groups, const QString& 
     refresh();
     m_area = area;
     m_list->installEventFilter(this);
-    m_search->setFocus();
 }
 
 ShortcutSheet::~ShortcutSheet() = default;
