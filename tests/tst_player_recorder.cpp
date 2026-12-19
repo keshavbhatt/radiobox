@@ -294,6 +294,26 @@ private Q_SLOTS:
         }
     }
 
+    void stopBeforeTheFirstSound()
+    {
+        // No file is running yet, so stop() has nothing to wait for; stopped() still comes
+        // after it returns, so a caller can connect to it after calling stop().
+        FakeStation station;
+        station.setAudio(playerTestFile(u"tone-1k.mp3"_s), "audio/mpeg", 4000);
+        station.setSilent(true);
+        QVERIFY(station.listen());
+        QTemporaryDir folder;
+        Recorder recorder;
+        QSignalSpy finished(&recorder, &Recorder::recordingFinished);
+        QVERIFY(recorder.start(stationOf(station.url(), u"Test FM"_s), options(folder.path())));
+        QCOMPARE(recorder.state(), Recorder::State::Connecting);
+        recorder.stop();
+        QSignalSpy stopped(&recorder, &Recorder::stopped);
+        QVERIFY(stopped.wait(kWait));
+        QCOMPARE(recorder.state(), Recorder::State::Idle);
+        QCOMPARE(finished.count(), 0);
+    }
+
     void refusesWithoutAStation()
     {
         Recorder recorder;
