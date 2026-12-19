@@ -7,3 +7,5 @@ set_tests_properties(tst_catalogue_seed PROPERTIES TIMEOUT 180 SKIP_REGULAR_EXPR
 radiobird_add_test(tst_library_store radiobird_library)
 radiobird_add_test(tst_import_formats radiobird_library)
 target_compile_definitions(tst_import_formats PRIVATE RADIOBIRD_TEST_DATA="${PROJECT_SOURCE_DIR}/tests/data")
+radiobird_add_test(tst_catalogue_directory radiobird_catalogue)
+set_tests_properties(tst_catalogue_directory PROPERTIES TIMEOUT 180)

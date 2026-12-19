@@ -82,10 +82,12 @@ void CatalogueWorker::installSeed(const QString& seedPath)
     const int staged = m_writer->stagedCount();
     ok =
         ok && m_writer->commitStage(u"seed"_s, QDateTime::fromSecsSinceEpoch(info.fetchedAt, QTimeZone::UTC));
-    if (!ok) {
+    if (ok) {
+        qCInfo(lcCatalogue) << "bundled list installed:" << staged << "stations in" << timer.elapsed() << "ms";
+    } else {
         m_writer->abortStage();
+        qCInfo(lcCatalogue) << "no bundled list installed: the list comes with the first refresh";
     }
-    qCInfo(lcCatalogue) << "bundled list installed:" << staged << "stations in" << timer.elapsed() << "ms";
     Q_EMIT seeded(ok, ok ? staged : 0, timer.elapsed());
 }
 

@@ -8,6 +8,7 @@
 
 #include <QElapsedTimer>
 #include <QFile>
+#include <QSqlQuery>
 #include <QVariant>
 
 #include <array>
@@ -48,9 +49,8 @@ CatalogueWriter::CatalogueWriter(const Connection& connection)
 
 bool CatalogueWriter::beginStage()
 {
+    endStage(); // left over from a run that stopped halfway
     m_staged = 0;
-    m_connection.exec(u"DETACH DATABASE staging"_s); // left over from a run that stopped halfway
-    QFile::remove(stagePath());
     return m_connection.execAll(schema::createStage(stagePath()));
 }
 
@@ -174,7 +174,11 @@ void CatalogueWriter::abortStage()
 
 void CatalogueWriter::endStage()
 {
-    m_connection.execAll(schema::dropStage());
+    QSqlQuery attached = m_connection.query();
+    if (attached.exec(u"SELECT 1 FROM pragma_database_list WHERE name = 'staging'"_s) && attached.next()) {
+        attached.finish();
+        m_connection.execAll(schema::dropStage());
+    }
     QFile::remove(stagePath());
 }
 
