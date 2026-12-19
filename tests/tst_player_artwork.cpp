@@ -107,7 +107,7 @@ private Q_SLOTS:
                                  .cutShort = false,
                                  .neverAnswer = false};
             }
-            if (request.path == u"/release-group/single/front-250") {
+            if (request.path == u"/release-group/single/front-500") {
                 return FakeReply{
                     .status = 200, .body = jpeg, .delayMs = 0, .cutShort = false, .neverAnswer = false};
             }
@@ -142,8 +142,8 @@ private Q_SLOTS:
             QCOMPARE(request.acceptLanguage, QByteArray("en"));
         }
         // The album has no cover (404): the single is tried next.
-        QCOMPARE(asked.at(1).path, u"/release-group/nocover/front-250"_s);
-        QCOMPARE(asked.at(2).path, u"/release-group/single/front-250"_s);
+        QCOMPARE(asked.at(1).path, u"/release-group/nocover/front-500"_s);
+        QCOMPARE(asked.at(2).path, u"/release-group/single/front-500"_s);
 
         // Asked again, in other case: from memory, after lookUp() returns.
         found.clear();
@@ -204,6 +204,117 @@ private Q_SLOTS:
         QVERIFY(art.isNull());
         QCOMPARE(art.match, TitleOrder::Match::None);
         QCOMPARE(queries.size(), 2);
+    }
+
+    // Owner, 2026-12-20: more sources for covers. An answer is believed only when it names
+    // the song.
+    void sameSongDespiteSpelling()
+    {
+        const SongInfo song{.artist = u"Beyonce, Jay-Z"_s, .title = u"Crazy in Love"_s, .raw = {}};
+        QVERIFY(SongArtwork::sameSong(song, u"Beyoncé"_s, u"Crazy In Love (feat. JAY-Z)"_s));
+        QVERIFY(SongArtwork::sameSong(song, u"Beyonce & Jay-Z"_s, u"Crazy in Love - Radio Edit"_s));
+        QVERIFY(SongArtwork::sameSong(SongInfo{.artist = u"Daft Punk feat. Pharrell"_s, .title = u"Get Lucky"_s, .raw = {}},
+                                      u"Daft Punk"_s, u"Get Lucky (Radio Edit)"_s));
+        QVERIFY(!SongArtwork::sameSong(song, u"Beyonce"_s, u"Halo"_s));
+        QVERIFY(!SongArtwork::sameSong(song, u"Crazy Town"_s, u"Crazy in Love"_s));
+        QVERIFY(!SongArtwork::sameSong(SongInfo{.artist = u"Muse"_s, .title = u"Up"_s, .raw = {}}, u"Muse"_s, u"Uprising"_s));
+    }
+
+    void otherSearchesWhenMusicBrainzHasNone()
+    {
+        const QByteArray jpeg = playerTestFile(u"cover.jpg"_s);
+        QStringList asked;
+        QString base;
+        bool iTunesKnows = true;
+        FakeDirectory server([&](const FakeRequest& request) {
+            asked << request.path;
+            const auto reply = [](int status, const QByteArray& body) {
+                return FakeReply{.status = status, .body = body, .delayMs = 0, .cutShort = false, .neverAnswer = false};
+            };
+            if (request.path == u"/ws/2/recording") {
+                return reply(200, answer({}));
+            }
+            if (request.path == u"/itunes/search") {
+                QJsonArray results{QJsonObject{{u"artistName"_s, u"Someone Else"_s}, {u"trackName"_s, u"Saawan Aaya"_s},
+                                               {u"artworkUrl100"_s, QString(base + u"/art/wrong/100x100bb.jpg"_s)}}};
+                if (iTunesKnows) {
+                    results.append(QJsonObject{{u"artistName"_s, u"Shreya Nair"_s}, {u"trackName"_s, u"Saawan Aaya (Remastered)"_s},
+                                               {u"artworkUrl100"_s, QString(base + u"/art/it/100x100bb.jpg"_s)}});
+                }
+                return reply(200, QJsonDocument(QJsonObject{{u"results"_s, results}}).toJson());
+            }
+            if (request.path == u"/deezer/search") {
+                const QJsonArray data{QJsonObject{{u"title"_s, u"Saawan Aaya"_s},
+                                                  {u"artist"_s, QJsonObject{{u"name"_s, u"Shreya Nair"_s}}},
+                                                  {u"album"_s, QJsonObject{{u"cover_big"_s, QString(base + u"/art/dz.jpg"_s)}}}}};
+                return reply(200, QJsonDocument(QJsonObject{{u"data"_s, data}}).toJson());
+            }
+            if (request.path == u"/art/it/500x500bb.jpg" || request.path == u"/art/dz.jpg") {
+                return reply(200, jpeg);
+            }
+            return reply(404, {});
+        });
+        base = server.url().toString();
+        SongArtwork artwork;
+        artwork.setServers(server.url(), server.url(), QUrl(base + u"/itunes"_s), QUrl(base + u"/deezer"_s));
+        QSignalSpy found(&artwork, &SongArtwork::found);
+
+        // Not known to MusicBrainz either way: iTunes, its second answer, made 500 px.
+        artwork.lookUp(kSong);
+        QVERIFY(found.wait(kWait));
+        auto art = found.takeFirst().first().value<SongArtwork::Art>();
+        QCOMPARE(art.image, jpeg);
+        QCOMPARE(art.source, u"iTunes"_s);
+        QVERIFY(asked.contains(u"/art/it/500x500bb.jpg"_s));
+        QVERIFY(!asked.contains(u"/art/wrong/500x500bb.jpg"_s));
+        QVERIFY(!asked.contains(u"/deezer/search"_s));
+
+        // iTunes has only another artist's song: Deezer's.
+        iTunesKnows = false;
+        asked.clear();
+        artwork.lookUp(SongInfo{.artist = u"Shreya Nair"_s, .title = u"Saawan Aaya Live"_s, .raw = {}});
+        QVERIFY(found.wait(kWait));
+        art = found.takeFirst().first().value<SongArtwork::Art>();
+        QCOMPARE(art.source, u"Deezer"_s);
+        QVERIFY(asked.contains(u"/deezer/search"_s));
+    }
+
+    void deezerWhenITunesHasNone()
+    {
+        const QByteArray jpeg = playerTestFile(u"cover.jpg"_s);
+        QString base;
+        FakeDirectory server([&](const FakeRequest& request) {
+            const auto reply = [](int status, const QByteArray& body) {
+                return FakeReply{.status = status, .body = body, .delayMs = 0, .cutShort = false, .neverAnswer = false};
+            };
+            if (request.path == u"/ws/2/recording") {
+                return reply(503, {});
+            }
+            if (request.path == u"/itunes/search") {
+                return reply(200, QByteArray(R"({"results":[]})"));
+            }
+            if (request.path == u"/deezer/search") {
+                const QJsonArray data{QJsonObject{{u"title"_s, u"Saawan Aaya"_s},
+                                                  {u"artist"_s, QJsonObject{{u"name"_s, u"Shreya Nair"_s}}},
+                                                  {u"album"_s, QJsonObject{{u"cover_big"_s, QString(base + u"/art/dz.jpg"_s)}}}}};
+                return reply(200, QJsonDocument(QJsonObject{{u"data"_s, data}}).toJson());
+            }
+            if (request.path == u"/art/dz.jpg") {
+                return reply(200, jpeg);
+            }
+            return reply(404, {});
+        });
+        base = server.url().toString();
+        SongArtwork artwork;
+        artwork.setServers(server.url(), server.url(), QUrl(base + u"/itunes"_s), QUrl(base + u"/deezer"_s));
+        QSignalSpy found(&artwork, &SongArtwork::found);
+        // MusicBrainz busy: the others are asked all the same.
+        artwork.lookUp(kSong);
+        QVERIFY(found.wait(kWait));
+        const auto art = found.takeFirst().first().value<SongArtwork::Art>();
+        QCOMPARE(art.image, jpeg);
+        QCOMPARE(art.source, u"Deezer"_s);
+        QVERIFY(artwork.known(kSong) != nullptr);
     }
 
     void noCoverAndNoArtist()

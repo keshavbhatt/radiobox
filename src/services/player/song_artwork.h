@@ -19,7 +19,9 @@ class QNetworkReply;
 namespace radiobox::services {
 
 /// The cover of a song (P5): MusicBrainz names the release group of the recording, the Cover
-/// Art Archive serves its front cover. Asking costs one MusicBrainz request a second at most,
+/// Art Archive serves its front cover. When it has none, the iTunes search and then Deezer's
+/// are asked, and their answer believed only when its artist and title are the song's (owner,
+/// 2026-12-20: more sources for covers). Asking costs one MusicBrainz request a second at most,
 /// as its rules ask, and every request names the app in its User-Agent. Answers are kept, so a
 /// song heard again (or recorded after it was shown) is not looked up twice.
 ///
@@ -47,6 +49,9 @@ public:
         QByteArray image;
         /// image/jpeg or image/png.
         QByteArray mimeType;
+        /// Where the cover came from, as the listener is told: "MusicBrainz", "iTunes" or
+        /// "Deezer". Empty without a cover.
+        QString source;
         /// How MusicBrainz knew the song: as sent, or only with its first two parts the other
         /// way round (songtitle::titleFirst()); None when it did not, or the answer was known.
         TitleOrder::Match match = TitleOrder::Match::None;
@@ -60,8 +65,8 @@ public:
 
     /// MusicBrainz asks for a name, a version and a way to reach the maker.
     void setUserAgent(const QByteArray& userAgent) { m_userAgent = userAgent; }
-    /// Other servers, for tests.
-    void setServers(const QUrl& musicBrainz, const QUrl& coverArt);
+    /// Other servers, for tests. An empty iTunes or Deezer address leaves that one out.
+    void setServers(const QUrl& musicBrainz, const QUrl& coverArt, const QUrl& iTunes = {}, const QUrl& deezer = {});
     /// Where covers are saved, so their url is a local file (the desktop's media controls
     /// want one). Empty: nothing is saved. The folder is trimmed to kCacheBytes and kCacheDays
     /// now, on another thread.
@@ -86,11 +91,22 @@ public:
     /// recording scoring kMinScore or more, official albums and singles before compilations,
     /// live records and the rest. At most `limit`.
     [[nodiscard]] static QStringList releaseGroups(const QByteArray& json, int limit = 3);
+    /// Whether a search's answer names the song: artist and title alike once case, accents,
+    /// punctuation, "feat." and words in brackets are set aside; a title may go on after the
+    /// song's ("Get Lucky Radio Edit").
+    [[nodiscard]] static bool sameSong(const SongInfo& song, const QString& artist, const QString& title);
+    /// The cover in an iTunes search's answer (made 500 px) for the first result that is the
+    /// song, or empty.
+    [[nodiscard]] static QUrl iTunesCover(const QByteArray& json, const SongInfo& song);
+    /// The same in a Deezer search's answer.
+    [[nodiscard]] static QUrl deezerCover(const QByteArray& json, const SongInfo& song);
 
 Q_SIGNALS:
     void found(const radiobox::services::SongArtwork::Art& art);
 
 private:
+    enum class Source : quint8 { ITunes, Deezer };
+
     struct Job
     {
         SongInfo song;
@@ -99,6 +115,10 @@ private:
         /// Asked title first, after nothing was found as sent.
         bool titleFirst = false;
         TitleOrder::Match match = TitleOrder::Match::None;
+        /// The other searches still to ask, and whether any server failed to answer (then
+        /// "no cover" is not remembered).
+        QList<Source> others;
+        bool failed = false;
     };
 
     void next();
@@ -106,6 +126,13 @@ private:
     void onMusicBrainz(QNetworkReply* reply);
     void askCoverArt();
     void onCoverArt(QNetworkReply* reply);
+    void askOthers();
+    void askNextOther();
+    void onOther(QNetworkReply* reply, Source source);
+    void onOtherImage(QNetworkReply* reply, Source source);
+    /// Saved, remembered and told.
+    void deliver(const QByteArray& data, const QByteArray& type, const QUrl& from, const QString& source);
+    [[nodiscard]] bool trusted(const QUrl& image) const;
     void finish(Art art, bool remember);
     QNetworkReply* get(const QUrl& url);
 
@@ -113,6 +140,8 @@ private:
     QByteArray m_userAgent;
     QUrl m_musicBrainz;
     QUrl m_coverArt;
+    QUrl m_iTunes;
+    QUrl m_deezer;
     QString m_folder;
 
     QList<Job> m_queue;

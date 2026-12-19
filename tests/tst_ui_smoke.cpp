@@ -277,7 +277,7 @@ private Q_SLOTS:
         QVERIFY(live.heart()->toolTip().startsWith(u"Remove from Favourites"_s));
         QVERIFY(!live.tryAnyway()->isVisibleTo(&live));
 
-        SongRow song({u"Camille Darcy Trio"_s, u"Blue Hour in Lyon"_s, {}},
+        SongRow song({u"Camille Darcy Trio"_s, u"Blue Hour in Lyon"_s, {}, {}},
                      {.picture = true, .station = u"Jazz Cellar"_s, .hue = 30, .time = u"21:42"_s});
         song.resize(900, song.sizeHint().height());
         song.show();

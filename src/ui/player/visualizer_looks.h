@@ -146,9 +146,10 @@ private:
 /// An amplifier's lights without the amplifier: a column of round lights for each band of the
 /// spectrum, low notes on the left, lit from the bottom as loud as the band is. Green for the
 /// lower half, then amber, orange, and red at the top; unlit lights stay dark in their own
-/// colour, as lamps do. A light comes on at once and goes out a little slower, and the highest
-/// one reached lately stays lit a moment. The columns stand on the bottom of the box, as many
-/// lights high as fit.
+/// colour, as lamps do. A light is lit only while the sound reaches it: on at once, off a little
+/// slower, nothing held (owner, 2026-12-20). The loudest of the last seconds reaches nine tenths
+/// of the column, so beats move the columns instead of keeping them at the top; only a louder
+/// one lights the top. The columns stand on the bottom of the box, as many lights high as fit.
 class LightsLook : public VisualizerLook
 {
 public:
@@ -161,15 +162,17 @@ public:
     void paint(QPainter& painter, const QRect& box, const VisualizerFrame& frame, double dt) override;
     [[nodiscard]] bool isSettled() const override { return m_settled; }
     void reset() override;
-    /// Lights in each column in a box of this size, for the tests.
-    [[nodiscard]] static int rowsFor(const QSize& box);
+    /// Where the lamps go in the view's box: in from its edges by as far as their glow reaches.
+    [[nodiscard]] static QRect roomFor(const QRect& box);
+    /// Lights in each column in a room of this size.
+    [[nodiscard]] static int rowsFor(const QSize& room);
 
 private:
     void makeLamps(int side, qreal ratio, bool dark);
 
     QList<float> m_shown;
-    QList<float> m_peaks;
-    QList<float> m_holds;
+    /// The loudest of the last seconds, which the column's height is measured against.
+    float m_loudest = 0;
     bool m_settled = true;
     /// For each colour, lit and unlit, made once for the size and theme.
     QList<QImage> m_lit;

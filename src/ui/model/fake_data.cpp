@@ -204,15 +204,15 @@ const HardRow* hardRow(QStringView key)
 Song songOf(const QString& key)
 {
     if (const HardRow* hard = hardRow(key)) {
-        return {.artist = QString::fromUtf16(hard->artist), .title = QString::fromUtf16(hard->title), .coverFile = {}};
+        return {.artist = QString::fromUtf16(hard->artist), .title = QString::fromUtf16(hard->title), .coverFile = {}, .coverFrom = {}};
     }
     if (key == u"gold") {
-        return {.artist = u"Meera Kapoor, Arjun Sethi"_s, .title = u"Chaand Si Raat"_s, .coverFile = {}};
+        return {.artist = u"Meera Kapoor, Arjun Sethi"_s, .title = u"Chaand Si Raat"_s, .coverFile = {}, .coverFrom = {}};
     }
     if (key == u"lofi") {
-        return {.artist = u"Kaito"_s, .title = u"Paper Lanterns"_s, .coverFile = {}};
+        return {.artist = u"Kaito"_s, .title = u"Paper Lanterns"_s, .coverFile = {}, .coverFrom = {}};
     }
-    return {.artist = u"Camille Darcy Trio"_s, .title = u"Blue Hour in Lyon"_s, .coverFile = {}};
+    return {.artist = u"Camille Darcy Trio"_s, .title = u"Blue Hour in Lyon"_s, .coverFile = {}, .coverFrom = {}};
 }
 
 PlayingState playing(const QString& key, bool withSong = true)
@@ -885,7 +885,7 @@ QList<SongPlay> FakeLibrary::songHistory(const QString& search) const
     }
     for (const Heard& h : heard()) {
         const Station st = FakeData::station(h.station);
-        const Song song = hardRow(h.station) != nullptr ? songOf(h.station) : Song{h.artist, h.title, {}};
+        const Song song = hardRow(h.station) != nullptr ? songOf(h.station) : Song{h.artist, h.title, {}, {}};
         if (matches(search, {song.title, song.artist, st.name})) {
             out << SongPlay{song, st, dayAt(h.day, h.at)};
         }

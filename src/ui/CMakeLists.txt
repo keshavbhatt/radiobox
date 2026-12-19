@@ -89,6 +89,8 @@ qt_add_library(radiobox_ui STATIC
     shell/ground.h
     shell/main_window.cpp
     shell/main_window.h
+    shell/page_motion.cpp
+    shell/page_motion.h
     shell/playing_bar.cpp
     shell/playing_bar.h
     shell/reading_order.cpp

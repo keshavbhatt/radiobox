@@ -21,6 +21,7 @@
 #include "ui/sheets/transfer_sheets.h"
 #include "ui/shell/desk.h"
 #include "ui/shell/ground.h"
+#include "ui/shell/page_motion.h"
 #include "ui/shell/playing_bar.h"
 #include "ui/shell/reading_order.h"
 #include "ui/shell/shortcuts.h"
@@ -658,7 +659,16 @@ void MainWindow::openPlace(int place)
     if (inPages) {
         m_pages->setFocus(Qt::OtherFocusReason);
     }
+    // Now playing rises from the playing bar and sinks back to it; other places fade.
+    const PageMotion::Kind motion = place == NowPlaying ? PageMotion::Kind::Rise
+                                    : from == NowPlaying ? PageMotion::Kind::Sink
+                                                         : PageMotion::Kind::Fade;
+    QPixmap before;
+    if (from != place && m_pages->isVisible() && PageMotion::wanted(motion)) {
+        before = PageMotion::picture(m_pages);
+    }
     m_pages->setCurrentIndex(place);
+    PageMotion::play(m_pages, before, motion);
     // The page that comes is raised in the stack; a toast still showing stays above it, or its
     // Undo would be drawn but not reached by the pointer.
     const auto toasts = m_pages->findChildren<QWidget*>(u"toastHost"_s, Qt::FindDirectChildrenOnly);

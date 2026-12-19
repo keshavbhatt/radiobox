@@ -81,8 +81,8 @@ void addSends(SettingsPage* page, model::Options& options)
     addOptionSwitch(sends, options, Option::ReportPlays, tr("Count my plays in the station list"),
                     tr("Tells radio-browser.info which station plays, so the popular lists work."));
     addOptionSwitch(sends, options, Option::SongCovers, tr("Get covers for songs"),
-                    tr("Sends the artist and title to MusicBrainz, and fetches the picture from the Cover Art "
-                       "Archive."));
+                    tr("Sends the artist and title to MusicBrainz, and when it has no cover to the iTunes and "
+                       "Deezer searches, then fetches the picture from where it was found."));
     auto* also = label(tr("Also sent: the station list and its updates come from radio-browser.info, and a vote "
                           "you give goes there. Playing, recording or adding a station connects to that station's "
                           "own server. A station's logo is fetched from the address the station list gives for it, "

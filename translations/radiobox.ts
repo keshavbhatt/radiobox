@@ -1189,6 +1189,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Sound off</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Click a station to start.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -2266,10 +2270,6 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Cover from MusicBrainz</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Record</source>
         <translation type="unfinished"></translation>
     </message>
@@ -2295,6 +2295,11 @@
     </message>
     <message>
         <source>Songs appear here on stations that send their titles.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Cover from %1</source>
+        <extracomment>%1 is where the song&apos;s cover came from: MusicBrainz, iTunes or Deezer.</extracomment>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -2716,7 +2721,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Sends the artist and title to MusicBrainz, and fetches the picture from the Cover Art Archive.</source>
+        <source>Sends the artist and title to MusicBrainz, and when it has no cover to the iTunes and Deezer searches, then fetches the picture from where it was found.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

@@ -62,6 +62,8 @@ struct Song
     QString title;
     /// A cover picture file on this computer; empty when there is none.
     QString coverFile;
+    /// Where the cover came from, as the listener is told ("MusicBrainz", "iTunes", "Deezer").
+    QString coverFrom;
 
     [[nodiscard]] bool isEmpty() const { return artist.isEmpty() && title.isEmpty(); }
     /// "Camille Darcy Trio - Blue Hour in Lyon", or the part that is known.

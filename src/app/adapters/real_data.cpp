@@ -104,7 +104,7 @@ RealData::RealData(core::Settings& settings)
     QObject::connect(m_recorder.get(), &services::Recorder::recordingFinished, m_recordings.get(),
                      &services::RecordingsIndex::add);
 
-    // Song covers (P5) go to MusicBrainz only while "Get covers for songs" is on, for the bar
+    // Song covers (P5) are asked for (MusicBrainz, then iTunes and Deezer) only while "Get covers for songs" is on, for the bar
     // and for the recorded files (R2).
     m_artwork->setUserAgent(u"%1/%2 ( %3 )"_s.arg(name, version, kContact).toUtf8());
     m_artwork->setCacheFolder(

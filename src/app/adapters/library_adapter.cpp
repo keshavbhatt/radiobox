@@ -732,7 +732,7 @@ QList<ui::model::SongPlay> LibraryAdapter::songPlays(const lib::Library& library
     QHash<qint64, ui::model::Station> stations;
     for (const lib::SongPlay& song : songs) {
         ui::model::SongPlay play;
-        play.song = ui::model::Song{.artist = song.artist, .title = song.title, .coverFile = {}};
+        play.song = ui::model::Song{.artist = song.artist, .title = song.title, .coverFile = {}, .coverFrom = {}};
         if (song.stationId != 0 && !stations.contains(song.stationId)) {
             const auto kept = library.station(song.stationId);
             stations.insert(song.stationId, kept ? convert::toModel(*kept) : ui::model::Station{});

@@ -1138,12 +1138,12 @@ private Q_SLOTS:
         }
         const QImage picture = view->grab().toImage().convertToFormat(QImage::Format_RGB32);
         const qreal ratio = picture.devicePixelRatio();
-        const QSize box = view->size();
-        const int rows = player::LightsLook::rowsFor(box);
-        const double across = static_cast<double>(box.width()) / player::LightsLook::kColumns;
-        const double high = std::min(across, static_cast<double>(box.height()) / rows);
+        const QRect room = player::LightsLook::roomFor(view->rect());
+        const int rows = player::LightsLook::rowsFor(room.size());
+        const double across = static_cast<double>(room.width()) / player::LightsLook::kColumns;
+        const double high = std::min(across, static_cast<double>(room.height()) / rows);
         const auto lamp = [&](int column, int row) {
-            const QPointF at((column + 0.5) * across, box.height() - ((row + 0.5) * high));
+            const QPointF at(room.left() + ((column + 0.5) * across), room.top() + room.height() - ((row + 0.5) * high));
             return picture.pixelColor((at * ratio).toPoint());
         };
         int greenLit = 0;
@@ -1159,7 +1159,10 @@ private Q_SLOTS:
         QVERIFY(greenLit > player::LightsLook::kColumns / 2);
         QVERIFY(redDark > player::LightsLook::kColumns / 2);
         // Between two lamps of the foot row, the ground.
-        const QPointF between(across, box.height() - (high / 2));
+        const QPointF between(room.left() + across, room.top() + room.height() - (high / 2));
+        // Nothing lit at the very edge of the view: the lamps' glow stays inside it.
+        const QColor edge = picture.pixelColor(picture.width() - 1, picture.height() - 1);
+        QVERIFY2(edge.value() < 60, qPrintable(edge.name()));
         QVERIFY(picture.pixelColor((between * ratio).toPoint()).value() < lamp(1, 0).value());
         w.faultless(&w.window);
     }

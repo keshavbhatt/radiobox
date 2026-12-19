@@ -206,7 +206,7 @@ private Q_SLOTS:
             if (request.path == u"/ws/2/recording") {
                 reply.body = R"({"recordings": [{"score": 100, "releases": [{"status": "Official",
                                  "release-group": {"id": "b", "primary-type": "Album"}}]}]})";
-            } else if (request.path == u"/release-group/b/front-250") {
+            } else if (request.path == u"/release-group/b/front-500") {
                 reply.body = jpeg;
             } else {
                 reply.status = 404;

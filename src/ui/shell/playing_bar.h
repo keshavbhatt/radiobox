@@ -76,6 +76,9 @@ Q_SIGNALS:
 protected:
     void paintEvent(QPaintEvent* event) override;
     void resizeEvent(QResizeEvent* event) override;
+    /// The wheel over the sound button changes the volume, as over the line beside it (and
+    /// where the line has no room).
+    bool eventFilter(QObject* watched, QEvent* event) override;
 
 private:
     void buildWho();
@@ -87,6 +90,7 @@ private:
     model::PlayingState m_state;
     bool m_favourite = false;
     bool m_narrow = false;
+    int m_wheelRest = 0;
     bool m_nowPlayingOpen = false;
     bool m_equalizerOpen = false;
 

@@ -17,6 +17,8 @@
 #include <QPainter>
 #include <QPushButton>
 #include <QToolButton>
+#include <QToolTip>
+#include <QWheelEvent>
 #include <QVBoxLayout>
 
 using namespace Qt::StringLiterals;
@@ -169,6 +171,7 @@ void PlayingBar::buildExt()
     connect(m_sleepOn, &TimeButton::clicked, this, [this] { Q_EMIT sleepTimerRequested(m_sleepOn); });
     connect(m_equalizer, &QToolButton::clicked, this, [this] { Q_EMIT equalizerRequested(m_equalizer); });
     connect(m_mute, &QToolButton::clicked, this, [this] { Q_EMIT mutedToggled(!m_state.muted); });
+    m_mute->installEventFilter(this);
     connect(m_volume, &LineSlider::valueChanged, this, [this](int value) {
         m_volume->setToolTip(tk::ui::plainTip(tr("Volume %1%").arg(value)));
         if (value != m_state.volume || m_state.muted) {
@@ -177,6 +180,35 @@ void PlayingBar::buildExt()
     });
     connect(small, &QToolButton::clicked, this, &PlayingBar::smallPlayerRequested);
     connect(m_nowPlaying, &QToolButton::clicked, this, &PlayingBar::nowPlayingRequested);
+}
+
+bool PlayingBar::eventFilter(QObject* watched, QEvent* event)
+{
+    if (watched != m_mute || event->type() != QEvent::Wheel) {
+        return QWidget::eventFilter(watched, event);
+    }
+    auto* wheel = static_cast<QWheelEvent*>(event);
+    const int notches = wheelNotches(wheel, m_wheelRest);
+    wheel->accept();
+    if (notches == 0) {
+        return true;
+    }
+    int volume = m_state.volume;
+    if (m_state.muted) {
+        // Turned up, the sound comes back where it was; turned down, it stays off.
+        if (notches > 0) {
+            Q_EMIT mutedToggled(false);
+        }
+    } else {
+        volume = std::clamp(m_state.volume + (notches * m_volume->singleStep()), 0, 100);
+        if (volume != m_state.volume) {
+            Q_EMIT volumeChanged(volume);
+        }
+    }
+    // Said where the pointer is, as the line's own tip, since the line may not be there.
+    QToolTip::showText(wheel->globalPosition().toPoint(),
+                       m_state.muted ? tr("Sound off") : tr("Volume %1%").arg(m_state.volume), m_mute);
+    return true;
 }
 
 QAbstractButton* PlayingBar::sleepButton() const

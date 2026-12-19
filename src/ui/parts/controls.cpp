@@ -10,7 +10,9 @@
 #include <QKeyEvent>
 #include <QMouseEvent>
 #include <QPainter>
-#include <QTimer>
+#include <QPainterPath>
+#include <QVariantAnimation>
+#include <QWheelEvent>
 #include <QToolButton>
 
 #include <algorithm>
@@ -26,9 +28,9 @@ namespace {
 constexpr int kRingOut = 5;
 constexpr qreal kRingWidth = 2.5;
 constexpr qreal kRingTrack = 0.26;
-constexpr int kRingArc = 90;
-constexpr int kTurnMs = 900;
-constexpr int kFrameMs = 33;
+/// The lit part of the ring, bright at its head and fading along its tail.
+constexpr qreal kRingArc = 140;
+constexpr int kTurnMs = 1000;
 constexpr qreal kStillTurn = 40.0;
 constexpr int kPlayGlyph = 20;
 constexpr int kTrack = 4;
@@ -36,7 +38,6 @@ constexpr int kKnob = 12;
 constexpr int kSliderHeight = 20;
 constexpr qreal kHoverMix = 0.12;
 constexpr int kFullCircle = 360;
-constexpr int kArcUnit = 16;
 
 const char* const kHeartOn = "rbHeartOn";
 
@@ -82,15 +83,18 @@ void setLit(QAbstractButton* button, bool lit)
 PlayButton::PlayButton(int side, QWidget* parent)
     : QAbstractButton(parent)
     , m_side(side)
-    , m_timer(new QTimer(this))
+    , m_spin(new QVariantAnimation(this))
 {
     setObjectName(u"playButton"_s);
     setFocusPolicy(Qt::StrongFocus);
     setAttribute(Qt::WA_Hover);
     setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
-    m_timer->setInterval(kFrameMs);
-    connect(m_timer, &QTimer::timeout, this, [this] {
-        m_turn = std::fmod(m_turn + (kFullCircle * static_cast<qreal>(kFrameMs) / kTurnMs), kFullCircle);
+    m_spin->setStartValue(0.0);
+    m_spin->setEndValue(static_cast<qreal>(kFullCircle));
+    m_spin->setDuration(kTurnMs);
+    m_spin->setLoopCount(-1);
+    connect(m_spin, &QVariantAnimation::valueChanged, this, [this](const QVariant& turn) {
+        m_turn = turn.toReal();
         update();
     });
     connect(notifier(), &StyleNotifier::scaleChanged, this, &QWidget::updateGeometry);
@@ -113,9 +117,11 @@ void PlayButton::setWaiting(bool waiting)
     m_waiting = waiting;
     setAccessibleDescription(waiting ? tr("Waiting for the station") : QString());
     if (waiting && duration(kTurnMs) > 0) {
-        m_timer->start();
+        if (m_spin->state() != QAbstractAnimation::Running) {
+            m_spin->start();
+        }
     } else {
-        m_timer->stop();
+        m_spin->stop();
         m_turn = kStillTurn;
     }
     update();
@@ -164,10 +170,22 @@ void PlayButton::paintEvent(QPaintEvent* /*event*/)
     p.setBrush(Qt::NoBrush);
     p.setPen(QPen(track, width));
     p.drawEllipse(ring);
-    p.setPen(QPen(t.accent, width, Qt::SolidLine, Qt::FlatCap));
-    // The lit quarter starts at the top, as a CSS ring with only its top border coloured, and turns.
-    const qreal start = 90.0 + (kRingArc / 2.0) - m_turn;
-    p.drawArc(ring, qRound(start * kArcUnit), -kRingArc * kArcUnit);
+    // The lit part turns clockwise; its head is full colour, its tail fades into the track. A
+    // path, so the ends fall between whole degrees and the turning is even.
+    const qreal head = 90.0 - (kRingArc / 2.0) - m_turn;
+    QConicalGradient tail(ring.center(), head);
+    QColor faded = t.accent;
+    faded.setAlphaF(0);
+    tail.setColorAt(0, t.accent);
+    tail.setColorAt(kRingArc / kFullCircle, faded);
+    // Just behind the head (round its cap) the colour is full again.
+    tail.setColorAt(1 - (6.0 / kFullCircle), faded);
+    tail.setColorAt(1, t.accent);
+    QPainterPath lit;
+    lit.arcMoveTo(ring, head + kRingArc);
+    lit.arcTo(ring, head + kRingArc, -kRingArc);
+    p.setPen(QPen(QBrush(tail), width, Qt::SolidLine, Qt::RoundCap));
+    p.drawPath(lit);
 }
 
 TimeButton::TimeButton(const QString& glyph, QWidget* parent)
@@ -281,6 +299,31 @@ void LineSlider::mouseReleaseEvent(QMouseEvent* event)
         setValue(valueAt(event->position().x()));
         setSliderDown(false);
     }
+}
+
+int wheelNotches(const QWheelEvent* event, int& rest)
+{
+    constexpr int kNotch = 120;
+    const QPoint turn = event->angleDelta();
+    // A sideways turn counts too, for touchpads and mice that only have one.
+    int delta = std::abs(turn.y()) >= std::abs(turn.x()) ? turn.y() : -turn.x();
+    if (event->inverted()) {
+        delta = -delta;
+    }
+    rest += delta;
+    const int notches = rest / kNotch;
+    rest -= notches * kNotch;
+    return notches;
+}
+
+void LineSlider::wheelEvent(QWheelEvent* event)
+{
+    const int notches = wheelNotches(event, m_wheelRest);
+    if (notches != 0) {
+        setValue(value() + (notches * singleStep()));
+        triggerAction(QAbstractSlider::SliderMove);
+    }
+    event->accept();
 }
 
 void LineSlider::paintEvent(QPaintEvent* /*event*/)

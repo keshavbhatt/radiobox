@@ -6,12 +6,14 @@
 #include <QAbstractSlider>
 
 class QEvent;
-class QTimer;
 class QToolButton;
 
 namespace tk::ui {
 class BusyRing;
 } // namespace tk::ui
+
+class QVariantAnimation;
+class QWheelEvent;
 
 namespace radiobox::ui {
 
@@ -57,7 +59,9 @@ private:
     bool m_stop = false;
     bool m_waiting = false;
     qreal m_turn = 0;
-    QTimer* m_timer;
+    /// Turns the ring with the screen's own frames, by the time passed, so it never stutters
+    /// when a frame comes late (owner, 2026-12-20: the turning did not feel smooth).
+    QVariantAnimation* m_spin;
 };
 
 /// A flat button with an icon and a time in the app colour, such as the sleep timer's time left:
@@ -113,7 +117,12 @@ private:
     tk::ui::BusyRing* m_ring = nullptr;
 };
 
-/// A line with a knob: the volume, and the loudness of one station.
+/// Whole notches of a wheel or touchpad turn, up positive: small turns are added up in `rest`
+/// until they make one.
+[[nodiscard]] int wheelNotches(const QWheelEvent* event, int& rest);
+
+/// A line with a knob: the volume, and the loudness of one station. The wheel over it moves it
+/// a step a notch.
 class LineSlider : public QAbstractSlider
 {
     Q_OBJECT
@@ -135,9 +144,11 @@ protected:
     void mousePressEvent(QMouseEvent* event) override;
     void mouseMoveEvent(QMouseEvent* event) override;
     void mouseReleaseEvent(QMouseEvent* event) override;
+    void wheelEvent(QWheelEvent* event) override;
 
 private:
     [[nodiscard]] int valueAt(qreal x) const;
+    int m_wheelRest = 0;
 
     int m_width;
     bool m_quiet = false;

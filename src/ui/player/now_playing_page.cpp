@@ -190,7 +190,7 @@ void NowPlayingPage::buildBody()
     auto* left = new QVBoxLayout;
     left->setSpacing(gap::related());
     m_art = new NowArt(kArt, m_main);
-    m_coverNote = label(tr("Cover from MusicBrainz"), Role::Small, Tone::Muted, m_main);
+    m_coverNote = label({}, Role::Small, Tone::Muted, m_main);
     left->addWidget(m_art);
     left->addWidget(m_coverNote);
     left->addStretch(1);
@@ -362,6 +362,8 @@ void NowPlayingPage::refresh()
     const bool withSong = !s.song.isEmpty() && (s.phase == Phase::Playing || s.phase == Phase::Reconnecting);
     m_art->setArt(s.station, s.song, withSong);
     m_coverNote->setVisible(withSong && !s.song.coverFile.isEmpty());
+    //: %1 is where the song's cover came from: MusicBrainz, iTunes or Deezer.
+    m_coverNote->setText(tr("Cover from %1").arg(s.song.coverFrom.isEmpty() ? u"MusicBrainz"_s : s.song.coverFrom));
     m_stationArt->setStation(s.station);
     m_stationName->setText(s.hasStation() ? s.station.name : tr("Nothing is playing"));
     const bool recording = s.recording;

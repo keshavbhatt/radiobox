@@ -24,6 +24,7 @@
 #include "ui/shell/desk.h"
 #include "ui/shell/info_sheets.h"
 #include "ui/shell/main_window.h"
+#include "ui/shell/page_motion.h"
 #include "ui/shell/shortcuts.h"
 #include "ui/shell/tray.h"
 #include "ui/shell/welcome.h"
@@ -422,6 +423,36 @@ private Q_SLOTS:
         w.window.openAddStation();
         QCoreApplication::processEvents();
         QVERIFY(openSheet() != nullptr);
+    }
+
+    // Owner, 2026-12-20: navigation animations. Now playing rises over the page and sinks
+    // back; other places fade. The movement is drawn over the page that came, takes no click,
+    // and is gone after its time.
+    void pagesMove()
+    {
+        tk::ui::setAnimationsOff(false);
+        Window w;
+        QVERIFY(QTest::qWaitForWindowExposed(&w.window));
+        const auto motion = [&w] { return w.window.findChild<PageMotion*>(u"pageMotion"_s); };
+        w.window.openPlace(MainWindow::Favourites);
+        QTRY_VERIFY(motion() == nullptr);
+        w.window.openPlace(MainWindow::NowPlaying);
+        PageMotion* rising = motion();
+        QVERIFY(rising != nullptr);
+        QVERIFY(rising->testAttribute(Qt::WA_TransparentForMouseEvents));
+        QCOMPARE(w.window.currentPlace(), int(MainWindow::NowPlaying));
+        // Halfway, the top of the window still shows the page that was under it.
+        QTest::qWait(PageMotion::kRiseMs / 3);
+        QVERIFY(motion() != nullptr);
+        QTRY_VERIFY_WITH_TIMEOUT(motion() == nullptr, 2000);
+        // Back: it sinks; a place from the rail: a fade.
+        w.window.openPlace(MainWindow::History);
+        QVERIFY(motion() != nullptr);
+        QTRY_VERIFY_WITH_TIMEOUT(motion() == nullptr, 2000);
+        // Turned off on the desktop: nothing drawn.
+        tk::ui::setAnimationsOff(true);
+        w.window.openPlace(MainWindow::Favourites);
+        QVERIFY(motion() == nullptr);
     }
 
     // New folder's Make folder is grey with its reason under it until a name is typed.

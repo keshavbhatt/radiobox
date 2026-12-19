@@ -15,6 +15,7 @@
 #include <QNetworkAccessManager>
 #include <QNetworkReply>
 #include <QNetworkRequest>
+#include <QRegularExpression>
 #include <QSaveFile>
 #include <QThreadPool>
 
@@ -78,6 +79,39 @@ int rank(const QJsonObject& release)
     return score;
 }
 
+/// For comparing names: case, accents, words in brackets, "feat." and what follows, and
+/// punctuation set aside.
+QString plainName(const QString& text)
+{
+    QString out = text.normalized(QString::NormalizationForm_KD).toCaseFolded();
+    out.removeIf([](QChar c) { return c.category() == QChar::Mark_NonSpacing; });
+    static const QRegularExpression brackets(u"\\([^)]*\\)|\\[[^\\]]*\\]"_s);
+    static const QRegularExpression featuring(u"\\b(feat|ft|featuring)\\b.*$"_s);
+    out.remove(brackets);
+    out.remove(featuring);
+    out.replace(u'&', u" and "_s);
+    for (QChar& c : out) {
+        if (!c.isLetterOrNumber()) {
+            c = u' ';
+        }
+    }
+    return out.simplified();
+}
+
+/// Alike, or the longer going on after the shorter as whole words.
+bool sameName(const QString& ours, const QString& theirs, bool mayGoOn)
+{
+    const QString a = plainName(ours);
+    const QString b = plainName(theirs);
+    if (a.isEmpty() || b.isEmpty()) {
+        return false;
+    }
+    if (a == b) {
+        return true;
+    }
+    return mayGoOn && a.size() >= 4 && b.startsWith(a + u' ');
+}
+
 SongArtwork::Art noCover(const SongInfo& song)
 {
     SongArtwork::Art art;
@@ -92,6 +126,8 @@ SongArtwork::SongArtwork(QNetworkAccessManager* network, QObject* parent)
     , m_network(network != nullptr ? network : new QNetworkAccessManager(this))
     , m_musicBrainz(u"https://musicbrainz.org"_s)
     , m_coverArt(u"https://coverartarchive.org"_s)
+    , m_iTunes(u"https://itunes.apple.com"_s)
+    , m_deezer(u"https://api.deezer.com"_s)
 {
     qRegisterMetaType<Art>();
     m_wait.setSingleShot(true);
@@ -108,10 +144,53 @@ SongArtwork::~SongArtwork()
     }
 }
 
-void SongArtwork::setServers(const QUrl& musicBrainz, const QUrl& coverArt)
+void SongArtwork::setServers(const QUrl& musicBrainz, const QUrl& coverArt, const QUrl& iTunes, const QUrl& deezer)
 {
     m_musicBrainz = musicBrainz;
     m_coverArt = coverArt;
+    m_iTunes = iTunes;
+    m_deezer = deezer;
+}
+
+bool SongArtwork::sameSong(const SongInfo& song, const QString& artist, const QString& title)
+{
+    // Several artists may be named in another order or with fewer of them: the first one
+    // named must be there.
+    const bool artistAlike = sameName(song.artist, artist, false) ||
+                             sameName(song.artist.section(u',', 0, 0), artist, true) ||
+                             sameName(artist, song.artist, true);
+    return artistAlike && (sameName(song.title, title, true) || sameName(title, song.title, true));
+}
+
+QUrl SongArtwork::iTunesCover(const QByteArray& json, const SongInfo& song)
+{
+    const QJsonArray results = QJsonDocument::fromJson(json).object().value(u"results").toArray();
+    for (const QJsonValue& value : results) {
+        const QJsonObject result = value.toObject();
+        QString art = result.value(u"artworkUrl100").toString();
+        if (art.isEmpty() || !sameSong(song, result.value(u"artistName").toString(), result.value(u"trackName").toString())) {
+            continue;
+        }
+        // The address names its size: the same picture comes larger.
+        art.replace(u"/100x100bb."_s, u"/500x500bb."_s);
+        return QUrl(art);
+    }
+    return {};
+}
+
+QUrl SongArtwork::deezerCover(const QByteArray& json, const SongInfo& song)
+{
+    const QJsonArray results = QJsonDocument::fromJson(json).object().value(u"data").toArray();
+    for (const QJsonValue& value : results) {
+        const QJsonObject result = value.toObject();
+        const QString art = result.value(u"album").toObject().value(u"cover_big").toString();
+        const QString artist = result.value(u"artist").toObject().value(u"name").toString();
+        if (art.isEmpty() || !sameSong(song, artist, result.value(u"title").toString())) {
+            continue;
+        }
+        return QUrl(art);
+    }
+    return {};
 }
 
 QString SongArtwork::keyOf(const SongInfo& song)
@@ -179,7 +258,10 @@ void SongArtwork::lookUp(const SongInfo& song)
     if ((m_busy && m_job.key == key) || std::ranges::any_of(m_queue, same)) {
         return;
     }
-    m_queue.append(Job{.song = song, .key = key, .groups = {}});
+    Job job;
+    job.song = song;
+    job.key = key;
+    m_queue.append(job);
     if (!m_busy) {
         next();
     }
@@ -239,7 +321,8 @@ void SongArtwork::onMusicBrainz(QNetworkReply* reply)
     if (reply->error() != QNetworkReply::NoError) {
         // A busy or unreachable server is no answer about the song: not remembered.
         qCDebug(lcPlayer) << "no cover search:" << reply->errorString();
-        finish(noCover(m_job.song), false);
+        m_job.failed = true;
+        askOthers();
         return;
     }
     m_job.groups = releaseGroups(reply->readAll());
@@ -251,7 +334,7 @@ void SongArtwork::onMusicBrainz(QNetworkReply* reply)
             m_wait.start(kMusicBrainzGapMs);
             return;
         }
-        finish(noCover(m_job.song), true);
+        askOthers();
         return;
     }
     m_job.match = m_job.titleFirst ? TitleOrder::Match::TitleFirst : TitleOrder::Match::AsSent;
@@ -269,7 +352,7 @@ void SongArtwork::setCacheFolder(const QString& folder)
 void SongArtwork::askCoverArt()
 {
     QUrl url = m_coverArt;
-    url.setPath(url.path() + u"/release-group/"_s + m_job.groups.takeFirst() + u"/front-250"_s);
+    url.setPath(url.path() + u"/release-group/"_s + m_job.groups.takeFirst() + u"/front-500"_s);
     m_reply = get(url);
     connect(m_reply, &QNetworkReply::finished, this, [this, reply = m_reply.data()] { onCoverArt(reply); });
 }
@@ -285,11 +368,94 @@ void SongArtwork::onCoverArt(QNetworkReply* reply)
             askCoverArt();
             return;
         }
-        // 404 for every group: the song has no cover. Anything else may pass.
-        finish(noCover(m_job.song), status == 404);
+        // 404 for every group: the archive has no cover. Anything else may pass.
+        m_job.failed = m_job.failed || status != 404;
+        askOthers();
         return;
     }
-    Art art{.song = m_job.song, .url = reply->url(), .image = data, .mimeType = type};
+    deliver(data, type, reply->url(), u"MusicBrainz"_s);
+}
+
+void SongArtwork::askOthers()
+{
+    m_job.others.clear();
+    if (!m_iTunes.isEmpty()) {
+        m_job.others << Source::ITunes;
+    }
+    if (!m_deezer.isEmpty()) {
+        m_job.others << Source::Deezer;
+    }
+    askNextOther();
+}
+
+void SongArtwork::askNextOther()
+{
+    if (m_job.others.isEmpty()) {
+        finish(noCover(m_job.song), !m_job.failed);
+        return;
+    }
+    const Source source = m_job.others.takeFirst();
+    const SongInfo& song = m_job.song;
+    QUrl url = source == Source::ITunes ? m_iTunes : m_deezer;
+    const auto encoded = [](const QString& text) { return QString::fromLatin1(QUrl::toPercentEncoding(text)); };
+    url.setPath(url.path() + u"/search"_s);
+    if (source == Source::ITunes) {
+        url.setQuery(u"term="_s + encoded(song.artist.simplified() + u' ' + song.title.simplified()) +
+                     u"&media=music&entity=song&limit=10"_s);
+    } else {
+        url.setQuery(u"q="_s + encoded(u"artist:"_s + quoted(song.artist.simplified()) + u" track:"_s +
+                                       quoted(song.title.simplified())) +
+                     u"&limit=10"_s);
+    }
+    m_reply = get(url);
+    connect(m_reply, &QNetworkReply::finished, this, [this, reply = m_reply.data(), source] { onOther(reply, source); });
+}
+
+bool SongArtwork::trusted(const QUrl& image) const
+{
+    // A picture's address comes from the answer: only over https, or from the server asked
+    // (the tests' own).
+    if (!image.isValid()) {
+        return false;
+    }
+    return image.scheme() == u"https" || image.host() == m_iTunes.host() || image.host() == m_deezer.host();
+}
+
+void SongArtwork::onOther(QNetworkReply* reply, Source source)
+{
+    reply->deleteLater();
+    if (reply->error() != QNetworkReply::NoError) {
+        qCDebug(lcPlayer) << "no cover search:" << reply->errorString();
+        m_job.failed = true;
+        askNextOther();
+        return;
+    }
+    const QByteArray json = reply->read(kMaxImage);
+    QUrl image = source == Source::ITunes ? iTunesCover(json, m_job.song) : deezerCover(json, m_job.song);
+    if (!trusted(image)) {
+        askNextOther();
+        return;
+    }
+    m_reply = get(image);
+    connect(m_reply, &QNetworkReply::finished, this, [this, reply = m_reply.data(), source] { onOtherImage(reply, source); });
+}
+
+void SongArtwork::onOtherImage(QNetworkReply* reply, Source source)
+{
+    reply->deleteLater();
+    const QByteArray data = reply->error() == QNetworkReply::NoError ? reply->read(kMaxImage) : QByteArray();
+    const QByteArray type = recordingfile::imageType(data);
+    if (type.isEmpty()) {
+        m_job.failed = m_job.failed || reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt() != 404;
+        askNextOther();
+        return;
+    }
+    deliver(data, type, reply->url(), source == Source::ITunes ? u"iTunes"_s : u"Deezer"_s);
+}
+
+void SongArtwork::deliver(const QByteArray& data, const QByteArray& type, const QUrl& from, const QString& source)
+{
+    Art art{.song = m_job.song, .url = from, .image = data, .mimeType = type, .source = source};
     if (!m_folder.isEmpty() && QDir().mkpath(m_folder)) {
         const QByteArray hash =
             QCryptographicHash::hash(m_job.key.toUtf8(), QCryptographicHash::Sha1).toHex();

@@ -99,8 +99,11 @@ constexpr double kGreenTo = 0.5;
 constexpr double kAmberTo = 0.7;
 constexpr double kOrangeTo = 0.83;
 constexpr double kLightsFall = 0.12;
-constexpr double kLightsPeakWait = 0.5;
-constexpr double kLightsPeakDrop = 0.6;
+/// How quickly the loudest remembered fades (seconds), how high it reaches in a column, and
+/// the least it is taken to be, so near silence is not blown up to fill the columns.
+constexpr double kLoudestFades = 3.0;
+constexpr float kHeadroom = 0.9F;
+constexpr float kLeastLoudest = 0.3F;
 
 /// The rainbow stops short of coming back to red.
 constexpr double kHueSpan = 300.0 / 360.0;
@@ -726,9 +729,17 @@ int lampColour(int row, int rows)
 void LightsLook::reset()
 {
     m_shown.clear();
-    m_peaks.clear();
-    m_holds.clear();
+    m_loudest = 0;
     m_settled = true;
+}
+
+QRect LightsLook::roomFor(const QRect& box)
+{
+    // The glow round the outer lamps stays inside the box: the lamps are laid in from its edges
+    // by as much as it reaches past their cells.
+    const double spill = std::max(0.0, (static_cast<double>(box.width()) / kColumns) * ((kLamp * (0.5 + kLampGlow)) - 0.5));
+    const int in = static_cast<int>(std::ceil(spill));
+    return box.adjusted(in, in, -in, -in);
 }
 
 int LightsLook::rowsFor(const QSize& box)
@@ -809,32 +820,32 @@ void LightsLook::paint(QPainter& painter, const QRect& box, const VisualizerFram
 {
     if (m_shown.size() != kColumns) {
         m_shown.assign(kColumns, 0.0F);
-        m_peaks.assign(kColumns, 0.0F);
-        m_holds.assign(kColumns, 0.0F);
     }
+    QList<float> levels(kColumns);
+    float loudestNow = 0;
+    for (int i = 0; i < kColumns; ++i) {
+        levels[i] = clamped(levelOf(frame.levels, i, kColumns));
+        loudestNow = std::max(loudestNow, levels.at(i));
+    }
+    const auto fades = static_cast<float>(std::exp(-dt / kLoudestFades));
+    m_loudest = std::max({loudestNow, m_loudest * fades, kLeastLoudest});
     const float fall = static_cast<float>(1 - std::exp(-dt / kLightsFall));
     bool settled = true;
     for (int i = 0; i < kColumns; ++i) {
-        const float target = clamped(levelOf(frame.levels, i, kColumns));
+        const float target = std::min(1.0F, levels.at(i) / m_loudest * kHeadroom);
         float& shown = m_shown[i];
         shown = target >= shown ? target : shown + ((target - shown) * fall);
-        float& peak = m_peaks[i];
-        float& wait = m_holds[i];
-        if (shown >= peak) {
-            peak = shown;
-            wait = static_cast<float>(kLightsPeakWait);
-        } else if (wait > 0) {
-            wait -= static_cast<float>(dt);
-        } else {
-            peak = std::max(shown, peak - static_cast<float>(kLightsPeakDrop * dt));
-        }
-        settled = settled && std::abs(shown - target) < kNear && peak - shown < kNear;
+        settled = settled && std::abs(shown - target) < kNear;
     }
     m_settled = settled;
 
-    const int rows = rowsFor(box.size());
-    const double across = static_cast<double>(box.width()) / kColumns;
-    const double high = std::min(across, static_cast<double>(box.height()) / rows);
+    const QRect room = roomFor(box);
+    if (room.width() < kColumns || room.height() < 1) {
+        return;
+    }
+    const int rows = rowsFor(room.size());
+    const double across = static_cast<double>(room.width()) / kColumns;
+    const double high = std::min(across, static_cast<double>(room.height()) / rows);
     const int side = static_cast<int>(std::lround(std::min(across, high) * kLamp));
     if (side < 2) {
         return;
@@ -845,17 +856,17 @@ void LightsLook::paint(QPainter& painter, const QRect& box, const VisualizerFram
         makeLamps(side, ratio, dark);
     }
     const double glow = side * (static_cast<double>(m_lit.constFirst().width()) / m_unlit.constFirst().width() - 1) / 2;
-    const double bottom = box.top() + box.height();
+    const double bottom = room.top() + room.height();
     painter.save();
+    painter.setClipRect(box);
     painter.setRenderHint(QPainter::SmoothPixmapTransform);
     // The dark lamps first, then the lit ones over them, so no dark lamp covers a glow.
     for (const bool lighting : {false, true}) {
         for (int i = 0; i < kColumns; ++i) {
-            const double x = box.left() + ((i + 0.5) * across);
+            const double x = room.left() + ((i + 0.5) * across);
             const int lit = static_cast<int>(std::lround(static_cast<double>(m_shown.at(i)) * rows));
-            const int peak = static_cast<int>(std::ceil(static_cast<double>(m_peaks.at(i)) * rows)) - 1;
             for (int row = 0; row < rows; ++row) {
-                if ((row < lit || (row == peak && peak >= lit)) != lighting) {
+                if ((row < lit) != lighting) {
                     continue;
                 }
                 const double y = bottom - ((row + 0.5) * high);

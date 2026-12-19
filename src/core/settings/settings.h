@@ -121,7 +121,7 @@ public:
     /// "Play the last station" when Radiobox starts (P11).
     [[nodiscard]] bool playLastStation() const;
     void setPlayLastStation(bool play);
-    /// "Get covers for songs": the artist and title go to MusicBrainz (P5).
+    /// "Get covers for songs": the artist and title go to MusicBrainz, then to the iTunes and Deezer searches when it has no cover (P5).
     [[nodiscard]] bool songCovers() const;
     void setSongCovers(bool get);
     /// Favourites as a list rather than cards, as last chosen.

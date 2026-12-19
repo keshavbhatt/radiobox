@@ -254,6 +254,7 @@ void PlayerAdapter::setArtwork(services::SongArtwork* artwork)
             return;
         }
         m_state.song.coverFile = art.url.toLocalFile();
+        m_state.song.coverFrom = art.source;
         publish();
     });
 }
@@ -488,7 +489,7 @@ void PlayerAdapter::onRecorder()
     if (rec == RecState::Stopping && m_recordingAsked) {
         m_state.savingRecording = m_recordingName;
         const services::SongInfo& song = m_recorder.song();
-        m_state.savingSong = ui::model::Song{.artist = song.artist, .title = song.title, .coverFile = {}};
+        m_state.savingSong = ui::model::Song{.artist = song.artist, .title = song.title, .coverFile = {}, .coverFrom = {}};
     }
     publish();
 }
@@ -533,7 +534,7 @@ void PlayerAdapter::onPlayerState()
 void PlayerAdapter::onSong(const services::SongInfo& song)
 {
     m_song = song;
-    m_state.song = ui::model::Song{.artist = song.artist, .title = song.title, .coverFile = {}};
+    m_state.song = ui::model::Song{.artist = song.artist, .title = song.title, .coverFile = {}, .coverFrom = {}};
     // Covers are asked for only while the listener allows it; a title alone finds the wrong song.
     if (m_artwork != nullptr && m_settings.songCovers() && !song.artist.isEmpty()) {
         const services::SongArtwork::Art* known = m_artwork->known(song);
@@ -541,6 +542,7 @@ void PlayerAdapter::onSong(const services::SongInfo& song)
             m_artwork->lookUp(song);
         } else if (!known->isNull() && known->url.isLocalFile()) {
             m_state.song.coverFile = known->url.toLocalFile();
+            m_state.song.coverFrom = known->source;
         }
     }
     if (!song.isEmpty() && m_historyStation != 0) {
