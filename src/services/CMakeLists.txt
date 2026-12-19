@@ -2,6 +2,7 @@
 # on core. The player library (libmpv) is loaded while the app runs, so nothing links to it; its
 # client headers are vendored in libs/mpv/include.
 add_subdirectory(player)
+add_subdirectory(catalogue)
 qt_add_library(radiobird_services STATIC
     logging.cpp
     logging.h

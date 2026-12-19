@@ -17,3 +17,6 @@ __pycache__/
 *.user
 *.swp
 *~
+
+# The bundled station list: made by scripts/fetch-stations.py, too large for git
+/data/stations.seed
