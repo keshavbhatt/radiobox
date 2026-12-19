@@ -10,6 +10,21 @@ The first version of Radiobox, in development.
 
 ### Added
 
+- **More than 64,000 stations**, found by name, place or style as you type, with filters for
+  country, language, style, quality and format, and sorted by popularity, votes, what is
+  trending or name. Home shows your favourites, what you played and what is popular where you
+  are; Browse goes by style, country and language. Show all beside a shelf opens all of it.
+- **Favourites** in folders of your own, **History** of the songs and stations you heard
+  (searchable, with export), and stations added by their address. Favourites come in from
+  other radio apps and playlists, and go out as a backup.
+- **Now playing**: the station, the song and its cover (from MusicBrainz, iTunes or Deezer),
+  the songs played before on the station and a choice of the station's streams. It slides up
+  from the playing bar; a click on the bar's picture opens it and closes it again.
+- **A visualizer that moves with the sound**, in seven looks: bars, a wave, a mirror, a glow, a
+  ring, lights in columns, or off; also full screen.
+- **A sleep timer**, **a wake-up alarm** that plays a station, **an equalizer** and the same
+  loudness on every station, and **a small player** that stays on top. The wheel over the
+  sound button changes the volume.
 - **Start from the command line**: `radiobox --version` shows the version, and
   `radiobox --profile <name>` keeps settings and data apart from the usual ones.
   `radiobox --play-stop` and `radiobox --next` play, stop or change to the next favourite
