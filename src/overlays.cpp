@@ -99,7 +99,9 @@ public:
             deleteLater();
         });
         m_timer->start(toast->actionButton() != nullptr ? kToastWithActionMs : kToastMs);
-        // Where the keyboard came from, so it goes back there when the toast goes.
+        // Where the keyboard came from, so it goes back there when the toast goes: the part it
+        // came in from, or else the part that had it when the toast came (the one acted on).
+        m_hadKeyboard = QApplication::focusWidget();
         connect(qApp, &QApplication::focusChanged, this, [this](QWidget* old, QWidget* now) {
             if (now != nullptr && isAncestorOf(now) && old != nullptr && !isAncestorOf(old)) {
                 m_cameFrom = old;
@@ -131,9 +133,14 @@ public:
     ~ToastHost() override
     {
         // Gone with the keyboard in it (Undo pressed from the keys): the keyboard goes back.
-        QWidget* back = m_cameFrom.data();
-        if (back != nullptr && back->isVisible() && isAncestorOf(QApplication::focusWidget())) {
-            back->setFocus(Qt::ShortcutFocusReason);
+        if (!isAncestorOf(QApplication::focusWidget())) {
+            return;
+        }
+        for (QWidget* back : {m_cameFrom.data(), m_hadKeyboard.data()}) {
+            if (back != nullptr && back->isVisible() && back->isEnabled() && !isAncestorOf(back)) {
+                back->setFocus(Qt::ShortcutFocusReason);
+                return;
+            }
         }
     }
     ToastHost(const ToastHost&) = delete;
@@ -175,6 +182,7 @@ private:
     QTimer* m_timer;
     QList<QPointer<QWidget>> m_bars;
     QPointer<QWidget> m_cameFrom;
+    QPointer<QWidget> m_hadKeyboard;
 };
 
 } // namespace

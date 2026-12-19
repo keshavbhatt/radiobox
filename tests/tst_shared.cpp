@@ -1157,6 +1157,19 @@ private Q_SLOTS:
         QTRY_VERIFY(host.isNull());
         QTRY_VERIFY(before->hasFocus());
         QVERIFY(showsFocusRing(before));
+
+        // Tabbed into from a part that is gone when it closes: back to the part acted on.
+        auto* passing = new QPushButton(u"Passing"_s, &window);
+        layout->insertWidget(1, passing);
+        passing->show();
+        before->setFocus(Qt::TabFocusReason);
+        toast = showToast(&window, u"Removed one."_s, u"Undo"_s, [passing] { delete passing; });
+        host = toast->parentWidget();
+        passing->setFocus(Qt::TabFocusReason);
+        toast->actionButton()->setFocus(Qt::TabFocusReason);
+        QTest::keyClick(toast->actionButton(), Qt::Key_Space);
+        QTRY_VERIFY(host.isNull());
+        QTRY_VERIFY(before->hasFocus());
     }
 
     // Closed with Esc, the sheet gives the keyboard back where the ring shows it; closed with the
