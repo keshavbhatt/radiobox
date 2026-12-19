@@ -290,6 +290,13 @@ void PlayerAdapter::play(const ui::model::Station& station)
     }
 }
 
+void PlayerAdapter::playRampingUp(const ui::model::Station& station, int rampMs)
+{
+    m_rampMs = rampMs;
+    play(station);
+    m_rampMs = 0;
+}
+
 void PlayerAdapter::start(const QUrl& address)
 {
     const services::Station station = playable(m_state.station, address);
@@ -298,7 +305,11 @@ void PlayerAdapter::start(const QUrl& address)
         publish();
         return;
     }
-    m_player.play(station);
+    if (m_rampMs > 0) {
+        m_player.playRampingUp(station, m_rampMs);
+    } else {
+        m_player.play(station);
+    }
 }
 
 void PlayerAdapter::stop()

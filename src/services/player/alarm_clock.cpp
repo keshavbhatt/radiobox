@@ -160,13 +160,7 @@ void AlarmClock::wake(Player* player, const Station& station, const Alarm& alarm
     player->setVolume(alarm.volume);
     if (alarm.rampUp) {
         // The minute of getting louder starts with the first sound, not with connecting.
-        player->setFade(0.0);
-        auto* const once = new QObject(player);
-        QObject::connect(player, &Player::firstSound, once, [player, once] {
-            once->deleteLater();
-            player->fadeTo(1.0, kRampMs);
-        });
-        player->play(station);
+        player->playRampingUp(station, kRampMs);
     } else {
         player->setFade(1.0);
         player->play(station);

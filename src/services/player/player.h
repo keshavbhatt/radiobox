@@ -160,6 +160,10 @@ public:
 
 public Q_SLOTS:
     void play(const radiobird::services::Station& station);
+    /// play() from silence, getting louder over `rampMs` from the station's first sound: the
+    /// alarm's slow start. A station that never sounds (not answering, stopped, replaced)
+    /// leaves the fade at full for whatever plays next.
+    void playRampingUp(const radiobird::services::Station& station, int rampMs);
     /// The current station again, from its first stream.
     void retry();
     void stop();
@@ -234,6 +238,9 @@ private:
     bool m_fadeBetween = true;
     bool m_fadeInPending = false;
     QPointer<QObject> m_fadeWait;
+    /// The slow start the next play() takes, and the one waiting for this station's first sound.
+    int m_nextRampMs = 0;
+    int m_rampMs = 0;
 
     State m_state = State::Idle;
     Station m_station;

@@ -268,8 +268,15 @@ void Player::setState(State state)
     Q_EMIT stateChanged(state);
 }
 
+void Player::playRampingUp(const Station& station, int rampMs)
+{
+    m_nextRampMs = std::max(rampMs, 1);
+    play(station);
+}
+
 void Player::play(const Station& station)
 {
+    const int rampMs = std::exchange(m_nextRampMs, 0);
     ensureStarted();
     if (!m_mpv->isValid() || !station.isValid()) {
         qCWarning(lcPlayer) << "cannot play" << station.name << m_error;
@@ -314,6 +321,8 @@ void Player::play(const Station& station)
     Q_EMIT streamIndexChanged(m_streamIndex);
     setState(State::Connecting);
 
+    // A slow start asked for a station that never sounded ends with it.
+    const bool rampLeft = std::exchange(m_rampMs, rampMs) > 0;
     if (wasSounding && m_fadeBetween) {
         // The old station fades out first; the new one starts as the fade ends.
         m_fadeInPending = true;
@@ -326,6 +335,11 @@ void Player::play(const Station& station)
             }
         });
         return;
+    }
+    if (rampMs > 0) {
+        m_sound->setFade(0.0);
+    } else if (rampLeft && !m_fadeInPending) {
+        m_sound->setFade(1.0);
     }
     startCandidate();
 }
@@ -345,7 +359,8 @@ void Player::stop()
     halt();
     reportLoudness();
     m_mpv->command({u"stop"_s});
-    if (std::exchange(m_fadeInPending, false)) {
+    const bool rampLeft = std::exchange(m_rampMs, 0) > 0;
+    if (std::exchange(m_fadeInPending, false) || rampLeft) {
         m_sound->setFade(1.0);
     }
     setSong({});
@@ -541,7 +556,11 @@ void Player::onPlaybackRestarted()
         qCInfo(lcPlayer) << "playing" << m_station.name << "after" << m_playClock.elapsed() << "ms from"
                          << currentUrl();
     }
-    if (std::exchange(m_fadeInPending, false)) {
+    // The alarm's slow start takes the place of the short fade-in after a change of station.
+    if (const int rampMs = std::exchange(m_rampMs, 0); rampMs > 0) {
+        m_fadeInPending = false;
+        m_sound->rampFade(1.0, rampMs);
+    } else if (std::exchange(m_fadeInPending, false)) {
         m_sound->rampFade(1.0, kStationFadeInMs);
     }
     setState(State::Playing);
@@ -581,6 +600,9 @@ void Player::attemptFailed(const QString& reason, Failure failure)
         return;
     }
     m_mpv->command({u"stop"_s});
+    if (std::exchange(m_rampMs, 0) > 0) {
+        m_sound->setFade(1.0);
+    }
     setSong({});
     m_failure = std::ranges::all_of(m_failures, [this](Failure f) { return f == m_failures.constFirst(); })
                     ? m_failures.constFirst()

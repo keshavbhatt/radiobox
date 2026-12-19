@@ -1,3 +1,4 @@
+#include "services/player/alarm_clock.h"
 #include "services/player/equalizer.h"
 #include "services/player/mpv_handle.h"
 #include "services/player/mpv_library.h"
@@ -404,6 +405,60 @@ private Q_SLOTS:
         QVERIFY(states.isEmpty());
         QVERIFY(restarts.isEmpty());
         QCOMPARE(m_player->state(), Player::State::Playing);
+    }
+
+    void alarmThatNeverSoundsLeavesTheNextStationLoud_data()
+    {
+        QTest::addColumn<QString>("how");
+        QTest::newRow("not answering") << u"refused"_s;
+        QTest::newRow("stopped while connecting") << u"stopped"_s;
+        QTest::newRow("no address") << u"invalid"_s;
+    }
+
+    void alarmThatNeverSoundsLeavesTheNextStationLoud()
+    {
+        QFETCH(QString, how);
+        Alarm alarm;
+        alarm.volume = 50;
+        alarm.rampUp = true;
+        Station alarmStation = stationOf({m_station->url()}, u"Morning FM"_s);
+        alarmStation.id = u"st-alarm"_s;
+        if (how == u"refused") {
+            m_station->setStatus(403);
+        } else if (how == u"invalid") {
+            alarmStation.streams.clear();
+        }
+        AlarmClock::wake(m_player.get(), alarmStation, alarm);
+        if (how == u"refused") {
+            QVERIFY(reaches(*m_player, Player::State::NotAnswering));
+            m_station->setStatus(0);
+        } else if (how == u"stopped") {
+            m_player->stop();
+        }
+        // The listener's next station plays at the alarm's volume at once, not from silence.
+        m_player->play(stationOf({m_station->url()}));
+        QVERIFY(reaches(*m_player, Player::State::Playing));
+        QTest::qWait(1500);
+        QCOMPARE(m_player->fade(), 1.0);
+        QCOMPARE(readProperty(*m_player, "volume").toDouble(), 50.0);
+    }
+
+    void alarmWhileAnotherStationPlaysStillStartsSlowly()
+    {
+        m_player->setVolume(60);
+        m_player->play(stationOf({m_station->url()}));
+        QVERIFY(reaches(*m_player, Player::State::Playing));
+        Alarm alarm;
+        alarm.volume = 50;
+        alarm.rampUp = true;
+        Station alarmStation = stationOf({m_station->url(u"/alarm"_s)}, u"Morning FM"_s);
+        alarmStation.id = u"st-alarm"_s;
+        AlarmClock::wake(m_player.get(), alarmStation, alarm);
+        QVERIFY(reaches(*m_player, Player::State::Playing));
+        // A second into the minute of getting louder, not the station change's short fade-in.
+        QTest::qWait(1000);
+        QVERIFY2(m_player->fade() < 0.1, qPrintable(QString::number(m_player->fade())));
+        QVERIFY(readProperty(*m_player, "volume").toDouble() < 5.0);
     }
 
     void stationChangeDuringTheSleepTimersFade()

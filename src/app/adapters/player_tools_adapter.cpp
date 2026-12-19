@@ -219,17 +219,13 @@ void PlayerToolsAdapter::ring(const services::Alarm& alarm)
     // Through the window's player, so the bar, the history and the station's address work as
     // for a station started by hand; the volume and the slow start as AlarmClock::wake does.
     m_adapter.setVolume(alarm.volume);
+    const ui::model::Station station = knownStation(m_library, alarm.stationId, alarm.stationName);
     if (alarm.rampUp) {
-        m_player.setFade(0.0);
-        auto* const once = new QObject(this);
-        connect(&m_player, &Svc::firstSound, once, [this, once] {
-            once->deleteLater();
-            m_player.fadeTo(1.0, services::AlarmClock::kRampMs);
-        });
+        m_adapter.playRampingUp(station, services::AlarmClock::kRampMs);
     } else {
         m_player.setFade(1.0);
+        m_adapter.play(station);
     }
-    m_adapter.play(knownStation(m_library, alarm.stationId, alarm.stationName));
 }
 
 // ---- streams ----

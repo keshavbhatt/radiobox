@@ -41,6 +41,8 @@ public:
 
     [[nodiscard]] ui::model::PlayingState state() const override { return m_state; }
     void play(const ui::model::Station& station) override;
+    /// play() from silence, louder over `rampMs` from the first sound (the alarm).
+    void playRampingUp(const ui::model::Station& station, int rampMs);
     void stop() override;
     void playOrStop() override;
     void retry() override;
@@ -93,6 +95,8 @@ private:
     ui::model::PlayingState m_state;
     /// The station whose play the directory is counting.
     QString m_resolving;
+    /// The slow start of the play under way, 0 for none.
+    int m_rampMs = 0;
     qint64 m_historyEntry = 0;
     qint64 m_historyStation = 0;
     services::SongInfo m_song;
