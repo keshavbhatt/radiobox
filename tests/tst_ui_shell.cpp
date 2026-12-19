@@ -496,6 +496,18 @@ private Q_SLOTS:
         QVERIFY(sheet->primaryButton()->isEnabled());
     }
 
+    // The keyboard starts on the place shown, not on the playing bar's heart: a station that
+    // fails hides the heart, and its focus went on to the rail with a ring nobody asked for.
+    void theKeyboardStartsOnThePlace()
+    {
+        Window w;
+        w.window.activateWindow();
+        QCoreApplication::processEvents();
+        const QWidget* focus = w.window.focusWidget();
+        QVERIFY(focus != nullptr);
+        QVERIFY2(focus == w.window.page(MainWindow::Home), focus->metaObject()->className());
+    }
+
     // Ctrl+R before a station plays says why nothing is recorded.
     void recordKeyBeforeTheStationPlaysSaysWhy()
     {

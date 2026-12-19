@@ -146,6 +146,7 @@ public:
 protected:
     void keyPressEvent(QKeyEvent* event) override;
     void resizeEvent(QResizeEvent* event) override;
+    void showEvent(QShowEvent* event) override;
     /// Tab goes in reading order: the rail, the top bar and the place, then the playing bar.
     bool focusNextPrevChild(bool next) override;
 

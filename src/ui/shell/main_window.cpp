@@ -934,6 +934,17 @@ bool MainWindow::focusNextPrevChild(bool next)
     return true;
 }
 
+void MainWindow::showEvent(QShowEvent* event)
+{
+    QWidget::showEvent(event);
+    // The keyboard starts on the place shown, as when a place opens, not on the first button
+    // Qt finds (the playing bar's heart): Tab goes on from the page's top, and a button hidden
+    // later (the heart when a station fails) does not hand its focus on with a ring.
+    if (focusWidget() == nullptr && m_pages->currentWidget() != nullptr) {
+        m_pages->currentWidget()->setFocus(Qt::OtherFocusReason);
+    }
+}
+
 void MainWindow::resizeEvent(QResizeEvent* event)
 {
     QWidget::resizeEvent(event);
