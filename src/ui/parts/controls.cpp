@@ -5,6 +5,7 @@
 #include "tk/ui/style.h"
 #include "tk/ui/tokens.h"
 
+#include <QApplication>
 #include <QCoreApplication>
 #include <QEvent>
 #include <QKeyEvent>
@@ -78,6 +79,38 @@ bool isMenuKey(const QEvent* event)
 void setLit(QAbstractButton* button, bool lit)
 {
     setButtonIcon(button, button->property("glyph").toString(), lit ? std::optional<Tone>(Tone::Accent) : std::nullopt);
+}
+
+namespace {
+
+void handKeyboard(QWidget* part, QWidget* heir)
+{
+    const QWidget* now = QApplication::focusWidget();
+    if (now == nullptr || (now != part && !part->isAncestorOf(now))) {
+        return;
+    }
+    QWidget* to = heir != nullptr && heir->isVisible() && heir->isEnabled() ? heir : part->parentWidget();
+    if (to != nullptr && to != part) {
+        to->setFocus(Qt::OtherFocusReason);
+    }
+}
+
+} // namespace
+
+void setShown(QWidget* part, bool shown, QWidget* heir)
+{
+    if (!shown) {
+        handKeyboard(part, heir);
+    }
+    part->setVisible(shown);
+}
+
+void setUsable(QWidget* part, bool usable, QWidget* heir)
+{
+    if (!usable) {
+        handKeyboard(part, heir);
+    }
+    part->setEnabled(usable);
 }
 
 PlayButton::PlayButton(int side, QWidget* parent)

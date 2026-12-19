@@ -201,6 +201,39 @@ private Q_SLOTS:
         QVERIFY(bar->volume()->isQuiet());
     }
 
+    // A bar button that gives way to another keeps the keyboard in the bar: turning the sleep
+    // timer off from its menu hid the timer with the keyboard in it, and the ring lit up on the
+    // rail.
+    void aButtonGivingWayKeepsTheKeyboard()
+    {
+        Window w(QSize(1280, 800));
+        w.window.activateWindow();
+        QVERIFY(QTest::qWaitForWindowActive(&w.window));
+        PlayingBar* bar = w.window.playingBar();
+        w.data.apply(u"bar:sleep"_s);
+        QCoreApplication::processEvents();
+        QAbstractButton* timer = bar->sleepButton();
+        timer->setFocus(Qt::MouseFocusReason);
+        w.data.apply(u"bar:playing"_s);
+        QCoreApplication::processEvents();
+        QVERIFY(bar->sleepButton() != timer);
+        QCOMPARE(QApplication::focusWidget(), static_cast<QWidget*>(bar->sleepButton()));
+
+        bar->heart()->setFocus(Qt::MouseFocusReason);
+        w.data.apply(u"bar:error"_s);
+        QCoreApplication::processEvents();
+        QCOMPARE(QApplication::focusWidget(), static_cast<QWidget*>(bar->tryAgain()));
+
+        w.data.apply(u"bar:playing"_s);
+        QCoreApplication::processEvents();
+        bar->recordButton()->setFocus(Qt::MouseFocusReason);
+        w.data.apply(u"bar:connecting"_s);
+        QCoreApplication::processEvents();
+        QVERIFY(QApplication::focusWidget() != nullptr);
+        QVERIFY2(bar->isAncestorOf(QApplication::focusWidget()), QApplication::focusWidget()->metaObject()->className());
+        QVERIFY(!w.window.testAttribute(Qt::WA_KeyboardFocusChange));
+    }
+
     // Owner, 2026-12-20: the bar showed the made-up song picture though Now playing had the cover,
     // and its picture opened Now playing but did not close it.
     void barPictureIsTheCoverAndOpensAndCloses()

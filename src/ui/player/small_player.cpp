@@ -142,7 +142,7 @@ void SmallPlayer::setState(const model::PlayingState& state, bool favourite)
     m_recMark->setVisible(s.recording);
     m_recMark->setText(clockText(s.recordedSeconds));
     m_recMark->setWaiting(s.recordingWaits);
-    m_stopRecording->setVisible(s.recording);
+    setShown(m_stopRecording, s.recording, m_play);
     if (widthChanges) {
         fit();
     }

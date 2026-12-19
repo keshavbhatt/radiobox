@@ -424,9 +424,10 @@ void NowPlayingPage::refresh()
         m_record->setToolTip(tipWithKey(canRecord ? tr("Record") : tr("Record, once the station plays"),
                                         QKeySequence(Qt::CTRL | Qt::Key_R)));
     }
-    m_record->setEnabled(recording || s.phase == Phase::Playing || s.phase == Phase::Reconnecting);
-    m_copy->setVisible(withSong);
-    m_searchWeb->setVisible(withSong && !narrow);
+    // Parts that give way hand the keyboard to More, which stays (setShown).
+    setUsable(m_record, recording || s.phase == Phase::Playing || s.phase == Phase::Reconnecting, m_more);
+    setShown(m_copy, withSong, m_more);
+    setShown(m_searchWeb, withSong && !narrow, m_more);
     const QUrl site(s.station.homepage);
     const bool web = site.isValid() && (site.scheme() == u"https" || site.scheme() == u"http");
     m_website->setVisible(!narrow);

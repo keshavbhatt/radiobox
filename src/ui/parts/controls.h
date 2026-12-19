@@ -29,6 +29,13 @@ void setHeart(QToolButton* heart, bool favourite);
 /// equalizer, the sleep timer).
 void setLit(QAbstractButton* button, bool lit);
 
+/// Shows or hides a part that gives way to another. Hidden or made grey with the keyboard in it,
+/// a part would pass the keyboard to the next control in the window, as Tab does, and light that
+/// control's focus ring far from where the user was: `heir` takes it first (its holder when the
+/// heir is not shown). Show the heir before hiding the part.
+void setShown(QWidget* part, bool shown, QWidget* heir);
+void setUsable(QWidget* part, bool usable, QWidget* heir);
+
 /// The round Play and Stop button of the playing bar and the small player. While the player waits
 /// for sound a ring turns round it: the one place the bar says it is busy.
 class PlayButton : public QAbstractButton

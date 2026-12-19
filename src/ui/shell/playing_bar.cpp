@@ -296,9 +296,11 @@ void PlayingBar::refresh()
     m_name->setText(any ? s.station.name : tr("Nothing is playing"));
     m_sub->setText(sub);
     setTone(m_sub, tone);
-    m_alert->setVisible(s.phase == Phase::NotAnswering);
-    m_heart->setVisible(any && s.phase != Phase::NotAnswering);
-    m_tryAgain->setVisible(s.phase == Phase::NotAnswering);
+    // Parts that give way to others hand the keyboard on (setShown).
+    const bool failed = s.phase == Phase::NotAnswering;
+    m_alert->setVisible(failed);
+    setShown(m_tryAgain, failed, m_heart);
+    setShown(m_heart, any && !failed, m_tryAgain);
     setHeart(m_heart, m_favourite);
 
     m_play->setStop(s.isActive(), s.station.name);
@@ -321,11 +323,13 @@ void PlayingBar::refresh()
         retip(m_record, u"circle-dot"_s, canRecord ? tr("Record") : tr("Record, once a station plays"),
               QKeySequence(Qt::CTRL | Qt::Key_R));
     }
-    m_record->setEnabled(canRecord);
+    setUsable(m_record, canRecord, m_play);
 
     const bool sleeping = s.sleepSecondsLeft >= 0;
-    m_sleep->setVisible(!sleeping);
-    m_sleepOn->setVisible(sleeping);
+    QWidget* timer = sleeping ? static_cast<QWidget*>(m_sleepOn) : m_sleep;
+    QWidget* other = sleeping ? static_cast<QWidget*>(m_sleep) : m_sleepOn;
+    timer->setVisible(true);
+    setShown(other, false, timer);
     if (sleeping) {
         // The last minute: the sound gets quieter while the volume does not move, so say why.
         m_sleepOn->setText(s.sleepFading ? tr("Fading out %1").arg(clock(s.sleepSecondsLeft))
