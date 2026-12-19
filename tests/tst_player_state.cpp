@@ -3,6 +3,7 @@
 #include "services/player/mpv_library.h"
 #include "services/player/player.h"
 
+#include <QElapsedTimer>
 #include <QSignalSpy>
 #include <QTest>
 
@@ -202,8 +203,52 @@ private Q_SLOTS:
         retry.delaysMs = {200};
         retry.connectTimeoutMs = 2000;
         m_player->setRetry(retry);
+        QElapsedTimer clock;
+        clock.start();
         m_player->play(stationOf({m_station->url()}));
         QVERIFY(reaches(*m_player, Player::State::NotAnswering, nullptr, 20000));
+        // A station that never sent sound is not waited for twice.
+        QCOMPARE(m_station->requests(), 1);
+        QVERIFY2(clock.elapsed() < 2 * retry.connectTimeoutMs, qPrintable(QString::number(clock.elapsed())));
+        QCOMPARE(m_player->failure(), Player::Failure::NoAnswer);
+    }
+
+    void failuresAreNamed()
+    {
+        Player::Retry retry;
+        retry.delaysMs = {200, 400};
+        retry.connectTimeoutMs = 4000;
+        m_player->setRetry(retry);
+        // The server says no: one request, no second try, and said so.
+        m_station->setStatus(403);
+        m_player->play(stationOf({m_station->url()}));
+        QVERIFY(reaches(*m_player, Player::State::NotAnswering));
+        QCOMPARE(m_player->failure(), Player::Failure::Refused);
+        QCOMPARE(m_station->requests(), 1);
+        m_station->setStatus(404);
+        m_player->play(stationOf({m_station->url()}));
+        QVERIFY(reaches(*m_player, Player::State::NotAnswering));
+        QCOMPARE(m_player->failure(), Player::Failure::Gone);
+        QCOMPARE(m_station->requests(), 2);
+        // A web page where the stream should be, and a playlist that lists nothing.
+        m_station->setStatus(0);
+        m_station->servePlaylist(u"/page"_s, "<!DOCTYPE html><html><body>Listen live</body></html>", "text/html");
+        m_station->servePlaylist(u"/tune"_s, "#STATUS: 400\n", "audio/x-mpegurl");
+        for (const QString& path : {u"/page"_s, u"/tune"_s}) {
+            m_player->play(stationOf({m_station->url(path)}));
+            QVERIFY2(reaches(*m_player, Player::State::NotAnswering), qPrintable(path));
+            QCOMPARE(m_player->failure(), Player::Failure::NotSound);
+        }
+        // Streams failing for different reasons: not answering, the plain truth.
+        m_station->setStatus(403);
+        m_player->play(stationOf({m_station->url(), QUrl(u"http://127.0.0.1:9/nothing"_s)}));
+        QVERIFY(reaches(*m_player, Player::State::NotAnswering));
+        QCOMPARE(m_player->failure(), Player::Failure::NoAnswer);
+        // A newer address learnt while the station gives up is tried at once.
+        m_station->setStatus(0);
+        m_player->addStream(m_station->url(u"/moved"_s));
+        QVERIFY(reaches(*m_player, Player::State::Playing));
+        QCOMPARE(m_player->failure(), Player::Failure::None);
     }
 
     void opensPlaylists()

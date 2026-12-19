@@ -95,6 +95,41 @@ private Q_SLOTS:
         QCOMPARE(found, urls);
     }
 
+    void hlsVariants()
+    {
+        const QUrl base(u"https://cdn.example/live/master.m3u8"_s);
+        const QByteArray tv = "#EXTM3U\n"
+                              "#EXT-X-STREAM-INF:BANDWIDTH=1828000,CODECS=\"avc1.4d401f,mp4a.40.2\"\nhigh.m3u8\n"
+                              "#EXT-X-STREAM-INF:BANDWIDTH=493000,CODECS=\"avc1.4d401f,mp4a.40.2\"\nlow.m3u8\n";
+        QCOMPARE(playlist::hlsVariant(tv, base), QUrl(u"https://cdn.example/live/low.m3u8"_s));
+        const QByteArray radio = "#EXTM3U\n"
+                                 "#EXT-X-STREAM-INF:BANDWIDTH=32000,CODECS=\"mp4a.40.5\"\nr32.m3u8\n"
+                                 "#EXT-X-STREAM-INF:BANDWIDTH=128000,CODECS=\"mp4a.40.2\"\nr128.m3u8\n"
+                                 "#EXT-X-STREAM-INF:BANDWIDTH=900000,CODECS=\"avc1.42e01e,mp4a.40.2\"\nv.m3u8\n";
+        QCOMPARE(playlist::hlsVariant(radio, base), QUrl(u"https://cdn.example/live/r128.m3u8"_s));
+        QCOMPARE(playlist::hlsVariant(radio, base, true), QUrl(u"https://cdn.example/live/r32.m3u8"_s));
+        // No codecs named: light ones are sound only.
+        const QByteArray bare = "#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=64000\na.m3u8\n"
+                                "#EXT-X-STREAM-INF:BANDWIDTH=2500000\nb.m3u8\n";
+        QCOMPARE(playlist::hlsVariant(bare, base), QUrl(u"https://cdn.example/live/a.m3u8"_s));
+        // A separate audio rendition is the sound itself.
+        const QByteArray rendition =
+            "#EXTM3U\n#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID=\"aac\",NAME=\"en\",DEFAULT=YES,URI=\"audio/en.m3u8\"\n"
+            "#EXT-X-STREAM-INF:BANDWIDTH=1200000,CODECS=\"avc1.4d401f,mp4a.40.2\",AUDIO=\"aac\"\nvideo.m3u8\n";
+        QCOMPARE(playlist::hlsVariant(rendition, base), QUrl(u"https://cdn.example/live/audio/en.m3u8"_s));
+        // A media playlist is played as it is.
+        QVERIFY(playlist::hlsVariant("#EXTM3U\n#EXT-X-TARGETDURATION:6\n#EXTINF:6,\nseg1.aac\n", base).isEmpty());
+    }
+
+    void plainListUnderAnyName()
+    {
+        // Named .asx, sent as one bare address (as some directories do).
+        const QUrl base(u"https://www.example/play/listen-radio.asx"_s);
+        QCOMPARE(playlist::parse("https://stm10.example.com.br:8282/live\n", playlist::Kind::Asx, base),
+                 QList<QUrl>{QUrl(u"https://stm10.example.com.br:8282/live"_s)});
+        QVERIFY(playlist::parse("<asx version=\"3.0\"></asx>", playlist::Kind::Asx, base).isEmpty());
+    }
+
     void resolvesOverHttp()
     {
         FakeStation station;

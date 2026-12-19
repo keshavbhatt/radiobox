@@ -1,5 +1,6 @@
 #pragma once
 
+#include "services/player/mpv_handle.h"
 #include "services/player/station.h"
 
 #include <QElapsedTimer>
@@ -14,7 +15,6 @@
 namespace radiobird::services {
 
 class Equalizer;
-class MpvHandle;
 class RepeatedTitleFilter;
 class SoundChain;
 class StreamResolver;
@@ -53,11 +53,27 @@ public:
     };
     Q_ENUM(State)
 
+    /// Why no stream of the station answered (NotAnswering), for the words the listener sees.
+    enum class Failure
+    {
+        None,
+        /// No answer in time, or the connection broke.
+        NoAnswer,
+        /// The station's server said no (HTTP 401, 403, 451).
+        Refused,
+        /// The address is gone (HTTP 404, 410).
+        Gone,
+        /// The address answers with no sound: a web page, an empty playlist, an unknown format.
+        NotSound,
+    };
+    Q_ENUM(Failure)
+
     /// How long to wait for a station, and how hard to try.
     struct Retry
     {
         /// Pauses before each new try of a stream that played and dropped. A stream that never
-        /// played gets the first pause only, then the next stream is tried.
+        /// played gets the first pause only, then the next stream is tried; one that never
+        /// played and timed out, refused or is gone is not tried again.
         QList<int> delaysMs{1000, 2000, 4000};
         /// No sound this long after connecting counts as a failed try.
         int connectTimeoutMs = 15000;
@@ -99,6 +115,8 @@ public:
     void setFadeBetweenStations(bool fade) { m_fadeBetween = fade; }
 
     [[nodiscard]] State state() const { return m_state; }
+    /// Why the station is NotAnswering: the one reason every stream gave, else NoAnswer.
+    [[nodiscard]] Failure failure() const { return m_failure; }
     [[nodiscard]] const Station& station() const { return m_station; }
     /// The song now playing; empty when the station sends no title or a filler.
     [[nodiscard]] const SongInfo& song() const { return m_song; }
@@ -182,7 +200,10 @@ private:
     void startCandidate();
     void load(const QUrl& url);
     void halt();
-    void attemptFailed(const QString& reason);
+    void attemptFailed(const QString& reason, Failure failure = Failure::NoAnswer);
+    void onEnded(const MpvHandle::EndFile& end);
+    void onLog(const QString& prefix, const QString& text);
+    void onHlsVariant(const QUrl& master, const QUrl& variant);
     void onPlaybackRestarted();
     void onProperty(const QString& name, const QVariant& value);
     void onMetadata(const QVariantMap& metadata);
@@ -194,6 +215,8 @@ private:
     Equalizer* m_equalizer = nullptr;
     SoundChain* m_sound = nullptr;
     StreamResolver* m_resolver = nullptr;
+    /// Looks at an HLS address beside the player, for a master's one variant.
+    StreamResolver* m_hls = nullptr;
     Visualizer* m_visualizer = nullptr;
     /// The lavfi-complex mpv has; changed only as a stream loads (ADR-008).
     QString m_graph;
@@ -218,6 +241,15 @@ private:
     int m_streamIndex = 0;
     int m_attempt = 0;
     bool m_streamPlayed = false;
+    /// What the server said about the stream being opened (from mpv's log).
+    Failure m_attemptFailure = Failure::NoAnswer;
+    /// Counts loads and halts, so an answer about an older load is dropped.
+    quint64 m_loads = 0;
+    /// Why each stream given up on failed.
+    QList<Failure> m_failures;
+    Failure m_failure = Failure::None;
+    /// Addresses mpv could not read, fetched to see whether they are playlists.
+    QList<QUrl> m_byContent;
     bool m_stationReported = false;
     int m_mpvQueued = 0;
     QTimer m_retryTimer;

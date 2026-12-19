@@ -9,6 +9,7 @@
 #include "services/player/visualizer.h"
 
 #include <QCoreApplication>
+#include <QRegularExpression>
 
 #include <algorithm>
 #include <array>
@@ -54,6 +55,7 @@ Player::Player(QObject* parent)
     , m_mpv(new MpvHandle(this))
     , m_equalizer(new Equalizer(this))
     , m_resolver(new StreamResolver(this))
+    , m_hls(new StreamResolver(this))
     , m_filler(std::make_unique<RepeatedTitleFilter>())
     , m_clientName(QCoreApplication::applicationName().toUtf8())
 {
@@ -65,7 +67,7 @@ Player::Player(QObject* parent)
     m_retryTimer.setSingleShot(true);
     connect(&m_retryTimer, &QTimer::timeout, this, &Player::startCandidate);
     m_connectTimer.setSingleShot(true);
-    connect(&m_connectTimer, &QTimer::timeout, this, [this] { attemptFailed(u"no sound in time"_s); });
+    connect(&m_connectTimer, &QTimer::timeout, this, [this] { attemptFailed(u"no sound in time"_s, Failure::NoAnswer); });
     m_stallTimer.setSingleShot(true);
     connect(&m_stallTimer, &QTimer::timeout, this, [this] {
         if (m_state == State::Playing) {
@@ -80,6 +82,11 @@ Player::Player(QObject* parent)
         if (at < 0) {
             return;
         }
+        if (streams == QList<QUrl>{playlist} && m_byContent.contains(playlist)) {
+            // Looked at because mpv could not read it, and it is no playlist either.
+            attemptFailed(u"the address gives no sound mpv can read"_s, Failure::NotSound);
+            return;
+        }
         m_candidates.removeAt(at);
         for (qsizetype i = 0; i < streams.size(); ++i) {
             if (!m_candidates.contains(streams.at(i))) {
@@ -91,7 +98,13 @@ Player::Player(QObject* parent)
         }
     });
     connect(m_resolver, &StreamResolver::failed, this,
-            [this](const QUrl&, const QString& reason) { attemptFailed(reason); });
+            [this](const QUrl&, const QString& reason, StreamResolver::Error error) {
+                attemptFailed(reason, error == StreamResolver::Error::Refused    ? Failure::Refused
+                                      : error == StreamResolver::Error::Gone     ? Failure::Gone
+                                      : error == StreamResolver::Error::NoStream ? Failure::NotSound
+                                                                                 : Failure::NoAnswer);
+            });
+    connect(m_hls, &StreamResolver::variantChosen, this, &Player::onHlsVariant);
 }
 
 Player::~Player()
@@ -136,6 +149,12 @@ void Player::ensureStarted()
         {"volume-max", "100"},
         {"volume-gain-max", "20"},
         {"network-timeout", "10"},
+        // Playlists are opened here (StreamResolver), not by mpv, which first waits for 8 KiB
+        // of every stream to see whether it is one: a second and more on a light stream.
+        {"access-references", "no"},
+        // A tenth of a second of sound tells FFmpeg what a stream is; its default half second
+        // is waited for on a stream that sends no burst at the start.
+        {"demuxer-lavf-analyzeduration", "0.1"},
         {"stream-lavf-o", "reconnect=1,reconnect_streamed=1,reconnect_delay_max=2"},
         // Titles are decoded here (UTF-8, else Windows-1252), not guessed by mpv.
         {"metadata-codepage", "utf-8"},
@@ -156,27 +175,15 @@ void Player::ensureStarted()
         return;
     }
     m_resolver->setUserAgent(userAgent);
+    m_hls->setUserAgent(userAgent);
     m_sound = new SoundChain(m_mpv, m_equalizer, this);
     connect(m_sound, &SoundChain::fadeFinished, this, &Player::fadeFinished);
     connect(m_mpv, &MpvHandle::propertyChanged, this, &Player::onProperty);
     connect(m_mpv, &MpvHandle::playbackRestarted, this, &Player::onPlaybackRestarted);
-    connect(m_mpv, &MpvHandle::fileEnded, this, [this](const MpvHandle::EndFile& end) {
-        if (end.reason == MPV_END_FILE_REASON_REDIRECT) {
-            // mpv opened a playlist itself and plays its entries next.
-            m_mpvQueued = std::max(0, end.insertedEntries - 1);
-            return;
-        }
-        if (end.reason != MPV_END_FILE_REASON_EOF && end.reason != MPV_END_FILE_REASON_ERROR) {
-            return;
-        }
-        if (m_mpvQueued > 0) {
-            --m_mpvQueued;
-            return;
-        }
-        attemptFailed(end.reason == MPV_END_FILE_REASON_EOF ? u"the stream ended"_s : m_mpv->errorString(end.error));
-    });
-    connect(m_mpv, &MpvHandle::logMessage, this, [](const QString& level, const QString& prefix, const QString& text) {
+    connect(m_mpv, &MpvHandle::fileEnded, this, &Player::onEnded);
+    connect(m_mpv, &MpvHandle::logMessage, this, [this](const QString& level, const QString& prefix, const QString& text) {
         qCDebug(lcPlayer).noquote() << "mpv" << level << prefix << text;
+        onLog(prefix, text);
     });
     m_mpv->requestLog("warn");
     for (const char* name : {"metadata", "current-tracks/audio", "audio-params", "audio-bitrate", "paused-for-cache",
@@ -273,6 +280,9 @@ void Player::play(const Station& station)
     m_streamIndex = 0;
     m_attempt = 0;
     m_stationReported = false;
+    m_failures.clear();
+    m_failure = Failure::None;
+    m_byContent.clear();
     m_filler->reset();
     m_streamName.clear();
     m_statedBitrate = 0;
@@ -334,6 +344,8 @@ void Player::halt()
     m_connectTimer.stop();
     m_stallTimer.stop();
     m_resolver->cancel();
+    m_hls->cancel();
+    ++m_loads;
     m_mpvQueued = 0;
 }
 
@@ -354,6 +366,7 @@ void Player::selectStream(int index)
     halt();
     m_streamIndex = index;
     m_attempt = 0;
+    m_failure = Failure::None;
     Q_EMIT streamIndexChanged(index);
     setState(State::Connecting);
     startCandidate();
@@ -386,12 +399,92 @@ void Player::startCandidate()
         return;
     }
     load(url);
+    // mpv reads every variant of an HLS master before it plays (two pieces of each); the one
+    // to play is picked here meanwhile, and the player moves to it if it is still waiting.
+    if (playlist::kindFromUrl(url) == playlist::Kind::Hls && !m_streamPlayed) {
+        m_hls->inspectHls(url, m_preferLight);
+    }
+}
+
+void Player::onHlsVariant(const QUrl& master, const QUrl& variant)
+{
+    if ((m_state != State::Connecting && m_state != State::Reconnecting) || m_streamPlayed ||
+        currentUrl() != master || m_candidates.contains(variant)) {
+        return;
+    }
+    qCInfo(lcPlayer) << "HLS master, playing its variant" << variant;
+    m_candidates.insert(m_streamIndex, variant);
+    load(variant);
+}
+
+void Player::onEnded(const MpvHandle::EndFile& end)
+{
+    if (end.reason == MPV_END_FILE_REASON_REDIRECT) {
+        // mpv opened a playlist itself and plays its entries next.
+        if (end.insertedEntries <= 0) {
+            attemptFailed(u"the playlist lists no stream"_s, Failure::NotSound);
+            return;
+        }
+        m_mpvQueued = std::max(0, end.insertedEntries - 1);
+        return;
+    }
+    if (end.reason != MPV_END_FILE_REASON_EOF && end.reason != MPV_END_FILE_REASON_ERROR) {
+        return;
+    }
+    if (m_mpvQueued > 0) {
+        --m_mpvQueued;
+        return;
+    }
+    const QUrl url = currentUrl();
+    if (end.reason == MPV_END_FILE_REASON_ERROR && end.error == MPV_ERROR_UNKNOWN_FORMAT && !m_streamPlayed &&
+        url.isValid() && !m_byContent.contains(url) &&
+        (m_state == State::Connecting || m_state == State::Reconnecting)) {
+        // Not a stream mpv knows: perhaps a playlist with no name that says so.
+        m_byContent.append(url);
+        m_resolver->resolve(url, true);
+        return;
+    }
+    if (end.reason == MPV_END_FILE_REASON_EOF) {
+        attemptFailed(u"the stream ended"_s);
+        return;
+    }
+    // libmpv hands over its log after its events: what the server said comes a moment later.
+    QMetaObject::invokeMethod(
+        this,
+        [this, error = end.error, load = m_loads] {
+            if (load != m_loads) {
+                return;
+            }
+            attemptFailed(m_mpv->errorString(error),
+                          error == MPV_ERROR_UNKNOWN_FORMAT ? Failure::NotSound : m_attemptFailure);
+        },
+        Qt::QueuedConnection);
+}
+
+void Player::onLog(const QString& prefix, const QString& text)
+{
+    if (!prefix.startsWith(u"ffmpeg"_s)) {
+        return;
+    }
+    static const QRegularExpression kHttp(u"HTTP error (\\d{3})"_s);
+    const QRegularExpressionMatch http = kHttp.match(text);
+    if (!http.hasMatch()) {
+        return;
+    }
+    const int status = http.captured(1).toInt();
+    if (status == 401 || status == 403 || status == 451) {
+        m_attemptFailure = Failure::Refused;
+    } else if (status == 404 || status == 410) {
+        m_attemptFailure = Failure::Gone;
+    }
 }
 
 void Player::load(const QUrl& url)
 {
     qCDebug(lcPlayer) << "loading" << url;
     m_mpvQueued = 0;
+    m_attemptFailure = Failure::NoAnswer;
+    ++m_loads;
     // The filters are set for this stream now, never while it plays; another stream may have
     // another sample rate, and the equalizer's top bands wait for it.
     m_sound->prepareStream();
@@ -432,16 +525,19 @@ void Player::onPlaybackRestarted()
     }
 }
 
-void Player::attemptFailed(const QString& reason)
+void Player::attemptFailed(const QString& reason, Failure failure)
 {
     if (m_state == State::Idle || m_state == State::Stopped || m_state == State::NotAnswering) {
         return;
     }
     halt();
     const QUrl url = currentUrl();
-    qCInfo(lcPlayer) << "stream failed:" << url << reason;
-    // A stream that played gets every pause; one that never answered gets the first only.
+    qCInfo(lcPlayer) << "stream failed:" << url << reason << failure;
+    // A stream that played gets every pause; one that never answered gets the first only, and
+    // none when it timed out or the server said it is not there for us.
+    const bool final = failure != Failure::NoAnswer || reason == u"no sound in time"_s;
     const int allowed = m_streamPlayed || m_stationReported ? int(m_retry.delaysMs.size())
+                        : final                             ? 0
                                                             : std::min<int>(1, int(m_retry.delaysMs.size()));
     setState(m_stationReported ? State::Reconnecting : State::Connecting);
     if (m_attempt < allowed) {
@@ -449,6 +545,7 @@ void Player::attemptFailed(const QString& reason)
         ++m_attempt;
         return;
     }
+    m_failures.append(failure);
     Q_EMIT streamChecked(m_station.id, url, false);
     if (m_streamIndex + 1 < m_candidates.size()) {
         ++m_streamIndex;
@@ -459,6 +556,9 @@ void Player::attemptFailed(const QString& reason)
     }
     m_mpv->command({u"stop"_s});
     setSong({});
+    m_failure = std::ranges::all_of(m_failures, [this](Failure f) { return f == m_failures.constFirst(); })
+                    ? m_failures.constFirst()
+                    : Failure::NoAnswer;
     setState(State::NotAnswering);
     Q_EMIT stationNotAnswering(m_station.id);
 }

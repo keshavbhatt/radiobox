@@ -82,6 +82,7 @@ void FakeStation::onRequest(QTcpSocket* socket)
     if (!it->request.contains("\r\n\r\n")) {
         return;
     }
+    ++m_requests;
     const QList<QByteArray> words = it->request.left(it->request.indexOf("\r\n")).split(' ');
     const QString path = QString::fromLatin1(words.value(1));
     if (m_playlists.contains(path)) {
@@ -91,8 +92,8 @@ void FakeStation::onRequest(QTcpSocket* socket)
         socket->disconnectFromHost();
         return;
     }
-    if (m_notFound) {
-        socket->write("HTTP/1.0 404 Not Found\r\nContent-Length: 0\r\n\r\n");
+    if (m_status != 0) {
+        socket->write("HTTP/1.0 " + QByteArray::number(m_status) + " No\r\nContent-Length: 0\r\n\r\n");
         socket->disconnectFromHost();
         return;
     }

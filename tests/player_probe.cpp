@@ -2,6 +2,9 @@
 // sweeps over many stations by hand. Not a test: nothing runs it on its own. Sound goes to the
 // null output unless --ao names another, at the volume given (8 by default).
 //
+//   player_probe --record dir --in stations.tsv [--seconds 600] [--quit-at 0]
+//       records the first two stations each as a whole file and per song at once, while the
+//       third (if any) plays; --quit-at quits that many seconds in, without stopping first.
 //   player_probe --in stations.tsv --out results.tsv [--jobs 3] [--ao null] [--volume 8]
 //                [--listen 10000] [--log dir] [--no-graph] [--vis off|bars|wave]
 //
@@ -9,6 +12,8 @@
 
 #include "services/player/mpv_handle.h"
 #include "services/player/player.h"
+#include "services/player/recorder.h"
+#include "services/player/song_artwork.h"
 #include "services/player/visualizer.h"
 
 #include "player_fake_station.h"
@@ -246,6 +251,80 @@ private:
     bool m_finished = false;
 };
 
+Station stationOf(const Entry& entry)
+{
+    Station station;
+    station.id = entry.id;
+    station.name = entry.name;
+    for (const QString& url : entry.urls) {
+        station.streams.append(StationStream{.url = QUrl(url), .codec = entry.codec, .bitrateKbps = entry.bitrate});
+    }
+    return station;
+}
+
+int record(const QCommandLineParser& args, const QList<Entry>& entries)
+{
+    const QString folder = args.value(u"record"_s);
+    QDir().mkpath(folder);
+    SongArtwork artwork;
+    artwork.setUserAgent("Radiobird/0.1.0 ( https://ktechpit.com )");
+    artwork.setCacheFolder(QDir(folder).filePath(u".covers"_s));
+    std::vector<std::unique_ptr<Recorder>> recorders;
+    for (qsizetype i = 0; i < std::min<qsizetype>(2, entries.size()); ++i) {
+        for (const bool perSong : {false, true}) {
+            auto recorder = std::make_unique<Recorder>();
+            recorder->setClientName(u"Radiobird"_s, u"0.1.0"_s);
+            recorder->setArtwork(&artwork);
+            RecordingOptions options;
+            options.folder = QDir(folder).filePath(entries.at(i).kind + (perSong ? u"-songs"_s : u"-whole"_s));
+            QDir().mkpath(options.folder);
+            options.perSong = perSong;
+            const QString label = options.folder;
+            QObject::connect(recorder.get(), &Recorder::recordingFinished, [label](const RecordingInfo& info) {
+                qInfo().noquote() << "file" << info.path << info.seconds << "s" << info.bytes << "bytes complete"
+                                  << info.complete << info.artist << "-" << info.title;
+            });
+            QObject::connect(recorder.get(), &Recorder::failed,
+                             [label](const QString& reason) { qInfo().noquote() << "failed" << label << reason; });
+            QObject::connect(recorder.get(), &Recorder::stateChanged, [label](Recorder::State state) {
+                qInfo().noquote() << "state" << label << state;
+            });
+            recorder->start(stationOf(entries.at(i)), options);
+            recorders.push_back(std::move(recorder));
+        }
+    }
+    Player player;
+    player.setAudioOutput(args.value(u"ao"_s));
+    player.setClientName(u"Radiobird"_s, u"0.1.0"_s);
+    player.setVolume(std::min(8, args.value(u"volume"_s).toInt()));
+    if (entries.size() > 2 && player.isAvailable() && player.volume() <= 8) {
+        player.play(stationOf(entries.at(2)));
+        QObject::connect(&player, &Player::songChanged,
+                         [](const SongInfo& song) { qInfo().noquote() << "listening:" << song.display(); });
+    }
+    const int quitAt = args.value(u"quit-at"_s).toInt();
+    if (quitAt > 0) {
+        QTimer::singleShot(quitAt * 1000, qApp, [] {
+            qInfo() << "quitting while recording";
+            QCoreApplication::quit();
+        });
+    } else {
+        QTimer::singleShot(args.value(u"seconds"_s).toInt() * 1000, qApp, [&recorders, &player] {
+            player.stop();
+            auto left = std::make_shared<int>(int(recorders.size()));
+            for (auto& recorder : recorders) {
+                QObject::connect(recorder.get(), &Recorder::stopped, qApp, [left] {
+                    if (--*left == 0) {
+                        QCoreApplication::quit();
+                    }
+                });
+                recorder->stop();
+            }
+        });
+    }
+    return QCoreApplication::exec();
+}
+
 } // namespace
 
 int main(int argc, char* argv[])
@@ -264,6 +343,9 @@ int main(int argc, char* argv[])
         {u"no-graph"_s, u"Without the visualizer's graph"_s},
         {u"fake"_s, u"Play this file from a fake station on 127.0.0.1 (bytes a second: --rate)"_s, u"file"_s},
         {u"rate"_s, u"The fake station's bytes a second"_s, u"n"_s, u"4000"_s},
+        {u"record"_s, u"Record into this folder"_s, u"dir"_s},
+        {u"seconds"_s, u"How long to record"_s, u"n"_s, u"600"_s},
+        {u"quit-at"_s, u"Quit while recording, this many seconds in"_s, u"n"_s, u"0"_s},
         {u"vis"_s, u"Visualizer numbers read: off, bars or wave"_s, u"mode"_s, u"off"_s},
     });
     args.process(app);
@@ -288,6 +370,9 @@ int main(int argc, char* argv[])
     if (queue.isEmpty() || !outFile.open(QIODevice::WriteOnly | QIODevice::Text)) {
         qCritical("nothing to play or cannot write");
         return 1;
+    }
+    if (args.isSet(u"record"_s)) {
+        return record(args, queue);
     }
     QHash<QString, QStringList> reasons;
     g_reasons = &reasons;

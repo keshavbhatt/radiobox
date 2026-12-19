@@ -37,7 +37,9 @@ public:
     /// New listeners are cut off at once.
     void setRefusing(bool refuse) { m_refuse = refuse; }
     /// New listeners get 404.
-    void setNotFound(bool notFound) { m_notFound = notFound; }
+    void setNotFound(bool notFound) { m_status = notFound ? 404 : 0; }
+    /// New listeners get this HTTP status and no sound (0: the stream as usual).
+    void setStatus(int status) { m_status = status; }
     /// Listeners are accepted but get no sound at all.
     void setSilent(bool silent) { m_silent = silent; }
     void servePlaylist(const QString& path, const QByteArray& body, const QByteArray& contentType);
@@ -45,6 +47,8 @@ public:
     /// Cuts every listener now.
     void dropAll();
     [[nodiscard]] int connections() const { return m_connections; }
+    /// Requests for the stream's path or any other, answered or not.
+    [[nodiscard]] int requests() const { return m_requests; }
     [[nodiscard]] int listeners() const;
 
 private:
@@ -77,7 +81,8 @@ private:
     QByteArray m_title;
     QByteArray m_name = "Test FM";
     bool m_refuse = false;
-    bool m_notFound = false;
+    int m_status = 0;
+    int m_requests = 0;
     bool m_silent = false;
     int m_connections = 0;
 };
