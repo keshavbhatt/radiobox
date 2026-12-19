@@ -116,6 +116,13 @@ private Q_SLOTS:
         QTest::newRow("address with scheme") << u"https://radio.example.org/listen"_s << QString() << QString()
                                              << QString();
         QTest::newRow("advert") << u"Advertisement"_s << QString() << QString() << QString();
+        QTest::newRow("station marks") << u"*** Werbung"_s << u"SWR3"_s << QString() << QString();
+        QTest::newRow("station marks with words") << u"*** SWR3 Gedanken: R. Schneeberger"_s << u"SWR3"_s
+                                                  << QString() << QString();
+        QTest::newRow("plus signs for spaces") << u"Damiano+David+-+Born+With+a+Broken+Heart"_s << QString()
+                                               << u"Damiano David"_s << u"Born With a Broken Heart"_s;
+        QTest::newRow("a plus in a name") << u"Florence + The Machine - Dog Days"_s << QString()
+                                          << u"Florence + The Machine"_s << u"Dog Days"_s;
         QTest::newRow("ad break") << u"AD BREAK"_s << QString() << QString() << QString();
         QTest::newRow("unknown both") << u"Unknown - Unknown"_s << QString() << QString() << QString();
         QTest::newRow("dash only") << u" - "_s << QString() << QString() << QString();

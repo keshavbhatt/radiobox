@@ -167,6 +167,10 @@ QString tidy(QString text)
         }
     }
     text = text.simplified();
+    // A title sent as a web form sends it, plus signs for spaces: "Elton+John+-+Rocket+Man".
+    if (!text.contains(u' ') && text.count(u'+') >= 2) {
+        text.replace(u'+', u' ');
+    }
     // Quotes round the whole text, and a stray "StreamTitle=" a few servers leave in.
     static const QRegularExpression kWrapper(u"^(?:StreamTitle=)?(['\"])(.*)\\1;?$"_s);
     const QRegularExpressionMatch wrapped = kWrapper.match(text);
@@ -337,7 +341,8 @@ QString songtitle::decode(const QByteArray& bytes)
 bool songtitle::isFiller(const QString& text, const QString& stationName)
 {
     const QString clean = tidy(text);
-    return clean.isEmpty() || isFillerWords(clean) || isAddress(clean) || isStationName(clean, stationName) ||
+    return clean.isEmpty() || clean.startsWith(u"***"_s) || isFillerWords(clean) || isAddress(clean) ||
+           isStationName(clean, stationName) ||
            isIdentifier(clean) || (isSlogan(clean) && !clean.contains(u" - "_s));
 }
 
@@ -391,7 +396,9 @@ SongInfo songtitle::parse(const QString& text, const QString& stationName)
                              isStationName(song.title, stationName) || isIdentifier(song.title);
     // A filler word as the title counts only without a real artist: "Prince - 1999" is a song.
     const bool titleFiller = isFillerWords(song.title) && (song.artist.isEmpty() || artistFiller);
-    if (isFillerWords(song.raw) || titleNoSong || titleFiller) {
+    // "*** Werbung", "*** Nachrichten": a station's own marks for what is between songs.
+    const bool marked = song.raw.startsWith(u"***"_s);
+    if (isFillerWords(song.raw) || marked || titleNoSong || titleFiller) {
         song.artist.clear();
         song.title.clear();
     } else if (artistFiller) {
