@@ -132,6 +132,7 @@ int runWindow(QApplication& app, bool demo, const core::SingleInstance* instance
             .desktopEntry = QString::fromLatin1(version::kDesktopId)});
         link = std::make_unique<MediaLink>(*controls, *real->player(), *real->library(), *window);
         controls->publish();
+        platform::prepareNotices();
     }
     ui::Desk* desk = window->desk();
     desk->setHooks(ui::Desk::Hooks{

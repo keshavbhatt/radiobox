@@ -1,5 +1,6 @@
 #include "platform/media_controls.h"
 #include "platform/mpris/mpris_adaptors.h"
+#include "platform/notices.h"
 #include "platform/mpris/mpris_service.h"
 #include "platform/wake_watcher.h"
 
@@ -64,6 +65,33 @@ public Q_SLOTS:
     }
 };
 
+/// The desktop's notification service, as Plasma and GNOME offer it: reads markup in a notice's
+/// text.
+class FakeNotifications : public QObject
+{
+    Q_OBJECT
+    Q_CLASSINFO("D-Bus Interface", "org.freedesktop.Notifications")
+
+public:
+    QStringList bodies;
+
+public Q_SLOTS:
+    QStringList GetCapabilities() { return {u"body"_s, u"body-markup"_s}; }
+    uint Notify(const QString& app, uint replaces, const QString& icon, const QString& summary, const QString& body,
+                const QStringList& actions, const QVariantMap& hints, int timeout)
+    {
+        Q_UNUSED(app)
+        Q_UNUSED(replaces)
+        Q_UNUSED(icon)
+        Q_UNUSED(summary)
+        Q_UNUSED(actions)
+        Q_UNUSED(hints)
+        Q_UNUSED(timeout)
+        bodies << body;
+        return uint(bodies.size());
+    }
+};
+
 /// The desktop's media controls: what MPRIS shows of the controls, what its calls ask of the
 /// app, and the whole service on a private bus; logind's sleep signal for the wake watcher.
 class TestPlayerMpris : public QObject
@@ -89,12 +117,14 @@ private Q_SLOTS:
         m_daemon.start(u"dbus-daemon"_s, {u"--session"_s, u"--nofork"_s, u"--print-address=1"_s});
         if (m_daemon.waitForStarted(kWait) && m_daemon.waitForReadyRead(kWait)) {
             m_address = QString::fromUtf8(m_daemon.readLine()).trimmed();
+            // The session bus of this test, before anything opens it: notices go there.
+            qputenv("DBUS_SESSION_BUS_ADDRESS", m_address.toUtf8());
         }
     }
 
     void cleanupTestCase()
     {
-        for (const QString& name : {u"a"_s, u"b"_s, u"c"_s, u"d"_s}) {
+        for (const QString& name : {u"a"_s, u"b"_s, u"c"_s, u"d"_s, u"n"_s}) {
             QDBusConnection::disconnectFromBus(name);
         }
         if (m_daemon.state() != QProcess::NotRunning) {
@@ -290,6 +320,36 @@ private Q_SLOTS:
         MprisService second(&other);
         QVERIFY(second.registerOn(bus(u"c"_s)));
         QVERIFY(second.serviceName().startsWith(u"org.mpris.MediaPlayer2.radiobirdtest.instance"_s));
+    }
+
+    void noticesShowTitlesAsWritten()
+    {
+        if (m_address.isEmpty()) {
+            QSKIP("no dbus-daemon for a private bus");
+        }
+        FakeNotifications notifications;
+        QDBusConnection server = bus(u"n"_s);
+        QVERIFY(server.registerObject(u"/org/freedesktop/Notifications"_s, &notifications,
+                                      QDBusConnection::ExportAllSlots));
+        QVERIFY(server.registerService(u"org.freedesktop.Notifications"_s));
+
+        // A stream title is the station's text, never markup for the desktop.
+        const QString title = u"<b>Tom & Jerry</b> <a href=\"https://example.org\">listen</a>"_s;
+        QVERIFY(showNotice(u"Now playing"_s, title));
+        QTRY_COMPARE_WITH_TIMEOUT(notifications.bodies.size(), 1, kWait);
+        QCOMPARE(notifications.bodies.first(), title.toHtmlEscaped());
+        // Once the service has answered, the same.
+        QTest::qWait(200);
+        QVERIFY(showNotice(u"Now playing"_s, title));
+        QTRY_COMPARE_WITH_TIMEOUT(notifications.bodies.size(), 2, kWait);
+        QCOMPARE(notifications.bodies.last(), title.toHtmlEscaped());
+
+        // The service going away is noticed without asking the bus at each notice.
+        QVERIFY(server.unregisterService(u"org.freedesktop.Notifications"_s));
+        QTRY_VERIFY_WITH_TIMEOUT(!showNotice(u"Now playing"_s, title), kWait);
+        QVERIFY(server.registerService(u"org.freedesktop.Notifications"_s));
+        QTRY_VERIFY_WITH_TIMEOUT(showNotice(u"Now playing"_s, u"back"_s), kWait);
+        QTRY_COMPARE_WITH_TIMEOUT(notifications.bodies.last(), u"back"_s, kWait);
     }
 
     void wakeFromLogind()
