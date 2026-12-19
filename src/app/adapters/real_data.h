@@ -26,6 +26,7 @@ namespace radiobird::app {
 
 class CatalogueAdapter;
 class LibraryAdapter;
+class OptionsAdapter;
 class PlayerAdapter;
 class PlayerToolsAdapter;
 class RecordingsAdapter;
@@ -47,6 +48,7 @@ public:
     [[nodiscard]] PlayerAdapter* player() const { return m_playerAdapter.get(); }
     [[nodiscard]] RecordingsAdapter* recordings() const { return m_recordingsAdapter.get(); }
     [[nodiscard]] PlayerToolsAdapter* tools() const { return m_toolsAdapter.get(); }
+    [[nodiscard]] OptionsAdapter* options() const { return m_optionsAdapter.get(); }
 
 private:
     std::unique_ptr<services::catalogue::Catalogue> m_catalogue;
@@ -61,6 +63,7 @@ private:
     std::unique_ptr<PlayerAdapter> m_playerAdapter;
     std::unique_ptr<RecordingsAdapter> m_recordingsAdapter;
     std::unique_ptr<PlayerToolsAdapter> m_toolsAdapter;
+    std::unique_ptr<OptionsAdapter> m_optionsAdapter;
 };
 
 } // namespace radiobird::app

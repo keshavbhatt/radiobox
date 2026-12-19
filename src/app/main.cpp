@@ -44,7 +44,9 @@ int main(int argc, char* argv[])
     const QCommandLineOption profileOption(
         u"profile"_s, u"Keep settings and data apart from the usual ones, under <name>."_s, u"name"_s);
     const QCommandLineOption demoOption(u"demo"_s, u"Show invented stations instead of the real list, for pictures."_s);
-    parser.addOptions({versionOption, profileOption, demoOption});
+    const QCommandLineOption autostartOption(u"autostart"_s,
+                                             u"Started with the computer: stay in the tray if Settings say so."_s);
+    parser.addOptions({versionOption, profileOption, demoOption, autostartOption});
     parser.process(app);
 
     if (parser.isSet(versionOption)) {
@@ -63,6 +65,10 @@ int main(int argc, char* argv[])
 
     const core::SingleInstance instance(core::instanceKeyFor(QCoreApplication::applicationName()));
     if (instance.isSecondary()) {
+        // A start with the computer finds Radiobird already open: nothing to bring forward.
+        if (parser.isSet(autostartOption)) {
+            return 0;
+        }
         return instance.sendToPrimary(QJsonObject{{u"command"_s, u"activate"_s}}) ? 0 : 1;
     }
 
@@ -71,7 +77,7 @@ int main(int argc, char* argv[])
     services.start();
     qCDebug(lcApp) << "settings in" << settings.fileName();
     const bool demo = parser.isSet(demoOption) || qEnvironmentVariableIntValue("RADIOBIRD_DEMO") == 1;
-    const int code = app::runWindow(app, demo);
+    const int code = app::runWindow(app, demo, &instance, parser.isSet(autostartOption));
     services.stop();
     return code;
 }

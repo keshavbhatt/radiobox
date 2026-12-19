@@ -1,0 +1,143 @@
+#include "ui/shell/tray.h"
+
+#include "tk/ui/icons.h"
+#include "tk/ui/overlays.h"
+#include "ui/model/player_tools.h"
+#include "ui/model/sources.h"
+#include "ui/player/sleep_menu.h"
+
+#include <QAction>
+#include <QMenu>
+#include <QSystemTrayIcon>
+
+using namespace Qt::StringLiterals;
+using namespace tk::ui;
+
+namespace radiobird::ui {
+
+namespace {
+
+constexpr int kPresets = 9;
+constexpr int kMenuWidth = 330;
+
+} // namespace
+
+Tray::Tray(model::Player& player, model::Library& library, model::PlayerTools* tools, QObject* parent)
+    : QObject(parent)
+    , m_player(player)
+    , m_library(library)
+    , m_tools(tools)
+    , m_icon(new QSystemTrayIcon(icons::themed(u"radio"_s, Tone::Accent), this))
+    , m_menu(new QMenu)
+{
+    m_menu->setObjectName(u"trayMenu"_s);
+    m_menu->setMinimumWidth(scaled(kMenuWidth));
+    m_icon->setContextMenu(m_menu);
+    connect(m_menu, &QMenu::aboutToShow, this, &Tray::fill);
+    connect(m_icon, &QSystemTrayIcon::activated, this, [this](QSystemTrayIcon::ActivationReason reason) {
+        if (reason == QSystemTrayIcon::Trigger || reason == QSystemTrayIcon::DoubleClick) {
+            Q_EMIT activated();
+        }
+    });
+    connect(&m_player, &model::Player::stateChanged, this, &Tray::showState);
+    showState();
+    fill();
+}
+
+Tray::~Tray()
+{
+    delete m_menu;
+}
+
+bool Tray::desktopHasTray()
+{
+    return QSystemTrayIcon::isSystemTrayAvailable();
+}
+
+void Tray::setShown(bool shown)
+{
+    m_icon->setVisible(shown);
+}
+
+bool Tray::isShown() const
+{
+    return m_icon->isVisible();
+}
+
+QMenu* Tray::menu()
+{
+    return m_menu;
+}
+
+void Tray::showMessage(const QString& title, const QString& text)
+{
+    m_icon->showMessage(title, text, icons::themed(u"radio"_s, Tone::Accent));
+}
+
+void Tray::showState()
+{
+    const model::PlayingState state = m_player.state();
+    m_icon->setToolTip(state.hasStation() ? tr("Radiobird: %1").arg(state.station.name) : u"Radiobird"_s);
+}
+
+void Tray::fill()
+{
+    m_menu->clear();
+    const model::PlayingState state = m_player.state();
+    if (state.hasStation()) {
+        addMenuHeading(m_menu, state.song.isEmpty() ? state.station.name
+                                                    : tr("%1 · %2").arg(state.station.name, state.song.line()));
+    }
+    const bool active = state.isActive();
+    QAction* play = addMenuItem(m_menu, active ? u"square"_s : u"play"_s, active ? tr("Stop") : tr("Play"));
+    play->setObjectName(u"playOrStop"_s);
+    play->setEnabled(state.hasStation());
+    connect(play, &QAction::triggered, &m_player, &model::Player::playOrStop);
+    QAction* next = addMenuItem(m_menu, u"skip-forward"_s, tr("Next favourite"));
+    next->setObjectName(u"nextFavourite"_s);
+    next->setEnabled(!m_library.favourites().isEmpty());
+    connect(next, &QAction::triggered, &m_player, &model::Player::playNextFavourite);
+    QAction* record = addMenuItem(m_menu, state.recording ? u"circle-stop"_s : u"circle-dot"_s,
+                                  state.recording ? tr("Stop recording") : tr("Record"));
+    record->setObjectName(u"record"_s);
+    record->setEnabled(active || state.recording);
+    connect(record, &QAction::triggered, this,
+            [this, on = !state.recording] { m_player.setRecording(on); });
+
+    const model::Stations favourites = m_library.favourites().mid(0, kPresets);
+    if (!favourites.isEmpty()) {
+        m_menu->addSeparator();
+        addMenuHeading(m_menu, tr("Favourites"));
+        for (const model::Station& station : favourites) {
+            const bool playing = active && station.id == state.station.id;
+            QAction* item = m_menu->addAction(station.name);
+            if (playing) {
+                item->setIcon(icons::themed(u"check"_s, Tone::Accent));
+            }
+            item->setObjectName(u"preset"_s);
+            if (playing) {
+                QFont bold = item->font();
+                bold.setBold(true);
+                item->setFont(bold);
+            }
+            connect(item, &QAction::triggered, this, [this, station] { m_player.play(station); });
+        }
+    }
+
+    m_menu->addSeparator();
+    if (m_tools != nullptr) {
+        QMenu* sleep = player::sleepMenu(*m_tools, m_menu, [this] { Q_EMIT sleepTimeRequested(); });
+        sleep->setTitle(tr("Sleep timer"));
+        sleep->setIcon(icons::themed(u"timer"_s));
+        sleep->menuAction()->setObjectName(u"sleepTimer"_s);
+        m_menu->addMenu(sleep);
+    }
+    QAction* open = addMenuItem(m_menu, u"app-window"_s, tr("Open Radiobird"));
+    open->setObjectName(u"open"_s);
+    connect(open, &QAction::triggered, this, &Tray::openRequested);
+    QAction* quit = addMenuItem(m_menu, u"power"_s, tr("Quit"), QKeySequence(Qt::CTRL | Qt::Key_Q));
+    quit->setObjectName(u"quit"_s);
+    connect(quit, &QAction::triggered, this, &Tray::quitRequested);
+}
+
+} // namespace radiobird::ui

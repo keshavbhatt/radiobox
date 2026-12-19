@@ -13,6 +13,8 @@ qt_add_library(radiobird_adapters STATIC
     adapters/library_adapter.h
     adapters/media_link.cpp
     adapters/media_link.h
+    adapters/options_adapter.cpp
+    adapters/options_adapter.h
     adapters/player_adapter.cpp
     adapters/player_adapter.h
     adapters/player_tools_adapter.cpp
@@ -34,6 +36,8 @@ qt_add_executable(radiobird
     player_debug.h
     window_start.cpp
     window_start.h
+    shell_debug.cpp
+    shell_debug.h
 )
 radiobird_set_warnings(radiobird)
 target_include_directories(radiobird PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/generated")
@@ -41,3 +45,6 @@ target_link_libraries(radiobird PRIVATE radiobird_adapters radiobird_services ra
 set_target_properties(radiobird PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin")
 
 install(TARGETS radiobird RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}")
+# What's new reads the changelog that ships with the program.
+qt_add_resources(radiobird "changelog" PREFIX "/radiobird" BASE "${PROJECT_SOURCE_DIR}"
+                 FILES "${PROJECT_SOURCE_DIR}/CHANGELOG.md")

@@ -1,0 +1,415 @@
+// The window's place on the desktop, on the fake sources: the welcome once per profile, closing
+// to the tray with its note, quitting when there is no tray, a second start bringing the window
+// back, the keys set from the one shortcut table that the sheet shows, and the main menu's sheets.
+
+#include "core/single_instance.h"
+#include "tk/ui/overlays.h"
+#include "tk/ui/shared.h"
+#include "tk/ui/style.h"
+#include "tk/ui/testing.h"
+#include "ui/look.h"
+#include "ui/model/fake_data.h"
+#include "ui/model/fake_options.h"
+#include "ui/model/fake_player_tools.h"
+#include "ui/model/sources.h"
+#include "ui/parts/menus.h"
+#include "ui/shell/desk.h"
+#include "ui/shell/info_sheets.h"
+#include "ui/shell/main_window.h"
+#include "ui/shell/shortcuts.h"
+#include "ui/shell/tray.h"
+#include "ui/shell/welcome.h"
+
+#include <QAction>
+#include <QApplication>
+#include <QCheckBox>
+#include <QComboBox>
+#include <QJsonObject>
+#include <QLabel>
+#include <QMenu>
+#include <QPushButton>
+#include <QShortcut>
+#include <QSignalSpy>
+#include <QTest>
+
+#include <memory>
+
+using namespace Qt::StringLiterals;
+using namespace radiobird::ui;
+using model::Option;
+
+namespace {
+
+struct Window
+{
+    model::FakeData data;
+    model::FakePlayerTools tools{*data.player()};
+    model::FakeOptions options;
+    MainWindow window{
+        Sources{*data.catalogue(), *data.library(), *data.player(), data.recordings(), &tools, &options}};
+
+    Window()
+    {
+        window.resize(1280, 800);
+        window.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&window));
+        QCoreApplication::processEvents();
+    }
+
+    [[nodiscard]] Desk& desk() const { return *window.desk(); }
+
+    template <typename T>
+    [[nodiscard]] T* sheet(const QString& name) const
+    {
+        for (QWidget* w : QApplication::topLevelWidgets()) {
+            if (auto* found = qobject_cast<T*>(w); found != nullptr && w->objectName() == name && w->isVisible()) {
+                return found;
+            }
+            if (auto* found = w->findChild<T*>(name); found != nullptr && found->isVisible()) {
+                return found;
+            }
+        }
+        return nullptr;
+    }
+
+    void press(const QKeySequence& key) const
+    {
+        QTest::keySequence(const_cast<MainWindow*>(&window), key);
+        QCoreApplication::processEvents();
+    }
+};
+
+} // namespace
+
+class TstUiShell : public QObject
+{
+    Q_OBJECT
+
+private Q_SLOTS:
+    void initTestCase()
+    {
+        tk::ui::init(*qApp, lookConfig());
+        tk::ui::setAnimationsOff(true);
+        tk::ui::setTheme(tk::ui::Theme::Dark);
+    }
+
+    void cleanup()
+    {
+        for (QWidget* w : QApplication::topLevelWidgets()) {
+            if (auto* sheet = qobject_cast<tk::ui::Sheet*>(w)) {
+                sheet->close();
+            }
+        }
+        QCoreApplication::processEvents();
+    }
+
+    void welcomeShowsOnce()
+    {
+        Window w;
+        w.options.setValue(Option::WelcomeDone, false);
+        WelcomeSheet* welcome = w.desk().openWelcome();
+        QVERIFY(welcome != nullptr);
+        QCOMPARE(welcome->tastes().size(), 12);
+        // The desktop's region is chosen, and kept as "the desktop's".
+        QCOMPARE(welcome->country()->currentData().toString(), w.options.desktopCountry());
+        welcome->tastes().at(0)->click();
+        welcome->tastes().at(6)->click();
+        welcome->primaryButton()->click();
+        QCoreApplication::processEvents();
+        QVERIFY(w.options.value(Option::WelcomeDone).toBool());
+        QCOMPARE(w.options.value(Option::Tastes).toStringList(), (QStringList{u"pop"_s, u"lofi"_s}));
+        QVERIFY(w.options.value(Option::HomeCountry).toString().isEmpty());
+        // Seen: never again, unless asked for.
+        QVERIFY(w.desk().openWelcome() == nullptr);
+        QVERIFY(w.desk().openWelcome(true) != nullptr);
+    }
+
+    void notNowClosesTheWelcomeForGood()
+    {
+        Window w;
+        w.options.setValue(Option::WelcomeDone, false);
+        WelcomeSheet* welcome = w.desk().openWelcome();
+        QVERIFY(welcome != nullptr);
+        welcome->tastes().at(1)->click();
+        welcome->cancelButton()->click();
+        QCoreApplication::processEvents();
+        QVERIFY(w.options.value(Option::WelcomeDone).toBool());
+        // Not now keeps no answer.
+        QVERIFY(w.options.value(Option::Tastes).toStringList().isEmpty());
+    }
+
+    void closingGoesToTheTrayWithTheNoteOnce()
+    {
+        Window w;
+        w.desk().setTrayAvailable(true);
+        QVERIFY(w.desk().tray() != nullptr);
+        QSignalSpy hidden(&w.desk(), &Desk::closedToTray);
+        QSignalSpy quit(&w.desk(), &Desk::quitRequested);
+        w.window.close();
+        QCoreApplication::processEvents();
+        tk::ui::Sheet* note = w.desk().closeNote();
+        QVERIFY(note != nullptr);
+        QVERIFY(note->isVisible());
+        QVERIFY(w.window.isVisible());
+        bool titled = false;
+        for (const QLabel* l : note->findChildren<QLabel*>()) {
+            titled = titled || l->text() == u"Radiobird keeps playing"_s;
+        }
+        QVERIFY(titled);
+        note->findChild<QCheckBox*>(u"noteOff"_s)->setChecked(true);
+        note->finish(true);
+        QCoreApplication::processEvents();
+        QCOMPARE(hidden.size(), 1);
+        QVERIFY(!w.window.isVisible());
+        QCOMPARE(quit.size(), 0);
+        QVERIFY(w.options.value(Option::CloseNoteOff).toBool());
+        // Back, and closed again: no note this time.
+        w.desk().raiseWindow();
+        QVERIFY(w.window.isVisible());
+        w.window.close();
+        QCoreApplication::processEvents();
+        QCOMPARE(hidden.size(), 2);
+        QVERIFY(!w.window.isVisible());
+    }
+
+    void quitInsteadQuits()
+    {
+        Window w;
+        w.desk().setTrayAvailable(true);
+        QSignalSpy quit(&w.desk(), &Desk::quitRequested);
+        w.window.close();
+        QCoreApplication::processEvents();
+        QVERIFY(w.desk().closeNote() != nullptr);
+        w.desk().closeNote()->findChild<QPushButton*>(u"quitInstead"_s)->click();
+        QCoreApplication::processEvents();
+        QCOMPARE(quit.size(), 1);
+    }
+
+    void withoutTrayClosingQuits()
+    {
+        Window w;
+        w.desk().setTrayAvailable(false);
+        QVERIFY(w.desk().tray() == nullptr);
+        QSignalSpy quit(&w.desk(), &Desk::quitRequested);
+        w.window.close();
+        QCoreApplication::processEvents();
+        QCOMPARE(quit.size(), 1);
+        QVERIFY(w.desk().closeNote() == nullptr);
+    }
+
+    void closeToTrayOffQuits()
+    {
+        Window w;
+        w.desk().setTrayAvailable(true);
+        w.options.setValue(Option::CloseToTray, false);
+        QSignalSpy quit(&w.desk(), &Desk::quitRequested);
+        w.window.close();
+        QCoreApplication::processEvents();
+        QCOMPARE(quit.size(), 1);
+    }
+
+    void secondStartRaisesTheWindow()
+    {
+        Window w;
+        const QString key = u"radiobird-tst-shell-%1"_s.arg(QCoreApplication::applicationPid());
+        radiobird::core::SingleInstance first(key);
+        QVERIFY(!first.isSecondary());
+        QObject::connect(&first, &radiobird::core::SingleInstance::commandReceived, &w.desk(),
+                         [&w](const QJsonObject& command) {
+                             if (command.value(u"command"_s).toString() == u"activate") {
+                                 w.desk().raiseWindow();
+                             }
+                         });
+        w.window.hide();
+        QVERIFY(!w.window.isVisible());
+        radiobird::core::SingleInstance second(key);
+        QVERIFY(second.isSecondary());
+        QVERIFY(second.sendToPrimary(QJsonObject{{u"command"_s, u"activate"_s}}));
+        QTRY_VERIFY(w.window.isVisible());
+    }
+
+    void keysComeFromTheTable()
+    {
+        Window w;
+        // One key on the window per binding (Space is the window's own), none twice.
+        QStringList set;
+        for (const QShortcut* key : w.desk().keys()) {
+            set << key->key().toString(QKeySequence::PortableText);
+        }
+        QStringList table;
+        for (const shortcuts::Binding& b : shortcuts::bindings()) {
+            if (b.command != shortcuts::Command::PlayOrStop) {
+                table << b.key.toString(QKeySequence::PortableText);
+            }
+        }
+        QCOMPARE(set, table);
+        QCOMPARE(QSet<QString>(set.begin(), set.end()).size(), set.size());
+        // No button keeps a key of its own that the table also sets.
+        for (const QAbstractButton* b : w.window.findChildren<QAbstractButton*>()) {
+            QVERIFY2(!set.contains(b->shortcut().toString(QKeySequence::PortableText)) || b->shortcut().isEmpty(),
+                     qPrintable(b->objectName()));
+        }
+    }
+
+    void theSheetShowsTheTable()
+    {
+        Window w;
+        auto* sheet = w.desk().openShortcuts();
+        QVERIFY(sheet != nullptr);
+        int rows = 0;
+        for (const shortcuts::Group& g : shortcuts::table()) {
+            rows += static_cast<int>(g.lines.size());
+        }
+        QCOMPARE(sheet->shownRows(), rows);
+        // The mock's list, line by line.
+        const QList<QPair<QString, QString>> mock{
+            {u"Play or stop"_s, u"Space"_s},
+            {u"Next favourite, previous favourite"_s, u"Ctrl+Right;Ctrl+Left"_s},
+            {u"Presets 1 to 9"_s, u"Ctrl+1 to Ctrl+9"_s},
+            {u"Louder, quieter"_s, u"Ctrl+Up;Ctrl+Down"_s},
+            {u"Mute"_s, u"M"_s},
+            {u"Record"_s, u"Ctrl+R"_s},
+            {u"Equalizer"_s, u"Ctrl+E"_s},
+            {u"Now playing"_s, u"Ctrl+L"_s},
+            {u"Visualizer full screen"_s, u"F11"_s},
+            {u"Small player"_s, u"Ctrl+M"_s},
+            {u"Search"_s, u"Ctrl+K"_s},
+            {u"Add to Favourites"_s, u"Ctrl+D"_s},
+            {u"Add a station"_s, u"Ctrl+N"_s},
+            {u"Edit"_s, u"F2"_s},
+            {u"Search in History"_s, u"Ctrl+F"_s},
+            {u"Back"_s, u"Alt+Left"_s},
+            {u"Main menu"_s, u"F10"_s},
+            {u"Settings"_s, u"Ctrl+,"_s},
+            {u"Keyboard shortcuts"_s, u"Ctrl+/"_s},
+            {u"Quit"_s, u"Ctrl+Q"_s},
+        };
+        QList<QPair<QString, QString>> shown;
+        for (const shortcuts::Group& g : shortcuts::table()) {
+            for (const shortcuts::Line& l : g.lines) {
+                shown << qMakePair(l.text, l.keys);
+            }
+        }
+        QCOMPARE(shown, mock);
+        // Each line's keys are the keys its bindings set.
+        for (const shortcuts::Group& g : shortcuts::table()) {
+            for (const shortcuts::Line& l : g.lines) {
+                QVERIFY2(!l.bindings.isEmpty(), qPrintable(l.text));
+                if (l.bindings.size() <= 2) {
+                    QStringList keys;
+                    for (const shortcuts::Binding& b : l.bindings) {
+                        keys << b.key.toString(QKeySequence::PortableText);
+                    }
+                    QCOMPARE(keys.join(u';'), l.keys);
+                }
+            }
+        }
+        // The range is one cap with its words.
+        bool range = false;
+        for (const QWidget* cap : sheet->findChildren<QWidget*>(u"keyCap"_s)) {
+            range = range || cap->accessibleName() == u"Ctrl+1 to Ctrl+9"_s;
+            QVERIFY(!cap->accessibleName().isEmpty() || !cap->isVisible());
+        }
+        QVERIFY(range);
+    }
+
+    void keysDoWhatTheySay()
+    {
+        Window w;
+        model::FakePlayer* player = w.data.player();
+        const model::Stations favourites = w.data.library()->favourites();
+        QVERIFY(favourites.size() >= 3);
+        w.press(QKeySequence(Qt::CTRL | Qt::Key_3));
+        QCOMPARE(player->state().station.id, favourites.at(2).id);
+        const int volume = player->state().volume;
+        w.press(QKeySequence(Qt::CTRL | Qt::Key_Down));
+        QCOMPARE(player->state().volume, volume - 5);
+        w.press(QKeySequence(Qt::CTRL | Qt::Key_Up));
+        QCOMPARE(player->state().volume, volume);
+        const bool muted = player->state().muted;
+        w.press(QKeySequence(Qt::Key_M));
+        QCOMPARE(player->state().muted, !muted);
+        w.press(QKeySequence(Qt::CTRL | Qt::Key_R));
+        QVERIFY(player->state().recording);
+        w.press(QKeySequence(Qt::CTRL | Qt::Key_R));
+        QVERIFY(!player->state().recording);
+        w.press(QKeySequence(Qt::CTRL | Qt::Key_Slash));
+        QVERIFY(w.sheet<tk::ui::ShortcutSheet>(u"shortcutSheet"_s) != nullptr);
+        cleanup();
+        w.press(QKeySequence(Qt::CTRL | Qt::Key_Comma));
+        QVERIFY(w.sheet<tk::ui::SettingsSheet>(u"settingsSheet"_s) != nullptr);
+    }
+
+    void mainMenuSheetsOpen()
+    {
+        Window w;
+        QMenu menu;
+        menu.setObjectName(u"testMenu"_s);
+        QMenu* main = mainMenu(&menu);
+        w.desk().dressMainMenu(main);
+        for (const QString& name : {u"about"_s, u"report"_s, u"shortcuts"_s}) {
+            QAction* item = menuAction(main, name);
+            QVERIFY2(item != nullptr && item->isEnabled(), qPrintable(name));
+            item->trigger();
+            QCoreApplication::processEvents();
+            cleanup();
+        }
+        QVERIFY(w.sheet<tk::ui::Sheet>(u"aboutSheet"_s) == nullptr);
+    }
+
+    void changelogBecomesReleases()
+    {
+        const QString text = u"# Changelog\n\nIntro.\n\n## [0.2.0] - unreleased\n\nThe second.\n\n### Added\n\n"
+                             u"- **Tray**: the radio by the clock\n  keeps playing.\n- A `key` and a [link](https://x).\n\n"
+                             u"### Fixed\n\n- One thing.\n\n## [0.1.0] - 2026-12-01\n\n### Added\n\n- First.\n"_s;
+        const QList<tk::ui::Release> releases = info::releasesOf(text);
+        QCOMPARE(releases.size(), 2);
+        QCOMPARE(releases.at(0).version, u"0.2.0"_s);
+        QCOMPARE(releases.at(0).intro, u"The second."_s);
+        QCOMPARE(releases.at(0).groups.size(), 2);
+        QCOMPARE(releases.at(0).groups.at(0).items,
+                 (QStringList{u"Tray: the radio by the clock keeps playing."_s, u"A key and a link."_s}));
+        QCOMPARE(releases.at(1).groups.at(0).items, QStringList{u"First."_s});
+    }
+
+    void reportOpensTheIssueForm()
+    {
+        const QUrl url = info::reportUrl(u"What happened: it stopped."_s);
+        QCOMPARE(url.host(), u"github.com"_s);
+        QVERIFY(url.path().endsWith(u"/issues/new"_s));
+        QVERIFY(url.query(QUrl::FullyDecoded).contains(u"it stopped"_s));
+    }
+
+    void trayMenuFollowsThePlayer()
+    {
+        Window w;
+        w.desk().setTrayAvailable(true);
+        Tray* tray = w.desk().tray();
+        QVERIFY(tray != nullptr);
+        w.data.apply(u"bar:playing"_s);
+        tray->fill();
+        QMenu* menu = tray->menu();
+        QAction* play = nullptr;
+        int presets = 0;
+        for (QAction* a : menu->actions()) {
+            if (a->objectName() == u"playOrStop") {
+                play = a;
+            }
+            presets += a->objectName() == u"preset" ? 1 : 0;
+        }
+        QVERIFY(play != nullptr);
+        QCOMPARE(play->text(), u"Stop"_s);
+        QCOMPARE(presets, std::min<int>(9, static_cast<int>(w.data.library()->favourites().size())));
+        play->trigger();
+        QVERIFY(!w.data.player()->state().isActive());
+        tray->fill();
+        for (QAction* a : menu->actions()) {
+            if (a->objectName() == u"playOrStop") {
+                QCOMPARE(a->text(), u"Play"_s);
+            }
+        }
+    }
+};
+
+QTEST_MAIN(TstUiShell)
+#include "tst_ui_shell.moc"

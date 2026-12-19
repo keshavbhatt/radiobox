@@ -5,7 +5,10 @@ qt_add_library(radiobird_ui STATIC
     model/fake_data.cpp
     model/fake_data.h
     model/fake_player_tools.cpp
+    model/fake_options.cpp
+    model/fake_options.h
     model/fake_player_tools.h
+    model/options.h
     model/player_tools.h
     model/playing_state.h
     model/search.h
@@ -86,10 +89,28 @@ qt_add_library(radiobird_ui STATIC
     shell/playing_bar.h
     shell/top_bar.cpp
     shell/top_bar.h
+    settings/desk_pages.cpp
+    settings/hidden_sheet.cpp
+    settings/hidden_sheet.h
+    settings/settings_pages.h
+    settings/settings_parts.cpp
+    settings/settings_parts.h
+    settings/sound_pages.cpp
+    settings/station_pages.cpp
+    shell/desk.cpp
+    shell/desk.h
+    shell/info_sheets.cpp
+    shell/info_sheets.h
+    shell/shortcuts.cpp
+    shell/shortcuts.h
+    shell/tray.cpp
+    shell/tray.h
+    shell/welcome.cpp
+    shell/welcome.h
 )
 radiobird_set_warnings(radiobird_ui)
 target_include_directories(radiobird_ui PUBLIC "${PROJECT_SOURCE_DIR}/src")
-target_link_libraries(radiobird_ui PUBLIC Qt6::Widgets ktechpit::style)
+target_link_libraries(radiobird_ui PUBLIC Qt6::Widgets ktechpit::style ktechpit_apps)
 
 # Lucide glyphs the module does not carry, from the mocks' icon set, under the module's own
 # prefix so that every icon call finds them by name.

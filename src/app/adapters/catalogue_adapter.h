@@ -54,18 +54,32 @@ public:
     void setHomeCountryCode(const QString& code);
     [[nodiscard]] QString homeCountryCode() const { return m_homeCode; }
 
+    /// Settings, Stations, What is shown: stations that stopped answering are left out, and a
+    /// station listed more than once shows once (both on by default).
+    void setShownRules(bool hideDead, bool onePerStation);
+    [[nodiscard]] bool hidesDead() const { return m_hideDead; }
+    [[nodiscard]] bool showsOnePerStation() const { return m_onePerStation; }
+    /// The styles chosen in the welcome, as keys ("lofi"): Home shows them first.
+    void setTastes(const QStringList& keys);
+    [[nodiscard]] QStringList tastes() const { return m_tastes; }
+
     /// The query as the catalogue takes it.
     [[nodiscard]] static services::catalogue::StationQuery toQuery(const ui::model::SearchQuery& query, int count,
                                                                     int offset);
 
 private:
-    [[nodiscard]] ui::model::Stations listed(const services::catalogue::StationQuery& query) const;
+    [[nodiscard]] ui::model::Stations listed(services::catalogue::StationQuery query) const;
+    /// The query with the shown rules of Settings.
+    [[nodiscard]] services::catalogue::StationQuery ruled(services::catalogue::StationQuery query) const;
 
     struct Searcher;
     void startSearcher();
 
     services::catalogue::Catalogue& m_catalogue;
     QString m_homeCode;
+    bool m_hideDead = true;
+    bool m_onePerStation = true;
+    QStringList m_tastes;
     QString m_searchFile;
     QThread* m_searchThread = nullptr;
     QObject* m_searchContext = nullptr;

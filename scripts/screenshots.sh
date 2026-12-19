@@ -26,6 +26,20 @@ declare -A STEPS=(
     [now-playing]="now-playing" [settings]="settings"
     [menu-main]="menu:main" [menu-station]="menu:station"
 )
+# The shell page of the mocks by its index, then states it does not draw.
+STEPS+=(
+    [shell-0]="home:first-start;shell:welcome" [shell-1]="bar:playing;menu:main"
+    [shell-2]="bar:playing;player:alarm-on;menu:main" [shell-3]="bar:playing;shell:tray"
+    [shell-4]="bar:playing;shell:close" [shell-5]="bar:playing;shell:settings-0"
+    [shell-6]="bar:playing;shell:settings-1" [shell-7]="bar:playing;shell:settings-2"
+    [shell-8]="bar:playing;shell:settings-2-end" [shell-9]="bar:playing;shell:settings-3"
+    [shell-10]="bar:playing;shell:shortcuts" [shell-appearance]="bar:playing;shell:settings-4"
+    [shell-11]="bar:playing;shell:list-updating;shell:settings-2"
+    [shell-12]="bar:playing;shell:list-failed;shell:settings-2" [shell-13]="bar:playing;shell:hidden"
+    [shell-14]="bar:playing;shell:notray;shell:settings-3" [shell-15]="bar:playing;shell:settings-5"
+    [shell-whatsnew]="bar:playing;shell:whatsnew" [shell-about]="bar:playing;shell:about"
+    [shell-report]="bar:playing;shell:report" [shell-moreapps]="bar:playing;shell:moreapps"
+)
 for state in nothing stopped connecting playing nosong reconnecting error recording sleep equalizer rec-other muted; do
     STEPS[bar-$state]="bar:$state"
 done

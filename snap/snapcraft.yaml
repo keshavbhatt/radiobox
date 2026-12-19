@@ -17,6 +17,8 @@ apps:
     command: usr/bin/radiobird
     desktop: usr/share/applications/com.ktechpit.radiobird.desktop
     common-id: com.ktechpit.radiobird
+    # "Start with the computer" writes this entry in the snap's own autostart folder.
+    autostart: com.ktechpit.radiobird.desktop
     extensions:
       - kde-neon-6
     environment:

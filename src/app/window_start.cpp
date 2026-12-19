@@ -3,6 +3,7 @@
 #include "app/adapters/catalogue_adapter.h"
 #include "app/adapters/library_adapter.h"
 #include "app/adapters/media_link.h"
+#include "app/adapters/options_adapter.h"
 #include "app/adapters/player_adapter.h"
 #include "app/adapters/player_tools_adapter.h"
 #include "app/adapters/recordings_adapter.h"
@@ -11,18 +12,28 @@
 #include "app/version.h"
 #include "platform/media_controls.h"
 #include "core/settings/settings.h"
+#include "core/single_instance.h"
+#include "platform/notices.h"
 #include "tk/ui/style.h"
 #include "ui/look.h"
 #include "ui/model/fake_data.h"
+#include "ui/model/fake_options.h"
 #include "ui/model/fake_player_tools.h"
 #include "ui/pages/favourites_page.h"
+#include "ui/shell/desk.h"
 #include "ui/shell/main_window.h"
+#include "ui/shell/tray.h"
 
 #include <QApplication>
+#include <QFile>
+#include <QJsonObject>
+#include <QTimer>
 #include <QGuiApplication>
 #include <QStyleHints>
 
 #include <memory>
+
+using namespace Qt::StringLiterals;
 
 namespace radiobird::app {
 
@@ -60,30 +71,45 @@ core::Settings::Theme toSetting(tk::ui::Theme theme)
     return core::Settings::Theme::System;
 }
 
+QString changelog()
+{
+    QFile file(u":/radiobird/CHANGELOG.md"_s);
+    return file.open(QIODevice::ReadOnly) ? QString::fromUtf8(file.readAll()) : QString();
+}
+
 } // namespace
 
-int runWindow(QApplication& app, bool demo)
+int runWindow(QApplication& app, bool demo, const core::SingleInstance* instance, bool autostart)
 {
     core::Settings settings;
     tk::ui::Config config = ui::lookConfig();
     config.storeTheme = [&settings](tk::ui::Theme theme) { settings.setTheme(toSetting(theme)); };
+    config.storeTextSize = [&settings](qreal size) { settings.setTextSize(size); };
     tk::ui::init(app, config);
     tk::ui::setTheme(toLook(settings.theme()));
+    tk::ui::setTextSize(settings.textSize());
+    // Settings, Playback: "When Radiobird starts", the loudness at 50% instead of as it was left.
+    if (!demo && settings.startAtHalfVolume()) {
+        settings.setVolume(core::Settings::kMaxVolume / 2);
+        settings.setMuted(false);
+    }
     applyDebugLook();
 
     std::unique_ptr<ui::model::FakeData> fake;
     std::unique_ptr<ui::model::FakePlayerTools> fakeTools;
+    std::unique_ptr<ui::model::FakeOptions> fakeOptions;
     std::unique_ptr<RealData> real;
     std::unique_ptr<ui::MainWindow> window;
     if (demo) {
         fake = std::make_unique<ui::model::FakeData>();
         fakeTools = std::make_unique<ui::model::FakePlayerTools>(*fake->player());
-        window = std::make_unique<ui::MainWindow>(
-            ui::Sources{*fake->catalogue(), *fake->library(), *fake->player(), fake->recordings(), fakeTools.get()});
+        fakeOptions = std::make_unique<ui::model::FakeOptions>();
+        window = std::make_unique<ui::MainWindow>(ui::Sources{*fake->catalogue(), *fake->library(), *fake->player(),
+                                                              fake->recordings(), fakeTools.get(), fakeOptions.get()});
     } else {
         real = std::make_unique<RealData>(settings);
-        window = std::make_unique<ui::MainWindow>(
-            ui::Sources{*real->catalogue(), *real->library(), *real->player(), real->recordings(), real->tools()});
+        window = std::make_unique<ui::MainWindow>(ui::Sources{*real->catalogue(), *real->library(), *real->player(),
+                                                              real->recordings(), real->tools(), real->options()});
     }
     window->resize(kStartWidth, kStartHeight);
     // Favourites open as they were last shown, as cards or as a list.
@@ -104,8 +130,41 @@ int runWindow(QApplication& app, bool demo)
         link = std::make_unique<MediaLink>(*controls, *real->player(), *real->library(), *window);
         controls->publish();
     }
+    ui::Desk* desk = window->desk();
+    desk->setHooks(ui::Desk::Hooks{
+        .notify =
+            [desk](const QString& title, const QString& text) {
+                if (!platform::showNotice(title, text) && desk->tray() != nullptr) {
+                    desk->tray()->showMessage(title, text);
+                }
+            },
+        .changelog = changelog(),
+        .version = QString::fromLatin1(version::kVersion)});
+    // A second start brings this window back.
+    if (instance != nullptr) {
+        QObject::connect(instance, &core::SingleInstance::commandReceived, desk, [desk](const QJsonObject& command) {
+            if (command.value(u"command"_s).toString() == u"activate") {
+                desk->raiseWindow();
+            }
+        });
+    }
     installDebugHooks(*window, fake.get());
-    window->show();
+    if (!(autostart && desk->startsInTray())) {
+        window->show();
+    }
+    if (!demo) {
+        // The welcome once per profile; after it, What's new when the version changed.
+        const QString version = QString::fromLatin1(version::kVersion);
+        QTimer::singleShot(0, desk, [desk, &settings, version, firstRun = !settings.welcomeDone()] {
+            if (firstRun) {
+                settings.setWhatsNewSeen(version);
+                desk->openWelcome(false);
+            } else if (settings.whatsNewSeen() != version) {
+                settings.setWhatsNewSeen(version);
+                desk->openWhatsNew();
+            }
+        });
+    }
     const int code = QApplication::exec();
     link.reset();
     controls.reset();

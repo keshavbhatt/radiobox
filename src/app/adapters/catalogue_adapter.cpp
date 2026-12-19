@@ -9,6 +9,8 @@
 #include <QThread>
 #include <QLocale>
 
+#include <algorithm>
+
 using namespace Qt::StringLiterals;
 
 namespace radiobird::app {
@@ -136,7 +138,7 @@ quint64 CatalogueAdapter::requestSearch(const ui::model::SearchQuery& query, int
 {
     const quint64 ticket = ++m_ticket;
     const bool empty = query.isEmpty();
-    const cat::StationQuery asked = toQuery(query, count, offset);
+    const cat::StationQuery asked = ruled(toQuery(query, count, offset));
     if (m_searchContext == nullptr || empty) {
         QMetaObject::invokeMethod(
             this,
@@ -200,7 +202,7 @@ int CatalogueAdapter::stationCount() const
 {
     // What a search with no words and no filter can find: duplicates merged, hidden and
     // long-dead stations left out, as search itself does.
-    return m_catalogue.isReady() ? m_catalogue.reader().count(toQuery({}, 0, 0)) : 0;
+    return m_catalogue.isReady() ? m_catalogue.reader().count(ruled(toQuery({}, 0, 0))) : 0;
 }
 
 QString CatalogueAdapter::homeCountry() const
@@ -234,12 +236,37 @@ cat::StationQuery CatalogueAdapter::toQuery(const ui::model::SearchQuery& query,
     return q;
 }
 
-Stations CatalogueAdapter::listed(const cat::StationQuery& query) const
+void CatalogueAdapter::setShownRules(bool hideDead, bool onePerStation)
+{
+    if (hideDead != m_hideDead || onePerStation != m_onePerStation) {
+        m_hideDead = hideDead;
+        m_onePerStation = onePerStation;
+        Q_EMIT changed();
+    }
+}
+
+void CatalogueAdapter::setTastes(const QStringList& keys)
+{
+    if (keys != m_tastes) {
+        m_tastes = keys;
+        Q_EMIT changed();
+    }
+}
+
+cat::StationQuery CatalogueAdapter::ruled(cat::StationQuery query) const
+{
+    query.hideDead = m_hideDead;
+    query.onePerStation = m_onePerStation;
+    return query;
+}
+
+Stations CatalogueAdapter::listed(cat::StationQuery query) const
 {
     Stations out;
     if (!m_catalogue.isReady()) {
         return out;
     }
+    query = ruled(query);
     for (const cat::Station& s : m_catalogue.reader().search(query)) {
         out << convert::toModel(s);
     }
@@ -278,7 +305,16 @@ Stations CatalogueAdapter::topVoted(int count) const
 QList<ui::model::Style> CatalogueAdapter::topStyles(int count) const
 {
     QList<ui::model::Style> out;
-    for (const ui::model::Choice& choice : choices(ChoiceKind::Style, count)) {
+    QList<ui::model::Choice> styles = choices(ChoiceKind::Style, -1);
+    // The styles chosen in the welcome first, in the list's order, then the most common.
+    const auto key = [](const ui::model::Choice& c) { return c.key.toLower().remove(u'-').remove(u' '); };
+    std::ranges::stable_partition(styles, [&](const ui::model::Choice& c) {
+        return std::ranges::any_of(m_tastes, [&](const QString& t) { return QString(t).remove(u' ') == key(c); });
+    });
+    for (const ui::model::Choice& choice : std::as_const(styles)) {
+        if (out.size() >= count) {
+            break;
+        }
         out << ui::model::Style{.name = choice.label, .hue = -1};
     }
     return out;
@@ -328,7 +364,7 @@ int CatalogueAdapter::searchCount(const ui::model::SearchQuery& query) const
     if (query.isEmpty() || !m_catalogue.isReady()) {
         return 0;
     }
-    return m_catalogue.reader().count(toQuery(query, 0, 0));
+    return m_catalogue.reader().count(ruled(toQuery(query, 0, 0)));
 }
 
 QStringList CatalogueAdapter::suggestions(const QString& text) const
@@ -342,7 +378,7 @@ void CatalogueAdapter::searchOnline(const ui::model::SearchQuery& query)
         m_catalogue.cancelLiveSearch();
         return;
     }
-    m_catalogue.searchLive(toQuery(query, cat::Catalogue::kLiveLimit, 0));
+    m_catalogue.searchLive(ruled(toQuery(query, cat::Catalogue::kLiveLimit, 0)));
 }
 
 void CatalogueAdapter::cancelOnlineSearch()

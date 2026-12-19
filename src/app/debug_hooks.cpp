@@ -1,6 +1,7 @@
 #include "app/debug_hooks.h"
 
 #include "app/player_debug.h"
+#include "app/shell_debug.h"
 #include "tk/ui/overlays.h"
 #include "tk/ui/style.h"
 #include "tk/ui/testing.h"
@@ -347,6 +348,10 @@ void open(MainWindow& window, ui::model::FakeData* data, const QString& step)
     } else if (what == u"menu"_s && rest == u"main"_s) {
         window.openMainMenu();
     } else if (what == u"menu"_s && rest == u"station"_s) {
+    } else if (what == u"shell"_s) {
+        if (!openShellStep(window, data, rest)) {
+            qWarning("RADIOBIRD_DEBUG_OPEN: no shell step \"%s\"", qPrintable(rest));
+        }
         if (ui::StationCard* card = cardOf(window, u"gold"_s)) {
             card->setForcedHover(true);
             window.openStationMenu(card->station(), card->moreButton(), {});

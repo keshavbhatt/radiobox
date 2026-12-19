@@ -24,6 +24,7 @@ namespace model {
 class Catalogue;
 class Library;
 class Player;
+class Options;
 class PlayerTools;
 class Recordings;
 } // namespace model
@@ -33,6 +34,7 @@ class PlayerScreens;
 } // namespace player
 
 class BrowsePage;
+class Desk;
 class FavouritesPage;
 class StationSheet;
 class HistoryPage;
@@ -56,6 +58,8 @@ struct Sources
     model::Recordings* recordings = nullptr;
     /// The equalizer, sleep timer, alarm and visualizer; none in a window that has none to show.
     model::PlayerTools* tools = nullptr;
+    /// The stored choices, for Settings, the welcome and the tray; none in a window without them.
+    model::Options* options = nullptr;
 };
 
 /// The window: the rail of places at the left, the top bar and the place at the right, and the
@@ -124,6 +128,8 @@ public:
     void removeRecording(const QString& path);
     [[nodiscard]] ResultsPage* resultsPage() const { return m_results; }
     [[nodiscard]] player::PlayerScreens* playerScreens() const { return m_screens; }
+    /// The keys, the main menu's sheets, the welcome and the tray.
+    [[nodiscard]] Desk* desk() const { return m_desk; }
     [[nodiscard]] Page* page(int place) const;
 
 protected:
@@ -160,6 +166,7 @@ private:
     ResultsPage* m_results;
     PlayingBar* m_bar;
     player::PlayerScreens* m_screens = nullptr;
+    Desk* m_desk = nullptr;
     QList<QAbstractButton*> m_places;
     QList<int> m_trail;
     QPointer<QWidget> m_menuAnchor;

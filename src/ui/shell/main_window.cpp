@@ -16,11 +16,12 @@
 #include "ui/parts/menus.h"
 #include "ui/player/now_playing_page.h"
 #include "ui/player/player_screens.h"
-#include "ui/sheets/settings_sheet.h"
 #include "ui/sheets/station_sheet.h"
 #include "ui/sheets/transfer_sheets.h"
+#include "ui/shell/desk.h"
 #include "ui/shell/ground.h"
 #include "ui/shell/playing_bar.h"
+#include "ui/shell/shortcuts.h"
 #include "ui/shell/top_bar.h"
 
 #include <QAbstractButton>
@@ -148,6 +149,8 @@ MainWindow::MainWindow(const Sources& sources, QWidget* parent)
     buildShortcuts();
     showState();
     fitWidth();
+    // Last, so that it finds every button whose key the shortcut table sets.
+    m_desk = new Desk(*this, sources);
 }
 
 MainWindow::~MainWindow() = default;
@@ -440,19 +443,9 @@ void MainWindow::openResults(const model::SearchQuery& query)
 
 void MainWindow::buildShortcuts()
 {
-    const auto shortcut = [this](const QKeySequence& key, auto slot) {
-        auto* s = new QShortcut(key, this);
-        connect(s, &QShortcut::activated, this, slot);
-    };
-    shortcut(QKeySequence(Qt::CTRL | Qt::Key_K), [this] {
-        m_top->search()->setFocus(Qt::ShortcutFocusReason);
-        m_top->search()->selectAll();
-    });
-    shortcut(QKeySequence(Qt::ALT | Qt::Key_Left), [this] { goBack(); });
-    shortcut(QKeySequence(Qt::Key_Back), [this] { goBack(); });
-    shortcut(QKeySequence(Qt::CTRL | Qt::Key_Comma), [this] { openSettings(); });
-    shortcut(QKeySequence(Qt::CTRL | Qt::Key_Q), [this] { close(); });
-    shortcut(QKeySequence(Qt::CTRL | Qt::Key_N), [this] { openAddStation(); });
+    // The keys of the shortcut table are set by the desk; the mouse's Back button is not a key.
+    auto* back = new QShortcut(QKeySequence(Qt::Key_Back), this);
+    connect(back, &QShortcut::activated, this, [this] { goBack(); });
 }
 
 void MainWindow::showState()
@@ -537,10 +530,7 @@ void MainWindow::toggleNowPlaying()
 
 void MainWindow::openSettings(int page)
 {
-    SettingsSheet* sheet = settingsSheet(this);
-    sheet->setCurrentPage(page);
-    sheet->setAttribute(Qt::WA_DeleteOnClose);
-    sheet->open(this);
+    m_desk->openSettings(page);
 }
 
 QMenu* MainWindow::openMainMenu()
@@ -551,8 +541,8 @@ QMenu* MainWindow::openMainMenu()
     connect(menuAction(menu, u"addStation"_s), &QAction::triggered, this, &MainWindow::openAddStation);
     connect(menuAction(menu, u"import"_s), &QAction::triggered, this, &MainWindow::openImport);
     connect(menuAction(menu, u"export"_s), &QAction::triggered, this, &MainWindow::openExport);
-    connect(menuAction(menu, u"quit"_s), &QAction::triggered, this, &QWidget::close);
     m_screens->dressMainMenu(menu);
+    m_desk->dressMainMenu(menu);
     // The button stays pressed while its menu is open.
     QToolButton* button = m_top->menuButton();
     button->setDown(true);
@@ -684,8 +674,8 @@ void MainWindow::changeFavourite(const model::Station& station, bool favourite)
 
 void MainWindow::keyPressEvent(QKeyEvent* event)
 {
-    // Space plays or stops wherever the focus is not a control that takes it (a field, a button).
-    if (event->key() == Qt::Key_Space && event->modifiers() == Qt::NoModifier) {
+    // Play or stop (Space) wherever the focus is not a control that takes it (a field, a button).
+    if (shortcuts::keysOf(shortcuts::Command::PlayOrStop).contains(QKeySequence(event->keyCombination()))) {
         m_player.playOrStop();
         event->accept();
         return;
