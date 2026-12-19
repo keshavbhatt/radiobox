@@ -19,7 +19,7 @@ class EmptyState;
 class SegmentBox;
 } // namespace tk::ui
 
-namespace radiobird::ui {
+namespace radiobox::ui {
 
 class RecycleList;
 class SongRow;
@@ -64,11 +64,11 @@ public:
     [[nodiscard]] static QString dayText(const QDate& day, const QDate& today);
 
 Q_SIGNALS:
-    void playRequested(const radiobird::ui::model::Station& station);
-    void stationMenuRequested(const radiobird::ui::model::Station& station, QWidget* anchor, const QPoint& globalPos);
-    void favouriteChangeRequested(const radiobird::ui::model::Station& station, bool favourite);
-    void copyRequested(const radiobird::ui::model::Song& song);
-    void searchWebRequested(const radiobird::ui::model::Song& song);
+    void playRequested(const radiobox::ui::model::Station& station);
+    void stationMenuRequested(const radiobox::ui::model::Station& station, QWidget* anchor, const QPoint& globalPos);
+    void favouriteChangeRequested(const radiobox::ui::model::Station& station, bool favourite);
+    void copyRequested(const radiobox::ui::model::Song& song);
+    void searchWebRequested(const radiobox::ui::model::Song& song);
     void exportRequested();
     void clearSongsRequested();
     void clearStationsRequested();
@@ -129,4 +129,4 @@ private:
     tk::ui::EmptyState* m_empty;
 };
 
-} // namespace radiobird::ui
+} // namespace radiobox::ui

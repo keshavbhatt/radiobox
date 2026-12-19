@@ -10,7 +10,7 @@
 #include <algorithm>
 #include <utility>
 
-namespace radiobird::ui {
+namespace radiobox::ui {
 
 namespace {
 
@@ -303,4 +303,4 @@ bool RecycleGrid::eventFilter(QObject* watched, QEvent* event)
     return QWidget::eventFilter(watched, event);
 }
 
-} // namespace radiobird::ui
+} // namespace radiobox::ui

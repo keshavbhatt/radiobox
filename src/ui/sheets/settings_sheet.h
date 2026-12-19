@@ -6,7 +6,7 @@
 
 class QWidget;
 
-namespace radiobird::ui {
+namespace radiobox::ui {
 
 namespace model {
 class Catalogue;
@@ -38,4 +38,4 @@ enum SettingsPageIndex
 /// empty but for Appearance.
 tk::ui::SettingsSheet* settingsSheet(QWidget* parent, const SettingsContext& context = {});
 
-} // namespace radiobird::ui
+} // namespace radiobox::ui

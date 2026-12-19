@@ -28,7 +28,7 @@
 using namespace Qt::StringLiterals;
 using namespace tk::ui;
 
-namespace radiobird::ui {
+namespace radiobox::ui {
 
 namespace {
 
@@ -451,4 +451,4 @@ void ChoiceBox::showList()
     }
 }
 
-} // namespace radiobird::ui
+} // namespace radiobox::ui

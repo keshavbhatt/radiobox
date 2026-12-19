@@ -2,7 +2,7 @@
 
 using namespace Qt::StringLiterals;
 
-namespace radiobird::ui {
+namespace radiobox::ui {
 
 namespace {
 
@@ -20,8 +20,8 @@ tk::ui::Config lookConfig()
     // Orange is near red, but errors stay red: the mocks draw them so.
     config.brand.redBrand = false;
     config.mood = tk::ui::Mood::Stage;
-    config.appName = u"Radiobird"_s;
+    config.appName = u"Radiobox"_s;
     return config;
 }
 
-} // namespace radiobird::ui
+} // namespace radiobox::ui

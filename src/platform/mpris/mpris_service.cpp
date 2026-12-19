@@ -11,13 +11,13 @@
 
 using namespace Qt::StringLiterals;
 
-namespace radiobird::platform {
+namespace radiobox::platform {
 
 MprisService::MprisService(MediaControls* controls, QObject* parent)
     : QObject(parent)
     , m_controls(controls)
     , m_object(new QObject(this))
-    , m_connection(u"radiobird-mpris-none"_s)
+    , m_connection(u"radiobox-mpris-none"_s)
 {
     new MprisRootAdaptor(controls, m_object);
     new MprisPlayerAdaptor(controls, m_object);
@@ -76,4 +76,4 @@ void MprisService::onChanged()
     m_connection.send(signal);
 }
 
-} // namespace radiobird::platform
+} // namespace radiobox::platform

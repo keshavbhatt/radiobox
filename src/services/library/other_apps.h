@@ -16,7 +16,7 @@
 ///
 /// Each is looked for in the data folder of a plain install, of the Flatpak and of the Snap.
 /// Their files are copied before reading, so the other app is never touched.
-namespace radiobird::services::library::other_apps {
+namespace radiobox::services::library::other_apps {
 
 struct Found
 {
@@ -38,4 +38,4 @@ struct Found
 /// By the app's name, as find() reports it.
 [[nodiscard]] formats::ImportResult read(const Found& found);
 
-} // namespace radiobird::services::library::other_apps
+} // namespace radiobox::services::library::other_apps

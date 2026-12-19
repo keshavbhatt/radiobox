@@ -1,4 +1,4 @@
-// Radiobird on the desktop: a signal quits even while closing would only hide the window, the
+// Radiobox on the desktop: a signal quits even while closing would only hide the window, the
 // media controls' Raise and Quit go through the desk, and a profile starts with the computer
 // through an entry of its own.
 
@@ -38,8 +38,8 @@
 #include <functional>
 
 using namespace Qt::StringLiterals;
-using namespace radiobird;
-using namespace radiobird::ui;
+using namespace radiobox;
+using namespace radiobox::ui;
 
 namespace {
 
@@ -84,7 +84,7 @@ private Q_SLOTS:
         Window w;
         Desk* desk = w.window.desk();
         platform::MediaControls controls(
-            {.name = u"radiobird-tst"_s, .displayName = u"Radiobird"_s, .desktopEntry = u"com.ktechpit.radiobird"_s});
+            {.name = u"radiobox-tst"_s, .displayName = u"Radiobox"_s, .desktopEntry = u"com.ktechpit.radiobox"_s});
         app::MediaLink link(controls, *w.data.player(), *w.data.library(), w.window,
                             app::MediaLink::Hooks{.raise = [desk] { desk->raiseWindow(); },
                                                   .quit = [desk] { desk->quit(); }});
@@ -125,7 +125,7 @@ private Q_SLOTS:
             words << l->text();
         }
         // Nothing plays: no station plays on.
-        QVERIFY2(words.contains(u"Radiobird is in the tray"_s), qPrintable(words.join(u'|')));
+        QVERIFY2(words.contains(u"Radiobox is in the tray"_s), qPrintable(words.join(u'|')));
         QVERIFY(!words.join(u' ').contains(u"plays on"_s));
     }
 
@@ -189,7 +189,7 @@ private Q_SLOTS:
         const app::Command web = app::Command::parse(false, false, {u"https://one.example/live"_s}, dir.path());
         QCOMPARE(web.kind, Kind::Open);
         QCOMPARE(web.what, u"https://one.example/live"_s);
-        // A file is named in full: the Radiobird that runs may have started elsewhere.
+        // A file is named in full: the Radiobox that runs may have started elsewhere.
         QCOMPARE(app::Command::parse(false, false, {u"my stations.m3u"_s}, dir.path()).what, list.fileName());
         QCOMPARE(app::Command::parse(false, false, {QUrl::fromLocalFile(list.fileName()).toString()}, u"/"_s).what,
                  list.fileName());
@@ -240,10 +240,10 @@ private Q_SLOTS:
         qputenv("XDG_CONFIG_HOME", config.path().toUtf8());
         qunsetenv("FLATPAK_ID");
         const QString name = QCoreApplication::applicationName();
-        const QString usual = config.filePath(u"autostart/com.ktechpit.radiobird.desktop"_s);
+        const QString usual = config.filePath(u"autostart/com.ktechpit.radiobox.desktop"_s);
 
-        QCoreApplication::setApplicationName(u"radiobird-scratch"_s);
-        const QString own = config.filePath(u"autostart/com.ktechpit.radiobird-scratch.desktop"_s);
+        QCoreApplication::setApplicationName(u"radiobox-scratch"_s);
+        const QString own = config.filePath(u"autostart/com.ktechpit.radiobox-scratch.desktop"_s);
         QCOMPARE(platform::Autostart::entryPath(), own);
         QVERIFY(platform::Autostart::set(true));
         QFile entry(own);
@@ -256,7 +256,7 @@ private Q_SLOTS:
         QVERIFY(!QFile::exists(own));
 
         // The usual profile: the entry the packages name.
-        QCoreApplication::setApplicationName(u"radiobird"_s);
+        QCoreApplication::setApplicationName(u"radiobox"_s);
         QCOMPARE(platform::Autostart::entryPath(), usual);
         QVERIFY(platform::Autostart::set(true));
         QFile plain(usual);

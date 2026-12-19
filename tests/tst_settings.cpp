@@ -11,15 +11,15 @@
 #include <memory>
 
 using namespace Qt::StringLiterals;
-using radiobird::core::Settings;
-namespace keys = radiobird::core::keys;
+using radiobox::core::Settings;
+namespace keys = radiobox::core::keys;
 
 class TestSettings : public QObject
 {
     Q_OBJECT
 
 private:
-    [[nodiscard]] QString file() const { return m_dir.filePath(u"radiobird.conf"_s); }
+    [[nodiscard]] QString file() const { return m_dir.filePath(u"radiobox.conf"_s); }
     [[nodiscard]] std::unique_ptr<Settings> open() const { return std::make_unique<Settings>(file()); }
 
     QTemporaryDir m_dir;

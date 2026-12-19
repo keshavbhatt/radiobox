@@ -2,14 +2,14 @@
 
 #include <memory>
 
-namespace radiobird::core {
+namespace radiobox::core {
 class Settings;
 }
 
-namespace radiobird::platform {
+namespace radiobox::platform {
 class WakeWatcher;
 }
-namespace radiobird::services {
+namespace radiobox::services {
 class Player;
 class Recorder;
 class SongArtwork;
@@ -20,9 +20,9 @@ class Catalogue;
 namespace library {
 class Library;
 }
-} // namespace radiobird::services
+} // namespace radiobox::services
 
-namespace radiobird::app {
+namespace radiobox::app {
 
 class CatalogueAdapter;
 class LibraryAdapter;
@@ -68,4 +68,4 @@ private:
     std::unique_ptr<LogoFetcher> m_logos;
 };
 
-} // namespace radiobird::app
+} // namespace radiobox::app

@@ -6,13 +6,13 @@
 
 class QToolButton;
 
-namespace radiobird::ui {
+namespace radiobox::ui {
 class Line;
 class PlayButton;
 class StationArt;
-} // namespace radiobird::ui
+} // namespace radiobox::ui
 
-namespace radiobird::ui::player {
+namespace radiobox::ui::player {
 
 /// The small player: a window of its own that stays over the others, with what plays, the heart,
 /// the previous and next favourite and Play or Stop. Back to the full window, or closing it,
@@ -58,4 +58,4 @@ private:
     QToolButton* m_back;
 };
 
-} // namespace radiobird::ui::player
+} // namespace radiobox::ui::player

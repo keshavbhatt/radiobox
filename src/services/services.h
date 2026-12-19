@@ -2,7 +2,7 @@
 
 #include <QObject>
 
-namespace radiobird::services {
+namespace radiobox::services {
 
 /// Starts and stops the app's services in order: the folders they keep their files in now; the
 /// catalogue and the player as they are built.
@@ -24,4 +24,4 @@ private:
     bool m_running = false;
 };
 
-} // namespace radiobird::services
+} // namespace radiobox::services

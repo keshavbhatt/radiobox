@@ -38,7 +38,7 @@
 #include <memory>
 
 using namespace Qt::StringLiterals;
-using namespace radiobird;
+using namespace radiobox;
 using ui::model::Option;
 
 class TstUiSettings : public QObject

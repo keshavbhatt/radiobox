@@ -6,18 +6,18 @@
 
 #include <atomic>
 
-namespace radiobird::core::db {
+namespace radiobox::core::db {
 
 namespace {
 
-Q_LOGGING_CATEGORY(lcGui, "radiobird.db.gui", QtWarningMsg)
+Q_LOGGING_CATEGORY(lcGui, "radiobox.db.gui", QtWarningMsg)
 
 bool armedAtStart()
 {
 #ifdef NDEBUG
-    return qEnvironmentVariableIntValue("RADIOBIRD_DB_GUARD") == 1;
+    return qEnvironmentVariableIntValue("RADIOBOX_DB_GUARD") == 1;
 #else
-    return !qEnvironmentVariableIsSet("RADIOBIRD_DB_GUARD") || qEnvironmentVariableIntValue("RADIOBIRD_DB_GUARD") == 1;
+    return !qEnvironmentVariableIsSet("RADIOBOX_DB_GUARD") || qEnvironmentVariableIntValue("RADIOBOX_DB_GUARD") == 1;
 #endif
 }
 
@@ -76,4 +76,4 @@ void GuiGuard::finishAll()
     }
 }
 
-} // namespace radiobird::core::db
+} // namespace radiobox::core::db

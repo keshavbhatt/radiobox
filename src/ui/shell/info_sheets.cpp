@@ -10,7 +10,7 @@
 
 using namespace Qt::StringLiterals;
 
-namespace radiobird::ui::info {
+namespace radiobox::ui::info {
 
 namespace {
 
@@ -18,7 +18,7 @@ constexpr int kAppIcon = 64;
 
 QString tr(const char* text, const char* disambiguation = nullptr, int n = -1)
 {
-    return QCoreApplication::translate("radiobird::ui::info", text, disambiguation, n);
+    return QCoreApplication::translate("radiobox::ui::info", text, disambiguation, n);
 }
 
 /// A changelog line as plain words: no bold, no code marks, links as their words.
@@ -52,9 +52,9 @@ ktechpit::Package package()
 ktechpit::AppCatalog* catalog()
 {
     ktechpit::CatalogConfig config;
-    config.hostAppId = u"radiobird"_s;
+    config.hostAppId = u"radiobox"_s;
     config.package = package();
-    config.source = u"radiobird"_s;
+    config.source = u"radiobox"_s;
     ktechpit::AppCatalog::init(config);
     return ktechpit::AppCatalog::instance();
 }
@@ -125,10 +125,10 @@ tk::ui::WhatsNewSheet* whatsNewSheet(const QString& changelog, QWidget* parent)
 tk::ui::AboutSheet* aboutSheet(const QString& version, QWidget* parent)
 {
     tk::ui::AboutInfo about;
-    about.appName = u"Radiobird"_s;
+    about.appName = u"Radiobox"_s;
     about.version = version;
     about.mark = u"radio"_s;
-    about.versionDetails = tk::ui::reportDetails(u"Radiobird "_s + version).join(u'\n');
+    about.versionDetails = tk::ui::reportDetails(u"Radiobox "_s + version).join(u'\n');
     about.links = {{u"external-link"_s, tr("Website"), QUrl(u"https://ktechpit.com"_s)}};
     auto* sheet = new tk::ui::AboutSheet(about, parent);
     sheet->setObjectName(u"aboutSheet"_s);
@@ -142,7 +142,7 @@ tk::ui::AboutSheet* aboutSheet(const QString& version, QWidget* parent)
 
 QUrl reportUrl(const QString& report)
 {
-    QUrl url(u"https://github.com/keshavbhatt/radiobird/issues/new"_s);
+    QUrl url(u"https://github.com/keshavbhatt/radiobox/issues/new"_s);
     QUrlQuery query;
     query.addQueryItem(u"body"_s, QString::fromLatin1(QUrl::toPercentEncoding(report)));
     url.setQuery(query);
@@ -152,7 +152,7 @@ QUrl reportUrl(const QString& report)
 tk::ui::ReportSheet* reportSheet(const QString& version, QWidget* parent)
 {
     auto* sheet = new tk::ui::ReportSheet(
-        {tk::ui::reportDetails(u"Radiobird "_s + version), tr("nothing about your stations, songs or recordings")},
+        {tk::ui::reportDetails(u"Radiobox "_s + version), tr("nothing about your stations, songs or recordings")},
         parent);
     sheet->setObjectName(u"reportSheet"_s);
     QObject::connect(sheet, &tk::ui::ReportSheet::openPageRequested, sheet, [sheet](const QString& report) {
@@ -202,4 +202,4 @@ tk::ui::MoreAppsSheet* moreAppsSheet(QWidget* parent)
     return sheet;
 }
 
-} // namespace radiobird::ui::info
+} // namespace radiobox::ui::info

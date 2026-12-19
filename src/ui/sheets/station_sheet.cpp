@@ -21,7 +21,7 @@
 using namespace Qt::StringLiterals;
 using namespace tk::ui;
 
-namespace radiobird::ui {
+namespace radiobox::ui {
 
 namespace {
 
@@ -360,4 +360,4 @@ void StationSheet::save()
     }
 }
 
-} // namespace radiobird::ui
+} // namespace radiobox::ui

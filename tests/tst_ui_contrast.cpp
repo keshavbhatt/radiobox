@@ -1,8 +1,8 @@
-// Every colour pair that carries words, an icon or the focus ring in Radiobird, in both themes,
+// Every colour pair that carries words, an icon or the focus ring in Radiobox, in both themes,
 // against WCAG 2.2 AA: words 4.5:1 (3:1 for large words), icons, edges and the ring 3:1. The
-// design system's pairs come from its tokens for Radiobird's colour and mood; the station
-// pictures and style tiles are Radiobird's own and are measured as they are painted.
-// RADIOBIRD_CONTRAST_TABLE=<file> writes the whole table there as Markdown.
+// design system's pairs come from its tokens for Radiobox's colour and mood; the station
+// pictures and style tiles are Radiobox's own and are measured as they are painted.
+// RADIOBOX_CONTRAST_TABLE=<file> writes the whole table there as Markdown.
 #include "tk/ui/style.h"
 #include "tk/ui/tokens.h"
 #include "ui/look.h"
@@ -19,7 +19,7 @@
 #include <cmath>
 
 using namespace Qt::StringLiterals;
-using namespace radiobird::ui;
+using namespace radiobox::ui;
 using tk::ui::contrast;
 using tk::ui::over;
 
@@ -56,7 +56,7 @@ QList<Pair> tokenPairs(const tk::ui::Tokens& t, const QString& theme)
     for (const auto& [name, back] : grounds) {
         add(u"text words on "_s + name, t.text, back, 4.5);
         add(u"muted words on "_s + name, t.muted, back, 4.5);
-        // Radiobird draws faint only as an icon (the grip); the design system's fields write
+        // Radiobox draws faint only as an icon (the grip); the design system's fields write
         // their hints in it on the solid grounds.
         const bool solidGround = back == t.bg || back == t.bar || back == t.panel || back == t.elevated ||
                                  back == t.sheetSide || back == t.input;
@@ -113,7 +113,7 @@ private:
 
     void writeTable()
     {
-        const QString path = qEnvironmentVariable("RADIOBIRD_CONTRAST_TABLE");
+        const QString path = qEnvironmentVariable("RADIOBOX_CONTRAST_TABLE");
         if (path.isEmpty()) {
             return;
         }
@@ -134,7 +134,7 @@ private Q_SLOTS:
 
     void cleanupTestCase() { writeTable(); }
 
-    // The design system's colours for Radiobird's orange in the Stage mood.
+    // The design system's colours for Radiobox's orange in the Stage mood.
     void theDesignSystemsPairsPass()
     {
         QStringList failures;

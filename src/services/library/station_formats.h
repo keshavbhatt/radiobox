@@ -7,8 +7,8 @@
 #include <QString>
 
 /// Station lists in the formats other players and radio apps read and write: M3U and M3U8, PLS,
-/// OPML, and JSON (radio-browser's station objects, Radiobird's own export, Tuner's starred.json).
-namespace radiobird::services::library::formats {
+/// OPML, and JSON (radio-browser's station objects, Radiobox's own export, Tuner's starred.json).
+namespace radiobox::services::library::formats {
 
 /// A station read from a file or another app, before it joins the library.
 struct ImportedStation
@@ -25,7 +25,7 @@ struct ImportedStation
     QString codec;
     int bitrate = 0;
     QString folder; ///< the folder it was in, when the source has folders
-    bool pinned = false; ///< pinned to the top of the favourites (Radiobird's own list)
+    bool pinned = false; ///< pinned to the top of the favourites (Radiobox's own list)
 };
 
 struct ImportResult
@@ -57,11 +57,11 @@ struct ExportedStation
 [[nodiscard]] QByteArray writePls(const QList<ExportedStation>& stations);
 /// OPML 2.0, one outline per folder holding its stations.
 [[nodiscard]] QByteArray writeOpml(const QList<ExportedStation>& stations, const QString& title);
-/// {"format": "radiobird-stations", "version": 1, "stations": [radio-browser style objects + "folder"
+/// {"format": "radiobox-stations", "version": 1, "stations": [radio-browser style objects + "folder"
 /// and "pinned"]}, in the favourites' order.
 [[nodiscard]] QByteArray writeJson(const QList<ExportedStation>& stations);
 
 /// The plain address of a playlist line: trimmed, only http, https, mms, rtmp, rtsp, icyx.
 [[nodiscard]] bool isStreamAddress(const QString& url);
 
-} // namespace radiobird::services::library::formats
+} // namespace radiobox::services::library::formats

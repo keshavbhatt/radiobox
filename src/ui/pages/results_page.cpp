@@ -29,7 +29,7 @@
 using namespace Qt::StringLiterals;
 using namespace tk::ui;
 
-namespace radiobird::ui {
+namespace radiobox::ui {
 
 namespace {
 
@@ -671,4 +671,4 @@ void ResultsPage::showSuggestions(const QString& text, const QStringList& offers
     row->show();
 }
 
-} // namespace radiobird::ui
+} // namespace radiobox::ui

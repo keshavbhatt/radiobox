@@ -11,7 +11,7 @@
 
 class QMenu;
 
-namespace radiobird::ui::player {
+namespace radiobox::ui::player {
 
 /// The large picture of Now playing: the song's cover when there is one, else the song's tile,
 /// or the station's own picture on a station that names no songs.
@@ -123,4 +123,4 @@ void setMenuBoxWidth(QMenu* menu, int px);
 /// A line of help at the foot of a menu, under a hairline, wrapped to the menu's box width.
 void addMenuNote(QMenu* menu, const QString& text);
 
-} // namespace radiobird::ui::player
+} // namespace radiobox::ui::player

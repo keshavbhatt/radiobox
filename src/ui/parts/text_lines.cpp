@@ -19,12 +19,12 @@ using namespace Qt::StringLiterals;
 namespace {
 
 /// The words are English in the code; their English plural forms ("1 station", "12 stations")
-/// are a translation of their own, built from translations/radiobird_en.ts. Installed as the
+/// are a translation of their own, built from translations/radiobox_en.ts. Installed as the
 /// application starts, in the app and in every test that shows a window, since any count needs it.
 void installEnglishPlurals()
 {
     auto* plurals = new QTranslator(QCoreApplication::instance());
-    if (plurals->load(u":/i18n/radiobird_en.qm"_s)) {
+    if (plurals->load(u":/i18n/radiobox_en.qm"_s)) {
         QCoreApplication::installTranslator(plurals);
     } else {
         delete plurals;
@@ -35,7 +35,7 @@ void installEnglishPlurals()
 
 Q_COREAPP_STARTUP_FUNCTION(installEnglishPlurals)
 
-namespace radiobird::ui {
+namespace radiobox::ui {
 
 qreal pixelSize(const QFont& font)
 {
@@ -128,4 +128,4 @@ void Line::paintEvent(QPaintEvent* event)
                           foregroundRole());
 }
 
-} // namespace radiobird::ui
+} // namespace radiobox::ui

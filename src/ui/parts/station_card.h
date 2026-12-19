@@ -4,7 +4,7 @@
 
 #include <QAbstractButton>
 
-namespace radiobird::ui {
+namespace radiobox::ui {
 
 class PictureButton;
 
@@ -69,4 +69,4 @@ private:
     bool m_forcedHover = false;
 };
 
-} // namespace radiobird::ui
+} // namespace radiobox::ui

@@ -15,7 +15,7 @@
 using namespace Qt::StringLiterals;
 using namespace tk::ui;
 
-namespace radiobird::ui {
+namespace radiobox::ui {
 
 namespace {
 
@@ -127,4 +127,4 @@ void BrowsePage::setPlaying(const QString& stationId)
     m_topVoted->setPlaying(stationId);
 }
 
-} // namespace radiobird::ui
+} // namespace radiobox::ui

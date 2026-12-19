@@ -17,7 +17,7 @@
 using namespace Qt::StringLiterals;
 using namespace tk::ui;
 
-namespace radiobird::ui::player {
+namespace radiobox::ui::player {
 
 namespace {
 
@@ -28,7 +28,7 @@ constexpr int kMostMinutes = 1440;
 
 QString tr(const char* text)
 {
-    return QCoreApplication::translate("radiobird::ui::player", text);
+    return QCoreApplication::translate("radiobox::ui::player", text);
 }
 
 } // namespace
@@ -83,4 +83,4 @@ SleepTimeSheet::SleepTimeSheet(model::PlayerTools& tools, QWidget* parent)
 
 SleepTimeSheet::~SleepTimeSheet() = default;
 
-} // namespace radiobird::ui::player
+} // namespace radiobox::ui::player

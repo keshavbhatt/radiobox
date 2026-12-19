@@ -6,7 +6,7 @@
 
 using namespace Qt::StringLiterals;
 
-namespace radiobird::services::catalogue::dedupe {
+namespace radiobox::services::catalogue::dedupe {
 
 namespace {
 
@@ -107,4 +107,4 @@ std::vector<Group> groups(const std::vector<Listing>& listings)
     return result;
 }
 
-} // namespace radiobird::services::catalogue::dedupe
+} // namespace radiobox::services::catalogue::dedupe

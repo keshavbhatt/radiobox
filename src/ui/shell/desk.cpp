@@ -35,7 +35,7 @@
 using namespace Qt::StringLiterals;
 using namespace tk::ui;
 
-namespace radiobird::ui {
+namespace radiobox::ui {
 
 namespace {
 
@@ -338,7 +338,7 @@ void Desk::setTrayAvailable(bool available)
             }
         });
     }
-    // Radiobird lives on in the tray: it quits when asked, not when its window goes.
+    // Radiobox lives on in the tray: it quits when asked, not when its window goes.
     QApplication::setQuitOnLastWindowClosed(false);
     m_tray->setShown(true);
 }
@@ -397,14 +397,14 @@ bool Desk::closeToTray()
         return true;
     }
     m_noteShownThisRun = true;
-    // With nothing playing there is no station to play on: the note says only where Radiobird is.
+    // With nothing playing there is no station to play on: the note says only where Radiobox is.
     const bool playing = m_player.state().isActive();
-    auto* note = new Sheet(playing ? tr("Radiobird keeps playing") : tr("Radiobird is in the tray"), &m_window);
+    auto* note = new Sheet(playing ? tr("Radiobox keeps playing") : tr("Radiobox is in the tray"), &m_window);
     note->setObjectName(u"closeNote"_s);
     note->setWidthPx(kNoteWidth);
-    auto* words = new Paragraph(playing ? tr("The window is closed, and the station plays on. Radiobird is in the "
+    auto* words = new Paragraph(playing ? tr("The window is closed, and the station plays on. Radiobox is in the "
                                              "tray, by the clock: click the radio to bring the window back or to stop.")
-                                        : tr("The window is closed. Radiobird is in the tray, by the clock: click the "
+                                        : tr("The window is closed. Radiobox is in the tray, by the clock: click the "
                                              "radio to bring the window back."),
                                 note);
     note->body()->addWidget(words);
@@ -479,4 +479,4 @@ void Desk::watchNotices()
     });
 }
 
-} // namespace radiobird::ui
+} // namespace radiobox::ui

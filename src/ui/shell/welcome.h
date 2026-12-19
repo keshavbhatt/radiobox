@@ -12,7 +12,7 @@ namespace tk::ui {
 class NoteBox;
 } // namespace tk::ui
 
-namespace radiobird::ui {
+namespace radiobox::ui {
 
 namespace model {
 class Catalogue;
@@ -54,4 +54,4 @@ private:
     tk::ui::NoteBox* m_import = nullptr;
 };
 
-} // namespace radiobird::ui
+} // namespace radiobox::ui

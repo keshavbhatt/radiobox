@@ -14,7 +14,7 @@
 
 using namespace Qt::StringLiterals;
 
-namespace radiobird::app {
+namespace radiobox::app {
 
 RecordingsAdapter::RecordingsAdapter(services::RecordingsIndex& index, const core::Settings& settings,
                                      QObject* parent)
@@ -108,4 +108,4 @@ bool RecordingsAdapter::undoRemove()
     return true;
 }
 
-} // namespace radiobird::app
+} // namespace radiobox::app

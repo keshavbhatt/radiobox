@@ -6,7 +6,7 @@
 #include <QList>
 #include <QString>
 
-namespace radiobird::services::library {
+namespace radiobox::services::library {
 
 /// What the user changed on a station; those fields stay as the user left them when the
 /// directory's copy changes.
@@ -81,4 +81,4 @@ struct SongPlay
     QDateTime playedAt;
 };
 
-} // namespace radiobird::services::library
+} // namespace radiobox::services::library

@@ -19,7 +19,7 @@
 #include <QTest>
 
 using namespace Qt::StringLiterals;
-using namespace radiobird::ui;
+using namespace radiobox::ui;
 
 namespace {
 

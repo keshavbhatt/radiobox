@@ -12,7 +12,7 @@
 
 struct mpv_render_context;
 
-namespace radiobird::services {
+namespace radiobox::services {
 
 class MpvHandle;
 
@@ -83,7 +83,7 @@ public:
     [[nodiscard]] static QString graph();
 
 Q_SIGNALS:
-    void modeChanged(radiobird::services::Visualizer::Mode mode);
+    void modeChanged(radiobox::services::Visualizer::Mode mode);
     /// A new frame, kRate times a second while a station plays; `colours` is empty for the wave.
     void levelsChanged(const QList<float>& levels, const QList<uint>& colours);
     void failed(const QString& reason);
@@ -107,4 +107,4 @@ private:
     QList<uint> m_colours;
 };
 
-} // namespace radiobird::services
+} // namespace radiobox::services

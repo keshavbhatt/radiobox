@@ -5,9 +5,9 @@
 
 #include <functional>
 
-namespace radiobird::platform {
+namespace radiobox::platform {
 
-/// "Start with the computer": Radiobird starts when the user logs in, with `--autostart`.
+/// "Start with the computer": Radiobox starts when the user logs in, with `--autostart`.
 /// A run with `--profile <name>` has an entry of its own that starts that profile, so the usual
 /// entry is never touched by it.
 ///
@@ -28,4 +28,4 @@ public:
     [[nodiscard]] static QString entryPath();
 };
 
-} // namespace radiobird::platform
+} // namespace radiobox::platform

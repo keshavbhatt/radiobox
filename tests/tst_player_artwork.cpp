@@ -17,7 +17,7 @@
 #include <QTest>
 
 using namespace Qt::StringLiterals;
-using namespace radiobird::services;
+using namespace radiobox::services;
 using testdata::FakeDirectory;
 using testdata::FakeReply;
 using testdata::FakeRequest;
@@ -62,7 +62,7 @@ private Q_SLOTS:
     {
         // Qt 6.11 reads an HTTP/2 connection the server closed for being idle and warns
         // "QIODevice::read (QSslSocket): device not open" (tst_*_network fail on it).
-        const QNetworkRequest request = radiobird::services::plainRequest(QUrl(u"https://musicbrainz.org/ws/2/recording"_s));
+        const QNetworkRequest request = radiobox::services::plainRequest(QUrl(u"https://musicbrainz.org/ws/2/recording"_s));
         QCOMPARE(request.attribute(QNetworkRequest::Http2AllowedAttribute).toBool(), false);
         QCOMPARE(request.rawHeader("Accept-Language"), QByteArray("en"));
     }
@@ -116,7 +116,7 @@ private Q_SLOTS:
         });
         QTemporaryDir folder;
         SongArtwork artwork;
-        artwork.setUserAgent("Radiobird/test ( test@example.invalid )");
+        artwork.setUserAgent("Radiobox/test ( test@example.invalid )");
         artwork.setServers(server.url(), server.url());
         artwork.setCacheFolder(folder.filePath(u"covers"_s));
         QSignalSpy found(&artwork, &SongArtwork::found);
@@ -137,7 +137,7 @@ private Q_SLOTS:
         QCOMPARE(asked.size(), 3);
         QCOMPARE(asked.at(0).query.queryItemValue(u"query"_s, QUrl::FullyDecoded),
                  u"recording:\"Saawan Aaya\" AND artist:\"Shreya Nair\""_s);
-        QCOMPARE(asked.at(0).userAgent, QByteArray("Radiobird/test ( test@example.invalid )"));
+        QCOMPARE(asked.at(0).userAgent, QByteArray("Radiobox/test ( test@example.invalid )"));
         for (const FakeRequest& request : std::as_const(asked)) {
             QCOMPARE(request.acceptLanguage, QByteArray("en"));
         }

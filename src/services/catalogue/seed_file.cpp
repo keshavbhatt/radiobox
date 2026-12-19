@@ -11,11 +11,11 @@
 
 using namespace Qt::StringLiterals;
 
-namespace radiobird::services::catalogue::seed {
+namespace radiobox::services::catalogue::seed {
 
 namespace {
 
-constexpr QLatin1StringView kMagic("#radiobird-seed");
+constexpr QLatin1StringView kMagic("#radiobox-seed");
 constexpr QStringView kFileName = u"stations.seed";
 
 struct Columns
@@ -134,7 +134,7 @@ bool read(const QString& path, int batchSize, const std::function<bool(const Sta
 
 QString bundledPath()
 {
-    const QString named = qEnvironmentVariable("RADIOBIRD_SEED");
+    const QString named = qEnvironmentVariable("RADIOBOX_SEED");
     if (!named.isEmpty()) {
         return QFileInfo::exists(named) ? named : QString();
     }
@@ -142,15 +142,15 @@ QString bundledPath()
     if (QFileInfo::exists(beside)) {
         return beside;
     }
-    // Installed: <prefix>/share/radiobird/stations.seed, found through the data folders.
+    // Installed: <prefix>/share/radiobox/stations.seed, found through the data folders.
     const QString installed =
-        QStandardPaths::locate(QStandardPaths::GenericDataLocation, u"radiobird/"_s + kFileName);
+        QStandardPaths::locate(QStandardPaths::GenericDataLocation, u"radiobox/"_s + kFileName);
     if (!installed.isEmpty()) {
         return installed;
     }
     const QString relative =
-        QDir(QCoreApplication::applicationDirPath()).filePath(u"../share/radiobird/"_s + kFileName);
+        QDir(QCoreApplication::applicationDirPath()).filePath(u"../share/radiobox/"_s + kFileName);
     return QFileInfo::exists(relative) ? QDir::cleanPath(relative) : QString();
 }
 
-} // namespace radiobird::services::catalogue::seed
+} // namespace radiobox::services::catalogue::seed

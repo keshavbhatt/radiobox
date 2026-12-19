@@ -31,7 +31,7 @@
 #include <memory>
 
 using namespace Qt::StringLiterals;
-using namespace radiobird::services;
+using namespace radiobox::services;
 
 namespace {
 
@@ -107,7 +107,7 @@ public:
         , m_logDir(args.value(u"log"_s))
     {
         m_player.setAudioOutput(args.value(u"ao"_s));
-        m_player.setClientName(u"Radiobird"_s, u"0.1.0"_s);
+        m_player.setClientName(u"Radiobox"_s, u"0.1.0"_s);
         m_player.setVisualizerGraph(!args.isSet(u"no-graph"_s));
         const int volume = args.value(u"volume"_s).toInt();
         m_player.setVolume(volume);
@@ -267,13 +267,13 @@ int record(const QCommandLineParser& args, const QList<Entry>& entries)
     const QString folder = args.value(u"record"_s);
     QDir().mkpath(folder);
     SongArtwork artwork;
-    artwork.setUserAgent("Radiobird/0.1.0 ( https://ktechpit.com )");
+    artwork.setUserAgent("Radiobox/0.1.0 ( https://ktechpit.com )");
     artwork.setCacheFolder(QDir(folder).filePath(u".covers"_s));
     std::vector<std::unique_ptr<Recorder>> recorders;
     for (qsizetype i = 0; i < std::min<qsizetype>(2, entries.size()); ++i) {
         for (const bool perSong : {false, true}) {
             auto recorder = std::make_unique<Recorder>();
-            recorder->setClientName(u"Radiobird"_s, u"0.1.0"_s);
+            recorder->setClientName(u"Radiobox"_s, u"0.1.0"_s);
             recorder->setArtwork(&artwork);
             RecordingOptions options;
             options.folder = QDir(folder).filePath(entries.at(i).kind + (perSong ? u"-songs"_s : u"-whole"_s));
@@ -295,7 +295,7 @@ int record(const QCommandLineParser& args, const QList<Entry>& entries)
     }
     Player player;
     player.setAudioOutput(args.value(u"ao"_s));
-    player.setClientName(u"Radiobird"_s, u"0.1.0"_s);
+    player.setClientName(u"Radiobox"_s, u"0.1.0"_s);
     player.setVolume(std::min(8, args.value(u"volume"_s).toInt()));
     if (entries.size() > 2 && player.isAvailable() && player.volume() <= 8) {
         player.play(stationOf(entries.at(2)));
@@ -333,7 +333,7 @@ int record(const QCommandLineParser& args, const QList<Entry>& entries)
 int main(int argc, char* argv[])
 {
     QCoreApplication app(argc, argv);
-    QCoreApplication::setApplicationName(u"Radiobird"_s);
+    QCoreApplication::setApplicationName(u"Radiobox"_s);
     QCommandLineParser args;
     args.addOptions({
         {u"in"_s, u"Stations"_s, u"file"_s},
@@ -379,7 +379,7 @@ int main(int argc, char* argv[])
     }
     QHash<QString, QStringList> reasons;
     g_reasons = &reasons;
-    QLoggingCategory::setFilterRules(u"radiobird.player.info=true"_s);
+    QLoggingCategory::setFilterRules(u"radiobox.player.info=true"_s);
     g_previous = qInstallMessageHandler(onMessage);
     QTextStream out(&outFile);
     out << "id\tname\tclass\tdir_codec\tdir_kbps\toutcome\tfirst_sound_ms\tstates\tcodec\tkbps\thz\tch\tstream\ttitles"

@@ -8,7 +8,7 @@ namespace tk::ui {
 class PageHead;
 } // namespace tk::ui
 
-namespace radiobird::ui {
+namespace radiobox::ui {
 
 /// A place of the window: its title, and under it what it holds, scrolling when it is long. The
 /// ground shows through it.
@@ -58,4 +58,4 @@ private:
     bool m_lined = false;
 };
 
-} // namespace radiobird::ui
+} // namespace radiobox::ui

@@ -32,7 +32,7 @@
 using namespace Qt::StringLiterals;
 using namespace tk::ui;
 
-namespace radiobird::ui::player {
+namespace radiobox::ui::player {
 
 namespace {
 
@@ -395,4 +395,4 @@ void PlayerScreens::backToWindow()
     m_window.activateWindow();
 }
 
-} // namespace radiobird::ui::player
+} // namespace radiobox::ui::player

@@ -11,12 +11,12 @@
 
 class QThread;
 
-namespace radiobird::services::catalogue {
+namespace radiobox::services::catalogue {
 class Catalogue;
 struct StationQuery;
-} // namespace radiobird::services::catalogue
+} // namespace radiobox::services::catalogue
 
-namespace radiobird::app {
+namespace radiobox::app {
 
 /// The station list the interface sees, over the catalogue service: its local copy answers at
 /// once, the online list is asked on top for searches. Answers empty until the copy is open.
@@ -142,4 +142,4 @@ private:
     quint64 m_overviewShown = 0;
 };
 
-} // namespace radiobird::app
+} // namespace radiobox::app

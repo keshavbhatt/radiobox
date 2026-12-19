@@ -8,7 +8,7 @@
 
 using namespace Qt::StringLiterals;
 
-namespace radiobird::services::library::formats {
+namespace radiobox::services::library::formats {
 
 namespace {
 
@@ -27,7 +27,7 @@ QString logo(const LibraryStation& s)
 
 QByteArray writeM3u(const QList<ExportedStation>& stations)
 {
-    QString out = u"#EXTM3U\n#EXTENC:UTF-8\n#PLAYLIST:Radiobird\n"_s;
+    QString out = u"#EXTM3U\n#EXTENC:UTF-8\n#PLAYLIST:Radiobox\n"_s;
     for (const ExportedStation& e : stations) {
         const LibraryStation& s = e.station;
         out += u'\n';
@@ -140,8 +140,8 @@ QByteArray writeJson(const QList<ExportedStation>& stations)
         }
         list.append(o);
     }
-    const QJsonObject root{{u"format"_s, u"radiobird-stations"_s}, {u"version"_s, 1}, {u"stations"_s, list}};
+    const QJsonObject root{{u"format"_s, u"radiobox-stations"_s}, {u"version"_s, 1}, {u"stations"_s, list}};
     return QJsonDocument(root).toJson(QJsonDocument::Indented);
 }
 
-} // namespace radiobird::services::library::formats
+} // namespace radiobox::services::library::formats

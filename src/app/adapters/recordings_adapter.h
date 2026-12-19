@@ -6,15 +6,15 @@
 
 #include <optional>
 
-namespace radiobird::core {
+namespace radiobox::core {
 class Settings;
 }
-namespace radiobird::services {
+namespace radiobox::services {
 class RecordingsIndex;
 struct RecordingInfo;
-} // namespace radiobird::services
+} // namespace radiobox::services
 
-namespace radiobird::app {
+namespace radiobox::app {
 
 /// The recordings made, over the recorder's index of the files it wrote. A file deleted here
 /// goes to the desktop's bin, so it can come back.
@@ -49,4 +49,4 @@ private:
     mutable std::optional<QList<ui::model::Recording>> m_sorted;
 };
 
-} // namespace radiobird::app
+} // namespace radiobox::app

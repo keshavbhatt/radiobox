@@ -9,7 +9,7 @@
 #include <QTest>
 
 using namespace Qt::StringLiterals;
-using namespace radiobird::services::catalogue;
+using namespace radiobox::services::catalogue;
 
 // The bundled station list: its format, and the first start with the real one when it is there
 // (scripts/fetch-stations.py makes it).
@@ -35,7 +35,7 @@ private Q_SLOTS:
     void readsTheFormat()
     {
         const QString path =
-            writeSeed("#radiobird-seed\t1\t1766000000\t3\n"
+            writeSeed("#radiobox-seed\t1\t1766000000\t3\n"
                       "stationuuid\tname\turl\tcodec\tbitrate\tclickcount\tgeo_lat\tgeo_long\ttags\n"
                       "u1\tJazz Cellar\thttps://a.example/live\tAAC\t192\t50\t48.8\t2.3\tjazz,bebop\n"
                       "u2\tNo Address\t\tMP3\t128\t5\t\t\t\n"
@@ -62,14 +62,14 @@ private Q_SLOTS:
 
     void refusesOtherFiles()
     {
-        QVERIFY(!seed::read(writeSeed("#radiobird-seed\t99\t0\t0\n"), 10,
+        QVERIFY(!seed::read(writeSeed("#radiobox-seed\t99\t0\t0\n"), 10,
                             [](const StationList&) { return true; }));
         QVERIFY(!seed::read(m_dir.filePath(u"missing.seed"_s), 10, [](const StationList&) { return true; }));
     }
 
     void firstStartWithTheRealList()
     {
-        const QString seedPath = QString::fromUtf8(RADIOBIRD_SEED_PATH);
+        const QString seedPath = QString::fromUtf8(RADIOBOX_SEED_PATH);
         if (!QFileInfo::exists(seedPath)) {
             QSKIP("no bundled station list: run scripts/fetch-stations.py");
         }
@@ -124,9 +124,9 @@ private Q_SLOTS:
         const qint64 popularMs = timer.elapsed();
         timer.restart();
         const auto countries =
-            catalogue.reader().facets(radiobird::services::catalogue::schema::FacetKind::Country);
+            catalogue.reader().facets(radiobox::services::catalogue::schema::FacetKind::Country);
         const auto tags =
-            catalogue.reader().facets(radiobird::services::catalogue::schema::FacetKind::Tag, 50);
+            catalogue.reader().facets(radiobox::services::catalogue::schema::FacetKind::Tag, 50);
         const qint64 facetMs = timer.elapsed();
         StationQuery jazz;
         jazz.text = u"jazz"_s;
@@ -154,8 +154,8 @@ private Q_SLOTS:
                           << tags.value(0).key << tags.value(1).key << tags.value(2).key;
         QVERIFY(!inIndia.isEmpty());
         QCOMPARE(inIndia.first().countryCode, u"IN"_s);
-        // RADIOBIRD_TEST_KEEP=<file> keeps a copy of the database, to look inside it.
-        if (const QString keep = qEnvironmentVariable("RADIOBIRD_TEST_KEEP"); !keep.isEmpty()) {
+        // RADIOBOX_TEST_KEEP=<file> keeps a copy of the database, to look inside it.
+        if (const QString keep = qEnvironmentVariable("RADIOBOX_TEST_KEEP"); !keep.isEmpty()) {
             catalogue.stop();
             QFile::remove(keep);
             QVERIFY(QFile::copy(db, keep));

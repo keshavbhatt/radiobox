@@ -5,10 +5,10 @@
 #include <QHash>
 #include <QTimer>
 
-namespace radiobird::core {
+namespace radiobox::core {
 class Settings;
 }
-namespace radiobird::services {
+namespace radiobox::services {
 class Player;
 class SongArtwork;
 namespace catalogue {
@@ -17,9 +17,9 @@ class Catalogue;
 namespace library {
 class History;
 }
-} // namespace radiobird::services
+} // namespace radiobox::services
 
-namespace radiobird::app {
+namespace radiobox::app {
 
 class CatalogueAdapter;
 
@@ -69,4 +69,4 @@ private:
     bool m_puttingBack = false;
 };
 
-} // namespace radiobird::app
+} // namespace radiobox::app

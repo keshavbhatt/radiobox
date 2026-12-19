@@ -16,7 +16,7 @@ class EmptyState;
 class Icon;
 } // namespace tk::ui
 
-namespace radiobird::ui {
+namespace radiobox::ui {
 
 namespace model {
 class Catalogue;
@@ -75,14 +75,14 @@ public:
     [[nodiscard]] bool showsNothingFound() const;
 
 Q_SIGNALS:
-    void playRequested(const radiobird::ui::model::Station& station);
-    void stationMenuRequested(const radiobird::ui::model::Station& station, QWidget* anchor, const QPoint& globalPos);
+    void playRequested(const radiobox::ui::model::Station& station);
+    void stationMenuRequested(const radiobox::ui::model::Station& station, QWidget* anchor, const QPoint& globalPos);
     /// "Add station by address", when nothing was found.
     void addStationRequested();
     /// A suggestion was clicked: search for it.
     void suggestionChosen(const QString& text);
     /// A row's heart: removing says so, with Undo.
-    void favouriteChangeRequested(const radiobird::ui::model::Station& station, bool favourite);
+    void favouriteChangeRequested(const radiobox::ui::model::Station& station, bool favourite);
 
 private:
     QWidget* buildFilters();
@@ -152,4 +152,4 @@ private:
     tk::ui::EmptyState* m_nothing = nullptr;
 };
 
-} // namespace radiobird::ui
+} // namespace radiobox::ui

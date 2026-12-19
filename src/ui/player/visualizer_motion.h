@@ -3,7 +3,7 @@
 #include <QList>
 #include <QRgb>
 
-namespace radiobird::ui::player {
+namespace radiobox::ui::player {
 
 /// One picture's numbers, as the player sends them (PlayerTools::levelsChanged).
 struct VisualizerFrame
@@ -43,4 +43,4 @@ private:
     qint64 m_interval = kFirstInterval;
 };
 
-} // namespace radiobird::ui::player
+} // namespace radiobox::ui::player

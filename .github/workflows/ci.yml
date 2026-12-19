@@ -1,4 +1,4 @@
-# Builds Radiobird and runs its tests for every push and pull request, as a development machine
+# Builds Radiobox and runs its tests for every push and pull request, as a development machine
 # builds it: against the Qt SDK and runtime snaps the shipped snap uses, with warnings as errors.
 name: CI
 
@@ -38,7 +38,7 @@ jobs:
           max-size: 500M
       - name: Build and test
         env:
-          RADIOBIRD_CMAKE_ARGS: -DRADIOBIRD_WERROR=ON -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
+          RADIOBOX_CMAKE_ARGS: -DRADIOBOX_WERROR=ON -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
         run: scripts/dev-build.sh --tests
 
   lint:
@@ -57,6 +57,6 @@ jobs:
         run: python3 packaging/player/check.py
       - name: Desktop file and store data
         run: |
-          desktop-file-validate dist/linux/com.ktechpit.radiobird.desktop
-          appstreamcli validate --no-net dist/linux/com.ktechpit.radiobird.metainfo.xml
+          desktop-file-validate dist/linux/com.ktechpit.radiobox.desktop
+          appstreamcli validate --no-net dist/linux/com.ktechpit.radiobox.metainfo.xml
       - uses: fsfe/reuse-action@v5

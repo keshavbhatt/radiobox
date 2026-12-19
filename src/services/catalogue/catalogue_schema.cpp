@@ -12,7 +12,7 @@
 
 using namespace Qt::StringLiterals;
 
-namespace radiobird::services::catalogue::schema {
+namespace radiobox::services::catalogue::schema {
 
 namespace text = core::db::text;
 
@@ -68,8 +68,8 @@ bool createVersion1(const core::db::Connection& c)
         "WITHOUT ROWID"_s,
         u"CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT) WITHOUT ROWID"_s,
     };
-    // RADIOBIRD_CATALOGUE_NO_FTS makes the database the fallback way, to test it where FTS5 exists.
-    if (c.hasFts5() && !qEnvironmentVariableIsSet("RADIOBIRD_CATALOGUE_NO_FTS")) {
+    // RADIOBOX_CATALOGUE_NO_FTS makes the database the fallback way, to test it where FTS5 exists.
+    if (c.hasFts5() && !qEnvironmentVariableIsSet("RADIOBOX_CATALOGUE_NO_FTS")) {
         statements << u"CREATE VIRTUAL TABLE stations_fts USING fts5(name, tags, country, language, "
                       "content='stations', content_rowid='id', tokenize='unicode61 remove_diacritics 2', "
                       "prefix='1 2 3')"_s
@@ -265,4 +265,4 @@ QStringList splitList(QStringView list)
     return result;
 }
 
-} // namespace radiobird::services::catalogue::schema
+} // namespace radiobox::services::catalogue::schema

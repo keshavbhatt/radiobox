@@ -19,15 +19,15 @@
 
 using namespace Qt::StringLiterals;
 using namespace tk::ui;
-using radiobird::ui::model::Option;
+using radiobox::ui::model::Option;
 
-namespace radiobird::ui::settings {
+namespace radiobox::ui::settings {
 
 namespace {
 
 QString tr(const char* text)
 {
-    return QCoreApplication::translate("radiobird::ui::settings", text);
+    return QCoreApplication::translate("radiobox::ui::settings", text);
 }
 
 /// A segment box that stores its index in `option` and follows it.
@@ -68,7 +68,7 @@ void fillOutputs(QComboBox* list, const model::Options& options)
 
 void fillPlayback(SettingsPage* page, model::Options& options)
 {
-    SettingsSection* start = page->addSection(tr("When Radiobird starts"));
+    SettingsSection* start = page->addSection(tr("When Radiobox starts"));
     addOptionSwitch(start, options, Option::PlayLastStation, tr("Play the last station"));
     SegmentBox* loudness = optionSegments(
         {tr("As I left it"), tr("Always 50%")}, options, Option::StartAtHalfVolume,
@@ -193,4 +193,4 @@ void fillRecording(SettingsPage* page, model::Options& options)
     page->sections().constLast()->addRow(exact, exact->text());
 }
 
-} // namespace radiobird::ui::settings
+} // namespace radiobox::ui::settings

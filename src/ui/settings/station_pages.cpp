@@ -20,9 +20,9 @@
 
 using namespace Qt::StringLiterals;
 using namespace tk::ui;
-using radiobird::ui::model::Option;
+using radiobox::ui::model::Option;
 
-namespace radiobird::ui::settings {
+namespace radiobox::ui::settings {
 
 namespace {
 
@@ -30,7 +30,7 @@ constexpr int kKeepWidth = 140;
 
 QString tr(const char* text, const char* disambiguation = nullptr, int n = -1)
 {
-    return QCoreApplication::translate("radiobird::ui::settings", text, disambiguation, n);
+    return QCoreApplication::translate("radiobox::ui::settings", text, disambiguation, n);
 }
 
 QString listTitle(const model::StationListInfo& list, const QDateTime& now)
@@ -74,7 +74,7 @@ void fillCountries(QComboBox* list, const model::Options& options, model::Catalo
 
 void addSends(SettingsPage* page, model::Options& options)
 {
-    SettingsSection* sends = page->addSection(tr("What Radiobird sends"));
+    SettingsSection* sends = page->addSection(tr("What Radiobox sends"));
     addOptionSwitch(sends, options, Option::SearchOnline, tr("Search the online list too"),
                     tr("Sends what you type to radio-browser.info, to find stations added since the last update."));
     addOptionSwitch(sends, options, Option::ReportPlays, tr("Count my plays in the station list"),
@@ -86,7 +86,7 @@ void addSends(SettingsPage* page, model::Options& options)
                           "you give goes there. Playing, recording or adding a station connects to that station's "
                           "own server. A station's logo is fetched from the address the station list gives for it, "
                           "often the station's own site, and kept on this computer. More apps from Ktechpit asks ktechpit.com for its list and pictures once you "
-                          "open it. Each request names Radiobird and adds nothing about you."),
+                          "open it. Each request names Radiobox and adds nothing about you."),
                        Role::Small, Tone::Muted, sends);
     also->setObjectName(u"alsoSent"_s);
     also->setWordWrap(true);
@@ -192,4 +192,4 @@ void fillStations(SettingsPage* page, Sheet* sheet, model::Options& options, mod
     addHistory(page, sheet, options);
 }
 
-} // namespace radiobird::ui::settings
+} // namespace radiobox::ui::settings

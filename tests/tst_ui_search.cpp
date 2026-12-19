@@ -22,7 +22,7 @@
 #include <QTest>
 
 using namespace Qt::StringLiterals;
-using namespace radiobird::ui;
+using namespace radiobox::ui;
 
 namespace {
 
@@ -269,7 +269,7 @@ private Q_SLOTS:
     {
         Window w;
         w.type(u"jazz"_s);
-        ChoiceBox* country = w.results()->filter(radiobird::ui::model::ChoiceKind::Country);
+        ChoiceBox* country = w.results()->filter(radiobox::ui::model::ChoiceKind::Country);
         country->setCurrentIndex(1);
         Q_EMIT country->chosen();
         const QString chosen = country->currentText();
@@ -306,17 +306,17 @@ private Q_SLOTS:
     void aStyleByItsNameStaysChosen()
     {
         Window w;
-        ChoiceBox* style = w.results()->filter(radiobird::ui::model::ChoiceKind::Style);
+        ChoiceBox* style = w.results()->filter(radiobox::ui::model::ChoiceKind::Style);
         QStringList names{u"Any style"_s, u"Lo-fi"_s, u"Jazz"_s};
         QStringList keys{QString(), u"lo fi"_s, u"jazz"_s};
         style->setChoices(names, keys);
-        radiobird::ui::model::SearchQuery query;
+        radiobox::ui::model::SearchQuery query;
         query.style = u"lo-fi"_s;
         w.results()->setQuery(query);
         QCOMPARE(style->currentText(), u"Lo-fi"_s);
         QCOMPARE(w.results()->query().style, u"lo fi"_s);
         QCOMPARE(w.results()->titleText(), u"Lo-fi"_s);
-        ChoiceBox* country = w.results()->filter(radiobird::ui::model::ChoiceKind::Country);
+        ChoiceBox* country = w.results()->filter(radiobox::ui::model::ChoiceKind::Country);
         country->setCurrentIndex(1);
         Q_EMIT country->chosen();
         QCOMPARE(w.results()->query().style, u"lo fi"_s);

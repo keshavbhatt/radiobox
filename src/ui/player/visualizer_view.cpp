@@ -11,7 +11,7 @@
 
 using namespace Qt::StringLiterals;
 
-namespace radiobird::ui::player {
+namespace radiobox::ui::player {
 
 namespace {
 
@@ -255,4 +255,4 @@ bool VisualizerView::eventFilter(QObject* watched, QEvent* event)
     return QWidget::eventFilter(watched, event);
 }
 
-} // namespace radiobird::ui::player
+} // namespace radiobox::ui::player

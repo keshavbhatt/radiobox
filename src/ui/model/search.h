@@ -3,7 +3,7 @@
 #include <QList>
 #include <QString>
 
-namespace radiobird::ui::model {
+namespace radiobox::ui::model {
 
 /// The orders search results come in.
 enum class Sort
@@ -52,4 +52,4 @@ struct SearchQuery
     friend bool operator==(const SearchQuery&, const SearchQuery&) = default;
 };
 
-} // namespace radiobird::ui::model
+} // namespace radiobox::ui::model

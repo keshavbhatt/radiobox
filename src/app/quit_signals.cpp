@@ -10,7 +10,7 @@
 #include <unistd.h>
 #endif
 
-namespace radiobird::app {
+namespace radiobox::app {
 
 #ifdef Q_OS_UNIX
 namespace {
@@ -52,4 +52,4 @@ void quitOnSignals(QCoreApplication& app)
 void quitOnSignals(QCoreApplication& /*app*/) {}
 #endif
 
-} // namespace radiobird::app
+} // namespace radiobox::app

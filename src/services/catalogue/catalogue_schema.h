@@ -7,13 +7,13 @@
 #include <QStringList>
 #include <QStringView>
 
-namespace radiobird::core::db {
+namespace radiobox::core::db {
 class Connection;
 }
 
 /// The catalogue's SQLite schema and the row form of a Station, shared by the reader and the
 /// writer.
-namespace radiobird::services::catalogue::schema {
+namespace radiobox::services::catalogue::schema {
 
 /// The newest schema version this build makes (PRAGMA user_version).
 inline constexpr int kVersion = 1;
@@ -71,4 +71,4 @@ inline constexpr QStringView kMetaRefreshedAt = u"refreshedAt"; ///< seconds sin
 inline constexpr QStringView kMetaSource = u"source";           ///< "seed" or "refresh"
 inline constexpr QStringView kMetaSeedVersion = u"seedVersion"; ///< the fetch time of the seed
 
-} // namespace radiobird::services::catalogue::schema
+} // namespace radiobox::services::catalogue::schema

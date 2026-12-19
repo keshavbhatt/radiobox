@@ -17,7 +17,7 @@
 using namespace Qt::StringLiterals;
 using namespace tk::ui;
 
-namespace radiobird::ui {
+namespace radiobox::ui {
 
 namespace {
 
@@ -43,7 +43,7 @@ const char* const kHeartOn = "rbHeartOn";
 
 QToolButton* heartButton(Size size, QWidget* parent)
 {
-    QToolButton* heart = iconButton(u"heart"_s, QCoreApplication::translate("radiobird::ui", "Add to Favourites"), {},
+    QToolButton* heart = iconButton(u"heart"_s, QCoreApplication::translate("radiobox::ui", "Add to Favourites"), {},
                                     tk::ui::Kind::Flat, size, parent);
     setHeart(heart, false);
     return heart;
@@ -51,8 +51,8 @@ QToolButton* heartButton(Size size, QWidget* parent)
 
 void setHeart(QToolButton* heart, bool favourite)
 {
-    const QString name = favourite ? QCoreApplication::translate("radiobird::ui", "Remove from Favourites")
-                                   : QCoreApplication::translate("radiobird::ui", "Add to Favourites");
+    const QString name = favourite ? QCoreApplication::translate("radiobox::ui", "Remove from Favourites")
+                                   : QCoreApplication::translate("radiobox::ui", "Add to Favourites");
     heart->setProperty(kHeartOn, favourite);
     heart->setToolTip(tipWithKey(name, QKeySequence(Qt::CTRL | Qt::Key_D)));
     heart->setAccessibleName(name);
@@ -302,9 +302,9 @@ void LineSlider::paintEvent(QPaintEvent* /*event*/)
     p.drawEllipse(QPointF(line.width() * share, line.center().y()), knob / 2, knob / 2);
 }
 
-} // namespace radiobird::ui
+} // namespace radiobox::ui
 
-namespace radiobird::ui {
+namespace radiobox::ui {
 
 namespace {
 
@@ -358,4 +358,4 @@ void RecordingMark::paintEvent(QPaintEvent* /*event*/)
     p.drawText(QRectF(dot + scaled(kRecGap), 0, width(), height()), Qt::AlignLeft | Qt::AlignVCenter, m_text);
 }
 
-} // namespace radiobird::ui
+} // namespace radiobox::ui

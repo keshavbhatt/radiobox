@@ -10,7 +10,7 @@
 
 #include <functional>
 
-namespace radiobird::services::songtitle {
+namespace radiobox::services::songtitle {
 
 /// Stream metadata bytes to text. UTF-8 when the bytes are valid UTF-8; otherwise Shift-JIS
 /// when they read as Japanese (where Qt reads Shift-JIS), Windows-1251 when they read as
@@ -35,9 +35,9 @@ namespace radiobird::services::songtitle {
 /// anything after it (the album) goes.
 [[nodiscard]] SongInfo titleFirst(const SongInfo& song);
 
-} // namespace radiobird::services::songtitle
+} // namespace radiobox::services::songtitle
 
-namespace radiobird::services {
+namespace radiobox::services {
 
 /// Learns, per station, whether it sends the title before the artist: from songs the music
 /// catalogue knows only with the first two parts the other way round. A few such songs, and
@@ -87,4 +87,4 @@ private:
     QHash<QString, QList<Airing>> m_short;
 };
 
-} // namespace radiobird::services
+} // namespace radiobox::services

@@ -12,7 +12,7 @@
 
 using namespace Qt::StringLiterals;
 
-namespace radiobird::services {
+namespace radiobox::services {
 
 namespace {
 
@@ -351,4 +351,4 @@ QString MpvHandle::errorString(int error) const
     return QString::fromUtf8(m_library->api().errorString(error));
 }
 
-} // namespace radiobird::services
+} // namespace radiobox::services

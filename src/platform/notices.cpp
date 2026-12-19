@@ -1,6 +1,6 @@
 #include "platform/notices.h"
 
-#ifdef RADIOBIRD_HAVE_DBUS
+#ifdef RADIOBOX_HAVE_DBUS
 #include <QCoreApplication>
 #include <QDBusConnection>
 #include <QDBusMessage>
@@ -13,9 +13,9 @@
 
 using namespace Qt::StringLiterals;
 
-namespace radiobird::platform {
+namespace radiobox::platform {
 
-#ifdef RADIOBIRD_HAVE_DBUS
+#ifdef RADIOBOX_HAVE_DBUS
 
 namespace {
 
@@ -59,11 +59,11 @@ public:
         QDBusMessage notify = QDBusMessage::createMethodCall(QLatin1StringView(kService), QLatin1StringView(kPath),
                                                              QLatin1StringView(kService), u"Notify"_s);
         QVariantMap hints;
-        hints.insert(u"desktop-entry"_s, u"com.ktechpit.radiobird"_s);
+        hints.insert(u"desktop-entry"_s, u"com.ktechpit.radiobox"_s);
         hints.insert(u"transient"_s, true);
         // A song's notice takes the place of the one before it, still shown or not.
         const bool song = kind == Notice::Song;
-        notify << u"Radiobird"_s << (song ? m_songId : 0U) << u"com.ktechpit.radiobird"_s << title << body
+        notify << u"Radiobox"_s << (song ? m_songId : 0U) << u"com.ktechpit.radiobox"_s << title << body
                << QStringList() << hints << kShownMs;
         if (!song) {
             return m_bus.send(notify);
@@ -144,4 +144,4 @@ bool showNotice(const QString& title, const QString& text, Notice kind)
 
 #endif
 
-} // namespace radiobird::platform
+} // namespace radiobox::platform

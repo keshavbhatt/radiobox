@@ -9,7 +9,7 @@
 #include <functional>
 #include <optional>
 
-namespace radiobird::services::library {
+namespace radiobox::services::library {
 
 class Library;
 
@@ -47,4 +47,4 @@ Summary importStations(Library& library, const QList<formats::ImportedStation>& 
                                                                   qint64 folderId = 0);
 
 } // namespace importer
-} // namespace radiobird::services::library
+} // namespace radiobox::services::library

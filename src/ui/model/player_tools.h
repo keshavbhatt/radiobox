@@ -13,7 +13,7 @@
 
 /// What Now playing, the equalizer, the sleep timer, the alarm and the visualizer need of the
 /// player, beside what the playing bar shows (sources.h). No call blocks.
-namespace radiobird::ui::model {
+namespace radiobox::ui::model {
 
 /// The ten bands, low to high, as their labels under the equalizer read.
 inline constexpr int kBandCount = 10;
@@ -148,4 +148,4 @@ Q_SIGNALS:
     void levelsChanged(const QList<float>& levels, const QList<QRgb>& colours);
 };
 
-} // namespace radiobird::ui::model
+} // namespace radiobox::ui::model

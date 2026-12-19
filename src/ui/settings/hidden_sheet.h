@@ -4,11 +4,11 @@
 
 class QVBoxLayout;
 
-namespace radiobird::ui::model {
+namespace radiobox::ui::model {
 class Options;
-} // namespace radiobird::ui::model
+} // namespace radiobox::ui::model
 
-namespace radiobird::ui::settings {
+namespace radiobox::ui::settings {
 
 /// The stations the listener chose never to show, each with Show again. Opened from Settings,
 /// Stations, over the Settings sheet.
@@ -28,4 +28,4 @@ private:
     QVBoxLayout* m_rows;
 };
 
-} // namespace radiobird::ui::settings
+} // namespace radiobox::ui::settings

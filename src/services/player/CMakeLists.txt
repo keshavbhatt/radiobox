@@ -1,6 +1,6 @@
 # player: playing, recording and the sound, on libmpv. libmpv is loaded while the app runs, so
 # nothing links to it; its client and render headers are vendored in libs/mpv/include.
-qt_add_library(radiobird_player STATIC
+qt_add_library(radiobox_player STATIC
     alarm_clock.cpp
     alarm_clock.h
     equalizer.cpp
@@ -35,6 +35,6 @@ qt_add_library(radiobird_player STATIC
     visualizer.cpp
     visualizer.h
 )
-radiobird_set_warnings(radiobird_player)
-target_include_directories(radiobird_player SYSTEM PUBLIC "${PROJECT_SOURCE_DIR}/libs/mpv/include")
-target_link_libraries(radiobird_player PUBLIC radiobird_core Qt6::Network)
+radiobox_set_warnings(radiobox_player)
+target_include_directories(radiobox_player SYSTEM PUBLIC "${PROJECT_SOURCE_DIR}/libs/mpv/include")
+target_link_libraries(radiobox_player PUBLIC radiobox_core Qt6::Network)

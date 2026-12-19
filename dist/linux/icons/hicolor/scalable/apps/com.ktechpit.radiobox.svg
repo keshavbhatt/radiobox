@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <defs>
+    <linearGradient id="face" x1="0" y1="24" x2="0" y2="108" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#ff7a52"/><stop offset="1" stop-color="#e8502a"/></linearGradient>
+    <linearGradient id="knob" x1="0" y1="60" x2="0" y2="110" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#deddda"/></linearGradient>
+  </defs>
+  <path d="M30 34 L94 10" stroke="#9a9996" stroke-width="4" stroke-linecap="round"/>
+  <circle cx="94" cy="10" r="4.5" fill="#9a9996"/>
+  <circle cx="92.8" cy="8.8" r="1.6" fill="#ffffff" fill-opacity="0.8"/>
+  <rect x="8" y="34" width="112" height="76" rx="18" fill="#a8321a"/>
+  <rect x="8" y="30" width="112" height="76" rx="18" fill="url(#face)"/>
+  <rect x="37" y="31.5" width="65" height="2" rx="1" fill="#ffffff" fill-opacity="0.35"/>
+  <circle cx="30" cy="30.5" r="3.6" fill="#77767b"/>
+  <rect x="20.0" y="41.0" width="88.0" height="22.0" rx="6.0" fill="#241f31"/>
+  <rect x="28.0" y="46.0" width="2" height="9.0" rx="1" fill="#deddda" fill-opacity="0.85"/>
+  <rect x="36.0" y="50.0" width="2" height="5.0" rx="1" fill="#deddda" fill-opacity="0.51"/>
+  <rect x="44.0" y="50.0" width="2" height="5.0" rx="1" fill="#deddda" fill-opacity="0.51"/>
+  <rect x="52.0" y="50.0" width="2" height="5.0" rx="1" fill="#deddda" fill-opacity="0.51"/>
+  <rect x="60.0" y="46.0" width="2" height="9.0" rx="1" fill="#deddda" fill-opacity="0.85"/>
+  <rect x="68.0" y="50.0" width="2" height="5.0" rx="1" fill="#deddda" fill-opacity="0.51"/>
+  <rect x="76.0" y="50.0" width="2" height="5.0" rx="1" fill="#deddda" fill-opacity="0.51"/>
+  <rect x="84.0" y="50.0" width="2" height="5.0" rx="1" fill="#deddda" fill-opacity="0.51"/>
+  <rect x="92.0" y="46.0" width="2" height="9.0" rx="1" fill="#deddda" fill-opacity="0.85"/>
+  <rect x="71.2" y="44.0" width="3.5" height="16.0" rx="1.8" fill="#f8e45c"/>
+  <circle cx="38.0" cy="82.0" r="15.0" fill="#b83c1f"/>
+  <g fill="#ffbe9f"><circle cx="32.80" cy="72.99" r="1.5"/><circle cx="38.00" cy="72.99" r="1.5"/><circle cx="43.20" cy="72.99" r="1.5"/><circle cx="30.20" cy="77.50" r="1.5"/><circle cx="35.40" cy="77.50" r="1.5"/><circle cx="40.60" cy="77.50" r="1.5"/><circle cx="45.80" cy="77.50" r="1.5"/><circle cx="27.60" cy="82.00" r="1.5"/><circle cx="32.80" cy="82.00" r="1.5"/><circle cx="38.00" cy="82.00" r="1.5"/><circle cx="43.20" cy="82.00" r="1.5"/><circle cx="48.40" cy="82.00" r="1.5"/><circle cx="30.20" cy="86.50" r="1.5"/><circle cx="35.40" cy="86.50" r="1.5"/><circle cx="40.60" cy="86.50" r="1.5"/><circle cx="45.80" cy="86.50" r="1.5"/><circle cx="32.80" cy="91.01" r="1.5"/><circle cx="38.00" cy="91.01" r="1.5"/><circle cx="43.20" cy="91.01" r="1.5"/></g>
+  <circle cx="90.0" cy="84.5" r="13.0" fill="#9a9996"/>
+  <circle cx="90.0" cy="82.0" r="13.0" fill="url(#knob)"/>
+  <path d="M90.0 82.0 L95.8 75.0" stroke="#b83c1f" stroke-width="3.2" stroke-linecap="round"/>
+</svg>

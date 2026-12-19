@@ -9,7 +9,7 @@
 
 using namespace Qt::StringLiterals;
 
-namespace radiobird::core {
+namespace radiobox::core {
 
 namespace {
 
@@ -448,4 +448,4 @@ void Settings::setWindowGeometry(const QByteArray& geometry)
     write(keys::kWindowGeometry, QString::fromLatin1(geometry.toBase64()));
 }
 
-} // namespace radiobird::core
+} // namespace radiobox::core

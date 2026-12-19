@@ -53,8 +53,8 @@
 #include <limits>
 
 using namespace Qt::StringLiterals;
-using namespace radiobird::ui;
-using radiobird::ui::model::VisualizerMode;
+using namespace radiobox::ui;
+using radiobox::ui::model::VisualizerMode;
 
 namespace {
 
@@ -282,12 +282,12 @@ private Q_SLOTS:
 
     void streamWords()
     {
-        radiobird::services::StreamFacts facts;
+        radiobox::services::StreamFacts facts;
         facts.codec = u"AAC"_s;
         facts.bitrateKbps = 192;
         facts.sampleRateHz = 44100;
         facts.channels = 2;
-        using radiobird::app::PlayerToolsAdapter;
+        using radiobox::app::PlayerToolsAdapter;
         QCOMPARE(PlayerToolsAdapter::streamText(facts, true), u"AAC · 192 kbps · 44.1 kHz stereo"_s);
         QCOMPARE(PlayerToolsAdapter::streamText(facts, false), u"AAC · 192 kbps · stereo"_s);
         facts.sampleRateHz = 48000;
@@ -298,8 +298,8 @@ private Q_SLOTS:
         QCOMPARE(PlayerToolsAdapter::stylesText({}), QString());
         // How a station sends its sound is not a style.
         QCOMPARE(PlayerToolsAdapter::stylesText(u"hls,m3u8,musique"_s), u"Musique"_s);
-        QCOMPARE(radiobird::app::convert::styleLine(u"aac,jazz,320kbps"_s), u"Jazz"_s);
-        QCOMPARE(radiobird::app::convert::styleLine(u"128k,pop, 64 kbps,dance"_s), u"Pop, Dance"_s);
+        QCOMPARE(radiobox::app::convert::styleLine(u"aac,jazz,320kbps"_s), u"Jazz"_s);
+        QCOMPARE(radiobox::app::convert::styleLine(u"128k,pop, 64 kbps,dance"_s), u"Pop, Dance"_s);
     }
 
     void nowPlayingShowsTheSong()
@@ -844,7 +844,7 @@ private Q_SLOTS:
         QVERIFY2(mirrorCalls > 0 && mirrorCalls <= 1280 / 40 + 4, qPrintable(QString::number(mirrorCalls)));
 
         // The processor's work, for a slip into working out pixels by hand each frame. Timed
-        // only when asked (RADIOBIRD_TIMING=1, on a quiet computer): even this thread's own
+        // only when asked (RADIOBOX_TIMING=1, on a quiet computer): even this thread's own
         // processor time swings by half under load, so in the ordinary run it is only shown.
         QImage target(view.size(), QImage::Format_ARGB32_Premultiplied);
         const auto turn = [&](VisualizerMode mode) {
@@ -867,7 +867,7 @@ private Q_SLOTS:
         qInfo().nospace() << "a frame at 1280 by 561, the view's whole paint: bars " << barsMs << " ms, mirror "
                           << mirrorMs << " ms of processor time";
         // Measured 2026-12-19 on a quiet computer: bars 0.43 to 0.47 ms, mirror 0.62 to 0.69 ms.
-        if (qEnvironmentVariableIntValue("RADIOBIRD_TIMING") == 1) {
+        if (qEnvironmentVariableIntValue("RADIOBOX_TIMING") == 1) {
             QVERIFY2(mirrorMs <= barsMs * 1.7, qPrintable(u"%1 vs %2"_s.arg(mirrorMs).arg(barsMs)));
         }
     }

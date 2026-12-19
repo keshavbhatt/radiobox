@@ -5,7 +5,7 @@
 
 #include <QFont>
 
-namespace radiobird::ui {
+namespace radiobox::ui {
 
 /// Line heights of the mocks, as a share of the font's size.
 namespace leading {
@@ -54,4 +54,4 @@ private:
     qreal m_ratio;
 };
 
-} // namespace radiobird::ui
+} // namespace radiobox::ui

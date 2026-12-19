@@ -15,7 +15,7 @@
 
 using namespace Qt::StringLiterals;
 
-namespace radiobird::core::db {
+namespace radiobox::core::db {
 
 namespace {
 
@@ -60,7 +60,7 @@ class Probe
 {
 public:
     explicit Probe(const QString& path)
-        : m_name(u"radiobird-probe-%1"_s.arg(++s_counter))
+        : m_name(u"radiobox-probe-%1"_s.arg(++s_counter))
     {
         QSqlDatabase db = QSqlDatabase::addDatabase(u"QSQLITE"_s, m_name);
         db.setDatabaseName(path);
@@ -165,4 +165,4 @@ QString setAside(const QString& path, QStringView why)
     return kept;
 }
 
-} // namespace radiobird::core::db
+} // namespace radiobox::core::db

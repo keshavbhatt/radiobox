@@ -6,13 +6,13 @@
 
 using namespace Qt::StringLiterals;
 
-namespace radiobird::ui {
+namespace radiobox::ui {
 
 namespace {
 
 QString tr(const char* text)
 {
-    return QCoreApplication::translate("radiobird::ui", text);
+    return QCoreApplication::translate("radiobox::ui", text);
 }
 
 constexpr int kPagesHeight = 414;
@@ -41,4 +41,4 @@ tk::ui::SettingsSheet* settingsSheet(QWidget* parent, const SettingsContext& con
     return sheet;
 }
 
-} // namespace radiobird::ui
+} // namespace radiobox::ui

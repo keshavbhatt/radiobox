@@ -24,7 +24,7 @@
 using namespace Qt::StringLiterals;
 using namespace tk::ui;
 
-namespace radiobird::ui {
+namespace radiobox::ui {
 
 namespace {
 
@@ -70,7 +70,7 @@ HistoryPage::HistoryPage(model::Library& library, model::Player& player, QWidget
     , m_rows(new RecycleList([this](int kind, QWidget* holder) { return makeRow(kind, holder); },
                              [this](QWidget* row, int index) { fillRow(row, index); }, m_list))
     , m_empty(new EmptyState(u"list-music"_s, tr("No songs yet"),
-                             tr("Radiobird notes each song a station plays, so you can find it again. The list "
+                             tr("Radiobox notes each song a station plays, so you can find it again. The list "
                                 "stays on this computer."),
                              EmptyKind::Neutral, widget()))
 {
@@ -453,4 +453,4 @@ void HistoryPage::openMoreMenu()
     popUnder(menu, m_more);
 }
 
-} // namespace radiobird::ui
+} // namespace radiobox::ui

@@ -11,7 +11,7 @@ namespace tk::ui {
 class SettingsPage;
 } // namespace tk::ui
 
-namespace radiobird::ui::settings {
+namespace radiobox::ui::settings {
 
 void fillPlayback(tk::ui::SettingsPage* page, model::Options& options);
 void fillRecording(tk::ui::SettingsPage* page, model::Options& options);
@@ -36,4 +36,4 @@ struct NamePattern
 /// The song history lengths the list offers, in days.
 inline constexpr std::array kKeepSongsChoices{7, 14, 30};
 
-} // namespace radiobird::ui::settings
+} // namespace radiobox::ui::settings

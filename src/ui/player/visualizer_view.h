@@ -11,7 +11,7 @@
 
 #include <memory>
 
-namespace radiobird::ui::player {
+namespace radiobox::ui::player {
 
 class VisualizerLook;
 class VisualizerView;
@@ -101,4 +101,4 @@ private:
     qint64 m_lastPaint = -1;
 };
 
-} // namespace radiobird::ui::player
+} // namespace radiobox::ui::player

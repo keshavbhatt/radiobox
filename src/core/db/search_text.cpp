@@ -7,7 +7,7 @@
 
 using namespace Qt::StringLiterals;
 
-namespace radiobird::core::db::text {
+namespace radiobox::core::db::text {
 
 namespace {
 
@@ -199,4 +199,4 @@ QStringList gluedParts(const QString& word)
     return parts;
 }
 
-} // namespace radiobird::core::db::text
+} // namespace radiobox::core::db::text

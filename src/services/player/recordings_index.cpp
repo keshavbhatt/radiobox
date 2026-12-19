@@ -12,7 +12,7 @@
 
 using namespace Qt::StringLiterals;
 
-namespace radiobird::services {
+namespace radiobox::services {
 
 RecordingsIndex::RecordingsIndex(const QString& file, QObject* parent)
     : QObject(parent)
@@ -94,4 +94,4 @@ void RecordingsIndex::save() const
     }
 }
 
-} // namespace radiobird::services
+} // namespace radiobox::services

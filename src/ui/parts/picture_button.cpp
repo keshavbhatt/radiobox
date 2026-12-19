@@ -8,7 +8,7 @@
 #include <QEvent>
 #include <QPainter>
 
-namespace radiobird::ui {
+namespace radiobox::ui {
 
 PictureButton::PictureButton(const QString& glyph, const QString& tooltip, int side, QWidget* parent)
     : QAbstractButton(parent)
@@ -55,4 +55,4 @@ void PictureButton::paintEvent(QPaintEvent* /*event*/)
                  tk::ui::icons::pixmap(m_glyph, tk::ui::color(tk::ui::Tone::White), glyph, devicePixelRatioF()));
 }
 
-} // namespace radiobird::ui
+} // namespace radiobox::ui

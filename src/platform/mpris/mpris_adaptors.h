@@ -7,7 +7,7 @@
 #include <QStringList>
 #include <QVariantMap>
 
-namespace radiobird::platform {
+namespace radiobox::platform {
 
 /// MPRIS2 (https://specifications.freedesktop.org/mpris-spec/latest/) over a MediaControls:
 /// the two interfaces at /org/mpris/MediaPlayer2. What they show is read from the controls,
@@ -124,4 +124,4 @@ private:
     MediaControls* m_controls;
 };
 
-} // namespace radiobird::platform
+} // namespace radiobox::platform

@@ -4,7 +4,7 @@
 
 using namespace Qt::StringLiterals;
 
-namespace radiobird::core {
+namespace radiobox::core {
 
 bool isValidProfileName(const QString& name)
 {
@@ -17,4 +17,4 @@ QString applicationNameFor(const QString& base, const QString& profile)
     return profile.isEmpty() ? base : base + u'-' + profile;
 }
 
-} // namespace radiobird::core
+} // namespace radiobox::core

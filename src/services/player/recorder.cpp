@@ -20,7 +20,7 @@
 
 using namespace Qt::StringLiterals;
 
-namespace radiobird::services {
+namespace radiobox::services {
 
 namespace {
 
@@ -532,4 +532,4 @@ void Recorder::maybeStopped()
     }
 }
 
-} // namespace radiobird::services
+} // namespace radiobox::services

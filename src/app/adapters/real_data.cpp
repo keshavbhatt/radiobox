@@ -29,7 +29,7 @@
 
 using namespace Qt::StringLiterals;
 
-namespace radiobird::app {
+namespace radiobox::app {
 
 namespace {
 
@@ -38,7 +38,7 @@ constexpr QStringView kContact = u"https://ktechpit.com";
 
 QString tr(const char* text)
 {
-    return QCoreApplication::translate("radiobird::app::RealData", text);
+    return QCoreApplication::translate("radiobox::app::RealData", text);
 }
 
 /// What the listener is told when the library file could not be used as it was.
@@ -47,17 +47,17 @@ QString libraryProblem(const services::library::Library::Problem& problem)
     using core::db::Trouble;
     switch (problem.trouble) {
     case Trouble::Damaged:
-        return QCoreApplication::translate("radiobird::app::RealData", "Your favourites and history could not be read: the file was damaged. Radiobird started a new "
+        return QCoreApplication::translate("radiobox::app::RealData", "Your favourites and history could not be read: the file was damaged. Radiobox started a new "
                   "one and kept the old file as %1. A backup can be brought back with Import in Favourites.")
             .arg(QFileInfo(problem.keptAs).fileName());
     case Trouble::Newer:
-        return QCoreApplication::translate("radiobird::app::RealData", "Your favourites were saved by a newer Radiobird. Update Radiobird to see them. Until then, what "
+        return QCoreApplication::translate("radiobox::app::RealData", "Your favourites were saved by a newer Radiobox. Update Radiobox to see them. Until then, what "
                   "you change here is not kept.");
     case Trouble::Busy:
-        return QCoreApplication::translate("radiobird::app::RealData", "Your favourites are in use by another program. Close it and start Radiobird again. Until then, "
+        return QCoreApplication::translate("radiobox::app::RealData", "Your favourites are in use by another program. Close it and start Radiobox again. Until then, "
                   "what you change here is not kept.");
     case Trouble::Unwritable:
-        return QCoreApplication::translate("radiobird::app::RealData", "Radiobird cannot save in %1, so what you change is not kept. Check that the folder is yours and "
+        return QCoreApplication::translate("radiobox::app::RealData", "Radiobox cannot save in %1, so what you change is not kept. Check that the folder is yours and "
                   "that the disk has room.")
             .arg(QDir::toNativeSeparators(QFileInfo(problem.file).absolutePath()));
     case Trouble::None:
@@ -72,10 +72,10 @@ QString catalogueProblem(core::db::Trouble trouble)
     switch (trouble) {
     case Trouble::Damaged:
     case Trouble::Newer:
-        return QCoreApplication::translate("radiobird::app::RealData", "The station list on this computer could not be read and was made again. Stations you hid "
+        return QCoreApplication::translate("radiobox::app::RealData", "The station list on this computer could not be read and was made again. Stations you hid "
                   "show again.");
     case Trouble::Busy:
-        return QCoreApplication::translate("radiobird::app::RealData", "The station list is in use by another program, so Radiobird uses a copy of its own until it "
+        return QCoreApplication::translate("radiobox::app::RealData", "The station list is in use by another program, so Radiobox uses a copy of its own until it "
                   "is closed.");
     case Trouble::Unwritable:
     case Trouble::None:
@@ -96,7 +96,7 @@ RealData::RealData(core::Settings& settings)
     , m_wake(std::make_unique<platform::WakeWatcher>())
 {
     m_library->open();
-    // "radiobird" also for a profile: its name stays on this computer.
+    // "radiobox" also for a profile: its name stays on this computer.
     const QString name = QCoreApplication::applicationName().section(u'-', 0, 0);
     const QString version = QCoreApplication::applicationVersion();
     m_player->setClientName(name, version);
@@ -163,9 +163,9 @@ RealData::RealData(core::Settings& settings)
     }
     if (!recovered.isEmpty()) {
         const QString text = recovered.size() == 1
-                                 ? tr("A recording was cut off when Radiobird last ended. It is in Recordings as %1.")
+                                 ? tr("A recording was cut off when Radiobox last ended. It is in Recordings as %1.")
                                        .arg(recovered.first())
-                                 : tr("%1 recordings were cut off when Radiobird last ended. They are in Recordings.")
+                                 : tr("%1 recordings were cut off when Radiobox last ended. They are in Recordings.")
                                        .arg(recovered.size());
         QTimer::singleShot(0, m_playerAdapter.get(),
                            [adapter = m_playerAdapter.get(), text] { Q_EMIT adapter->problem(text); });
@@ -182,8 +182,8 @@ RealData::RealData(core::Settings& settings)
                          const auto kind = static_cast<core::db::Trouble>(trouble);
                          QString text = catalogueProblem(kind);
                          if (kind == core::db::Trouble::Unwritable && !libraryUnwritable) {
-                             text = tr("Radiobird cannot save the station list in %1. Check that the folder is yours "
-                                       "and that the disk has room, then start Radiobird again.")
+                             text = tr("Radiobox cannot save the station list in %1. Check that the folder is yours "
+                                       "and that the disk has room, then start Radiobox again.")
                                         .arg(QDir::toNativeSeparators(core::paths::dataDir()));
                          }
                          if (!text.isEmpty()) {
@@ -203,4 +203,4 @@ RealData::~RealData()
     m_library->close();
 }
 
-} // namespace radiobird::app
+} // namespace radiobox::app

@@ -45,7 +45,7 @@ jobs:
         env:
           TAG: ${{ github.ref_name }}
         run: |
-          project=$(awk '/^project\(radiobird/ {on = 1} on && $1 == "VERSION" {print $2; exit}' CMakeLists.txt)
+          project=$(awk '/^project\(radiobox/ {on = 1} on && $1 == "VERSION" {print $2; exit}' CMakeLists.txt)
           if [ "${TAG#v}" != "$project" ]; then
             echo "tag $TAG does not match project(VERSION) $project in CMakeLists.txt" >&2
             exit 1
@@ -64,17 +64,17 @@ jobs:
           sudo snap install kf6-core24 mesa-2404
           sudo snap install --dangerous "$SNAP_FILE"
           # A snap installed from a file is not connected to its runtime by itself.
-          sudo snap connect radiobird:kf6-core24 kf6-core24:kf6-core24-slot
-          sudo snap connect radiobird:gpu-2404 mesa-2404:gpu-2404
-          snap connections radiobird
+          sudo snap connect radiobox:kf6-core24 kf6-core24:kf6-core24-slot
+          sudo snap connect radiobox:gpu-2404 mesa-2404:gpu-2404
+          snap connections radiobox
 
       - name: Check that libmpv's libraries are all found in the snap
         run: |
           set -o pipefail
           # The shell runs the app's command chain, so the library path is the one a run has;
-          # $RADIOBIRD_LIBMPV is expanded inside the snap.
+          # $RADIOBOX_LIBMPV is expanded inside the snap.
           # shellcheck disable=SC2016
-          snap run --shell radiobird -c 'ldd "$RADIOBIRD_LIBMPV"' | tee ldd.txt
+          snap run --shell radiobox -c 'ldd "$RADIOBOX_LIBMPV"' | tee ldd.txt
           if grep -q 'not found' ldd.txt; then
             echo "libraries libmpv needs are missing from the snap:" >&2
             grep 'not found' ldd.txt >&2
@@ -85,8 +85,8 @@ jobs:
         env:
           QT_QPA_PLATFORM: offscreen
         run: |
-          radiobird --version
-          radiobird --check-player
+          radiobox --version
+          radiobox --check-player
 
       - name: Publish to the Snap Store
         if: >-

@@ -35,7 +35,7 @@
 using namespace Qt::StringLiterals;
 using namespace tk::ui;
 
-namespace radiobird::ui {
+namespace radiobox::ui {
 
 namespace {
 
@@ -46,7 +46,7 @@ constexpr int kMoreMenuWidth = 230;
 constexpr char kGrip[] = "dragsStation";
 
 /// What a drag of a favourite carries: its id.
-const QString kStationMime = u"application/x-radiobird-station"_s;
+const QString kStationMime = u"application/x-radiobox-station"_s;
 
 /// The folders' segments in a strip as wide as the room left beside them: with more folders than
 /// fit, it scrolls sideways instead of widening the page.
@@ -636,4 +636,4 @@ QMenu* FavouritesPage::openMoreMenu()
     return menu;
 }
 
-} // namespace radiobird::ui
+} // namespace radiobox::ui

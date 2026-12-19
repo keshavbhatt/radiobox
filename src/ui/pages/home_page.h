@@ -5,7 +5,7 @@
 #include "ui/model/station.h"
 #include "ui/pages/page.h"
 
-namespace radiobird::ui {
+namespace radiobox::ui {
 
 namespace model {
 class Catalogue;
@@ -33,8 +33,8 @@ public:
     [[nodiscard]] bool isFirstStart() const { return m_firstStart; }
 
 Q_SIGNALS:
-    void playRequested(const radiobird::ui::model::Station& station);
-    void stationMenuRequested(const radiobird::ui::model::Station& station, QWidget* anchor, const QPoint& globalPos);
+    void playRequested(const radiobox::ui::model::Station& station);
+    void stationMenuRequested(const radiobox::ui::model::Station& station, QWidget* anchor, const QPoint& globalPos);
     void historyRequested();
     void favouritesRequested();
     void browseRequested();
@@ -57,4 +57,4 @@ private:
     bool m_firstStart = false;
 };
 
-} // namespace radiobird::ui
+} // namespace radiobox::ui

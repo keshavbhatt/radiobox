@@ -8,7 +8,7 @@ using namespace Qt::StringLiterals;
 
 QByteArray playerTestFile(const QString& name)
 {
-    QFile file(QStringLiteral(RADIOBIRD_PLAYER_TEST_DATA) + u'/' + name);
+    QFile file(QStringLiteral(RADIOBOX_PLAYER_TEST_DATA) + u'/' + name);
     return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
 }
 

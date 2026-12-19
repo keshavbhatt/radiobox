@@ -15,7 +15,7 @@
 
 class QLockFile;
 
-namespace radiobird::services {
+namespace radiobox::services {
 
 class MpvHandle;
 class RepeatedTitleFilter;
@@ -73,7 +73,7 @@ public:
 
     /// Starts recording; false (and failed()) when the player library is missing or the
     /// station has no stream. A recording already running is stopped first.
-    bool start(const radiobird::services::Station& station, const radiobird::services::RecordingOptions& options);
+    bool start(const radiobox::services::Station& station, const radiobox::services::RecordingOptions& options);
     /// Ends the recording; the last file arrives with recordingFinished(), then stopped().
     void stop();
     /// For quitting: stops and waits here, at most this long, until every file is closed,
@@ -90,11 +90,11 @@ public:
     [[nodiscard]] const SongInfo& song() const { return m_song; }
 
 Q_SIGNALS:
-    void stateChanged(radiobird::services::Recorder::State state);
+    void stateChanged(radiobox::services::Recorder::State state);
     void elapsedChanged(int seconds);
-    void songChanged(const radiobird::services::SongInfo& song);
+    void songChanged(const radiobox::services::SongInfo& song);
     /// A file is complete and named (and tagged when it could be).
-    void recordingFinished(const radiobird::services::RecordingInfo& info);
+    void recordingFinished(const radiobox::services::RecordingInfo& info);
     void failed(const QString& reason);
     /// Stop() is done: every file is closed. Always comes after stop() has returned.
     void stopped();
@@ -165,6 +165,6 @@ private:
     QHash<QObject*, RecordingInfo> m_coverWaits;
 };
 
-} // namespace radiobird::services
+} // namespace radiobox::services
 
-Q_DECLARE_METATYPE(radiobird::services::RecordingOptions)
+Q_DECLARE_METATYPE(radiobox::services::RecordingOptions)

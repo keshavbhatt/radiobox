@@ -1,8 +1,8 @@
 #include "services/catalogue/logging.h"
 
-namespace radiobird::services::catalogue {
+namespace radiobox::services::catalogue {
 
-Q_LOGGING_CATEGORY(lcCatalogue, "radiobird.catalogue", QtInfoMsg)
-Q_LOGGING_CATEGORY(lcDirectory, "radiobird.directory", QtInfoMsg)
+Q_LOGGING_CATEGORY(lcCatalogue, "radiobox.catalogue", QtInfoMsg)
+Q_LOGGING_CATEGORY(lcDirectory, "radiobox.directory", QtInfoMsg)
 
-} // namespace radiobird::services::catalogue
+} // namespace radiobox::services::catalogue

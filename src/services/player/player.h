@@ -14,7 +14,7 @@
 
 #include <memory>
 
-namespace radiobird::services {
+namespace radiobox::services {
 
 class Equalizer;
 class RepeatedTitleFilter;
@@ -165,11 +165,11 @@ public:
     [[nodiscard]] MpvHandle* mpv() const { return m_mpv; }
 
 public Q_SLOTS:
-    void play(const radiobird::services::Station& station);
+    void play(const radiobox::services::Station& station);
     /// play() from silence, getting louder over `rampMs` from the station's first sound: the
     /// alarm's slow start. A station that never sounds (not answering, stopped, replaced)
     /// leaves the fade at full for whatever plays next.
-    void playRampingUp(const radiobird::services::Station& station, int rampMs);
+    void playRampingUp(const radiobox::services::Station& station, int rampMs);
     /// The current station again, from its first stream.
     void retry();
     void stop();
@@ -182,10 +182,10 @@ public Q_SLOTS:
     void addStream(const QUrl& url);
 
 Q_SIGNALS:
-    void stateChanged(radiobird::services::Player::State state);
-    void stationChanged(const radiobird::services::Station& station);
-    void songChanged(const radiobird::services::SongInfo& song);
-    void factsChanged(const radiobird::services::StreamFacts& facts);
+    void stateChanged(radiobox::services::Player::State state);
+    void stationChanged(const radiobox::services::Station& station);
+    void songChanged(const radiobox::services::SongInfo& song);
+    void factsChanged(const radiobox::services::StreamFacts& facts);
     void streamNameChanged(const QString& name);
     void streamIndexChanged(int index);
     void volumeChanged(int volume);
@@ -290,6 +290,6 @@ private:
     QString m_device = QStringLiteral("auto");
 };
 
-} // namespace radiobird::services
+} // namespace radiobox::services
 
-Q_DECLARE_METATYPE(radiobird::services::Player::State)
+Q_DECLARE_METATYPE(radiobox::services::Player::State)

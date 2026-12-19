@@ -8,7 +8,7 @@
 
 /// The window's keys, in one table: it sets them, and the Keyboard shortcuts sheet and the
 /// Shortcuts page of Settings are drawn from it, so the list cannot say what the keys do not do.
-namespace radiobird::ui::shortcuts {
+namespace radiobox::ui::shortcuts {
 
 /// What a key does.
 enum class Command
@@ -78,4 +78,4 @@ struct Group
 /// now and after each search.
 void showRanges(tk::ui::ShortcutSheet* sheet);
 
-} // namespace radiobird::ui::shortcuts
+} // namespace radiobox::ui::shortcuts

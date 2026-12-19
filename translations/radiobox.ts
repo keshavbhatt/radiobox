@@ -57,25 +57,25 @@
     </message>
 </context>
 <context>
-    <name>radiobird::app::LibraryAdapter</name>
+    <name>radiobox::app::LibraryAdapter</name>
     <message>
         <source>This backup is damaged or cut short, so nothing can be restored from it.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Your favourites could not be opened. Start Radiobird again.</source>
+        <source>Your favourites could not be opened. Start Radiobox again.</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
-    <name>radiobird::app::OptionsAdapter</name>
+    <name>radiobox::app::OptionsAdapter</name>
     <message>
-        <source>The desktop did not allow Radiobird to start with the computer, so it is off again.</source>
+        <source>The desktop did not allow Radiobox to start with the computer, so it is off again.</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
-    <name>radiobird::app::PlayerAdapter</name>
+    <name>radiobox::app::PlayerAdapter</name>
     <message>
         <source>Nothing was saved: no song started from its beginning while recording. To keep a song joined in the middle, turn off &quot;Leave out songs that did not play from their start&quot; in Settings, Recording.</source>
         <translation type="unfinished"></translation>
@@ -89,15 +89,15 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Radiobird cannot play: the player library libmpv on this computer is too old or not the right one. Update mpv, then start Radiobird again.</source>
+        <source>Radiobox cannot play: the player library libmpv on this computer is too old or not the right one. Update mpv, then start Radiobox again.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Radiobird cannot play: the player library libmpv was not found. Install mpv from your system&apos;s software source, then start Radiobird again.</source>
+        <source>Radiobox cannot play: the player library libmpv was not found. Install mpv from your system&apos;s software source, then start Radiobox again.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Radiobird cannot play: the player did not start (%1). Start Radiobird again; if it keeps happening, tell us with Report a problem in the main menu.</source>
+        <source>Radiobox cannot play: the player did not start (%1). Start Radiobox again; if it keeps happening, tell us with Report a problem in the main menu.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -106,7 +106,7 @@
     </message>
 </context>
 <context>
-    <name>radiobird::app::PlayerToolsAdapter</name>
+    <name>radiobox::app::PlayerToolsAdapter</name>
     <message>
         <source>%1 kbps</source>
         <translation type="unfinished"></translation>
@@ -129,21 +129,21 @@
     </message>
 </context>
 <context>
-    <name>radiobird::app::RealData</name>
+    <name>radiobox::app::RealData</name>
     <message>
-        <source>Your favourites and history could not be read: the file was damaged. Radiobird started a new one and kept the old file as %1. A backup can be brought back with Import in Favourites.</source>
+        <source>Your favourites and history could not be read: the file was damaged. Radiobox started a new one and kept the old file as %1. A backup can be brought back with Import in Favourites.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Your favourites were saved by a newer Radiobird. Update Radiobird to see them. Until then, what you change here is not kept.</source>
+        <source>Your favourites were saved by a newer Radiobox. Update Radiobox to see them. Until then, what you change here is not kept.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Your favourites are in use by another program. Close it and start Radiobird again. Until then, what you change here is not kept.</source>
+        <source>Your favourites are in use by another program. Close it and start Radiobox again. Until then, what you change here is not kept.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Radiobird cannot save in %1, so what you change is not kept. Check that the folder is yours and that the disk has room.</source>
+        <source>Radiobox cannot save in %1, so what you change is not kept. Check that the folder is yours and that the disk has room.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -151,24 +151,24 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>The station list is in use by another program, so Radiobird uses a copy of its own until it is closed.</source>
+        <source>The station list is in use by another program, so Radiobox uses a copy of its own until it is closed.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>A recording was cut off when Radiobird last ended. It is in Recordings as %1.</source>
+        <source>A recording was cut off when Radiobox last ended. It is in Recordings as %1.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>%1 recordings were cut off when Radiobird last ended. They are in Recordings.</source>
+        <source>%1 recordings were cut off when Radiobox last ended. They are in Recordings.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Radiobird cannot save the station list in %1. Check that the folder is yours and that the disk has room, then start Radiobird again.</source>
+        <source>Radiobox cannot save the station list in %1. Check that the folder is yours and that the disk has room, then start Radiobox again.</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
-    <name>radiobird::ui</name>
+    <name>radiobox::ui</name>
     <message>
         <source>Add to Favourites</source>
         <translation type="unfinished"></translation>
@@ -218,7 +218,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>About Radiobird</source>
+        <source>About Radiobox</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -307,7 +307,7 @@
     </message>
 </context>
 <context>
-    <name>radiobird::ui::BrowsePage</name>
+    <name>radiobox::ui::BrowsePage</name>
     <message>
         <source>Browse</source>
         <translation type="unfinished"></translation>
@@ -350,28 +350,28 @@
     </message>
 </context>
 <context>
-    <name>radiobird::ui::ChoiceBox</name>
+    <name>radiobox::ui::ChoiceBox</name>
     <message>
         <source>Nothing by that name</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
-    <name>radiobird::ui::Desk</name>
+    <name>radiobox::ui::Desk</name>
     <message>
-        <source>Radiobird keeps playing</source>
+        <source>Radiobox keeps playing</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Radiobird is in the tray</source>
+        <source>Radiobox is in the tray</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>The window is closed, and the station plays on. Radiobird is in the tray, by the clock: click the radio to bring the window back or to stop.</source>
+        <source>The window is closed, and the station plays on. Radiobox is in the tray, by the clock: click the radio to bring the window back or to stop.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>The window is closed. Radiobird is in the tray, by the clock: click the radio to bring the window back.</source>
+        <source>The window is closed. Radiobox is in the tray, by the clock: click the radio to bring the window back.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -388,7 +388,7 @@
     </message>
 </context>
 <context>
-    <name>radiobird::ui::ExportSheet</name>
+    <name>radiobox::ui::ExportSheet</name>
     <message>
         <source>Export or back up</source>
         <translation type="unfinished"></translation>
@@ -439,7 +439,7 @@
     </message>
 </context>
 <context>
-    <name>radiobird::ui::FavouritesPage</name>
+    <name>radiobox::ui::FavouritesPage</name>
     <message numerus="yes">
         <source>%Ln station(s)</source>
         <translation type="unfinished">
@@ -532,7 +532,7 @@
     </message>
 </context>
 <context>
-    <name>radiobird::ui::HistoryPage</name>
+    <name>radiobox::ui::HistoryPage</name>
     <message>
         <source>%1 min</source>
         <translation type="unfinished"></translation>
@@ -578,7 +578,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Radiobird notes each song a station plays, so you can find it again. The list stays on this computer.</source>
+        <source>Radiobox notes each song a station plays, so you can find it again. The list stays on this computer.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -645,7 +645,7 @@
     </message>
 </context>
 <context>
-    <name>radiobird::ui::HomePage</name>
+    <name>radiobox::ui::HomePage</name>
     <message>
         <source>Home</source>
         <translation type="unfinished"></translation>
@@ -680,13 +680,13 @@
     </message>
 </context>
 <context>
-    <name>radiobird::ui::ImportReadSheet</name>
+    <name>radiobox::ui::ImportReadSheet</name>
     <message>
         <source>Import stations</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>A Radiobird full backup.</source>
+        <source>A Radiobox full backup.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -749,7 +749,7 @@
     </message>
 </context>
 <context>
-    <name>radiobird::ui::ImportSheet</name>
+    <name>radiobox::ui::ImportSheet</name>
     <message numerus="yes">
         <source>%Ln station(s)</source>
         <translation type="unfinished">
@@ -783,7 +783,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>M3U, PLS, OPML, JSON or a Radiobird full backup</source>
+        <source>M3U, PLS, OPML, JSON or a Radiobox full backup</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -796,7 +796,7 @@
     </message>
 </context>
 <context>
-    <name>radiobird::ui::MainWindow</name>
+    <name>radiobox::ui::MainWindow</name>
     <message>
         <source>Home</source>
         <translation type="unfinished"></translation>
@@ -1003,14 +1003,14 @@
     </message>
 </context>
 <context>
-    <name>radiobird::ui::MarkedName</name>
+    <name>radiobox::ui::MarkedName</name>
     <message>
         <source>Pinned to the top</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
-    <name>radiobird::ui::PlayButton</name>
+    <name>radiobox::ui::PlayButton</name>
     <message>
         <source>Stop</source>
         <translation type="unfinished"></translation>
@@ -1029,7 +1029,7 @@
     </message>
 </context>
 <context>
-    <name>radiobird::ui::PlayingBar</name>
+    <name>radiobox::ui::PlayingBar</name>
     <message>
         <source>Playing</source>
         <translation type="unfinished"></translation>
@@ -1124,7 +1124,7 @@
     </message>
 </context>
 <context>
-    <name>radiobird::ui::RecordingRow</name>
+    <name>radiobox::ui::RecordingRow</name>
     <message>
         <source>Play</source>
         <translation type="unfinished"></translation>
@@ -1147,7 +1147,7 @@
     </message>
 </context>
 <context>
-    <name>radiobird::ui::RecordingsPage</name>
+    <name>radiobox::ui::RecordingsPage</name>
     <message>
         <source>Recordings</source>
         <translation type="unfinished"></translation>
@@ -1169,7 +1169,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Press Record while a station plays. Radiobird saves the sound exactly as the station sends it, one file for each song.</source>
+        <source>Press Record while a station plays. Radiobox saves the sound exactly as the station sends it, one file for each song.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -1209,7 +1209,7 @@
     </message>
 </context>
 <context>
-    <name>radiobird::ui::ResultsPage</name>
+    <name>radiobox::ui::ResultsPage</name>
     <message>
         <source>Search</source>
         <translation type="unfinished"></translation>
@@ -1348,7 +1348,7 @@
     </message>
 </context>
 <context>
-    <name>radiobird::ui::SongRow</name>
+    <name>radiobox::ui::SongRow</name>
     <message>
         <source>Copy artist and title</source>
         <translation type="unfinished"></translation>
@@ -1363,7 +1363,7 @@
     </message>
 </context>
 <context>
-    <name>radiobird::ui::StationCard</name>
+    <name>radiobox::ui::StationCard</name>
     <message>
         <source>More</source>
         <translation type="unfinished"></translation>
@@ -1382,7 +1382,7 @@
     </message>
 </context>
 <context>
-    <name>radiobird::ui::StationRow</name>
+    <name>radiobox::ui::StationRow</name>
     <message>
         <source>New</source>
         <translation type="unfinished"></translation>
@@ -1413,7 +1413,7 @@
     </message>
 </context>
 <context>
-    <name>radiobird::ui::StationSheet</name>
+    <name>radiobox::ui::StationSheet</name>
     <message>
         <source>Add a station</source>
         <translation type="unfinished"></translation>
@@ -1556,7 +1556,7 @@
     </message>
 </context>
 <context>
-    <name>radiobird::ui::TopBar</name>
+    <name>radiobox::ui::TopBar</name>
     <message>
         <source>Search %1 stations</source>
         <translation type="unfinished"></translation>
@@ -1583,9 +1583,9 @@
     </message>
 </context>
 <context>
-    <name>radiobird::ui::Tray</name>
+    <name>radiobox::ui::Tray</name>
     <message>
-        <source>Radiobird: %1</source>
+        <source>Radiobox: %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -1621,7 +1621,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Open Radiobird</source>
+        <source>Open Radiobox</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -1630,9 +1630,9 @@
     </message>
 </context>
 <context>
-    <name>radiobird::ui::WelcomeSheet</name>
+    <name>radiobox::ui::WelcomeSheet</name>
     <message>
-        <source>Welcome to Radiobird</source>
+        <source>Welcome to Radiobox</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -1644,7 +1644,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Taken from your desktop&apos;s region. Radiobird does not look up your location.</source>
+        <source>Taken from your desktop&apos;s region. Radiobox does not look up your location.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -1724,7 +1724,7 @@
     </message>
 </context>
 <context>
-    <name>radiobird::ui::info</name>
+    <name>radiobox::ui::info</name>
     <message>
         <source>Website</source>
         <translation type="unfinished"></translation>
@@ -1749,7 +1749,7 @@
     </message>
 </context>
 <context>
-    <name>radiobird::ui::player</name>
+    <name>radiobox::ui::player</name>
     <message>
         <source> · for slow internet</source>
         <translation type="unfinished"></translation>
@@ -1894,7 +1894,7 @@
     </message>
 </context>
 <context>
-    <name>radiobird::ui::player::AlarmSheet</name>
+    <name>radiobox::ui::player::AlarmSheet</name>
     <message>
         <source>Wake me with a station</source>
         <translation type="unfinished"></translation>
@@ -1924,7 +1924,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Radiobird must be running at that time, in the tray or its window, and the computer awake: it cannot wake a sleeping computer. If the computer wakes within ten minutes of the time, the alarm still rings.</source>
+        <source>Radiobox must be running at that time, in the tray or its window, and the computer awake: it cannot wake a sleeping computer. If the computer wakes within ten minutes of the time, the alarm still rings.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -1949,7 +1949,7 @@
     </message>
 </context>
 <context>
-    <name>radiobird::ui::player::EqualizerPanel</name>
+    <name>radiobox::ui::player::EqualizerPanel</name>
     <message>
         <source>Use the equalizer</source>
         <translation type="unfinished"></translation>
@@ -2000,7 +2000,7 @@
     </message>
 </context>
 <context>
-    <name>radiobird::ui::player::FullVisualizer</name>
+    <name>radiobox::ui::player::FullVisualizer</name>
     <message>
         <source>Back</source>
         <translation type="unfinished"></translation>
@@ -2043,7 +2043,7 @@
     </message>
 </context>
 <context>
-    <name>radiobird::ui::player::NowPlayingPage</name>
+    <name>radiobox::ui::player::NowPlayingPage</name>
     <message>
         <source>Now playing</source>
         <translation type="unfinished"></translation>
@@ -2169,12 +2169,12 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>If one stops answering, Radiobird moves to the next by itself.</source>
+        <source>If one stops answering, Radiobox moves to the next by itself.</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
-    <name>radiobird::ui::player::PlayerScreens</name>
+    <name>radiobox::ui::player::PlayerScreens</name>
     <message>
         <source>Change</source>
         <translation type="unfinished"></translation>
@@ -2197,7 +2197,7 @@
     </message>
 </context>
 <context>
-    <name>radiobird::ui::player::SleepTimeSheet</name>
+    <name>radiobox::ui::player::SleepTimeSheet</name>
     <message>
         <source>Sleep timer</source>
         <translation type="unfinished"></translation>
@@ -2216,7 +2216,7 @@
     </message>
 </context>
 <context>
-    <name>radiobird::ui::player::SmallPlayer</name>
+    <name>radiobox::ui::player::SmallPlayer</name>
     <message>
         <source>Back to the full window</source>
         <translation type="unfinished"></translation>
@@ -2255,14 +2255,14 @@
     </message>
 </context>
 <context>
-    <name>radiobird::ui::player::VisualizerView</name>
+    <name>radiobox::ui::player::VisualizerView</name>
     <message>
         <source>Visualizer</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
-    <name>radiobird::ui::settings</name>
+    <name>radiobox::ui::settings</name>
     <message>
         <source>Window</source>
         <translation type="unfinished"></translation>
@@ -2332,7 +2332,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>When Radiobird starts</source>
+        <source>When Radiobox starts</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -2495,7 +2495,7 @@
         </translation>
     </message>
     <message>
-        <source>What Radiobird sends</source>
+        <source>What Radiobox sends</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -2523,7 +2523,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Also sent: the station list and its updates come from radio-browser.info, and a vote you give goes there. Playing, recording or adding a station connects to that station&apos;s own server. A station&apos;s logo is fetched from the address the station list gives for it, often the station&apos;s own site, and kept on this computer. More apps from Ktechpit asks ktechpit.com for its list and pictures once you open it. Each request names Radiobird and adds nothing about you.</source>
+        <source>Also sent: the station list and its updates come from radio-browser.info, and a vote you give goes there. Playing, recording or adding a station connects to that station&apos;s own server. A station&apos;s logo is fetched from the address the station list gives for it, often the station&apos;s own site, and kept on this computer. More apps from Ktechpit asks ktechpit.com for its list and pictures once you open it. Each request names Radiobox and adds nothing about you.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -2614,7 +2614,7 @@
     </message>
 </context>
 <context>
-    <name>radiobird::ui::settings::HiddenSheet</name>
+    <name>radiobox::ui::settings::HiddenSheet</name>
     <message>
         <source>Hidden stations</source>
         <translation type="unfinished"></translation>
@@ -2641,7 +2641,7 @@
     </message>
 </context>
 <context>
-    <name>radiobird::ui::shortcuts</name>
+    <name>radiobox::ui::shortcuts</name>
     <message>
         <source>Favourites 1 to 9</source>
         <translation type="unfinished"></translation>

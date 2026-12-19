@@ -6,23 +6,23 @@
 
 #include <QPointer>
 
-namespace radiobird::core {
+namespace radiobox::core {
 class Settings;
 }
 
-namespace radiobird::services {
+namespace radiobox::services {
 class Recorder;
 class SongArtwork;
 namespace catalogue {
 class Catalogue;
 }
-} // namespace radiobird::services
+} // namespace radiobox::services
 
-namespace radiobird::app {
+namespace radiobox::app {
 
 class LibraryAdapter;
 
-/// Where recordings go: the folder chosen in Settings, else Music/Radiobird.
+/// Where recordings go: the folder chosen in Settings, else Music/Radiobox.
 [[nodiscard]] QString recordingFolder(const core::Settings& settings);
 
 /// The player as the playing bar sees it, over the player service. A station of the directory
@@ -108,4 +108,4 @@ private:
     int m_recordingSaved = 0;
 };
 
-} // namespace radiobird::app
+} // namespace radiobox::app

@@ -6,11 +6,11 @@
 #include <QString>
 #include <QStringList>
 
-namespace radiobird::core::db {
+namespace radiobox::core::db {
 class Connection;
 }
 
-namespace radiobird::services::catalogue {
+namespace radiobox::services::catalogue {
 
 /// After how many failed plays, the last within kHealthMemoryDays, a station is "not answering
 /// lately"; after failures on how many different days it is left out where dead stations are
@@ -67,4 +67,4 @@ private:
     int m_staged = 0;
 };
 
-} // namespace radiobird::services::catalogue
+} // namespace radiobox::services::catalogue

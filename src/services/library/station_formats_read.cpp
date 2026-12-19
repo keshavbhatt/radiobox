@@ -16,7 +16,7 @@
 
 using namespace Qt::StringLiterals;
 
-namespace radiobird::services::library::formats {
+namespace radiobox::services::library::formats {
 
 namespace {
 
@@ -227,7 +227,7 @@ ImportResult readOpml(const QByteArray& data)
         }
     }
     if (xml.hasError() && result.stations.isEmpty()) {
-        result.error = u"The file is not a list of stations Radiobird can read."_s;
+        result.error = u"The file is not a list of stations Radiobox can read."_s;
         return result;
     }
     keepValid(result);
@@ -241,11 +241,11 @@ ImportResult readJson(const QByteArray& data)
     QJsonParseError error{};
     const QJsonDocument doc = QJsonDocument::fromJson(withoutMark(data), &error);
     if (error.error != QJsonParseError::NoError) {
-        result.error = u"The file is not a list of stations Radiobird can read."_s;
+        result.error = u"The file is not a list of stations Radiobox can read."_s;
         return result;
     }
     // A bare array (radio-browser, Tuner's first format), or an object holding "stations"
-    // (Radiobird's export, Tuner's starred.json).
+    // (Radiobox's export, Tuner's starred.json).
     const QJsonArray array = doc.isArray() ? doc.array() : doc.object().value(u"stations"_s).toArray();
     if (doc.isObject() && doc.object().value(u"file"_s).toString() == u"starred.json"_s) {
         result.format = u"Tuner"_s;
@@ -280,4 +280,4 @@ ImportResult readFile(const QString& path)
     return readM3u(data);
 }
 
-} // namespace radiobird::services::library::formats
+} // namespace radiobox::services::library::formats

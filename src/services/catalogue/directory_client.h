@@ -16,7 +16,7 @@
 
 class QNetworkAccessManager;
 
-namespace radiobird::services::catalogue {
+namespace radiobox::services::catalogue {
 
 class ApiRequest;
 
@@ -43,7 +43,7 @@ public:
     explicit DirectoryClient(QObject* parent = nullptr);
     ~DirectoryClient() override;
 
-    /// "Radiobird/<version>" by default, from the application's name and version.
+    /// "Radiobox/<version>" by default, from the application's name and version.
     void setUserAgent(const QByteArray& userAgent) { m_userAgent = userAgent; }
     [[nodiscard]] QByteArray userAgent() const { return m_userAgent; }
     /// Fixed servers instead of a DNS lookup (tests, or a server the user chose).
@@ -72,13 +72,13 @@ public:
     void noteReach(bool reached);
 
 Q_SIGNALS:
-    void reachChanged(radiobird::services::catalogue::DirectoryClient::Reach reach);
-    void stationsReceived(radiobird::services::catalogue::DirectoryClient::Id id,
-                          const radiobird::services::catalogue::StationList& stations);
-    void clickReported(radiobird::services::catalogue::DirectoryClient::Id id, const QString& uuid,
+    void reachChanged(radiobox::services::catalogue::DirectoryClient::Reach reach);
+    void stationsReceived(radiobox::services::catalogue::DirectoryClient::Id id,
+                          const radiobox::services::catalogue::StationList& stations);
+    void clickReported(radiobox::services::catalogue::DirectoryClient::Id id, const QString& uuid,
                        const QUrl& stream);
-    void voted(radiobird::services::catalogue::DirectoryClient::Id id, const QString& uuid, bool ok);
-    void failed(radiobird::services::catalogue::DirectoryClient::Id id);
+    void voted(radiobox::services::catalogue::DirectoryClient::Id id, const QString& uuid, bool ok);
+    void failed(radiobox::services::catalogue::DirectoryClient::Id id);
 
 private:
     using Handler = std::function<void(bool ok, const QByteArray& body)>;
@@ -100,4 +100,4 @@ private:
     Reach m_reach = Reach::Unknown;
 };
 
-} // namespace radiobird::services::catalogue
+} // namespace radiobox::services::catalogue

@@ -12,7 +12,7 @@
 #include "player_measure.h"
 
 using namespace Qt::StringLiterals;
-using namespace radiobird::services;
+using namespace radiobox::services;
 
 namespace {
 
@@ -108,7 +108,7 @@ private Q_SLOTS:
 
         // Every filter the graph names is in the packages' own FFmpeg, which has no others: a
         // missing one makes FFmpeg refuse the whole graph, and no picture ever comes.
-        QFile recipe(QStringLiteral(RADIOBIRD_LIBMPV_RECIPE));
+        QFile recipe(QStringLiteral(RADIOBOX_LIBMPV_RECIPE));
         QVERIFY(recipe.open(QIODevice::ReadOnly | QIODevice::Text));
         static const QRegularExpression kEnabled(u"--enable-filter=([a-z0-9_,]+)"_s);
         const QRegularExpressionMatch enabled = kEnabled.match(QString::fromUtf8(recipe.readAll()));

@@ -15,7 +15,7 @@
 
 using namespace Qt::StringLiterals;
 
-namespace radiobird::services {
+namespace radiobox::services {
 
 namespace {
 
@@ -391,4 +391,4 @@ void StreamResolver::finish(QNetworkReply* reply)
     Q_EMIT resolved(url, streams);
 }
 
-} // namespace radiobird::services
+} // namespace radiobox::services

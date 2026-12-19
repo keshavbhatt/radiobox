@@ -9,7 +9,7 @@
 
 using namespace Qt::StringLiterals;
 
-namespace radiobird::services::catalogue {
+namespace radiobox::services::catalogue {
 
 namespace {
 
@@ -59,4 +59,4 @@ LogoFallback logoFallback(QStringView name)
     return result;
 }
 
-} // namespace radiobird::services::catalogue
+} // namespace radiobox::services::catalogue

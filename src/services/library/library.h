@@ -13,11 +13,11 @@
 
 class QTemporaryDir;
 
-namespace radiobird::core::db {
+namespace radiobox::core::db {
 class Connection;
 }
 
-namespace radiobird::services::library {
+namespace radiobox::services::library {
 
 class History;
 
@@ -162,4 +162,4 @@ private:
     Problem m_problem;
 };
 
-} // namespace radiobird::services::library
+} // namespace radiobox::services::library

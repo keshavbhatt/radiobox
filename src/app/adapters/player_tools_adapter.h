@@ -7,24 +7,24 @@
 
 #include <QPointer>
 
-namespace radiobird::core {
+namespace radiobox::core {
 class Settings;
-} // namespace radiobird::core
+} // namespace radiobox::core
 
-namespace radiobird::services {
+namespace radiobox::services {
 class Player;
 class PlayerSettings;
 class Visualizer;
 namespace catalogue {
 class Catalogue;
 } // namespace catalogue
-} // namespace radiobird::services
+} // namespace radiobox::services
 
-namespace radiobird::ui::model {
+namespace radiobox::ui::model {
 class Library;
-} // namespace radiobird::ui::model
+} // namespace radiobox::ui::model
 
-namespace radiobird::app {
+namespace radiobox::app {
 
 class PlayerAdapter;
 
@@ -93,4 +93,4 @@ private:
     QPointer<services::Visualizer> m_visualizer;
 };
 
-} // namespace radiobird::app
+} // namespace radiobox::app

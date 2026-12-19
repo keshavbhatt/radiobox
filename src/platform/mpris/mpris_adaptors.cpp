@@ -7,7 +7,7 @@
 
 using namespace Qt::StringLiterals;
 
-namespace radiobird::platform {
+namespace radiobox::platform {
 
 QString mpris::statusName(MediaControls::Status status)
 {
@@ -219,4 +219,4 @@ void MprisPlayerAdaptor::OpenUri(const QString& uri)
     qCDebug(lcPlatform) << "OpenUri refused:" << uri;
 }
 
-} // namespace radiobird::platform
+} // namespace radiobox::platform

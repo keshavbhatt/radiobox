@@ -2,7 +2,7 @@
 
 #include <QAbstractButton>
 
-namespace radiobird::ui {
+namespace radiobox::ui {
 
 /// A small round button that sits on a picture: a dark disc with a white glyph, the same in light
 /// and dark. Its tooltip names it, as on every icon-only button.
@@ -28,4 +28,4 @@ private:
     int m_side;
 };
 
-} // namespace radiobird::ui
+} // namespace radiobox::ui

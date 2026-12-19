@@ -8,7 +8,7 @@
 
 using namespace Qt::StringLiterals;
 
-namespace radiobird::services::catalogue::radio_browser {
+namespace radiobox::services::catalogue::radio_browser {
 
 namespace {
 
@@ -143,4 +143,4 @@ QList<QByteArray> ArrayStream::takeObjects()
     return std::exchange(m_ready, {});
 }
 
-} // namespace radiobird::services::catalogue::radio_browser
+} // namespace radiobox::services::catalogue::radio_browser

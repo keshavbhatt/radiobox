@@ -7,7 +7,7 @@
 #include <QString>
 #include <QStringList>
 
-namespace radiobird::app::choice_lists {
+namespace radiobox::app::choice_lists {
 
 /// One choice made of the list's keys that mean the same ("hip hop", "hiphop", "hip-hop music"),
 /// with the stations of all of them.
@@ -45,4 +45,4 @@ inline constexpr int kStationsPerLeast = 3000;
 [[nodiscard]] QList<Group> languages(const QList<services::catalogue::Facet>& languages,
                                      const QSet<QString>& places, int least = kLeastStationsForLanguage);
 
-} // namespace radiobird::app::choice_lists
+} // namespace radiobox::app::choice_lists

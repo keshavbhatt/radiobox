@@ -15,7 +15,7 @@
 
 using namespace Qt::StringLiterals;
 
-namespace radiobird::services::catalogue {
+namespace radiobox::services::catalogue {
 
 namespace {
 
@@ -258,4 +258,4 @@ DirectoryClient::Id DirectoryClient::vote(const QString& uuid)
     });
 }
 
-} // namespace radiobird::services::catalogue
+} // namespace radiobox::services::catalogue

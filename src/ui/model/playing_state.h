@@ -4,7 +4,7 @@
 
 #include <QString>
 
-namespace radiobird::ui::model {
+namespace radiobox::ui::model {
 
 /// What the playing bar shows: one value that the player hands over whole whenever any part
 /// of it changes.
@@ -71,4 +71,4 @@ struct PlayingState
     [[nodiscard]] bool isWaiting() const { return phase == Phase::Connecting || phase == Phase::Reconnecting; }
 };
 
-} // namespace radiobird::ui::model
+} // namespace radiobox::ui::model

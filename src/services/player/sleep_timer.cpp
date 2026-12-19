@@ -7,7 +7,7 @@
 
 #include <algorithm>
 
-namespace radiobird::services {
+namespace radiobox::services {
 
 namespace {
 
@@ -128,4 +128,4 @@ void SleepTimer::attach(Player* player)
     });
 }
 
-} // namespace radiobird::services
+} // namespace radiobox::services

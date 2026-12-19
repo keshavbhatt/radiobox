@@ -1,4 +1,4 @@
-// Against the real radio-browser servers: run only with RADIOBIRD_NETWORK_TESTS=1. It sends the
+// Against the real radio-browser servers: run only with RADIOBOX_NETWORK_TESTS=1. It sends the
 // anonymous requests the app sends (discovery, a search, a station by its id, the full list) and
 // never counts a play or a vote.
 
@@ -16,7 +16,7 @@
 #include <QTest>
 
 using namespace Qt::StringLiterals;
-using namespace radiobird::services::catalogue;
+using namespace radiobox::services::catalogue;
 
 namespace {
 
@@ -48,10 +48,10 @@ private:
 private Q_SLOTS:
     void initTestCase()
     {
-        if (qEnvironmentVariable("RADIOBIRD_NETWORK_TESTS") != u"1"_s) {
-            QSKIP("set RADIOBIRD_NETWORK_TESTS=1 to talk to radio-browser.info");
+        if (qEnvironmentVariable("RADIOBOX_NETWORK_TESTS") != u"1"_s) {
+            QSKIP("set RADIOBOX_NETWORK_TESTS=1 to talk to radio-browser.info");
         }
-        QCoreApplication::setApplicationName(u"radiobird"_s);
+        QCoreApplication::setApplicationName(u"radiobox"_s);
         QCoreApplication::setApplicationVersion(u"0.1.0"_s);
     }
 

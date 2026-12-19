@@ -1,6 +1,6 @@
-# Radiobird
+# Radiobox
 
-Radiobird is an internet radio player for the Linux desktop: find a station from anywhere in
+Radiobox is an internet radio player for the Linux desktop: find a station from anywhere in
 the world, play it with one click and keep the ones you like. It is free and open source, with
 no ads and no sign-in.
 
@@ -8,7 +8,7 @@ no ads and no sign-in.
 
 ## Building
 
-Radiobird is a Qt 6.11 Widgets app in C++20, built with CMake and Ninja. It plays through
+Radiobox is a Qt 6.11 Widgets app in C++20, built with CMake and Ninja. It plays through
 libmpv, which it loads while it runs: without it everything but playing works.
 
 ### Development build (the Qt the snap ships)
@@ -24,8 +24,8 @@ scripts/dev-run.sh -- --profile scratch
 ```
 
 Use `--profile <name>` for every test run, so your own settings are never touched.
-`RADIOBIRD_CMAKE_ARGS="-DRADIOBIRD_WERROR=ON" scripts/dev-build.sh` turns warnings into errors,
-as CI does. To use a libmpv of your own, name its file in `RADIOBIRD_LIBMPV`.
+`RADIOBOX_CMAKE_ARGS="-DRADIOBOX_WERROR=ON" scripts/dev-build.sh` turns warnings into errors,
+as CI does. To use a libmpv of your own, name its file in `RADIOBOX_LIBMPV`.
 
 ### Plain build (your system's Qt)
 
@@ -39,11 +39,11 @@ ctest --test-dir build/host --output-on-failure
 
 Qt's Linguist tools (qttools) are needed too. After changing words in the window, refresh the
 translation files with `cmake --build build/host --target update_translations`:
-`translations/radiobird.ts` is the list a new language starts from, and
-`translations/radiobird_en.ts` holds the English plural forms ("1 station", "12 stations").
+`translations/radiobox.ts` is the list a new language starts from, and
+`translations/radiobox_en.ts` holds the English plural forms ("1 station", "12 stations").
 
 ## Licence
 
-Radiobird is free software under the GNU General Public License, version 3 or later
+Radiobox is free software under the GNU General Public License, version 3 or later
 (`GPL-3.0-or-later`); see `LICENSES/` and `REUSE.toml`. The parts from elsewhere and their
 licences are listed in `THIRD_PARTY.md`.

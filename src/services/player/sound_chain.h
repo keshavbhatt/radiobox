@@ -9,7 +9,7 @@
 
 #include <cmath>
 
-namespace radiobird::services {
+namespace radiobox::services {
 
 class MpvHandle;
 
@@ -135,4 +135,4 @@ private:
     QTimer m_fadeTimer;
 };
 
-} // namespace radiobird::services
+} // namespace radiobox::services

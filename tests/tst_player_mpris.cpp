@@ -21,7 +21,7 @@
 #include <QTimer>
 
 using namespace Qt::StringLiterals;
-using namespace radiobird::platform;
+using namespace radiobox::platform;
 
 namespace {
 
@@ -29,9 +29,9 @@ constexpr int kWait = 5000;
 
 MediaControls::Identity identity()
 {
-    return MediaControls::Identity{.name = u"radiobirdtest"_s,
-                                   .displayName = u"Radiobird"_s,
-                                   .desktopEntry = u"com.ktechpit.radiobird"_s};
+    return MediaControls::Identity{.name = u"radioboxtest"_s,
+                                   .displayName = u"Radiobox"_s,
+                                   .desktopEntry = u"com.ktechpit.radiobox"_s};
 }
 
 const NowPlaying kSong{.title = u"Saawan Aaya"_s,
@@ -186,7 +186,7 @@ private Q_SLOTS:
         MediaControls controls(identity());
         QVariantMap map = mpris::metadata(controls);
         QCOMPARE(map.value(u"mpris:trackid"_s).value<QDBusObjectPath>().path(),
-                 u"/com/ktechpit/radiobird/track/0"_s);
+                 u"/com/ktechpit/radiobox/track/0"_s);
         QVERIFY(!map.contains(u"xesam:title"_s));
 
         // A station without titles: its name is the title.
@@ -205,7 +205,7 @@ private Q_SLOTS:
         QCOMPARE(map.value(u"xesam:album"_s).toString(), u"Bollywood Gold"_s);
         QCOMPARE(map.value(u"mpris:artUrl"_s).toString(), u"file:///tmp/covers/a.jpg"_s);
         const QString track = map.value(u"mpris:trackid"_s).value<QDBusObjectPath>().path();
-        QCOMPARE(track, u"/com/ktechpit/radiobird/track/2"_s);
+        QCOMPARE(track, u"/com/ktechpit/radiobox/track/2"_s);
 
         // The cover arriving later is the same track.
         NowPlaying withOtherArt = kSong;
@@ -255,8 +255,8 @@ private Q_SLOTS:
         root->Quit();
         QCOMPARE(raise.count(), 1);
         QCOMPARE(quit.count(), 1);
-        QCOMPARE(root->property("Identity").toString(), u"Radiobird"_s);
-        QCOMPARE(root->property("DesktopEntry").toString(), u"com.ktechpit.radiobird"_s);
+        QCOMPARE(root->property("Identity").toString(), u"Radiobox"_s);
+        QCOMPARE(root->property("DesktopEntry").toString(), u"com.ktechpit.radiobox"_s);
 
         // Nothing chosen yet: nothing to play or pause, and no next station.
         player->PlayPause();
@@ -310,7 +310,7 @@ private Q_SLOTS:
         controls.setNowPlaying(kSong);
         MprisService service(&controls);
         QVERIFY(service.registerOn(appBus));
-        QCOMPARE(service.serviceName(), u"org.mpris.MediaPlayer2.radiobirdtest"_s);
+        QCOMPARE(service.serviceName(), u"org.mpris.MediaPlayer2.radioboxtest"_s);
         QVERIFY(desktop.interface()->isServiceRegistered(service.serviceName()));
 
         // The desktop reads what is shown. Both ends live on this thread, so a call waits
@@ -335,7 +335,7 @@ private Q_SLOTS:
         const QDBusMessage identityReply = desktop.call(getIdentity, QDBus::BlockWithGui, kWait);
         QCOMPARE(identityReply.type(), QDBusMessage::ReplyMessage);
         QCOMPARE(identityReply.arguments().value(0).value<QDBusVariant>().variant().toString(),
-                 u"Radiobird"_s);
+                 u"Radiobox"_s);
 
         // A media key: the call reaches the app.
         QSignalSpy playPause(&controls, &MediaControls::playPauseRequested);
@@ -367,7 +367,7 @@ private Q_SLOTS:
         MediaControls other(identity());
         MprisService second(&other);
         QVERIFY(second.registerOn(bus(u"c"_s)));
-        QVERIFY(second.serviceName().startsWith(u"org.mpris.MediaPlayer2.radiobirdtest.instance"_s));
+        QVERIFY(second.serviceName().startsWith(u"org.mpris.MediaPlayer2.radioboxtest.instance"_s));
     }
 
     void wakeFromTheClocks()
@@ -485,7 +485,7 @@ private Q_SLOTS:
         QDBusConnection server = bus(u"p"_s);
         QVERIFY(server.registerObject(u"/org/freedesktop/portal/desktop"_s, &portal, QDBusConnection::ExportAllSlots));
         QVERIFY(server.registerService(u"org.freedesktop.portal.Desktop"_s));
-        qputenv("FLATPAK_ID", "com.ktechpit.radiobird");
+        qputenv("FLATPAK_ID", "com.ktechpit.radiobox");
         QObject context;
         int refused = 0;
         const auto onRefused = [&refused] { ++refused; };
@@ -495,7 +495,7 @@ private Q_SLOTS:
         QTRY_COMPARE_WITH_TIMEOUT(portal.asked.size(), 1, kWait);
         QVERIFY(portal.asked.last().value(u"autostart"_s).toBool());
         QCOMPARE(portal.asked.last().value(u"commandline"_s).toStringList().mid(0, 2),
-                 (QStringList{u"radiobird"_s, u"--autostart"_s}));
+                 (QStringList{u"radiobox"_s, u"--autostart"_s}));
         QTest::qWait(300);
         QCOMPARE(refused, 0);
 

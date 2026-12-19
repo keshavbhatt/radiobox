@@ -3,7 +3,7 @@
 #include <QList>
 #include <QWidget>
 
-namespace radiobird::ui {
+namespace radiobox::ui {
 
 /// Parts side by side at their own width, going on to a new line where the row is full: the
 /// countries and languages of Browse, the suggestions of a search that found nothing.
@@ -45,4 +45,4 @@ private:
     int m_gap = -1;
 };
 
-} // namespace radiobird::ui
+} // namespace radiobox::ui

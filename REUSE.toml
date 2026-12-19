@@ -1,5 +1,5 @@
 version = 1
-SPDX-PackageName = "Radiobird"
+SPDX-PackageName = "Radiobox"
 SPDX-PackageSupplier = "Keshav Bhatt <connect@ktechpit.com>"
 SPDX-PackageDownloadLocation = "NOASSERTION"
 
@@ -33,7 +33,7 @@ SPDX-License-Identifier = "ISC"
 
 # Store data.
 [[annotations]]
-path = "dist/linux/com.ktechpit.radiobird.metainfo.xml"
+path = "dist/linux/com.ktechpit.radiobox.metainfo.xml"
 precedence = "override"
 SPDX-FileCopyrightText = "2026 Keshav Bhatt (Ktechpit)"
 SPDX-License-Identifier = "CC0-1.0"

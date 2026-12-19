@@ -2,7 +2,7 @@
 <!DOCTYPE TS>
 <TS version="2.1" language="en_US">
 <context>
-    <name>radiobird::ui::FavouritesPage</name>
+    <name>radiobox::ui::FavouritesPage</name>
     <message numerus="yes">
         <source>%Ln station(s)</source>
         <translation>
@@ -12,7 +12,7 @@
     </message>
 </context>
 <context>
-    <name>radiobird::ui::HistoryPage</name>
+    <name>radiobox::ui::HistoryPage</name>
     <message numerus="yes">
         <source>Save the %Ln song(s) shown</source>
         <translation>
@@ -36,7 +36,7 @@
     </message>
 </context>
 <context>
-    <name>radiobird::ui::ImportReadSheet</name>
+    <name>radiobox::ui::ImportReadSheet</name>
     <message numerus="yes">
         <source>%Ln station(s) found.</source>
         <translation>
@@ -69,7 +69,7 @@
     </message>
 </context>
 <context>
-    <name>radiobird::ui::ImportSheet</name>
+    <name>radiobox::ui::ImportSheet</name>
     <message numerus="yes">
         <source>%Ln station(s)</source>
         <translation>
@@ -86,7 +86,7 @@
     </message>
 </context>
 <context>
-    <name>radiobird::ui::MainWindow</name>
+    <name>radiobox::ui::MainWindow</name>
     <message numerus="yes">
         <source>Saved %Ln song(s) as %1.</source>
         <translation>
@@ -147,7 +147,7 @@
     </message>
 </context>
 <context>
-    <name>radiobird::ui::RecordingsPage</name>
+    <name>radiobox::ui::RecordingsPage</name>
     <message numerus="yes">
         <source>%Ln file(s) · %1</source>
         <extracomment>The number of recordings and the room they take: &quot;18 files · 96 MB&quot;.</extracomment>
@@ -158,7 +158,7 @@
     </message>
 </context>
 <context>
-    <name>radiobird::ui::ResultsPage</name>
+    <name>radiobox::ui::ResultsPage</name>
     <message numerus="yes">
         <source>%Ln station(s)</source>
         <translation>
@@ -175,7 +175,7 @@
     </message>
 </context>
 <context>
-    <name>radiobird::ui::WelcomeSheet</name>
+    <name>radiobox::ui::WelcomeSheet</name>
     <message numerus="yes">
         <source>&lt;b&gt;%Ln station(s) from %1&lt;/b&gt; are on this computer.</source>
         <extracomment>%1 is another radio app, as &quot;Shortwave&quot;.</extracomment>
@@ -186,7 +186,7 @@
     </message>
 </context>
 <context>
-    <name>radiobird::ui::info</name>
+    <name>radiobox::ui::info</name>
     <message numerus="yes">
         <source>%Ln app(s).</source>
         <translation>
@@ -196,7 +196,7 @@
     </message>
 </context>
 <context>
-    <name>radiobird::ui::player</name>
+    <name>radiobox::ui::player</name>
     <message numerus="yes">
         <source>%n hour(s)</source>
         <translation>
@@ -220,7 +220,7 @@
     </message>
 </context>
 <context>
-    <name>radiobird::ui::settings</name>
+    <name>radiobox::ui::settings</name>
     <message numerus="yes">
         <source>%Ln station(s), updating now...</source>
         <translation>

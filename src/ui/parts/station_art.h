@@ -11,11 +11,11 @@
 class QPainter;
 class QRectF;
 
-namespace radiobird::ui::model {
+namespace radiobox::ui::model {
 class Logos;
 }
 
-namespace radiobird::ui {
+namespace radiobox::ui {
 
 /// Where stations' logos come from when the station list names an address for one; without it
 /// only logo files on this computer show. At most a few are fetched at a time, the ones asked for
@@ -63,7 +63,7 @@ struct LogoEdge
 };
 
 /// The text a kept logo file carries its edge under.
-inline constexpr QLatin1StringView kLogoEdgeKey{"Radiobird-Edge"};
+inline constexpr QLatin1StringView kLogoEdgeKey{"Radiobox-Edge"};
 [[nodiscard]] LogoEdge logoEdgeOf(const QImage& image);
 
 /// What a logo is drawn on: the tile's ground; the same with a hairline round it, when the logo's
@@ -115,4 +115,4 @@ private:
     bool m_faded = false;
 };
 
-} // namespace radiobird::ui
+} // namespace radiobox::ui

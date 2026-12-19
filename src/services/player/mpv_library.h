@@ -6,11 +6,11 @@
 #include <mpv/client.h>
 #include <mpv/render.h>
 
-namespace radiobird::services {
+namespace radiobox::services {
 
 /// libmpv, found and opened while the app runs (dlopen on Linux), so the app starts and
 /// everything but playing works without it. The file is libmpv.so.2 from the loader's search
-/// path, or the one named in the environment variable RADIOBIRD_LIBMPV.
+/// path, or the one named in the environment variable RADIOBOX_LIBMPV.
 class MpvLibrary
 {
 public:
@@ -76,4 +76,4 @@ private:
     Api m_api;
 };
 
-} // namespace radiobird::services
+} // namespace radiobox::services

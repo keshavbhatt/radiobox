@@ -5,11 +5,11 @@
 class QMenu;
 class QSpinBox;
 
-namespace radiobird::ui::model {
+namespace radiobox::ui::model {
 class PlayerTools;
-} // namespace radiobird::ui::model
+} // namespace radiobox::ui::model
 
-namespace radiobird::ui::player {
+namespace radiobox::ui::player {
 
 /// The minutes the sleep timer's menu offers, before Another time.
 inline constexpr std::array<int, 5> kSleepChoices{15, 30, 45, 60, 120};
@@ -35,4 +35,4 @@ private:
     QSpinBox* m_minutes;
 };
 
-} // namespace radiobird::ui::player
+} // namespace radiobox::ui::player

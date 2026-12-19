@@ -7,7 +7,7 @@
 
 /// Text as search compares it: case and accents do not count, and words are runs of letters and
 /// digits, the same rule as SQLite's unicode61 tokenizer with remove_diacritics 2.
-namespace radiobird::core::db::text {
+namespace radiobox::core::db::text {
 
 /// Lower case, accents taken off, compatibility forms folded ("Café" -> "cafe", "ﬁ" -> "fi").
 [[nodiscard]] QString fold(QStringView text);
@@ -40,4 +40,4 @@ struct Range
 /// A word that does not mix them comes back alone.
 [[nodiscard]] QStringList gluedParts(const QString& word);
 
-} // namespace radiobird::core::db::text
+} // namespace radiobox::core::db::text

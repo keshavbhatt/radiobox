@@ -1,7 +1,7 @@
 #include "platform/platform_logging.h"
 
-namespace radiobird::platform {
+namespace radiobox::platform {
 
-Q_LOGGING_CATEGORY(lcPlatform, "radiobird.platform", QtInfoMsg)
+Q_LOGGING_CATEGORY(lcPlatform, "radiobox.platform", QtInfoMsg)
 
-} // namespace radiobird::platform
+} // namespace radiobox::platform

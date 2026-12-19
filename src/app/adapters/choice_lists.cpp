@@ -12,7 +12,7 @@
 
 using namespace Qt::StringLiterals;
 
-namespace radiobird::app::choice_lists {
+namespace radiobox::app::choice_lists {
 
 namespace cat = services::catalogue;
 
@@ -386,4 +386,4 @@ QList<Group> languages(const QList<cat::Facet>& languages, const QSet<QString>& 
     return ranked(std::move(groups), least, -1);
 }
 
-} // namespace radiobird::app::choice_lists
+} // namespace radiobox::app::choice_lists

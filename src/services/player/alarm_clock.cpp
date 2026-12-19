@@ -12,7 +12,7 @@
 
 using namespace Qt::StringLiterals;
 
-namespace radiobird::services {
+namespace radiobox::services {
 
 namespace {
 
@@ -177,4 +177,4 @@ void AlarmClock::wake(Player* player, const Station& station, const Alarm& alarm
     }
 }
 
-} // namespace radiobird::services
+} // namespace radiobox::services

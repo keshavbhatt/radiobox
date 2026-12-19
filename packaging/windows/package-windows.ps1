@@ -3,9 +3,9 @@
 #   packaging/windows/package-windows.ps1 -Build build -Mpv libmpv -Out dist
 #
 # Writes to OUT:
-#   Radiobird-<version>-x64.msix       unsigned, for Partner Center, which signs it
-#   Radiobird-<version>-x64-test.msix  signed with a certificate made for this run, to try it out
-#   Radiobird-test.cer                 that certificate, to trust before installing the test package
+#   Radiobox-<version>-x64.msix       unsigned, for Partner Center, which signs it
+#   Radiobox-<version>-x64-test.msix  signed with a certificate made for this run, to try it out
+#   Radiobox-test.cer                 that certificate, to trust before installing the test package
 #   INSTALL-TEST.txt                  how
 # MPV is the folder packaging/player/build-libmpv.sh mingw64 installed into: bin/libmpv-2.dll
 # and the licence texts of what it carries. Needs the MSVC developer environment (makeappx,
@@ -19,7 +19,7 @@ $ErrorActionPreference = 'Stop'
 $root = Resolve-Path "$PSScriptRoot/../.."
 
 $cmakeLists = Get-Content "$root/CMakeLists.txt" -Raw
-if ($cmakeLists -notmatch 'project\(\s*radiobird[\s\S]*?VERSION\s+(\d+\.\d+\.\d+)') {
+if ($cmakeLists -notmatch 'project\(\s*radiobox[\s\S]*?VERSION\s+(\d+\.\d+\.\d+)') {
     throw 'No project(VERSION) in CMakeLists.txt'
 }
 $version = $Matches[1]
@@ -33,7 +33,7 @@ cmake --install $Build --prefix $stage
 if ($LASTEXITCODE -ne 0) { throw 'cmake --install failed' }
 $bin = Join-Path $stage 'bin'
 windeployqt --no-translations --no-system-d3d-compiler --no-opengl-sw --no-compiler-runtime `
-    --dir $bin "$bin/radiobird.exe"
+    --dir $bin "$bin/radiobox.exe"
 if ($LASTEXITCODE -ne 0) { throw 'windeployqt failed' }
 
 # The player library beside the program, where the app looks for it first, with its licences.
@@ -68,35 +68,35 @@ if ($LASTEXITCODE -ne 0) { throw 'makepri createconfig failed' }
 & $makepri new /pr $stage /cf $priConfig /mn "$stage/AppxManifest.xml" /of "$stage/resources.pri" /o
 if ($LASTEXITCODE -ne 0) { throw 'makepri new failed' }
 
-$store = Join-Path $Out "Radiobird-$version-x64.msix"
+$store = Join-Path $Out "Radiobox-$version-x64.msix"
 & $makeappx pack /o /d $stage /p $store
 if ($LASTEXITCODE -ne 0) { throw 'makeappx failed' }
 
 # A copy signed for trying out: the certificate names the Store publisher, as Windows requires,
 # and lives only for this run.
-$test = Join-Path $Out "Radiobird-$version-x64-test.msix"
+$test = Join-Path $Out "Radiobox-$version-x64-test.msix"
 Copy-Item $store $test
 $publisher = ([xml](Get-Content "$stage/AppxManifest.xml")).Package.Identity.Publisher
 $cert = New-SelfSignedCertificate -Type Custom -Subject $publisher -KeyUsage DigitalSignature `
-    -FriendlyName 'Radiobird test package' -CertStoreLocation 'Cert:\CurrentUser\My' `
+    -FriendlyName 'Radiobox test package' -CertStoreLocation 'Cert:\CurrentUser\My' `
     -TextExtension @('2.5.29.37={text}1.3.6.1.5.5.7.3.3', '2.5.29.19={text}')
 $password = ConvertTo-SecureString -String ([guid]::NewGuid().ToString()) -Force -AsPlainText
-$pfx = Join-Path $env:RUNNER_TEMP 'radiobird-test.pfx'
+$pfx = Join-Path $env:RUNNER_TEMP 'radiobox-test.pfx'
 Export-PfxCertificate -Cert $cert -FilePath $pfx -Password $password | Out-Null
 & $signtool sign /fd SHA256 /f $pfx /p ([System.Net.NetworkCredential]::new('', $password).Password) $test
 if ($LASTEXITCODE -ne 0) { throw 'signtool failed' }
-Export-Certificate -Cert $cert -FilePath (Join-Path $Out 'Radiobird-test.cer') | Out-Null
+Export-Certificate -Cert $cert -FilePath (Join-Path $Out 'Radiobox-test.cer') | Out-Null
 Remove-Item $pfx
 
 @"
-Trying out Radiobird $version from this folder
+Trying out Radiobox $version from this folder
 
-1. Open Radiobird-test.cer, choose Install Certificate, Local Machine, then
+1. Open Radiobox-test.cer, choose Install Certificate, Local Machine, then
    "Place all certificates in the following store", Browse, Trusted People. Finish.
-2. Open Radiobird-$version-x64-test.msix and choose Install.
+2. Open Radiobox-$version-x64-test.msix and choose Install.
 
-To remove it later: uninstall Radiobird from Start, and delete the certificate from Trusted People
-(certlm.msc). Radiobird-$version-x64.msix is the package for Partner Center; it does not install
+To remove it later: uninstall Radiobox from Start, and delete the certificate from Trusted People
+(certlm.msc). Radiobox-$version-x64.msix is the package for Partner Center; it does not install
 on its own.
 "@ | Set-Content -Encoding utf8 (Join-Path $Out 'INSTALL-TEST.txt')
 

@@ -13,14 +13,14 @@ namespace tk::ui {
 class SegmentBox;
 } // namespace tk::ui
 
-namespace radiobird::ui {
+namespace radiobox::ui {
 class Line;
 namespace model {
 class PlayerTools;
 } // namespace model
-} // namespace radiobird::ui
+} // namespace radiobox::ui
 
-namespace radiobird::ui::player {
+namespace radiobox::ui::player {
 
 class NowArt;
 
@@ -79,4 +79,4 @@ private:
     bool m_rest = false;
 };
 
-} // namespace radiobird::ui::player
+} // namespace radiobox::ui::player

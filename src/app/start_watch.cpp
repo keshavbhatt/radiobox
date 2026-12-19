@@ -12,7 +12,7 @@
 
 #include <algorithm>
 
-namespace radiobird::app {
+namespace radiobox::app {
 
 namespace {
 
@@ -31,7 +31,7 @@ const QElapsedTimer& loadClock()
 
 bool watching()
 {
-    return qEnvironmentVariableIntValue("RADIOBIRD_DEBUG_START") == 1;
+    return qEnvironmentVariableIntValue("RADIOBOX_DEBUG_START") == 1;
 }
 
 bool homeUsable(const ui::MainWindow& window)
@@ -93,7 +93,7 @@ void watchStart(ui::MainWindow& window)
             poll->stop();
             poll->deleteLater();
             markStart("Home usable");
-            if (qEnvironmentVariableIntValue("RADIOBIRD_DEBUG_START_QUIT") == 1) {
+            if (qEnvironmentVariableIntValue("RADIOBOX_DEBUG_START_QUIT") == 1) {
                 QTimer::singleShot(200, qApp, &QCoreApplication::quit);
             }
         }
@@ -101,4 +101,4 @@ void watchStart(ui::MainWindow& window)
     poll->start();
 }
 
-} // namespace radiobird::app
+} // namespace radiobox::app

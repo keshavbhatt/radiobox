@@ -11,7 +11,7 @@
 
 using namespace Qt::StringLiterals;
 
-namespace radiobird::services::library::importer {
+namespace radiobox::services::library::importer {
 
 namespace {
 
@@ -153,4 +153,4 @@ QList<formats::ExportedStation> favouritesForExport(const Library& library, qint
     return result;
 }
 
-} // namespace radiobird::services::library::importer
+} // namespace radiobox::services::library::importer

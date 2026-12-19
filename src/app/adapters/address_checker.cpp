@@ -11,7 +11,7 @@
 
 using namespace Qt::StringLiterals;
 
-namespace radiobird::app {
+namespace radiobox::app {
 
 namespace {
 
@@ -179,4 +179,4 @@ void AddressChecker::finish(bool plays)
     Q_EMIT checked(check);
 }
 
-} // namespace radiobird::app
+} // namespace radiobox::app

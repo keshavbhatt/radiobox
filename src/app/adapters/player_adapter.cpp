@@ -21,7 +21,7 @@
 
 using namespace Qt::StringLiterals;
 
-namespace radiobird::app {
+namespace radiobox::app {
 
 using Phase = ui::model::PlayingState::Phase;
 using SvcPlayer = services::Player;
@@ -59,7 +59,7 @@ QString recordingFolder(const core::Settings& settings)
     if (!chosen.isEmpty()) {
         return chosen;
     }
-    return QDir(QStandardPaths::writableLocation(QStandardPaths::MusicLocation)).filePath(u"Radiobird"_s);
+    return QDir(QStandardPaths::writableLocation(QStandardPaths::MusicLocation)).filePath(u"Radiobox"_s);
 }
 
 PlayerAdapter::PlayerAdapter(SvcPlayer& player, services::Recorder& recorder, services::catalogue::Catalogue& catalogue,
@@ -265,13 +265,13 @@ QString PlayerAdapter::playerProblem() const
     if (services::MpvLibrary::instance() == nullptr) {
         const QString why = services::MpvLibrary::lastError();
         if (why.contains(u" lacks "_s) || why.contains(u"client API"_s)) {
-            return tr("Radiobird cannot play: the player library libmpv on this computer is too old or not the "
-                      "right one. Update mpv, then start Radiobird again.");
+            return tr("Radiobox cannot play: the player library libmpv on this computer is too old or not the "
+                      "right one. Update mpv, then start Radiobox again.");
         }
-        return tr("Radiobird cannot play: the player library libmpv was not found. Install mpv from your system's "
-                  "software source, then start Radiobird again.");
+        return tr("Radiobox cannot play: the player library libmpv was not found. Install mpv from your system's "
+                  "software source, then start Radiobox again.");
     }
-    return tr("Radiobird cannot play: the player did not start (%1). Start Radiobird again; if it keeps "
+    return tr("Radiobox cannot play: the player did not start (%1). Start Radiobox again; if it keeps "
               "happening, tell us with Report a problem in the main menu.")
         .arg(m_player.errorText());
 }
@@ -519,4 +519,4 @@ void PlayerAdapter::endHistory()
     m_historyStation = 0;
 }
 
-} // namespace radiobird::app
+} // namespace radiobox::app

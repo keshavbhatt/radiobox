@@ -5,7 +5,7 @@
 #include <QMetaType>
 #include <QString>
 
-namespace radiobird::services {
+namespace radiobox::services {
 
 /// One finished recording, as the Recordings view lists it.
 struct RecordingInfo
@@ -63,7 +63,7 @@ struct Fields
 /// The lock a run holds in `folder` while it writes files there (QLockFile).
 [[nodiscard]] QString runLockPath(const QString& folder, const QString& token);
 
-/// The files of recordings a Radiobird left unfinished in `folder` (it crashed, was killed, the
+/// The files of recordings a Radiobox left unfinished in `folder` (it crashed, was killed, the
 /// power went), named "Recording cut off <date> <time>" so the listener finds them, and returned
 /// for the list. Files of a run that still holds its lock, or of this run, are left alone.
 [[nodiscard]] QList<RecordingInfo> recoverLeftovers(const QString& folder);
@@ -82,6 +82,6 @@ bool writeTags(const QString& path, const RecordingInfo& info, const QByteArray&
 
 } // namespace recordingfile
 
-} // namespace radiobird::services
+} // namespace radiobox::services
 
-Q_DECLARE_METATYPE(radiobird::services::RecordingInfo)
+Q_DECLARE_METATYPE(radiobox::services::RecordingInfo)

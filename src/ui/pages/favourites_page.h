@@ -20,7 +20,7 @@ class SegmentBox;
 class StatusLine;
 } // namespace tk::ui
 
-namespace radiobird::ui {
+namespace radiobox::ui {
 
 namespace model {
 class Library;
@@ -83,11 +83,11 @@ public:
 
 Q_SIGNALS:
     /// The user chose cards or a list.
-    void viewChosen(radiobird::ui::FavouritesPage::View view);
-    void playRequested(const radiobird::ui::model::Station& station);
+    void viewChosen(radiobox::ui::FavouritesPage::View view);
+    void playRequested(const radiobox::ui::model::Station& station);
     /// A station's menu, opened here: pin, move and folder entries come with it.
-    void stationMenuRequested(const radiobird::ui::model::Station& station, QWidget* anchor, const QPoint& globalPos);
-    void favouriteChangeRequested(const radiobird::ui::model::Station& station, bool favourite);
+    void stationMenuRequested(const radiobox::ui::model::Station& station, QWidget* anchor, const QPoint& globalPos);
+    void favouriteChangeRequested(const radiobox::ui::model::Station& station, bool favourite);
     void browseRequested();
     void importRequested();
     void exportRequested();
@@ -147,4 +147,4 @@ private:
     QWidget* m_folderEmpty;
 };
 
-} // namespace radiobird::ui
+} // namespace radiobox::ui

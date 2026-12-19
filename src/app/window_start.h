@@ -4,11 +4,11 @@
 
 class QApplication;
 
-namespace radiobird::core {
+namespace radiobox::core {
 class SingleInstance;
 }
 
-namespace radiobird::app {
+namespace radiobox::app {
 
 /// Sets the look up (ktechpit-style in the Stage mood, the robin's orange, the stored theme) and
 /// runs the window until it closes, on the real station list, library and player, or with `demo`
@@ -19,4 +19,4 @@ namespace radiobird::app {
 int runWindow(QApplication& app, bool demo, const core::SingleInstance* instance = nullptr, bool autostart = false,
               const Command& command = {});
 
-} // namespace radiobird::app
+} // namespace radiobox::app

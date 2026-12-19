@@ -34,7 +34,7 @@
 #include <QToolButton>
 
 using namespace Qt::StringLiterals;
-using namespace radiobird::ui;
+using namespace radiobox::ui;
 
 namespace {
 
@@ -250,16 +250,16 @@ private Q_SLOTS:
     {
         Window w;
         ExportSheet* sheet = w.window.openExport();
-        QCOMPARE(sheet->suggestedName(), u"radiobird-favourites.opml"_s);
+        QCOMPARE(sheet->suggestedName(), u"radiobox-favourites.opml"_s);
         QCOMPARE(sheet->primaryButton()->text(), u"Export..."_s);
         sheet->backupChoice()->setChecked(true);
         QCOMPARE(sheet->primaryButton()->text(), u"Back up..."_s);
-        QCOMPARE(sheet->suggestedName(), u"radiobird-backup.json"_s);
+        QCOMPARE(sheet->suggestedName(), u"radiobox-backup.json"_s);
         sheet->favouritesChoice()->setChecked(true);
         QTemporaryDir dir;
         QVERIFY(sheet->saveTo(dir.filePath(sheet->suggestedName())).ok());
         QCoreApplication::processEvents();
-        QCOMPARE(w.toasts(), QStringList{u"Saved 12 favourites as radiobird-favourites.opml."_s});
+        QCOMPARE(w.toasts(), QStringList{u"Saved 12 favourites as radiobox-favourites.opml."_s});
     }
 
     // A folder's menu comes from "..." beside the folders (only with a folder open), from a

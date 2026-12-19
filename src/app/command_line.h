@@ -4,17 +4,17 @@
 #include <QString>
 #include <QStringList>
 
-namespace radiobird::ui {
+namespace radiobox::ui {
 class MainWindow;
 namespace model {
 class Player;
 }
-} // namespace radiobird::ui
+} // namespace radiobox::ui
 
-namespace radiobird::app {
+namespace radiobox::app {
 
-/// What a start asks of Radiobird beyond opening it (D7): `radiobird <address, file or name>`,
-/// `radiobird --play-stop`, `radiobird --next`. A second start hands it to the Radiobird that runs;
+/// What a start asks of Radiobox beyond opening it (D7): `radiobox <address, file or name>`,
+/// `radiobox --play-stop`, `radiobox --next`. A second start hands it to the Radiobox that runs;
 /// a first start does it once the window is up.
 struct Command
 {
@@ -34,7 +34,7 @@ struct Command
     QString what;
 
     /// From the command line's options and its first free argument; a file named there is made
-    /// absolute against `workingDirectory`, since the Radiobird that runs may be elsewhere.
+    /// absolute against `workingDirectory`, since the Radiobox that runs may be elsewhere.
     [[nodiscard]] static Command parse(bool playStop, bool next, const QStringList& positional,
                                        const QString& workingDirectory);
     [[nodiscard]] static Command fromJson(const QJsonObject& json);
@@ -48,4 +48,4 @@ struct Command
 /// file in Import, or words in the search.
 void runCommand(const Command& command, ui::MainWindow& window, ui::model::Player& player);
 
-} // namespace radiobird::app
+} // namespace radiobox::app

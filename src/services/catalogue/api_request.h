@@ -10,7 +10,7 @@
 class QNetworkAccessManager;
 class QNetworkReply;
 
-namespace radiobird::services::catalogue {
+namespace radiobox::services::catalogue {
 
 /// One GET to radio-browser's API, tried on each server in turn until one answers: a server
 /// that cannot be reached, times out or fails (HTTP 5xx) hands over to the next. A 4xx answer is
@@ -62,4 +62,4 @@ private:
     bool m_done = false;
 };
 
-} // namespace radiobird::services::catalogue
+} // namespace radiobox::services::catalogue

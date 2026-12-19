@@ -3,7 +3,7 @@
 #include "core/app_paths.h"
 #include "services/logging.h"
 
-namespace radiobird::services {
+namespace radiobox::services {
 
 Services::Services(QObject* parent)
     : QObject(parent)
@@ -34,4 +34,4 @@ void Services::stop()
     qCDebug(lcServices) << "stopped";
 }
 
-} // namespace radiobird::services
+} // namespace radiobox::services

@@ -7,7 +7,7 @@
 
 #include <functional>
 
-namespace radiobird::platform {
+namespace radiobox::platform {
 
 /// One question to the Background portal about starting with the computer, and its answer:
 /// the portal may ask the user, who can say no. Deletes itself once answered.
@@ -37,4 +37,4 @@ private:
     QString m_path;
 };
 
-} // namespace radiobird::platform
+} // namespace radiobox::platform

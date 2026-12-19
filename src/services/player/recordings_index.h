@@ -6,7 +6,7 @@
 #include <QObject>
 #include <QString>
 
-namespace radiobird::services {
+namespace radiobox::services {
 
 /// The list of recordings the Recordings view shows, newest first, kept in a small JSON file
 /// beside the app's data (recordings.json). Files the listener deleted or moved by hand drop
@@ -43,4 +43,4 @@ private:
     QList<RecordingInfo> m_away;
 };
 
-} // namespace radiobird::services
+} // namespace radiobox::services

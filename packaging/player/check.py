@@ -19,7 +19,7 @@ import yaml
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent.parent
-MANIFEST = ROOT / "packaging/flatpak/com.ktechpit.radiobird.yml"
+MANIFEST = ROOT / "packaging/flatpak/com.ktechpit.radiobox.yml"
 
 
 def pins():

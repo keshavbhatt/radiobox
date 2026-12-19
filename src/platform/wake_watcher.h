@@ -5,11 +5,11 @@
 
 #include <functional>
 
-#ifdef RADIOBIRD_HAVE_DBUS
+#ifdef RADIOBOX_HAVE_DBUS
 #include <QDBusConnection>
 #endif
 
-namespace radiobird::platform {
+namespace radiobox::platform {
 
 /// Tells the app when a stream is worth fetching again at once (P3): the computer woke from
 /// sleep, or the network came back. Sleep shows on every platform as time that passed on the
@@ -50,7 +50,7 @@ public:
     /// from the clocks as they are now: a sleep before it is not taken for a wake.
     void setClocksWanted(bool wanted);
     [[nodiscard]] bool readsClocks() const { return m_check.isActive(); }
-#ifdef RADIOBIRD_HAVE_DBUS
+#ifdef RADIOBOX_HAVE_DBUS
     /// Watches logind on this bus instead of the system bus (tests use a private one).
     bool watchSleep(const QDBusConnection& bus);
 #endif
@@ -80,4 +80,4 @@ private:
     qint64 m_wokeAt = -1;
 };
 
-} // namespace radiobird::platform
+} // namespace radiobox::platform

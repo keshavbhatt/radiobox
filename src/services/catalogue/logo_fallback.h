@@ -3,7 +3,7 @@
 #include <QString>
 #include <QStringView>
 
-namespace radiobird::services::catalogue {
+namespace radiobox::services::catalogue {
 
 /// What a station without a picture shows: a tile in a colour of its own with its initials.
 /// The same name always gives the same tile.
@@ -17,4 +17,4 @@ struct LogoFallback
 /// Lucknow" gives "ZL".
 [[nodiscard]] LogoFallback logoFallback(QStringView name);
 
-} // namespace radiobird::services::catalogue
+} // namespace radiobox::services::catalogue

@@ -26,7 +26,7 @@
 #include <limits>
 #include <utility>
 
-namespace radiobird::app {
+namespace radiobox::app {
 
 namespace lib = services::library;
 using namespace Qt::StringLiterals;
@@ -546,11 +546,11 @@ ui::model::ImportRead LibraryAdapter::readImport(const QString& path, const QStr
     } else {
         QFile file(path);
         const QByteArray head = file.open(QIODevice::ReadOnly) ? file.peek(kBackupPeek) : QByteArray();
-        if (head.contains("\"radiobird-backup\"")) {
+        if (head.contains("\"radiobox-backup\"")) {
             m_pendingBackup = file.readAll();
             QJsonParseError error{};
             const QJsonObject root = QJsonDocument::fromJson(m_pendingBackup, &error).object();
-            if (root.value(u"format"_s).toString() == u"radiobird-backup") {
+            if (root.value(u"format"_s).toString() == u"radiobox-backup") {
                 read.backup = true;
                 return read;
             }
@@ -582,7 +582,7 @@ ui::model::TransferResult LibraryAdapter::importRead(const QString& folderId, co
 {
     ui::model::TransferResult result;
     if (!m_library.isOpen()) {
-        result.error = tr("Your favourites could not be opened. Start Radiobird again.");
+        result.error = tr("Your favourites could not be opened. Start Radiobox again.");
         return result;
     }
     if (!m_pendingBackup.isEmpty()) {
@@ -655,7 +655,7 @@ ui::model::TransferResult LibraryAdapter::exportFavourites(const QString& folder
 {
     ui::model::TransferResult result;
     if (!m_library.isOpen()) {
-        result.error = tr("Your favourites could not be opened. Start Radiobird again.");
+        result.error = tr("Your favourites could not be opened. Start Radiobox again.");
         return result;
     }
     const auto stations = lib::importer::favouritesForExport(m_library, folderOf(folderId));
@@ -681,7 +681,7 @@ ui::model::TransferResult LibraryAdapter::backUp(const QString& path)
 {
     ui::model::TransferResult result;
     if (!m_library.isOpen()) {
-        result.error = tr("Your favourites could not be opened. Start Radiobird again.");
+        result.error = tr("Your favourites could not be opened. Start Radiobox again.");
         return result;
     }
     lib::backup::Extras extras;
@@ -886,4 +886,4 @@ Stations LibraryAdapter::recentlyPlayed(int count) const
     return out;
 }
 
-} // namespace radiobird::app
+} // namespace radiobox::app

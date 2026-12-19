@@ -4,7 +4,7 @@
 
 #include <QTimer>
 
-namespace radiobird::ui::model {
+namespace radiobox::ui::model {
 
 class FakePlayer;
 
@@ -73,4 +73,4 @@ private:
     int m_frames = 0;
 };
 
-} // namespace radiobird::ui::model
+} // namespace radiobox::ui::model

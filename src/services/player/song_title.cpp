@@ -8,7 +8,7 @@
 
 using namespace Qt::StringLiterals;
 
-namespace radiobird::services {
+namespace radiobox::services {
 
 namespace {
 
@@ -527,4 +527,4 @@ void RepeatedTitleFilter::reset()
     m_short.clear();
 }
 
-} // namespace radiobird::services
+} // namespace radiobox::services

@@ -7,7 +7,7 @@
 #include <QString>
 
 /// How the services' stations become the stations the interface shows.
-namespace radiobird::app::convert {
+namespace radiobox::app::convert {
 
 /// The id the interface knows a library station by when it has no directory id: "lib:<id>".
 [[nodiscard]] QString ownId(qint64 libraryId);
@@ -31,4 +31,4 @@ namespace radiobird::app::convert {
 [[nodiscard]] ui::model::Station toModel(const services::catalogue::Station& station);
 [[nodiscard]] ui::model::Station toModel(const services::library::LibraryStation& station);
 
-} // namespace radiobird::app::convert
+} // namespace radiobox::app::convert

@@ -8,8 +8,8 @@
 #include <QTest>
 
 using namespace Qt::StringLiterals;
-using namespace radiobird::services::library;
-using radiobird::core::db::Connection;
+using namespace radiobox::services::library;
+using radiobox::core::db::Connection;
 using testdata::station;
 
 class TestLibraryStore : public QObject
@@ -39,7 +39,7 @@ private Q_SLOTS:
             Connection c;
             QVERIFY(c.open(path));
             int steps = 0;
-            const std::vector<radiobird::core::db::MigrationStep> two{
+            const std::vector<radiobox::core::db::MigrationStep> two{
                 [&steps](const Connection& db) {
                     ++steps;
                     return db.exec(u"CREATE TABLE a (x)"_s);
@@ -48,16 +48,16 @@ private Q_SLOTS:
                     ++steps;
                     return db.exec(u"ALTER TABLE a ADD COLUMN y"_s);
                 }};
-            QVERIFY(radiobird::core::db::migrate(c, {two[0]}));
+            QVERIFY(radiobox::core::db::migrate(c, {two[0]}));
             QCOMPARE(c.userVersion(), 1);
-            QVERIFY(radiobird::core::db::migrate(c, two)); // only the second step runs
+            QVERIFY(radiobox::core::db::migrate(c, two)); // only the second step runs
             QCOMPARE(steps, 2);
             QCOMPARE(c.userVersion(), 2);
-            QVERIFY(!radiobird::core::db::migrate(c, {two[0]})); // newer than this build: refused
+            QVERIFY(!radiobox::core::db::migrate(c, {two[0]})); // newer than this build: refused
             // A failing step leaves the version where it was.
-            const std::vector<radiobird::core::db::MigrationStep> broken{
+            const std::vector<radiobox::core::db::MigrationStep> broken{
                 two[0], two[1], [](const Connection& db) { return db.exec(u"CREATE TABLE a (x)"_s); }};
-            QVERIFY(!radiobird::core::db::migrate(c, broken));
+            QVERIFY(!radiobox::core::db::migrate(c, broken));
             QCOMPARE(c.userVersion(), 2);
         }
         Library library;

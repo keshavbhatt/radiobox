@@ -15,7 +15,7 @@ class SegmentBox;
 class StatusLine;
 } // namespace tk::ui
 
-namespace radiobird::ui {
+namespace radiobox::ui {
 class Line;
 class RecordingMark;
 class StationArt;
@@ -24,9 +24,9 @@ class Library;
 class Player;
 class PlayerTools;
 } // namespace model
-} // namespace radiobird::ui
+} // namespace radiobox::ui
 
-namespace radiobird::ui::player {
+namespace radiobox::ui::player {
 
 class NowArt;
 class VisualizerFeed;
@@ -63,9 +63,9 @@ Q_SIGNALS:
     void fullScreenRequested();
     /// More: the station's menu, with the actions the narrow page has no room for.
     void moreRequested(QWidget* anchor);
-    void copyRequested(const radiobird::ui::model::Song& song);
-    void searchWebRequested(const radiobird::ui::model::Song& song);
-    void websiteRequested(const radiobird::ui::model::Station& station);
+    void copyRequested(const radiobox::ui::model::Song& song);
+    void searchWebRequested(const radiobox::ui::model::Song& song);
+    void websiteRequested(const radiobox::ui::model::Station& station);
 
 protected:
     void resizeEvent(QResizeEvent* event) override;
@@ -119,4 +119,4 @@ private:
     QString m_earlierFor;
 };
 
-} // namespace radiobird::ui::player
+} // namespace radiobox::ui::player

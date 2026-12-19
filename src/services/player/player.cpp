@@ -16,7 +16,7 @@
 
 using namespace Qt::StringLiterals;
 
-namespace radiobird::services {
+namespace radiobox::services {
 
 namespace {
 
@@ -880,4 +880,4 @@ void Player::fadeTo(double factor, int milliseconds)
     }
 }
 
-} // namespace radiobird::services
+} // namespace radiobox::services

@@ -8,7 +8,7 @@
 
 using namespace Qt::StringLiterals;
 
-namespace radiobird::core::paths {
+namespace radiobox::core::paths {
 
 QString dataDir()
 {
@@ -39,4 +39,4 @@ bool ensure()
     return made;
 }
 
-} // namespace radiobird::core::paths
+} // namespace radiobox::core::paths

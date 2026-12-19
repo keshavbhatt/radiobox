@@ -14,7 +14,7 @@
 
 using namespace Qt::StringLiterals;
 
-namespace radiobird::ui::model {
+namespace radiobox::ui::model {
 
 namespace {
 
@@ -183,7 +183,7 @@ StationFacts FakePlayerTools::facts() const
         for (int i = 0; i < 3; ++i) {
             const FakeStream& s = streams.at(static_cast<size_t>(i));
             QString label = u"%1 · %2 kbps"_s.arg(s.codec).arg(s.kbps);
-            label += s.kbps <= kSlowKbps ? QCoreApplication::translate("radiobird::ui::player", " · for slow internet")
+            label += s.kbps <= kSlowKbps ? QCoreApplication::translate("radiobox::ui::player", " · for slow internet")
                      : i == m_stream ? u" · stereo"_s
                                      : QString();
             facts.streams << StreamChoice{.label = label, .current = i == m_stream};
@@ -324,4 +324,4 @@ QList<float> FakePlayerTools::mockLevels(int count, quint32 seed)
     return out;
 }
 
-} // namespace radiobird::ui::model
+} // namespace radiobox::ui::model

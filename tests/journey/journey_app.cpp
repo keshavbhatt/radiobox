@@ -18,7 +18,7 @@
 #include <QTimer>
 
 using namespace Qt::StringLiterals;
-using namespace radiobird;
+using namespace radiobox;
 
 namespace journey {
 
@@ -40,17 +40,17 @@ tk::ui::Theme toLook(core::Settings::Theme theme)
 
 QString shotsDir()
 {
-    return qEnvironmentVariable("RADIOBIRD_JOURNEY_SHOTS");
+    return qEnvironmentVariable("RADIOBOX_JOURNEY_SHOTS");
 }
 
 bool wantsReal()
 {
-    return qEnvironmentVariable("RADIOBIRD_JOURNEY_DATA", u"real"_s) == u"real" && App::hasCatalogue();
+    return qEnvironmentVariable("RADIOBOX_JOURNEY_DATA", u"real"_s) == u"real" && App::hasCatalogue();
 }
 
 bool keysOnly()
 {
-    return qEnvironmentVariable("RADIOBIRD_JOURNEY_INPUT") == u"keys";
+    return qEnvironmentVariable("RADIOBOX_JOURNEY_INPUT") == u"keys";
 }
 
 bool App::hasCatalogue()
@@ -130,15 +130,15 @@ App::~App()
 
 int App::favouriteCount() const
 {
-    const radiobird::ui::model::Library* library =
-        m_fake != nullptr ? static_cast<const radiobird::ui::model::Library*>(m_fake->library()) : m_real->library();
+    const radiobox::ui::model::Library* library =
+        m_fake != nullptr ? static_cast<const radiobox::ui::model::Library*>(m_fake->library()) : m_real->library();
     return static_cast<int>(library->favourites().size());
 }
 
 void App::forgetFavourites()
 {
-    radiobird::ui::model::Library* library =
-        m_fake != nullptr ? static_cast<radiobird::ui::model::Library*>(m_fake->library()) : m_real->library();
+    radiobox::ui::model::Library* library =
+        m_fake != nullptr ? static_cast<radiobox::ui::model::Library*>(m_fake->library()) : m_real->library();
     const auto kept = library->favourites();
     for (const auto& station : kept) {
         library->setPinned(station, false);

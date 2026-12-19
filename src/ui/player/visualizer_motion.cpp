@@ -2,7 +2,7 @@
 
 #include <algorithm>
 
-namespace radiobird::ui::player {
+namespace radiobox::ui::player {
 
 namespace {
 
@@ -68,4 +68,4 @@ void VisualizerMotion::clear()
     m_toAt = -1;
 }
 
-} // namespace radiobird::ui::player
+} // namespace radiobox::ui::player

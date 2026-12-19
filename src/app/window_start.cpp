@@ -36,7 +36,7 @@
 
 using namespace Qt::StringLiterals;
 
-namespace radiobird::app {
+namespace radiobox::app {
 
 namespace {
 
@@ -54,7 +54,7 @@ tk::ui::Theme toLook(core::Settings::Theme theme)
     case core::Settings::Theme::System:
         break;
     }
-    // Radiobird is dark unless the desktop says it is light.
+    // Radiobox is dark unless the desktop says it is light.
     return QGuiApplication::styleHints()->colorScheme() == Qt::ColorScheme::Unknown ? tk::ui::Theme::Dark
                                                                                     : tk::ui::Theme::System;
 }
@@ -74,7 +74,7 @@ core::Settings::Theme toSetting(tk::ui::Theme theme)
 
 QString changelog()
 {
-    QFile file(u":/radiobird/CHANGELOG.md"_s);
+    QFile file(u":/radiobox/CHANGELOG.md"_s);
     return file.open(QIODevice::ReadOnly) ? QString::fromUtf8(file.readAll()) : QString();
 }
 
@@ -90,7 +90,7 @@ int runWindow(QApplication& app, bool demo, const core::SingleInstance* instance
     tk::ui::init(app, config);
     tk::ui::setTheme(toLook(settings.theme()));
     tk::ui::setTextSize(settings.textSize());
-    // Settings, Playback: "When Radiobird starts", the loudness at 50% instead of as it was left.
+    // Settings, Playback: "When Radiobox starts", the loudness at 50% instead of as it was left.
     if (!demo && settings.startAtHalfVolume()) {
         settings.setVolume(core::Settings::kMaxVolume / 2);
         settings.setMuted(false);
@@ -192,4 +192,4 @@ int runWindow(QApplication& app, bool demo, const core::SingleInstance* instance
     return code;
 }
 
-} // namespace radiobird::app
+} // namespace radiobox::app

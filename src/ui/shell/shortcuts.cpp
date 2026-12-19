@@ -9,7 +9,7 @@
 
 using namespace Qt::StringLiterals;
 
-namespace radiobird::ui::shortcuts {
+namespace radiobox::ui::shortcuts {
 
 namespace {
 
@@ -17,7 +17,7 @@ constexpr int kPresets = 9;
 
 QString tr(const char* text)
 {
-    return QCoreApplication::translate("radiobird::ui::shortcuts", text);
+    return QCoreApplication::translate("radiobox::ui::shortcuts", text);
 }
 
 Line line(const QString& id, const QString& text, QList<Binding> bindings)
@@ -174,4 +174,4 @@ void showRanges(tk::ui::ShortcutSheet* sheet)
     QObject::connect(sheet->searchField(), &QLineEdit::textChanged, sheet, patch);
 }
 
-} // namespace radiobird::ui::shortcuts
+} // namespace radiobox::ui::shortcuts

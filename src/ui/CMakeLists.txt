@@ -1,7 +1,7 @@
 # ui: the window, its places and their parts, on ktechpit-style. It shows what the model
 # interfaces in model/ give it, so it builds and runs on the fake data before the services are
 # joined to it, and does not link them.
-qt_add_library(radiobird_ui STATIC
+qt_add_library(radiobox_ui STATIC
     model/fake_data.cpp
     model/fake_data.h
     model/fake_player_tools.cpp
@@ -114,9 +114,9 @@ qt_add_library(radiobird_ui STATIC
     shell/welcome.cpp
     shell/welcome.h
 )
-radiobird_set_warnings(radiobird_ui)
-target_include_directories(radiobird_ui PUBLIC "${PROJECT_SOURCE_DIR}/src")
-target_link_libraries(radiobird_ui PUBLIC Qt6::Widgets ktechpit::style ktechpit_apps)
+radiobox_set_warnings(radiobox_ui)
+target_include_directories(radiobox_ui PUBLIC "${PROJECT_SOURCE_DIR}/src")
+target_link_libraries(radiobox_ui PUBLIC Qt6::Widgets ktechpit::style ktechpit_apps)
 
 # Lucide glyphs the module does not carry, from the mocks' icon set, under the module's own
 # prefix so that every icon call finds them by name.
@@ -125,4 +125,4 @@ foreach(file IN LISTS glyph_files)
     get_filename_component(glyph "${file}" NAME)
     set_source_files_properties("${file}" PROPERTIES QT_RESOURCE_ALIAS "${glyph}")
 endforeach()
-qt_add_resources(radiobird_ui "radiobird_glyphs" PREFIX "/tk/icons" FILES ${glyph_files})
+qt_add_resources(radiobox_ui "radiobox_glyphs" PREFIX "/tk/icons" FILES ${glyph_files})

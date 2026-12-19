@@ -1,28 +1,28 @@
-name: radiobird
-adopt-info: radiobird
+name: radiobox
+adopt-info: radiobox
 grade: stable
 confinement: strict
 base: core24
 compression: lzo
 license: GPL-3.0-or-later
-source-code: https://github.com/keshavbhatt/radiobird
-issues: https://github.com/keshavbhatt/radiobird/issues
+source-code: https://github.com/keshavbhatt/radiobox
+issues: https://github.com/keshavbhatt/radiobox/issues
 website: https://ktechpit.com
 
 platforms:
   amd64:
 
 apps:
-  radiobird:
-    command: usr/bin/radiobird
-    desktop: usr/share/applications/com.ktechpit.radiobird.desktop
-    common-id: com.ktechpit.radiobird
+  radiobox:
+    command: usr/bin/radiobox
+    desktop: usr/share/applications/com.ktechpit.radiobox.desktop
+    common-id: com.ktechpit.radiobox
     # "Start with the computer" writes this entry in the snap's own autostart folder.
-    autostart: com.ktechpit.radiobird.desktop
+    autostart: com.ktechpit.radiobox.desktop
     extensions:
       - kde-neon-6
     environment:
-      RADIOBIRD_LIBMPV: $SNAP/usr/lib/$CRAFT_ARCH_TRIPLET_BUILD_FOR/libmpv.so.2
+      RADIOBOX_LIBMPV: $SNAP/usr/lib/$CRAFT_ARCH_TRIPLET_BUILD_FOR/libmpv.so.2
       # libmpv's own libraries (libplacebo, libass) sit beside it.
       LD_LIBRARY_PATH: $SNAP/usr/lib/$CRAFT_ARCH_TRIPLET_BUILD_FOR:$LD_LIBRARY_PATH
     plugs:
@@ -44,7 +44,7 @@ apps:
 slots:
   mpris:
     interface: mpris
-    name: radiobird
+    name: radiobox
 
 parts:
   # The player library, built for sound only, with an FFmpeg of its own inside.
@@ -81,11 +81,11 @@ parts:
       - usr/lib/*/libplacebo.so.338
       - usr/share/licenses
 
-  radiobird:
+  radiobox:
     plugin: cmake
     source: .
     parse-info:
-      - usr/share/metainfo/com.ktechpit.radiobird.metainfo.xml
+      - usr/share/metainfo/com.ktechpit.radiobox.metainfo.xml
     build-snaps:
       - cmake/latest/stable
     build-packages:
@@ -96,7 +96,7 @@ parts:
     cmake-parameters:
       - -DCMAKE_BUILD_TYPE=Release
       - -DCMAKE_INSTALL_PREFIX=/usr
-      - -DRADIOBIRD_BUILD_TESTS=OFF
+      - -DRADIOBOX_BUILD_TESTS=OFF
     override-build: |
       # The station list the app starts with. Without it the app still works and fetches the
       # list at its first start.
@@ -114,7 +114,7 @@ parts:
         [ -n "${HASH}" ] && VER="${VER}+git${HASH}"
       fi
       craftctl set version="${VER}"
-      install -Dm644 "${CRAFT_PART_INSTALL}/usr/share/icons/hicolor/scalable/apps/com.ktechpit.radiobird.svg" \
+      install -Dm644 "${CRAFT_PART_INSTALL}/usr/share/icons/hicolor/scalable/apps/com.ktechpit.radiobox.svg" \
         "${CRAFT_PART_INSTALL}/meta/gui/icon.svg"
     prime:
       - -usr/include

@@ -9,7 +9,7 @@
 #include <functional>
 #include <vector>
 
-namespace radiobird::core::db {
+namespace radiobox::core::db {
 
 /// One SQLite connection under a name of its own, removed again with the object. A connection
 /// belongs to the thread that opened it; another thread opens its own on the same file. Files
@@ -69,4 +69,4 @@ private:
 using MigrationStep = std::function<bool(const Connection&)>;
 bool migrate(const Connection& connection, const std::vector<MigrationStep>& steps);
 
-} // namespace radiobird::core::db
+} // namespace radiobox::core::db

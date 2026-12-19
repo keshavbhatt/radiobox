@@ -11,7 +11,7 @@
 
 using namespace Qt::StringLiterals;
 
-namespace radiobird::ui {
+namespace radiobox::ui {
 
 namespace {
 
@@ -148,4 +148,4 @@ void HomePage::rebuild()
     }
 }
 
-} // namespace radiobird::ui
+} // namespace radiobox::ui

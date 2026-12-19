@@ -6,7 +6,7 @@
 #include <QMenu>
 #include <QPointer>
 
-namespace radiobird::ui {
+namespace radiobox::ui {
 
 /// A drop-down list as wide as the choice it shows, as the filters of the results draw it. Its
 /// list opens as a menu under it, their left edges in line, no wider than a menu, inside the
@@ -56,4 +56,4 @@ private:
     QPointer<QLineEdit> m_find;
 };
 
-} // namespace radiobird::ui
+} // namespace radiobox::ui

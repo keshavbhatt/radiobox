@@ -7,9 +7,9 @@
 #include <QStringView>
 #include <QVariant>
 
-namespace radiobird::core {
+namespace radiobox::core {
 
-/// The app's settings, typed, over one INI file (~/.config/ktechpit/radiobird.conf on Linux, the
+/// The app's settings, typed, over one INI file (~/.config/ktechpit/radiobox.conf on Linux, the
 /// profile's own file with --profile). Every key is in settings_keys.h; every default is in one
 /// table in settings.cpp. A setter writes and signals only when the value changes.
 class Settings : public QObject
@@ -118,7 +118,7 @@ public:
     [[nodiscard]] QByteArray alarm() const;
     void setAlarm(const QByteArray& json);
 
-    /// "Play the last station" when Radiobird starts (P11).
+    /// "Play the last station" when Radiobox starts (P11).
     [[nodiscard]] bool playLastStation() const;
     void setPlayLastStation(bool play);
     /// "Get covers for songs": the artist and title go to MusicBrainz (P5).
@@ -134,7 +134,7 @@ public:
     void setWindowGeometry(const QByteArray& geometry);
 
     // Settings pages, the welcome and the desktop (settings_desk.cpp).
-    /// The loudness Radiobird starts with: as it was left, or always 50%.
+    /// The loudness Radiobox starts with: as it was left, or always 50%.
     [[nodiscard]] bool startAtHalfVolume() const;
     void setStartAtHalfVolume(bool half);
     /// "Update the list every day".
@@ -188,11 +188,11 @@ public:
 Q_SIGNALS:
     /// Any key from settings_keys.h was given a new value.
     void valueChanged(const QString& key);
-    void themeChanged(radiobird::core::Settings::Theme theme);
+    void themeChanged(radiobox::core::Settings::Theme theme);
     void showOtherAppsChanged(bool show);
     void volumeChanged(int volume);
     void mutedChanged(bool muted);
-    void bufferChanged(radiobird::core::Settings::Buffer buffer);
+    void bufferChanged(radiobox::core::Settings::Buffer buffer);
     void fadeBetweenStationsChanged(bool fade);
     void preferLightStreamChanged(bool prefer);
     void audioDeviceChanged(const QString& name);
@@ -208,4 +208,4 @@ private:
     QSettings m_store;
 };
 
-} // namespace radiobird::core
+} // namespace radiobox::core

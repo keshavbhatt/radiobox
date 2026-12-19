@@ -15,7 +15,7 @@
 using namespace Qt::StringLiterals;
 using namespace tk::ui;
 
-namespace radiobird::ui {
+namespace radiobox::ui {
 
 namespace {
 
@@ -29,8 +29,8 @@ constexpr int kRoundTo = 1000;
 QString placeholderFor(int count, bool narrow)
 {
     const QString rounded = QLocale().toString((count / kRoundTo) * kRoundTo);
-    return narrow ? QCoreApplication::translate("radiobird::ui::TopBar", "Search %1 stations").arg(rounded)
-                  : QCoreApplication::translate("radiobird::ui::TopBar", "Search %1 stations by name, place or style")
+    return narrow ? QCoreApplication::translate("radiobox::ui::TopBar", "Search %1 stations").arg(rounded)
+                  : QCoreApplication::translate("radiobox::ui::TopBar", "Search %1 stations by name, place or style")
                         .arg(rounded);
 }
 
@@ -107,4 +107,4 @@ void TopBar::clearSearchQuietly()
     m_quiet = false;
 }
 
-} // namespace radiobird::ui
+} // namespace radiobox::ui

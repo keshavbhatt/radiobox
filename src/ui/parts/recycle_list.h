@@ -10,7 +10,7 @@
 
 class QScrollArea;
 
-namespace radiobird::ui {
+namespace radiobox::ui {
 
 /// A list of any length on a page that scrolls. It is as tall as all its rows, so the scroll bar
 /// covers every one of them, but only the rows in sight, with a few around them, are widgets.
@@ -91,4 +91,4 @@ private:
     bool m_placing = false;
 };
 
-} // namespace radiobird::ui
+} // namespace radiobox::ui

@@ -12,7 +12,7 @@
 
 using namespace Qt::StringLiterals;
 
-namespace radiobird::core {
+namespace radiobox::core {
 
 namespace {
 
@@ -127,4 +127,4 @@ QString instanceKeyFor(const QString& applicationName)
     return applicationName + u'-' + user;
 }
 
-} // namespace radiobird::core
+} // namespace radiobox::core

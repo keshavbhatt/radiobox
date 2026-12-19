@@ -6,14 +6,14 @@
 set -euo pipefail
 
 DIR="$(cd "$(dirname "$0")/.." && pwd)"
-BUILD="${RADIOBIRD_BUILD_DIR:-$DIR/build/app}"
+BUILD="${RADIOBOX_BUILD_DIR:-$DIR/build/app}"
 
 # shellcheck source=scripts/snap-runtime-env.sh
 source "$DIR/scripts/snap-runtime-env.sh"
 
-[ -d "$RADIOBIRD_RT/usr/lib/x86_64-linux-gnu" ] || {
+[ -d "$RADIOBOX_RT/usr/lib/x86_64-linux-gnu" ] || {
     echo "kf6-core24 runtime snap missing: sudo snap install kf6-core24" >&2; exit 1; }
-[ -x "$BUILD/bin/radiobird" ] || {
+[ -x "$BUILD/bin/radiobox" ] || {
     echo "no build in $BUILD: run scripts/dev-build.sh first" >&2; exit 1; }
 
 if [ "${1:-}" = "--ctest" ]; then
@@ -21,11 +21,11 @@ if [ "${1:-}" = "--ctest" ]; then
     exec /snap/cmake/current/bin/ctest --output-on-failure "${@:2}"
 fi
 
-radiobird_prepare_core24_farm "$BUILD"
-radiobird_find_host_player "$BUILD"
-radiobird_export_runtime_env "$BUILD"
+radiobox_prepare_core24_farm "$BUILD"
+radiobox_find_host_player "$BUILD"
+radiobox_export_runtime_env "$BUILD"
 
 if [ "${1:-}" = "--" ]; then
     shift
 fi
-exec "$BUILD/bin/radiobird" "$@"
+exec "$BUILD/bin/radiobox" "$@"

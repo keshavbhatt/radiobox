@@ -7,7 +7,7 @@
 
 using namespace Qt::StringLiterals;
 
-namespace radiobird::services {
+namespace radiobox::services {
 
 namespace {
 
@@ -298,4 +298,4 @@ void SoundChain::rampFade(double to, int ms)
     m_fadeTimer.start();
 }
 
-} // namespace radiobird::services
+} // namespace radiobox::services

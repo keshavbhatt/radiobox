@@ -19,7 +19,7 @@
 using namespace Qt::StringLiterals;
 using namespace tk::ui;
 
-namespace radiobird::ui {
+namespace radiobox::ui {
 
 namespace {
 
@@ -41,7 +41,7 @@ RecordingsPage::RecordingsPage(model::Recordings* recordings, model::Player& pla
                               [this](QWidget* row, int index) { fillRow(row, index); }, m_list))
     , m_path(new PathLine({}, widget()))
     , m_empty(new EmptyState(u"disc-3"_s, tr("Nothing recorded yet"),
-                             tr("Press Record while a station plays. Radiobird saves the sound exactly as the "
+                             tr("Press Record while a station plays. Radiobox saves the sound exactly as the "
                                 "station sends it, one file for each song."),
                              EmptyKind::Neutral, widget()))
 {
@@ -249,4 +249,4 @@ bool RecordingsPage::isEmpty() const
     return m_empty->isVisibleTo(this);
 }
 
-} // namespace radiobird::ui
+} // namespace radiobox::ui

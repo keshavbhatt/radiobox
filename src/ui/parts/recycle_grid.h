@@ -10,7 +10,7 @@
 
 class QScrollArea;
 
-namespace radiobird::ui {
+namespace radiobox::ui {
 
 /// Cards of any number in rows of equal columns, on a page that scrolls: RecycleList's way for a
 /// grid. It is as tall as all its rows, but only the cards in sight, with a few rows around them,
@@ -85,4 +85,4 @@ private:
     bool m_placing = false;
 };
 
-} // namespace radiobird::ui
+} // namespace radiobox::ui

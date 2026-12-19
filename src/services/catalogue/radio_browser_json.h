@@ -8,7 +8,7 @@
 #include <QList>
 
 /// radio-browser.info's JSON, read into Stations.
-namespace radiobird::services::catalogue::radio_browser {
+namespace radiobox::services::catalogue::radio_browser {
 
 /// A station object of radio-browser's API (the /json/stations family).
 [[nodiscard]] Station stationFromJson(const QJsonObject& object);
@@ -51,4 +51,4 @@ private:
     bool m_error = false;
 };
 
-} // namespace radiobird::services::catalogue::radio_browser
+} // namespace radiobox::services::catalogue::radio_browser

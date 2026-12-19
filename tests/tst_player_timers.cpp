@@ -6,7 +6,7 @@
 #include <QTimeZone>
 
 using namespace Qt::StringLiterals;
-using namespace radiobird::services;
+using namespace radiobox::services;
 
 namespace {
 

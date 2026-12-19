@@ -9,7 +9,7 @@
 
 using namespace Qt::StringLiterals;
 
-namespace radiobird::ui::player {
+namespace radiobox::ui::player {
 
 namespace {
 
@@ -24,16 +24,16 @@ constexpr quint8 kEveryDay = 0x7F;
 
 QString tr(const char* text, const char* disambiguation = nullptr, int n = -1)
 {
-    return QCoreApplication::translate("radiobird::ui::player", text, disambiguation, n);
+    return QCoreApplication::translate("radiobox::ui::player", text, disambiguation, n);
 }
 
 QString dayName(int isoDay)
 {
     static const std::array<const char*, kDaysInWeek> kNames{
-        QT_TRANSLATE_NOOP("radiobird::ui::player", "Monday"),   QT_TRANSLATE_NOOP("radiobird::ui::player", "Tuesday"),
-        QT_TRANSLATE_NOOP("radiobird::ui::player", "Wednesday"), QT_TRANSLATE_NOOP("radiobird::ui::player", "Thursday"),
-        QT_TRANSLATE_NOOP("radiobird::ui::player", "Friday"),   QT_TRANSLATE_NOOP("radiobird::ui::player", "Saturday"),
-        QT_TRANSLATE_NOOP("radiobird::ui::player", "Sunday")};
+        QT_TRANSLATE_NOOP("radiobox::ui::player", "Monday"),   QT_TRANSLATE_NOOP("radiobox::ui::player", "Tuesday"),
+        QT_TRANSLATE_NOOP("radiobox::ui::player", "Wednesday"), QT_TRANSLATE_NOOP("radiobox::ui::player", "Thursday"),
+        QT_TRANSLATE_NOOP("radiobox::ui::player", "Friday"),   QT_TRANSLATE_NOOP("radiobox::ui::player", "Saturday"),
+        QT_TRANSLATE_NOOP("radiobox::ui::player", "Sunday")};
     return tr(kNames.at(static_cast<size_t>(isoDay - 1)));
 }
 
@@ -150,4 +150,4 @@ QDateTime nextRing(const model::AlarmState& alarm, const QDateTime& after)
     return {};
 }
 
-} // namespace radiobird::ui::player
+} // namespace radiobox::ui::player

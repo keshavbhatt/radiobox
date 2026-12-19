@@ -12,7 +12,7 @@
 
 using namespace tk::ui;
 
-namespace radiobird::ui {
+namespace radiobox::ui {
 
 namespace {
 
@@ -329,4 +329,4 @@ bool RecycleList::eventFilter(QObject* watched, QEvent* event)
     return QWidget::eventFilter(watched, event);
 }
 
-} // namespace radiobird::ui
+} // namespace radiobox::ui

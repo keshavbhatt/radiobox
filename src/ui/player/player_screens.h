@@ -10,7 +10,7 @@
 class QMenu;
 class QWidget;
 
-namespace radiobird::ui {
+namespace radiobox::ui {
 class MainWindow;
 struct Sources;
 namespace model {
@@ -18,9 +18,9 @@ class Library;
 class Player;
 class PlayerTools;
 } // namespace model
-} // namespace radiobird::ui
+} // namespace radiobox::ui
 
-namespace radiobird::ui::player {
+namespace radiobox::ui::player {
 
 class AlarmSheet;
 class EqualizerPanel;
@@ -93,4 +93,4 @@ private:
     Qt::WindowStates m_stateBeforeFull;
 };
 
-} // namespace radiobird::ui::player
+} // namespace radiobox::ui::player

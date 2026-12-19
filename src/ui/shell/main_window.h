@@ -18,7 +18,7 @@ class Toast;
 class Rail;
 } // namespace tk::ui
 
-namespace radiobird::ui {
+namespace radiobox::ui {
 
 namespace model {
 class Catalogue;
@@ -189,4 +189,4 @@ private:
     bool m_fitted = false;
 };
 
-} // namespace radiobird::ui
+} // namespace radiobox::ui

@@ -34,7 +34,7 @@
 #include <QTest>
 
 using namespace Qt::StringLiterals;
-using namespace radiobird;
+using namespace radiobox;
 using testdata::station;
 
 namespace cat = services::catalogue;
@@ -455,7 +455,7 @@ private Q_SLOTS:
         services::Recorder recorder;
         app::PlayerAdapter adapter(player, recorder, *c, favourites, settings);
         services::SongArtwork artwork;
-        artwork.setUserAgent("Radiobird/test ( test@example.invalid )");
+        artwork.setUserAgent("Radiobox/test ( test@example.invalid )");
         artwork.setServers(server.url(), server.url());
         artwork.setCacheFolder(m_dir.filePath(u"covers"_s));
         adapter.setArtwork(&artwork);
@@ -488,7 +488,7 @@ private Q_SLOTS:
         model::FakeData data;
         QWidget window;
         platform::MediaControls controls(
-            {.name = u"radiobird-test"_s, .displayName = u"Radiobird"_s, .desktopEntry = u"com.ktechpit.radiobird"_s});
+            {.name = u"radiobox-test"_s, .displayName = u"Radiobox"_s, .desktopEntry = u"com.ktechpit.radiobox"_s});
         app::MediaLink link(controls, *data.player(), *data.library(), window);
 
         const model::PlayingState first = data.player()->state();

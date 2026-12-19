@@ -6,7 +6,7 @@
 
 #include <functional>
 
-namespace radiobird::services {
+namespace radiobox::services {
 
 class Player;
 
@@ -63,7 +63,7 @@ public:
     void tick();
 
 Q_SIGNALS:
-    void modeChanged(radiobird::services::SleepTimer::Mode mode);
+    void modeChanged(radiobox::services::SleepTimer::Mode mode);
     void remainingChanged(int seconds);
     void fadeChanged(double factor);
     /// Time is up: stop playing.
@@ -83,4 +83,4 @@ private:
     QPointer<Player> m_player;
 };
 
-} // namespace radiobird::services
+} // namespace radiobox::services

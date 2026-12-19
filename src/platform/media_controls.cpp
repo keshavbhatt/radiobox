@@ -2,7 +2,7 @@
 
 #include "platform/platform_logging.h"
 
-#ifdef RADIOBIRD_HAVE_MPRIS
+#ifdef RADIOBOX_HAVE_MPRIS
 #include "platform/mpris/mpris_service.h"
 
 #include <QDBusConnection>
@@ -12,7 +12,7 @@
 #include <cmath>
 #include <utility>
 
-namespace radiobird::platform {
+namespace radiobox::platform {
 
 MediaControls::MediaControls(Identity identity, QObject* parent)
     : QObject(parent)
@@ -26,7 +26,7 @@ bool MediaControls::publish()
     if (m_backend != nullptr) {
         return true;
     }
-#ifdef RADIOBIRD_HAVE_MPRIS
+#ifdef RADIOBOX_HAVE_MPRIS
     auto service = std::make_unique<MprisService>(this);
     if (!service->registerOn(QDBusConnection::sessionBus())) {
         return false;
@@ -85,4 +85,4 @@ void MediaControls::setCanGoPrevious(bool can)
     }
 }
 
-} // namespace radiobird::platform
+} // namespace radiobox::platform

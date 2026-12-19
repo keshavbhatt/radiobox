@@ -15,7 +15,7 @@
 
 using namespace Qt::StringLiterals;
 
-namespace radiobird::services::catalogue {
+namespace radiobox::services::catalogue {
 
 namespace {
 
@@ -379,4 +379,4 @@ bool CatalogueWriter::setMeta(QStringView key, const QString& value)
     return true;
 }
 
-} // namespace radiobird::services::catalogue
+} // namespace radiobox::services::catalogue

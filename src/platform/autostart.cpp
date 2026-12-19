@@ -8,19 +8,19 @@
 #include <QSaveFile>
 #include <QStandardPaths>
 
-#ifdef RADIOBIRD_HAVE_DBUS
+#ifdef RADIOBOX_HAVE_DBUS
 #include "platform/autostart_portal.h"
 #endif
 
 using namespace Qt::StringLiterals;
 
-namespace radiobird::platform {
+namespace radiobox::platform {
 
 namespace {
 
-constexpr QStringView kEntryId = u"com.ktechpit.radiobird";
+constexpr QStringView kEntryId = u"com.ktechpit.radiobox";
 
-/// The profile this run keeps its data under: "radiobird-<profile>" names the application.
+/// The profile this run keeps its data under: "radiobox-<profile>" names the application.
 QString profile()
 {
     const QString name = QCoreApplication::applicationName();
@@ -55,9 +55,9 @@ bool Autostart::isSet()
 
 bool Autostart::set(bool on, QObject* context, std::function<void()> refused)
 {
-#ifdef RADIOBIRD_HAVE_DBUS
+#ifdef RADIOBOX_HAVE_DBUS
     if (qEnvironmentVariableIsSet("FLATPAK_ID")) {
-        return AutostartPortal::ask(on, QStringList{u"radiobird"_s} + arguments(), context, std::move(refused));
+        return AutostartPortal::ask(on, QStringList{u"radiobox"_s} + arguments(), context, std::move(refused));
     }
 #else
     Q_UNUSED(context)
@@ -74,12 +74,12 @@ bool Autostart::set(bool on, QObject* context, std::function<void()> refused)
         return false;
     }
     // In a snap the command is the snap's own; elsewhere the program that runs now.
-    const QString program = qEnvironmentVariableIsSet("SNAP") ? u"radiobird"_s
+    const QString program = qEnvironmentVariableIsSet("SNAP") ? u"radiobox"_s
                                                               : QCoreApplication::applicationFilePath();
     const QString entry = u"[Desktop Entry]\n"
                           u"Type=Application\n"
-                          u"Name=Radiobird\n"
-                          u"Icon=com.ktechpit.radiobird\n"
+                          u"Name=Radiobox\n"
+                          u"Icon=com.ktechpit.radiobox\n"
                           u"Exec=\"%1\" %2\n"
                           u"X-GNOME-Autostart-enabled=true\n"
                           u"NoDisplay=true\n"_s.arg(program, arguments().join(u' '));
@@ -87,4 +87,4 @@ bool Autostart::set(bool on, QObject* context, std::function<void()> refused)
     return file.commit();
 }
 
-} // namespace radiobird::platform
+} // namespace radiobox::platform

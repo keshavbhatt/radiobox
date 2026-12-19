@@ -24,7 +24,7 @@
 using namespace Qt::StringLiterals;
 using namespace tk::ui;
 
-namespace radiobird::ui::player {
+namespace radiobox::ui::player {
 
 namespace {
 
@@ -243,4 +243,4 @@ void EqualizerPanel::hideEvent(QHideEvent* event)
     Q_EMIT closed();
 }
 
-} // namespace radiobird::ui::player
+} // namespace radiobox::ui::player

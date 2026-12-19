@@ -1,6 +1,6 @@
 # Third-party software
 
-What Radiobird is built with or carries, and under which licence. The program itself is
+What Radiobox is built with or carries, and under which licence. The program itself is
 GPL-3.0-or-later.
 
 | Component | Licence | Where | Used for |
@@ -20,7 +20,7 @@ GPL-3.0-or-later.
 Licence texts are in `LICENSES/`; `REUSE.toml` maps every file to its licence.
 
 The app loads libmpv while it runs and links nothing of it. A dev build uses the computer's own
-libmpv; to use another build, name its file in the environment variable `RADIOBIRD_LIBMPV`.
+libmpv; to use another build, name its file in the environment variable `RADIOBOX_LIBMPV`.
 The snap, the Flatpak and the Windows package carry a libmpv built without its GPL parts from
 the pinned sources in `packaging/player/sources.tsv`, with the licence texts of everything inside
 it under `share/licenses`; the AUR package uses the distribution's mpv.

@@ -13,7 +13,7 @@
 
 using namespace Qt::StringLiterals;
 
-namespace radiobird::app {
+namespace radiobox::app {
 
 namespace cat = services::catalogue;
 using ui::model::ChoiceKind;
@@ -574,4 +574,4 @@ void CatalogueAdapter::hide(const ui::model::Station& station)
     }
 }
 
-} // namespace radiobird::app
+} // namespace radiobox::app

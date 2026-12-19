@@ -14,7 +14,7 @@
 using namespace Qt::StringLiterals;
 using namespace tk::ui;
 
-namespace radiobird::ui::settings {
+namespace radiobox::ui::settings {
 
 HiddenSheet::HiddenSheet(model::Options& options, QWidget* parent)
     : Sheet(tr("Hidden stations"), parent)
@@ -72,4 +72,4 @@ void HiddenSheet::refresh()
     }
 }
 
-} // namespace radiobird::ui::settings
+} // namespace radiobox::ui::settings

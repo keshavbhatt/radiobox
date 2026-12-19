@@ -7,7 +7,7 @@
 
 #include <cmath>
 
-namespace radiobird::services {
+namespace radiobox::services {
 
 /// One address a station can be heard at. Codec and bitrate are what the catalogue says, used
 /// to order the streams; the player reports what it really finds in StreamFacts.
@@ -85,8 +85,8 @@ struct StreamFacts
     friend bool operator==(const StreamFacts&, const StreamFacts&) = default;
 };
 
-} // namespace radiobird::services
+} // namespace radiobox::services
 
-Q_DECLARE_METATYPE(radiobird::services::Station)
-Q_DECLARE_METATYPE(radiobird::services::SongInfo)
-Q_DECLARE_METATYPE(radiobird::services::StreamFacts)
+Q_DECLARE_METATYPE(radiobox::services::Station)
+Q_DECLARE_METATYPE(radiobox::services::SongInfo)
+Q_DECLARE_METATYPE(radiobox::services::StreamFacts)

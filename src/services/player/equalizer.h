@@ -8,7 +8,7 @@
 
 #include <array>
 
-namespace radiobird::services {
+namespace radiobox::services {
 
 /// The ten-band equalizer as the listener sets it: gains, the chosen preset, the presets of
 /// their own, and the on/off switch. It holds no player: SoundChain applies it to one.
@@ -99,4 +99,4 @@ private:
     QList<UserPreset> m_userPresets;
 };
 
-} // namespace radiobird::services
+} // namespace radiobox::services

@@ -5,7 +5,7 @@
 #include <array>
 
 /// Every settings key, once. Defaults are in the table in settings.cpp.
-namespace radiobird::core::keys {
+namespace radiobox::core::keys {
 
 inline constexpr QStringView kTheme = u"appearance/theme";
 inline constexpr QStringView kShowOtherApps = u"appearance/showOtherApps";
@@ -89,4 +89,4 @@ inline constexpr std::array kAll{kTheme,
                                  kTextSize,
                                  kWindowGeometry};
 
-} // namespace radiobird::core::keys
+} // namespace radiobox::core::keys

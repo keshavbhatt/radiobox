@@ -2,8 +2,8 @@
 
 #include <QLoggingCategory>
 
-namespace radiobird::services {
+namespace radiobox::services {
 
 Q_DECLARE_LOGGING_CATEGORY(lcServices)
 
-} // namespace radiobird::services
+} // namespace radiobox::services

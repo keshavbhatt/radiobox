@@ -13,7 +13,7 @@
 using namespace Qt::StringLiterals;
 using namespace tk::ui;
 
-namespace radiobird::ui {
+namespace radiobox::ui {
 
 Page::Page(const QString& title, QWidget* parent)
     : QScrollArea(parent)
@@ -107,4 +107,4 @@ void Page::fitMargins()
     m_outer->setSpacing(m_lined ? gap::sections() : std::max(0, gap::sections() - tails));
 }
 
-} // namespace radiobird::ui
+} // namespace radiobox::ui

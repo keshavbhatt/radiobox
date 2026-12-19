@@ -10,8 +10,8 @@
 #include <QTest>
 
 using namespace Qt::StringLiterals;
-using namespace radiobird;
-using namespace radiobird::services;
+using namespace radiobox;
+using namespace radiobox::services;
 
 /// The equalizer's presets and stored form, the filter text mpv gets, and loudness levelling.
 class TestPlayerSound : public QObject
@@ -121,7 +121,7 @@ private Q_SLOTS:
     void storedThroughSettings()
     {
         QTemporaryDir dir;
-        core::Settings settings(dir.filePath(u"radiobird.conf"_s));
+        core::Settings settings(dir.filePath(u"radiobox.conf"_s));
         QVERIFY(settings.equalizer().isEmpty());
         Equalizer eq;
         eq.applyPreset(u"Vocal"_s);
@@ -129,7 +129,7 @@ private Q_SLOTS:
         settings.setEqualizer(eq.toJson());
         settings.sync();
 
-        const core::Settings again(dir.filePath(u"radiobird.conf"_s));
+        const core::Settings again(dir.filePath(u"radiobox.conf"_s));
         Equalizer loaded;
         QVERIFY(loaded.fromJson(again.equalizer()));
         QCOMPARE(loaded.preset(), u"Vocal"_s);

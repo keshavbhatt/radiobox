@@ -10,7 +10,7 @@
 
 using namespace Qt::StringLiterals;
 
-namespace radiobird::services {
+namespace radiobox::services {
 
 namespace {
 
@@ -54,7 +54,7 @@ QString MpvLibrary::lastError()
 
 QString MpvLibrary::open()
 {
-    const QString own = qEnvironmentVariable("RADIOBIRD_LIBMPV");
+    const QString own = qEnvironmentVariable("RADIOBOX_LIBMPV");
     if (!own.isEmpty()) {
         m_library.setFileName(own);
         m_library.load();
@@ -157,4 +157,4 @@ QString MpvLibrary::version() const
     return match.hasMatch() ? match.captured(0) : text;
 }
 
-} // namespace radiobird::services
+} // namespace radiobox::services

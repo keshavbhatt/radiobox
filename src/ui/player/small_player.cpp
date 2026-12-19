@@ -17,9 +17,9 @@
 
 using namespace Qt::StringLiterals;
 using namespace tk::ui;
-using Phase = radiobird::ui::model::PlayingState::Phase;
+using Phase = radiobox::ui::model::PlayingState::Phase;
 
-namespace radiobird::ui::player {
+namespace radiobox::ui::player {
 
 namespace {
 
@@ -154,4 +154,4 @@ void SmallPlayer::keyPressEvent(QKeyEvent* event)
     QWidget::keyPressEvent(event);
 }
 
-} // namespace radiobird::ui::player
+} // namespace radiobox::ui::player

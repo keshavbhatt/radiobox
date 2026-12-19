@@ -7,7 +7,7 @@
 # Needs rsvg-convert (librsvg) and ImageMagick (magick).
 set -euo pipefail
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
-svg="$root/dist/linux/icons/hicolor/scalable/apps/com.ktechpit.radiobird.svg"
+svg="$root/dist/linux/icons/hicolor/scalable/apps/com.ktechpit.radiobox.svg"
 out="$root/packaging/windows/Assets"
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT

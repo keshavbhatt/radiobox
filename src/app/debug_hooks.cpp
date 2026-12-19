@@ -43,7 +43,7 @@
 
 using namespace Qt::StringLiterals;
 
-namespace radiobird::app {
+namespace radiobox::app {
 
 namespace {
 
@@ -103,7 +103,7 @@ void pickWhenListed(ui::ChoiceBox* box, const QString& key, const QString& kind,
         return;
     }
     if (at < 0 || view == nullptr) {
-        qWarning("RADIOBIRD_DEBUG_OPEN: no %s \"%s\" among %d", qPrintable(kind), qPrintable(key), box->count());
+        qWarning("RADIOBOX_DEBUG_OPEN: no %s \"%s\" among %d", qPrintable(kind), qPrintable(key), box->count());
         return;
     }
     const auto* narrowed = qobject_cast<const QAbstractProxyModel*>(view->model());
@@ -112,7 +112,7 @@ void pickWhenListed(ui::ChoiceBox* box, const QString& key, const QString& kind,
     QElapsedTimer chosen;
     chosen.start();
     pointerClick(view->viewport(), view->visualRect(index).center());
-    qInfo("RADIOBIRD_DEBUG_OPEN: %s chosen in %lld ms", qPrintable(kind), chosen.elapsed());
+    qInfo("RADIOBOX_DEBUG_OPEN: %s chosen in %lld ms", qPrintable(kind), chosen.elapsed());
 }
 
 void pickFilter(MainWindow& window, const QString& rest)
@@ -121,14 +121,14 @@ void pickFilter(MainWindow& window, const QString& rest)
     const QString key = rest.section(u'=', 1);
     static const QStringList kinds{u"country"_s, u"language"_s, u"style"_s, u"format"_s};
     if (!kinds.contains(kind)) {
-        qWarning("RADIOBIRD_DEBUG_OPEN: no filter \"%s\"", qPrintable(kind));
+        qWarning("RADIOBOX_DEBUG_OPEN: no filter \"%s\"", qPrintable(kind));
         return;
     }
     ui::ChoiceBox* box = window.resultsPage()->filter(static_cast<ui::model::ChoiceKind>(kinds.indexOf(kind)));
     QElapsedTimer clock;
     clock.start();
     pointerClick(box, box->rect().center());
-    qInfo("RADIOBIRD_DEBUG_OPEN: %s list opened in %lld ms", qPrintable(kind), clock.elapsed());
+    qInfo("RADIOBOX_DEBUG_OPEN: %s list opened in %lld ms", qPrintable(kind), clock.elapsed());
     if (key.isEmpty()) {
         return;
     }
@@ -147,7 +147,7 @@ void openFilter(MainWindow& window, const QString& rest)
                              ? results->filter(static_cast<ui::model::ChoiceKind>(kinds.indexOf(kind)))
                              : nullptr;
     if (box == nullptr) {
-        qWarning("RADIOBIRD_DEBUG_OPEN: no filter \"%s\"", qPrintable(kind));
+        qWarning("RADIOBOX_DEBUG_OPEN: no filter \"%s\"", qPrintable(kind));
         return;
     }
     box->setCurrentKey(key);
@@ -165,7 +165,7 @@ void openRow(MainWindow& window, const QString& rest)
     const int index = rest.section(u'=', 1).toInt();
     ui::StationRow* row = window.resultsPage()->row(index);
     if (row == nullptr) {
-        qWarning("RADIOBIRD_DEBUG_OPEN: no row %d", index);
+        qWarning("RADIOBOX_DEBUG_OPEN: no row %d", index);
         return;
     }
     if (rest.startsWith(u"play"_s)) {
@@ -173,7 +173,7 @@ void openRow(MainWindow& window, const QString& rest)
         QElapsedTimer clock;
         clock.start();
         pointerClick(row, row->rect().center());
-        qInfo("RADIOBIRD_DEBUG_OPEN: row %d clicked in %lld ms", index, clock.elapsed());
+        qInfo("RADIOBOX_DEBUG_OPEN: row %d clicked in %lld ms", index, clock.elapsed());
         return;
     }
     if (rest.startsWith(u"fav"_s)) {
@@ -200,7 +200,7 @@ void openResultsOf(MainWindow& window, const QString& rest)
     } else if (kind == u"language"_s) {
         query.language = key;
     } else {
-        qWarning("RADIOBIRD_DEBUG_OPEN: no results of \"%s\"", qPrintable(rest));
+        qWarning("RADIOBOX_DEBUG_OPEN: no results of \"%s\"", qPrintable(rest));
         return;
     }
     window.openResults(query);
@@ -243,7 +243,7 @@ void openFavourites(MainWindow& window, ui::model::FakeData* data, const QString
     } else if (what == u"remove"_s) {
         window.changeFavourite(ui::model::FakeData::station(arg), false);
     } else if (data == nullptr || !data->apply(u"fav:"_s + rest)) {
-        qWarning("RADIOBIRD_DEBUG_OPEN: nothing called \"fav:%s\"", qPrintable(rest));
+        qWarning("RADIOBOX_DEBUG_OPEN: nothing called \"fav:%s\"", qPrintable(rest));
     }
 }
 
@@ -276,7 +276,7 @@ void openHistory(MainWindow& window, ui::model::FakeData* data, const QString& r
         // The history is read off the window's thread: the rows come a moment later.
         hoverHistoryRow(page, arg.toInt(), kHoverTries);
     } else if (data == nullptr || !data->apply(u"hist:"_s + rest)) {
-        qWarning("RADIOBIRD_DEBUG_OPEN: nothing called \"hist:%s\"", qPrintable(rest));
+        qWarning("RADIOBOX_DEBUG_OPEN: nothing called \"hist:%s\"", qPrintable(rest));
     }
 }
 
@@ -300,7 +300,7 @@ void openRecordings(MainWindow& window, ui::model::FakeData* data, const QString
     } else if (what == u"whole"_s) {
         page->setSongs(false);
     } else if (data == nullptr || !data->apply(u"rec:"_s + rest)) {
-        qWarning("RADIOBIRD_DEBUG_OPEN: nothing called \"rec:%s\"", qPrintable(rest));
+        qWarning("RADIOBOX_DEBUG_OPEN: nothing called \"rec:%s\"", qPrintable(rest));
     }
 }
 
@@ -339,7 +339,7 @@ void openSheet(MainWindow& window, ui::model::FakeData* data, const QString& res
         return;
     }
     if (what != u"add"_s && what != u"checking"_s) {
-        qWarning("RADIOBIRD_DEBUG_OPEN: no sheet \"%s\"", qPrintable(rest));
+        qWarning("RADIOBOX_DEBUG_OPEN: no sheet \"%s\"", qPrintable(rest));
         return;
     }
     if (data != nullptr) {
@@ -364,30 +364,30 @@ void open(MainWindow& window, ui::model::FakeData* data, const QString& step)
                 card->setForcedHover(true);
             }
         } else if (data == nullptr || !data->apply(step)) {
-            qWarning("RADIOBIRD_DEBUG_OPEN: nothing called \"%s\"", qPrintable(step));
+            qWarning("RADIOBOX_DEBUG_OPEN: nothing called \"%s\"", qPrintable(step));
         }
         window.openPlace(MainWindow::Home);
     } else if (places.contains(what)) {
         window.openPlace(static_cast<int>(places.indexOf(what)));
     } else if (what == u"bar"_s) {
         if (data == nullptr || !data->apply(step)) {
-            qWarning("RADIOBIRD_DEBUG_OPEN: no bar state \"%s\"", qPrintable(rest));
+            qWarning("RADIOBOX_DEBUG_OPEN: no bar state \"%s\"", qPrintable(rest));
         }
     } else if (what == u"online"_s) {
         if (data == nullptr || !data->apply(step)) {
-            qWarning("RADIOBIRD_DEBUG_OPEN: no online state \"%s\"", qPrintable(rest));
+            qWarning("RADIOBOX_DEBUG_OPEN: no online state \"%s\"", qPrintable(rest));
         }
     } else if (what == u"player"_s) {
         if (!openPlayerStep(window, rest)) {
-            qWarning("RADIOBIRD_DEBUG_OPEN: no player step \"%s\"", qPrintable(rest));
+            qWarning("RADIOBOX_DEBUG_OPEN: no player step \"%s\"", qPrintable(rest));
         }
     } else if (what == u"perf"_s) {
         if (!openPerfStep(window, rest)) {
-            qWarning("RADIOBIRD_DEBUG_OPEN: no perf step \"%s\"", qPrintable(rest));
+            qWarning("RADIOBOX_DEBUG_OPEN: no perf step \"%s\"", qPrintable(rest));
         }
     } else if (what == u"shell"_s) {
         if (!openShellStep(window, data, rest)) {
-            qWarning("RADIOBIRD_DEBUG_OPEN: no shell step \"%s\"", qPrintable(rest));
+            qWarning("RADIOBOX_DEBUG_OPEN: no shell step \"%s\"", qPrintable(rest));
         }
     } else if (what == u"settings"_s) {
         window.openSettings();
@@ -431,7 +431,7 @@ void open(MainWindow& window, ui::model::FakeData* data, const QString& step)
             worst = std::max(worst, one.elapsed());
         }
         const QList<ui::StationRow*> rows = window.resultsPage()->findChildren<ui::StationRow*>();
-        qInfo("RADIOBIRD_DEBUG_OPEN: scrolled to %d of %d in %lld ms, worst step %lld ms, %lld rows",
+        qInfo("RADIOBOX_DEBUG_OPEN: scrolled to %d of %d in %lld ms, worst step %lld ms, %lld rows",
               bar->value(), bar->maximum(), all.elapsed(), worst, static_cast<long long>(rows.size()));
     } else if (what == u"sort"_s && rest == u"open"_s) {
         window.resultsPage()->sort()->showPopup();
@@ -443,7 +443,7 @@ void open(MainWindow& window, ui::model::FakeData* data, const QString& step)
         // How many rows the results page holds, and how many of them are in sight.
         const QList<ui::StationRow*> rows = window.resultsPage()->findChildren<ui::StationRow*>();
         const auto shown = std::count_if(rows.cbegin(), rows.cend(), [](const ui::StationRow* r) { return r->isVisible(); });
-        qInfo("RADIOBIRD_DEBUG_OPEN: %lld rows, %lld shown", static_cast<long long>(rows.size()), static_cast<long long>(shown));
+        qInfo("RADIOBOX_DEBUG_OPEN: %lld rows, %lld shown", static_cast<long long>(rows.size()), static_cast<long long>(shown));
     } else if (what == u"sheet"_s) {
         openSheet(window, data, rest);
     } else if (what == u"fav"_s) {
@@ -455,7 +455,7 @@ void open(MainWindow& window, ui::model::FakeData* data, const QString& step)
     } else if (what == u"wait"_s) {
         return;
     } else {
-        qWarning("RADIOBIRD_DEBUG_OPEN: nothing called \"%s\"", qPrintable(step));
+        qWarning("RADIOBOX_DEBUG_OPEN: nothing called \"%s\"", qPrintable(step));
     }
 }
 
@@ -465,10 +465,10 @@ void grab(MainWindow& window, const QString& file)
     for (const QString& fault : faults) {
         qWarning("fault: %s", qPrintable(fault));
     }
-    // RADIOBIRD_DEBUG_GRAB_SCREEN takes what the window last put on the screen, painting faults
+    // RADIOBOX_DEBUG_GRAB_SCREEN takes what the window last put on the screen, painting faults
     // and all, where grab() paints the window afresh.
     QWidget* target = playerGrabTarget(window);
-    QPixmap picture = qEnvironmentVariableIsSet("RADIOBIRD_DEBUG_GRAB_SCREEN")
+    QPixmap picture = qEnvironmentVariableIsSet("RADIOBOX_DEBUG_GRAB_SCREEN")
                           ? window.screen()->grabWindow(target->winId())
                           : target->grab();
     QPainter p(&picture);
@@ -487,10 +487,10 @@ void grab(MainWindow& window, const QString& file)
 void run(MainWindow* window, ui::model::FakeData* data, QStringList steps)
 {
     if (steps.isEmpty()) {
-        const QString file = qEnvironmentVariable("RADIOBIRD_DEBUG_GRAB");
+        const QString file = qEnvironmentVariable("RADIOBOX_DEBUG_GRAB");
         if (!file.isEmpty()) {
             bool given = false;
-            const int ms = qEnvironmentVariableIntValue("RADIOBIRD_DEBUG_GRAB_MS", &given);
+            const int ms = qEnvironmentVariableIntValue("RADIOBOX_DEBUG_GRAB_MS", &given);
             QTimer::singleShot(given ? ms : kSettleMs, window, [window, file] { grab(*window, file); });
         }
         return;
@@ -505,34 +505,34 @@ void run(MainWindow* window, ui::model::FakeData* data, QStringList steps)
 
 void applyDebugLook()
 {
-    const QString theme = qEnvironmentVariable("RADIOBIRD_DEBUG_THEME");
+    const QString theme = qEnvironmentVariable("RADIOBOX_DEBUG_THEME");
     if (!theme.isEmpty()) {
         tk::ui::setTheme(theme == u"light"_s ? tk::ui::Theme::Light : tk::ui::Theme::Dark);
     }
-    if (const double pt = qEnvironmentVariable("RADIOBIRD_DEBUG_DESKTOP_PT").toDouble(); pt > 0) {
+    if (const double pt = qEnvironmentVariable("RADIOBOX_DEBUG_DESKTOP_PT").toDouble(); pt > 0) {
         QFont font = QApplication::font();
         font.setPointSizeF(pt);
         QApplication::setFont(font);
     }
-    if (const double size = qEnvironmentVariable("RADIOBIRD_DEBUG_TEXT_SIZE").toDouble(); size > 0) {
+    if (const double size = qEnvironmentVariable("RADIOBOX_DEBUG_TEXT_SIZE").toDouble(); size > 0) {
         tk::ui::setTextSize(size);
     }
-    if (qEnvironmentVariableIsSet("RADIOBIRD_DEBUG_GRAB")) {
+    if (qEnvironmentVariableIsSet("RADIOBOX_DEBUG_GRAB")) {
         tk::ui::setAnimationsOff(true);
     }
 }
 
 void installDebugHooks(MainWindow& window, ui::model::FakeData* data)
 {
-    const QStringList size = qEnvironmentVariable("RADIOBIRD_DEBUG_WINDOW_SIZE").split(u'x');
+    const QStringList size = qEnvironmentVariable("RADIOBOX_DEBUG_WINDOW_SIZE").split(u'x');
     if (size.size() == 2) {
         window.resize(size.first().toInt(), size.last().toInt());
     }
     installTimerCensus();
-    const QStringList steps = qEnvironmentVariable("RADIOBIRD_DEBUG_OPEN").split(u';', Qt::SkipEmptyParts);
-    if (!steps.isEmpty() || qEnvironmentVariableIsSet("RADIOBIRD_DEBUG_GRAB")) {
+    const QStringList steps = qEnvironmentVariable("RADIOBOX_DEBUG_OPEN").split(u';', Qt::SkipEmptyParts);
+    if (!steps.isEmpty() || qEnvironmentVariableIsSet("RADIOBOX_DEBUG_GRAB")) {
         QTimer::singleShot(kStepMs, &window, [w = &window, data, steps] { run(w, data, steps); });
     }
 }
 
-} // namespace radiobird::app
+} // namespace radiobox::app

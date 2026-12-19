@@ -1,6 +1,6 @@
 # services/catalogue: the station list. A local SQLite copy with full-text search, filled from
 # the list the app ships and refreshed from radio-browser.info, which is also asked live.
-qt_add_library(radiobird_catalogue STATIC
+qt_add_library(radiobox_catalogue STATIC
     api_request.cpp
     api_request.h
     catalogue.cpp
@@ -27,15 +27,15 @@ qt_add_library(radiobird_catalogue STATIC
     seed_file.h
     station.h
 )
-radiobird_set_warnings(radiobird_catalogue)
-target_link_libraries(radiobird_catalogue PUBLIC radiobird_core radiobird_core_db Qt6::Network Qt6::Sql)
+radiobox_set_warnings(radiobox_catalogue)
+target_link_libraries(radiobox_catalogue PUBLIC radiobox_core radiobox_core_db Qt6::Network Qt6::Sql)
 
 # The station list the app ships (data/stations.seed, made by scripts/fetch-stations.py; kept out
 # of git for its size). Copied next to the program for dev runs and tests, installed with it.
-set(RADIOBIRD_SEED "${PROJECT_SOURCE_DIR}/data/stations.seed")
-if(EXISTS "${RADIOBIRD_SEED}")
-    configure_file("${RADIOBIRD_SEED}" "${CMAKE_BINARY_DIR}/bin/stations.seed" COPYONLY)
-    install(FILES "${RADIOBIRD_SEED}" DESTINATION "${CMAKE_INSTALL_DATADIR}/radiobird")
+set(RADIOBOX_SEED "${PROJECT_SOURCE_DIR}/data/stations.seed")
+if(EXISTS "${RADIOBOX_SEED}")
+    configure_file("${RADIOBOX_SEED}" "${CMAKE_BINARY_DIR}/bin/stations.seed" COPYONLY)
+    install(FILES "${RADIOBOX_SEED}" DESTINATION "${CMAKE_INSTALL_DATADIR}/radiobox")
 else()
     message(STATUS "No bundled station list: run scripts/fetch-stations.py to make data/stations.seed. "
                    "Without it the first start waits for the first refresh.")

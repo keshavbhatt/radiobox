@@ -9,7 +9,7 @@
 
 using namespace Qt::StringLiterals;
 
-namespace radiobird::services {
+namespace radiobox::services {
 
 namespace {
 
@@ -259,4 +259,4 @@ bool Equalizer::fromJson(const QByteArray& json)
     return true;
 }
 
-} // namespace radiobird::services
+} // namespace radiobox::services

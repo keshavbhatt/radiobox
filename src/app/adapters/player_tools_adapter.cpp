@@ -17,9 +17,9 @@
 #include <cmath>
 
 using namespace Qt::StringLiterals;
-using Svc = radiobird::services::Player;
+using Svc = radiobox::services::Player;
 
-namespace radiobird::app {
+namespace radiobox::app {
 
 namespace {
 
@@ -394,4 +394,4 @@ void PlayerToolsAdapter::runVisualizer()
                                                                     : services::Visualizer::Mode::Bars);
 }
 
-} // namespace radiobird::app
+} // namespace radiobox::app

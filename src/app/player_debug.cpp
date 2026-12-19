@@ -19,7 +19,7 @@
 
 using namespace Qt::StringLiterals;
 
-namespace radiobird::app {
+namespace radiobox::app {
 
 namespace {
 
@@ -166,4 +166,4 @@ QWidget* playerGrabTarget(ui::MainWindow& window)
     return &window;
 }
 
-} // namespace radiobird::app
+} // namespace radiobox::app

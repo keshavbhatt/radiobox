@@ -6,7 +6,7 @@
 #include <QString>
 
 /// The words the player's screens build from numbers: the timer's time left, the alarm's days.
-namespace radiobird::ui::player {
+namespace radiobox::ui::player {
 
 /// What the bar and Now playing say when a station gives up: "This station is not answering.",
 /// "This station refused the connection." and so on.
@@ -36,4 +36,4 @@ namespace radiobird::ui::player {
 /// The first time after `after` the alarm rings; invalid when it is off or has no day.
 [[nodiscard]] QDateTime nextRing(const model::AlarmState& alarm, const QDateTime& after);
 
-} // namespace radiobird::ui::player
+} // namespace radiobox::ui::player

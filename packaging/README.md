@@ -1,14 +1,14 @@
 # Packaging
 
-Radiobird is packaged as a snap, a Flatpak, a Windows MSIX for the Microsoft Store and an AUR
+Radiobox is packaged as a snap, a Flatpak, a Windows MSIX for the Microsoft Store and an AUR
 package. The snap and the MSIX are built by GitHub Actions; the Flatpak by Flathub.
 
 | Package | Files | Player library |
 |---|---|---|
 | Snap | `snap/snapcraft.yaml`, `.github/workflows/snap.yml` | its own libmpv |
-| Flatpak | `packaging/flatpak/com.ktechpit.radiobird.yml` | its own libmpv (modules) |
+| Flatpak | `packaging/flatpak/com.ktechpit.radiobox.yml` | its own libmpv (modules) |
 | Windows MSIX | `packaging/windows/`, `.github/workflows/windows.yml` | its own `libmpv-2.dll` |
-| AUR | `packaging/aur/PKGBUILD` (`radiobird-git`) | the distribution's mpv |
+| AUR | `packaging/aur/PKGBUILD` (`radiobox-git`) | the distribution's mpv |
 
 ## The player library
 
@@ -39,9 +39,9 @@ fetches it at the first start instead.
 
 ```
 snapcraft expand-extensions
-flatpak run --command=flatpak-builder-lint org.flatpak.Builder manifest packaging/flatpak/com.ktechpit.radiobird.yml
-appstreamcli validate --pedantic dist/linux/com.ktechpit.radiobird.metainfo.xml
-desktop-file-validate dist/linux/com.ktechpit.radiobird.desktop
+flatpak run --command=flatpak-builder-lint org.flatpak.Builder manifest packaging/flatpak/com.ktechpit.radiobox.yml
+appstreamcli validate --pedantic dist/linux/com.ktechpit.radiobox.metainfo.xml
+desktop-file-validate dist/linux/com.ktechpit.radiobox.desktop
 python3 packaging/player/check.py
 namcap packaging/aur/PKGBUILD
 ```

@@ -18,7 +18,7 @@
 #include <QTest>
 
 using namespace Qt::StringLiterals;
-using namespace radiobird;
+using namespace radiobox;
 using testdata::station;
 
 namespace cat = services::catalogue;
@@ -240,12 +240,12 @@ private Q_SLOTS:
         c->stop();
     }
 
-    /// The real list, when a copy of it is named: RADIOBIRD_REAL_CATALOGUE=<catalogue.sqlite>.
+    /// The real list, when a copy of it is named: RADIOBOX_REAL_CATALOGUE=<catalogue.sqlite>.
     void theRealListIsClean()
     {
-        const QString file = qEnvironmentVariable("RADIOBIRD_REAL_CATALOGUE");
+        const QString file = qEnvironmentVariable("RADIOBOX_REAL_CATALOGUE");
         if (file.isEmpty()) {
-            QSKIP("RADIOBIRD_REAL_CATALOGUE not set");
+            QSKIP("RADIOBOX_REAL_CATALOGUE not set");
         }
         core::db::Connection connection;
         QVERIFY(connection.open(file));

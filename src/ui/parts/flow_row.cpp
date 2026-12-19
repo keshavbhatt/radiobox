@@ -8,7 +8,7 @@
 
 using namespace tk::ui;
 
-namespace radiobird::ui {
+namespace radiobox::ui {
 
 FlowRow::FlowRow(QWidget* parent)
     : QWidget(parent)
@@ -153,4 +153,4 @@ void FlowRow::resizeEvent(QResizeEvent* event)
     arrange(width(), true);
 }
 
-} // namespace radiobird::ui
+} // namespace radiobox::ui

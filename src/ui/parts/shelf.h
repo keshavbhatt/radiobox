@@ -8,7 +8,7 @@
 
 class QPushButton;
 
-namespace radiobird::ui {
+namespace radiobox::ui {
 
 class StationCard;
 
@@ -106,8 +106,8 @@ public:
     [[nodiscard]] static int bleed();
 
 Q_SIGNALS:
-    void stationClicked(const radiobird::ui::model::Station& station);
-    void stationMenuRequested(const radiobird::ui::model::Station& station, QWidget* anchor, const QPoint& globalPos);
+    void stationClicked(const radiobox::ui::model::Station& station);
+    void stationMenuRequested(const radiobox::ui::model::Station& station, QWidget* anchor, const QPoint& globalPos);
     void styleClicked(const QString& style);
     void linkClicked();
 
@@ -124,4 +124,4 @@ private:
     model::Stations m_stations;
 };
 
-} // namespace radiobird::ui
+} // namespace radiobox::ui

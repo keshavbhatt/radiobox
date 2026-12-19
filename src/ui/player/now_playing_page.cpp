@@ -32,9 +32,9 @@
 
 using namespace Qt::StringLiterals;
 using namespace tk::ui;
-using Phase = radiobird::ui::model::PlayingState::Phase;
+using Phase = radiobox::ui::model::PlayingState::Phase;
 
-namespace radiobird::ui::player {
+namespace radiobox::ui::player {
 
 namespace {
 
@@ -494,11 +494,11 @@ QMenu* NowPlayingPage::openStreams()
         item->setChecked(choice.current);
         connect(item, &QAction::triggered, this, [this, i] { m_tools.chooseStream(i); });
     }
-    addMenuNote(menu, tr("If one stops answering, Radiobird moves to the next by itself."));
+    addMenuNote(menu, tr("If one stops answering, Radiobox moves to the next by itself."));
     m_stream->setDown(true);
     connect(menu, &QMenu::aboutToHide, m_stream, [button = m_stream] { button->setDown(false); });
     popUnder(menu, m_stream);
     return menu;
 }
 
-} // namespace radiobird::ui::player
+} // namespace radiobox::ui::player

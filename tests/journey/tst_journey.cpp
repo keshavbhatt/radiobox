@@ -1,7 +1,7 @@
 // Journeys through the app as a person takes them: find, play, keep, record, look back, set
 // timers and settings, and leave. Each runs with the pointer, or with the keyboard alone
-// (RADIOBIRD_JOURNEY_INPUT=keys), on the real station list when the run is given a copy
-// (RADIOBIRD_JOURNEY_CATALOGUE) and on the invented stations otherwise.
+// (RADIOBOX_JOURNEY_INPUT=keys), on the real station list when the run is given a copy
+// (RADIOBOX_JOURNEY_CATALOGUE) and on the invented stations otherwise.
 
 #include "journey.h"
 #include "journey_app.h"
@@ -34,7 +34,7 @@
 #include <QUrl>
 
 using namespace Qt::StringLiterals;
-using namespace radiobird;
+using namespace radiobox;
 using journey::App;
 using journey::Journey;
 using journey::Match;
@@ -243,14 +243,14 @@ private Q_SLOTS:
         App app(!journey::wantsReal(), true);
         Journey j(&app.window(), journey::shotsDir(), name(u"1-first-start"_s));
         start(j);
-        STEP(j.waitFor(u"Welcome to Radiobird"_s), u"the welcome shows on a first start"_s);
+        STEP(j.waitFor(u"Welcome to Radiobox"_s), u"the welcome shows on a first start"_s);
         j.shot(u"welcome"_s);
         STEP(j.focusFault().isEmpty(), u"the welcome has the keyboard: "_s + j.focusFault());
         STEP(j.sees(u"Where are you?"_s), u"the welcome asks where the listener is"_s);
         STEP(j.use(u"Jazz"_s), u"a style can be picked"_s);
         STEP(j.use(u"News"_s), u"a second style can be picked"_s);
         STEP(j.use(u"Start listening"_s), u"the welcome can be finished"_s);
-        STEP(j.waitGone(u"Welcome to Radiobird"_s), u"the welcome goes away"_s);
+        STEP(j.waitGone(u"Welcome to Radiobox"_s), u"the welcome goes away"_s);
         STEP(j.focusFault().isEmpty(), u"the keyboard is somewhere after the welcome: "_s + j.focusFault());
         // The real list has a shelf of the world's trending stations; the demo, of recent plays.
         STEP(j.waitFor(journey::wantsReal() ? u"Trending worldwide"_s : u"Recently played"_s), u"Home shows its shelves"_s);
@@ -841,7 +841,7 @@ private Q_SLOTS:
         j.shot(u"text 150%"_s);
         STEP(j.use(u"100%"_s), u"the text size can go back"_s);
         STEP(j.use(u"Stations"_s), u"Settings has Stations"_s);
-        STEP(j.scrollTo(u"What Radiobird sends"_s), u"What Radiobird sends is on Stations"_s);
+        STEP(j.scrollTo(u"What Radiobox sends"_s), u"What Radiobox sends is on Stations"_s);
         for (const QString& each : {u"Search the online list too"_s, u"Count my plays in the station list"_s,
                                     u"Get covers for songs"_s, u"Update the list every day"_s}) {
             STEP(j.scrollTo(each), u"the switch is there: "_s + each);
@@ -857,7 +857,7 @@ private Q_SLOTS:
         STEP(!Journey::wordsOf(also).contains(u"daily"_s), u"it does not speak of a daily update that is off"_s);
         j.shot(u"sends off"_s);
         j.key(Qt::Key_Escape);
-        STEP(j.waitGone(u"What Radiobird sends"_s), u"Esc closes Settings"_s);
+        STEP(j.waitGone(u"What Radiobox sends"_s), u"Esc closes Settings"_s);
         STEP(j.focusFault().isEmpty(), u"the keyboard is back: "_s + j.focusFault());
         finish(j);
     }
@@ -879,8 +879,8 @@ private Q_SLOTS:
         }
         app.window().close();
         // Its title says what goes on: playing on, or only waiting in the tray.
-        STEP(j.waitFor(u"Quit instead"_s), u"closing tells where Radiobird went"_s);
-        STEP(j.sees(app.demo() ? u"Radiobird keeps playing"_s : u"Radiobird is in the tray"_s),
+        STEP(j.waitFor(u"Quit instead"_s), u"closing tells where Radiobox went"_s);
+        STEP(j.sees(app.demo() ? u"Radiobox keeps playing"_s : u"Radiobox is in the tray"_s),
              u"the note says whether it plays on"_s);
         STEP(j.focusFault().isEmpty(), u"the note has the keyboard: "_s + j.focusFault());
         j.shot(u"close note"_s);
@@ -894,22 +894,22 @@ private Q_SLOTS:
         QAction* quit = nullptr;
         const auto actions = menu->actions();
         for (QAction* a : actions) {
-            if (a->text() == u"Open Radiobird") {
+            if (a->text() == u"Open Radiobox") {
                 open = a;
             } else if (a->text() == u"Quit") {
                 quit = a;
             }
         }
-        STEP(open != nullptr && quit != nullptr, u"the tray's menu has Open Radiobird and Quit"_s);
+        STEP(open != nullptr && quit != nullptr, u"the tray's menu has Open Radiobox and Quit"_s);
         open->trigger();
-        STEP(QTest::qWaitFor([&] { return app.window().isVisible(); }, 3000), u"Open Radiobird brings the window back"_s);
+        STEP(QTest::qWaitFor([&] { return app.window().isVisible(); }, 3000), u"Open Radiobox brings the window back"_s);
         // A second start raises the first.
         if (j.keysOnly()) {
             QTest::keyClick(app.window().windowHandle(), Qt::Key_F4, Qt::AltModifier);
         }
         app.window().close();
         STEP(QTest::qWaitFor([&] { return !app.window().isVisible(); }, 3000), u"closed again, without the note"_s);
-        const QString key = u"radiobird-journey-%1"_s.arg(QCoreApplication::applicationPid());
+        const QString key = u"radiobox-journey-%1"_s.arg(QCoreApplication::applicationPid());
         core::SingleInstance first(key);
         QObject::connect(&first, &core::SingleInstance::commandReceived, &desk, [&desk](const QJsonObject& command) {
             if (command.value(u"command"_s).toString() == u"activate") {
@@ -940,7 +940,7 @@ private Q_SLOTS:
     {
         const QString dir = journey::shotsDir();
         if (dir.isEmpty()) {
-            QSKIP("no folder for the lists (RADIOBIRD_JOURNEY_SHOTS)");
+            QSKIP("no folder for the lists (RADIOBOX_JOURNEY_SHOTS)");
         }
         App app(!journey::wantsReal());
         Journey j(&app.window(), dir, name(u"tab-order"_s));
@@ -979,7 +979,7 @@ private Q_SLOTS:
     {
         const QString dir = journey::shotsDir();
         if (dir.isEmpty()) {
-            QSKIP("no folder for the trees (RADIOBIRD_JOURNEY_SHOTS)");
+            QSKIP("no folder for the trees (RADIOBOX_JOURNEY_SHOTS)");
         }
         App app(!journey::wantsReal());
         Journey j(&app.window(), dir, name(u"tour"_s));
@@ -1008,7 +1008,7 @@ int main(int argc, char* argv[])
 {
     // A throwaway home: nothing of the user's is read or written.
     QTemporaryDir home;
-    const QString root = qEnvironmentVariable("RADIOBIRD_JOURNEY_HOME", home.path());
+    const QString root = qEnvironmentVariable("RADIOBOX_JOURNEY_HOME", home.path());
     for (const char* sub : {"config", "data", "cache", "run"}) {
         QDir(root).mkpath(QString::fromLatin1(sub));
     }
@@ -1025,11 +1025,11 @@ int main(int argc, char* argv[])
     QApplication app(argc, argv);
     QCoreApplication::setOrganizationName(u"ktechpit"_s);
     QCoreApplication::setOrganizationDomain(u"ktechpit.com"_s);
-    QCoreApplication::setApplicationName(core::applicationNameFor(u"radiobird"_s, u"journey"_s));
+    QCoreApplication::setApplicationName(core::applicationNameFor(u"radiobox"_s, u"journey"_s));
     if (!core::paths::ensure()) {
         return 2;
     }
-    const QString catalogue = qEnvironmentVariable("RADIOBIRD_JOURNEY_CATALOGUE");
+    const QString catalogue = qEnvironmentVariable("RADIOBOX_JOURNEY_CATALOGUE");
     const QString copy = QDir(core::paths::dataDir()).filePath(u"catalogue.sqlite"_s);
     if (!catalogue.isEmpty() && !QFile::exists(copy) && !QFile::copy(catalogue, copy)) {
         return 3;

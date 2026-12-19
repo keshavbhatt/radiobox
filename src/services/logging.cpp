@@ -1,7 +1,7 @@
 #include "services/logging.h"
 
-namespace radiobird::services {
+namespace radiobox::services {
 
-Q_LOGGING_CATEGORY(lcServices, "radiobird.services", QtInfoMsg)
+Q_LOGGING_CATEGORY(lcServices, "radiobox.services", QtInfoMsg)
 
-} // namespace radiobird::services
+} // namespace radiobox::services

@@ -9,7 +9,7 @@ class QEvent;
 class QTimer;
 class QToolButton;
 
-namespace radiobird::ui {
+namespace radiobox::ui {
 
 /// The heart that keeps a station in Favourites: a flat icon button, in the app colour while the
 /// station is a favourite. Its tooltip says what a click does, with Ctrl+D.
@@ -132,4 +132,4 @@ private:
     bool m_quiet = false;
 };
 
-} // namespace radiobird::ui
+} // namespace radiobox::ui

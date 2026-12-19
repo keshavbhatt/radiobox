@@ -33,17 +33,17 @@
 #include <memory>
 
 using namespace Qt::StringLiterals;
-using namespace radiobird::services::library;
-using radiobird::core::Settings;
-using radiobird::core::db::Connection;
-using radiobird::core::db::Trouble;
-using radiobird::services::RecordingInfo;
-using radiobird::services::RecordingsIndex;
+using namespace radiobox::services::library;
+using radiobox::core::Settings;
+using radiobox::core::db::Connection;
+using radiobox::core::db::Trouble;
+using radiobox::services::RecordingInfo;
+using radiobox::services::RecordingsIndex;
 using formats::ImportedStation;
 using formats::ImportResult;
 using testdata::station;
-namespace recordingfile = radiobird::services::recordingfile;
-namespace keys = radiobird::core::keys;
+namespace recordingfile = radiobox::services::recordingfile;
+namespace keys = radiobox::core::keys;
 
 class TestUserData : public QObject
 {
@@ -187,15 +187,15 @@ private Q_SLOTS:
         QVERIFY(fresh.open(newPath()));
         QVERIFY2(fresh.connection().userVersion() == 1,
                  "the library has a new schema version: add a block for the old one to this test");
-        QVERIFY2(radiobird::services::catalogue::schema::kVersion == 1,
+        QVERIFY2(radiobox::services::catalogue::schema::kVersion == 1,
                  "the catalogue has a new schema version: add a block for the old one to this test");
         Connection catalogue;
-        QVERIFY(radiobird::services::catalogue::schema::open(catalogue, newPath(u"catalogue"_s)));
+        QVERIFY(radiobox::services::catalogue::schema::open(catalogue, newPath(u"catalogue"_s)));
         QVERIFY(catalogue.exec(u"INSERT INTO hidden (uuid, name, hidden_at) VALUES ('h', 'Hidden', 1)"_s));
         const QString cataloguePath = catalogue.path();
         catalogue.close();
         Connection again;
-        QVERIFY(radiobird::services::catalogue::schema::open(again, cataloguePath));
+        QVERIFY(radiobox::services::catalogue::schema::open(again, cataloguePath));
         QSqlQuery q = again.query();
         QVERIFY(q.exec(u"SELECT name FROM hidden"_s) && q.next());
         QCOMPARE(q.value(0).toString(), u"Hidden"_s);
@@ -207,7 +207,7 @@ private Q_SLOTS:
         QByteArray garbage(8192, Qt::Uninitialized);
         QRandomGenerator(7).fillRange(reinterpret_cast<quint32*>(garbage.data()), garbage.size() / 4);
         QVERIFY(write(path, garbage));
-        QCOMPARE(radiobird::core::db::diagnose(path, 1), Trouble::Damaged);
+        QCOMPARE(radiobox::core::db::diagnose(path, 1), Trouble::Damaged);
 
         Library lib;
         QVERIFY(lib.open(path));
@@ -296,9 +296,9 @@ private Q_SLOTS:
     {
         const QString path = newPath();
         QVERIFY(write(path, "first"));
-        const QString one = radiobird::core::db::setAside(path, u"damaged");
+        const QString one = radiobox::core::db::setAside(path, u"damaged");
         QVERIFY(write(path, "second"));
-        const QString two = radiobird::core::db::setAside(path, u"damaged");
+        const QString two = radiobox::core::db::setAside(path, u"damaged");
         QVERIFY(!one.isEmpty() && !two.isEmpty() && one != two);
         QVERIFY(QFile::exists(one) && QFile::exists(two) && !QFile::exists(path));
     }
@@ -441,9 +441,9 @@ private Q_SLOTS:
         QCOMPARE(importedNames(mixed.stations), QStringList{u"Good"_s});
         QCOMPARE(mixed.skipped, 2);
 
-        // Radiobird's own list with a byte order mark.
+        // Radiobox's own list with a byte order mark.
         const ImportResult json = formats::readJson(
-            "\xEF\xBB\xBF{\"format\":\"radiobird-stations\",\"version\":1,\"stations\":"
+            "\xEF\xBB\xBF{\"format\":\"radiobox-stations\",\"version\":1,\"stations\":"
             "[{\"name\":\"J\",\"url\":\"http://j.example/\",\"pinned\":true,\"folder\":\"F\"}]}");
         QVERIFY2(json.error.isEmpty(), qPrintable(json.error));
         QCOMPARE(importedNames(json.stations), QStringList{u"J"_s});
@@ -454,7 +454,7 @@ private Q_SLOTS:
         QVERIFY(formats::readOpml("not xml at all").stations.isEmpty());
     }
 
-    // Radiobird's own list keeps order, folders and pins; duplicates come in once.
+    // Radiobox's own list keeps order, folders and pins; duplicates come in once.
     void ownListRoundTripsWithFoldersAndPins()
     {
         Library source;
@@ -534,20 +534,20 @@ private Q_SLOTS:
         QCOMPARE(recordingfile::safeName(u"\u0001\t\n"_s), u"Recording"_s);
     }
 
-    // A recording a crash left half written is named and listed; one another Radiobird is
+    // A recording a crash left half written is named and listed; one another Radiobox is
     // writing, one of this run, or one written moments ago, is left alone.
     void recordingsLeftBehindAreFound()
     {
         const QString folder = m_dir.filePath(u"Left"_s);
-        const QString old = folder + u"/.radiobird-recording-999999-1.mp3"_s;
-        const QString fresh = folder + u"/.radiobird-recording-999998-2.mp3"_s;
+        const QString old = folder + u"/.radiobox-recording-999999-1.mp3"_s;
+        const QString fresh = folder + u"/.radiobox-recording-999998-2.mp3"_s;
         const QString live = recordingfile::tempPath(folder, 3, u"mp3"_s);
-        const QString empty = folder + u"/.radiobird-recording-999997-4.ogg"_s;
+        const QString empty = folder + u"/.radiobox-recording-999997-4.ogg"_s;
         // A run in a Flatpak has the same process id every time: the last one's file is no
         // file of this run's.
-        const QString samePid = folder + u"/.radiobird-recording-%1-5.mp3"_s.arg(QCoreApplication::applicationPid());
-        // Another Radiobird writing now, with the same process id in its own sandbox.
-        const QString other = folder + u"/.radiobird-recording-0123abcd-6.mp3"_s;
+        const QString samePid = folder + u"/.radiobox-recording-%1-5.mp3"_s.arg(QCoreApplication::applicationPid());
+        // Another Radiobox writing now, with the same process id in its own sandbox.
+        const QString other = folder + u"/.radiobox-recording-0123abcd-6.mp3"_s;
         QLockFile otherRun(recordingfile::runLockPath(folder, u"0123abcd"_s));
         QVERIFY(QDir().mkpath(folder));
         QVERIFY(otherRun.tryLock(0));
@@ -573,7 +573,7 @@ private Q_SLOTS:
         QVERIFY(QFile::exists(fresh) && QFile::exists(live) && QFile::exists(other));
         QVERIFY(!QFile::exists(old) && !QFile::exists(empty) && !QFile::exists(samePid));
         QVERIFY(recordingfile::recoverLeftovers(folder).isEmpty());
-        // Once that Radiobird is gone, its file is found too.
+        // Once that Radiobox is gone, its file is found too.
         otherRun.unlock();
         found = recordingfile::recoverLeftovers(folder);
         QCOMPARE(found.size(), 1);
@@ -590,12 +590,12 @@ private Q_SLOTS:
         const QString list = m_dir.filePath(u"index/recordings.json"_s);
         const QString disk = m_dir.filePath(u"usb"_s);
         const QString here = m_dir.filePath(u"here/one.mp3"_s);
-        QVERIFY(write(disk + u"/Radiobird/away.mp3"_s, "a"));
+        QVERIFY(write(disk + u"/Radiobox/away.mp3"_s, "a"));
         QVERIFY(write(here, "h"));
         {
             RecordingsIndex index(list);
             index.load();
-            index.add(recording(disk + u"/Radiobird/away.mp3"_s, u"Away"_s));
+            index.add(recording(disk + u"/Radiobox/away.mp3"_s, u"Away"_s));
             index.add(recording(here, u"Here"_s));
         }
         QVERIFY(QDir(disk).removeRecursively()); // unplugged
@@ -605,7 +605,7 @@ private Q_SLOTS:
             QCOMPARE(index.recordings().size(), 1);
             index.add(recording(m_dir.filePath(u"here/two.mp3"_s), u"Two"_s));
         }
-        QVERIFY(write(disk + u"/Radiobird/away.mp3"_s, "a")); // plugged in again
+        QVERIFY(write(disk + u"/Radiobox/away.mp3"_s, "a")); // plugged in again
         RecordingsIndex index(list);
         index.load();
         QStringList titles;

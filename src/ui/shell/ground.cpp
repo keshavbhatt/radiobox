@@ -5,7 +5,7 @@
 
 #include <QPainter>
 
-namespace radiobird::ui {
+namespace radiobox::ui {
 
 Ground::Ground(QWidget* parent)
     : QWidget(parent)
@@ -21,4 +21,4 @@ void Ground::paintEvent(QPaintEvent* /*event*/)
     tk::ui::paintWash(&p, this);
 }
 
-} // namespace radiobird::ui
+} // namespace radiobox::ui

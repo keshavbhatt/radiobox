@@ -18,7 +18,7 @@
 using namespace Qt::StringLiterals;
 using namespace tk::ui;
 
-namespace radiobird::ui {
+namespace radiobox::ui {
 
 namespace {
 
@@ -105,7 +105,7 @@ void Tray::showMessage(const QString& title, const QString& text)
 void Tray::showState()
 {
     const model::PlayingState state = m_player.state();
-    m_icon->setToolTip(state.hasStation() ? tk::ui::plainTip(tr("Radiobird: %1").arg(state.station.name)) : u"Radiobird"_s);
+    m_icon->setToolTip(state.hasStation() ? tk::ui::plainTip(tr("Radiobox: %1").arg(state.station.name)) : u"Radiobox"_s);
 }
 
 void Tray::fill()
@@ -169,7 +169,7 @@ void Tray::fill()
         nameWidgetLines(sleep);
         m_sleep = sleep;
     }
-    QAction* open = addMenuItem(m_menu, u"app-window"_s, tr("Open Radiobird"));
+    QAction* open = addMenuItem(m_menu, u"app-window"_s, tr("Open Radiobox"));
     open->setObjectName(u"open"_s);
     connect(open, &QAction::triggered, this, &Tray::openRequested);
     QAction* quit = addMenuItem(m_menu, u"power"_s, tr("Quit"), QKeySequence(Qt::CTRL | Qt::Key_Q));
@@ -178,4 +178,4 @@ void Tray::fill()
     nameWidgetLines(m_menu);
 }
 
-} // namespace radiobird::ui
+} // namespace radiobox::ui

@@ -6,7 +6,7 @@
 
 class QPushButton;
 
-namespace radiobird::ui {
+namespace radiobox::ui {
 
 namespace model {
 class Catalogue;
@@ -33,13 +33,13 @@ public:
 
 Q_SIGNALS:
     /// A style, a country or a language was chosen: its stations.
-    void choiceRequested(radiobird::ui::model::ChoiceKind kind, const QString& key, const QString& label);
+    void choiceRequested(radiobox::ui::model::ChoiceKind kind, const QString& key, const QString& label);
     /// "All 420 styles" and the like: every choice of that kind.
-    void allRequested(radiobird::ui::model::ChoiceKind kind);
+    void allRequested(radiobox::ui::model::ChoiceKind kind);
     /// "Show all" beside Top voted.
     void topVotedRequested();
-    void playRequested(const radiobird::ui::model::Station& station);
-    void stationMenuRequested(const radiobird::ui::model::Station& station, QWidget* anchor, const QPoint& globalPos);
+    void playRequested(const radiobox::ui::model::Station& station);
+    void stationMenuRequested(const radiobox::ui::model::Station& station, QWidget* anchor, const QPoint& globalPos);
 
 protected:
     void fitColumns() override;
@@ -58,4 +58,4 @@ private:
     Shelf* m_topVoted;
 };
 
-} // namespace radiobird::ui
+} // namespace radiobox::ui

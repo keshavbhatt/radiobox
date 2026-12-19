@@ -4,7 +4,7 @@
 
 using namespace Qt::StringLiterals;
 
-namespace radiobird::ui::model {
+namespace radiobox::ui::model {
 
 namespace {
 
@@ -105,7 +105,7 @@ void FakeOptions::showStation(const QString& id)
 
 QString FakeOptions::defaultRecordingFolder() const
 {
-    return u"/home/asha/Music/Radiobird"_s;
+    return u"/home/asha/Music/Radiobox"_s;
 }
 
 QString FakeOptions::desktopCountry() const
@@ -113,4 +113,4 @@ QString FakeOptions::desktopCountry() const
     return u"IN"_s;
 }
 
-} // namespace radiobird::ui::model
+} // namespace radiobox::ui::model

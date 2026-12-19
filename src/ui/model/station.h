@@ -4,7 +4,7 @@
 #include <QMetaType>
 #include <QString>
 
-namespace radiobird::ui::model {
+namespace radiobox::ui::model {
 
 /// One station as the interface shows it. Filled by the catalogue or the library; the interface
 /// never asks for more than this.
@@ -77,6 +77,6 @@ struct Style
 
 using Stations = QList<Station>;
 
-} // namespace radiobird::ui::model
+} // namespace radiobox::ui::model
 
-Q_DECLARE_METATYPE(radiobird::ui::model::Station)
+Q_DECLARE_METATYPE(radiobox::ui::model::Station)

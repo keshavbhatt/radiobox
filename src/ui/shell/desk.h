@@ -18,7 +18,7 @@ class ShortcutSheet;
 class Sheet;
 } // namespace tk::ui
 
-namespace radiobird::ui {
+namespace radiobox::ui {
 
 class MainWindow;
 class Tray;
@@ -85,7 +85,7 @@ public:
     [[nodiscard]] bool trayAvailable() const { return m_trayAvailable; }
     /// The window back from the tray or from behind others: a second start asks for this.
     void raiseWindow();
-    /// Quits Radiobird, wherever it was asked from.
+    /// Quits Radiobox, wherever it was asked from.
     void quit();
     /// The note shown when the window first closes to the tray, while it is open.
     [[nodiscard]] tk::ui::Sheet* closeNote() const { return m_closeNote; }
@@ -93,7 +93,7 @@ public:
     [[nodiscard]] bool startsInTray() const;
 
 Q_SIGNALS:
-    /// The window was closed to the tray (it hides) or not (Radiobird quits).
+    /// The window was closed to the tray (it hides) or not (Radiobox quits).
     void closedToTray();
     void quitRequested();
     /// A notice was shown, for tests: its title and words.
@@ -129,4 +129,4 @@ private:
     int m_recordingCount = 0;
 };
 
-} // namespace radiobird::ui
+} // namespace radiobox::ui

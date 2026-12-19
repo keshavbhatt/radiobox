@@ -13,22 +13,22 @@
 
 class QThread;
 
-namespace radiobird::core {
+namespace radiobox::core {
 class Settings;
 }
 
-namespace radiobird::services::catalogue {
+namespace radiobox::services::catalogue {
 class Catalogue;
 struct Station;
-} // namespace radiobird::services::catalogue
+} // namespace radiobox::services::catalogue
 
-namespace radiobird::services::library {
+namespace radiobox::services::library {
 class Library;
 struct LibraryStation;
 struct SongPlay;
-} // namespace radiobird::services::library
+} // namespace radiobox::services::library
 
-namespace radiobird::app {
+namespace radiobox::app {
 
 class AddressChecker;
 
@@ -174,4 +174,4 @@ private:
     AddressChecker* m_tryer;
 };
 
-} // namespace radiobird::app
+} // namespace radiobox::app

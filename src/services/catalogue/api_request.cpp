@@ -9,7 +9,7 @@
 
 using namespace Qt::StringLiterals;
 
-namespace radiobird::services::catalogue {
+namespace radiobox::services::catalogue {
 
 namespace {
 
@@ -154,4 +154,4 @@ void ApiRequest::finish(bool ok, const QByteArray& body, bool unreachable)
     deleteLater();
 }
 
-} // namespace radiobird::services::catalogue
+} // namespace radiobox::services::catalogue

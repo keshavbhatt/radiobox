@@ -9,7 +9,7 @@
 
 using namespace Qt::StringLiterals;
 
-namespace radiobird::ui {
+namespace radiobox::ui {
 
 namespace {
 
@@ -17,7 +17,7 @@ constexpr int kMenuWidth = 280;
 
 QString tr(const char* text)
 {
-    return QCoreApplication::translate("radiobird::ui", text);
+    return QCoreApplication::translate("radiobox::ui", text);
 }
 
 QAction* item(QMenu* menu, const QString& name, const QString& icon, const QString& text, const QKeySequence& key = {})
@@ -52,7 +52,7 @@ QMenu* mainMenu(QWidget* parent, bool alarmSet, const QString& alarm)
     item(menu, u"whatsNew"_s, u"gift"_s, tr("What's new"));
     item(menu, u"report"_s, u"bug"_s, tr("Report a problem"));
     item(menu, u"moreApps"_s, u"layout-grid"_s, tr("More apps from Ktechpit"));
-    item(menu, u"about"_s, u"info"_s, tr("About Radiobird"));
+    item(menu, u"about"_s, u"info"_s, tr("About Radiobox"));
     menu->addSeparator();
     item(menu, u"quit"_s, u"power"_s, tr("Quit"), QKeySequence(Qt::CTRL | Qt::Key_Q));
     return menu;
@@ -112,4 +112,4 @@ QAction* menuAction(const QMenu* menu, const QString& name)
     return nullptr;
 }
 
-} // namespace radiobird::ui
+} // namespace radiobox::ui

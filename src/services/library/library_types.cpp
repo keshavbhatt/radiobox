@@ -1,6 +1,6 @@
 #include "services/library/library_types.h"
 
-namespace radiobird::services::library {
+namespace radiobox::services::library {
 
 LibraryStation LibraryStation::fromCatalogue(const catalogue::Station& s)
 {
@@ -36,4 +36,4 @@ catalogue::Station LibraryStation::toStation() const
     return s;
 }
 
-} // namespace radiobird::services::library
+} // namespace radiobox::services::library

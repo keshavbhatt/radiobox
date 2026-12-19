@@ -7,7 +7,7 @@
 #include "player_fake_station.h"
 
 using namespace Qt::StringLiterals;
-using namespace radiobird::services;
+using namespace radiobox::services;
 
 /// Playlist files stations hand out: their kinds, their entries, and fetching them.
 class TestPlayerPlaylist : public QObject

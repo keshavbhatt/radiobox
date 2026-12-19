@@ -11,11 +11,11 @@ namespace tk::ui {
 class Switch;
 } // namespace tk::ui
 
-namespace radiobird::ui::model {
+namespace radiobox::ui::model {
 class PlayerTools;
-} // namespace radiobird::ui::model
+} // namespace radiobox::ui::model
 
-namespace radiobird::ui::player {
+namespace radiobox::ui::player {
 
 class BandSlider;
 
@@ -63,4 +63,4 @@ private:
     QPushButton* m_close;
 };
 
-} // namespace radiobird::ui::player
+} // namespace radiobox::ui::player

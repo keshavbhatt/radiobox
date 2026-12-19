@@ -3,7 +3,7 @@
 #include <QNetworkRequest>
 #include <QUrl>
 
-namespace radiobird::services {
+namespace radiobox::services {
 
 /// A request that tells the server nothing about the listener. Qt sends the system's languages
 /// and region as Accept-Language unless a request names its own; this names one that is the
@@ -21,4 +21,4 @@ namespace radiobird::services {
     return request;
 }
 
-} // namespace radiobird::services
+} // namespace radiobox::services

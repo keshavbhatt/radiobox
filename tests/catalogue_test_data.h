@@ -14,8 +14,8 @@
 
 namespace testdata {
 
-using radiobird::services::catalogue::Station;
-using radiobird::services::catalogue::StationList;
+using radiobox::services::catalogue::Station;
+using radiobox::services::catalogue::StationList;
 using namespace Qt::StringLiterals;
 
 class Random

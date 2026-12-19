@@ -27,7 +27,7 @@
 
 using namespace Qt::StringLiterals;
 
-namespace radiobird::ui {
+namespace radiobox::ui {
 
 namespace {
 
@@ -688,4 +688,4 @@ void StationArt::paintEvent(QPaintEvent* /*event*/)
                     tk::ui::scaled(8), ArtLook{.letters = 0, .song = m_song});
 }
 
-} // namespace radiobird::ui
+} // namespace radiobox::ui

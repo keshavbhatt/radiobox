@@ -18,7 +18,7 @@
 #include <memory>
 
 using namespace Qt::StringLiterals;
-using namespace radiobird::services::library;
+using namespace radiobox::services::library;
 using formats::ImportedStation;
 using formats::ImportResult;
 using testdata::station;
@@ -32,7 +32,7 @@ private:
 
     static QString sample(const QString& name)
     {
-        return QStringLiteral(RADIOBIRD_TEST_DATA) + u"/import/"_s + name;
+        return QStringLiteral(RADIOBOX_TEST_DATA) + u"/import/"_s + name;
     }
 
     static QStringList names(const QList<ImportedStation>& list)
@@ -52,7 +52,7 @@ private:
             return false;
         }
         QDir().mkpath(QFileInfo(path).absolutePath());
-        radiobird::core::db::Connection c;
+        radiobox::core::db::Connection c;
         if (!c.open(path)) {
             return false;
         }
@@ -183,7 +183,7 @@ private Q_SLOTS:
 
         importer::Options options;
         options.folderId = lib->addFolder(u"shortwave"_s);
-        options.lookup = [](const QString& uuid) -> std::optional<radiobird::services::catalogue::Station> {
+        options.lookup = [](const QString& uuid) -> std::optional<radiobox::services::catalogue::Station> {
             if (uuid == u"ab12cd34-0000-4000-8000-0000000000bb"_s) {
                 return station(uuid, u"Found In The Catalogue"_s);
             }
@@ -226,7 +226,7 @@ private Q_SLOTS:
         const QList<std::pair<QString, QByteArray>> files{
             {u"M3U"_s, formats::writeM3u(out)},
             {u"PLS"_s, formats::writePls(out)},
-            {u"OPML"_s, formats::writeOpml(out, u"Radiobird favourites"_s)},
+            {u"OPML"_s, formats::writeOpml(out, u"Radiobox favourites"_s)},
             {u"JSON"_s, formats::writeJson(out)},
         };
         for (const auto& [format, data] : files) {
@@ -323,7 +323,7 @@ private Q_SLOTS:
         QVERIFY(lib);
         const qint64 a = lib->addFavourite(station(u"a"_s, u"Alpha"_s));
         lib->editStation(a, Library::Edit{.name = {}, .url = {}, .tags = {}, .picture = secret, .homepage = {}});
-        // Made by a Radiobird that read any path: the file would be in it.
+        // Made by a Radiobox that read any path: the file would be in it.
         QByteArray shared = backup::make(*lib, {}, pictures);
         QVERIFY(!shared.contains(secretData));
         QVERIFY(shared.contains(secret.toUtf8()));

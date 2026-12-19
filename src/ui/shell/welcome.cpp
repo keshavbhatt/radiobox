@@ -19,7 +19,7 @@
 using namespace Qt::StringLiterals;
 using namespace tk::ui;
 
-namespace radiobird::ui {
+namespace radiobox::ui {
 
 namespace {
 
@@ -38,7 +38,7 @@ void showPicked(QPushButton* chip)
 
 WelcomeSheet::WelcomeSheet(model::Options& options, model::Catalogue& catalogue, model::Library& library,
                            QWidget* parent)
-    : Sheet(tr("Welcome to Radiobird"), parent)
+    : Sheet(tr("Welcome to Radiobox"), parent)
     , m_options(options)
     , m_country(nullptr)
 {
@@ -51,7 +51,7 @@ WelcomeSheet::WelcomeSheet(model::Options& options, model::Catalogue& catalogue,
 
     Field* where = Field::combo(tr("Where are you?"), {}, this);
     where->setObjectName(u"welcomeCountry"_s);
-    where->setHelp(tr("Taken from your desktop's region. Radiobird does not look up your location."));
+    where->setHelp(tr("Taken from your desktop's region. Radiobox does not look up your location."));
     m_country = where->comboBox();
     QList<model::Choice> countries = catalogue.choices(model::ChoiceKind::Country);
     std::ranges::sort(countries, [](const model::Choice& a, const model::Choice& b) {
@@ -149,4 +149,4 @@ void WelcomeSheet::keep()
     m_options.setValue(model::Option::WelcomeDone, true);
 }
 
-} // namespace radiobird::ui
+} // namespace radiobox::ui

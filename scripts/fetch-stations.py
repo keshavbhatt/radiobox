@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Fetch radio-browser.info's station list and write the seed Radiobird ships with.
+"""Fetch radio-browser.info's station list and write the seed Radiobox ships with.
 
 The app reads the seed at its first start, so stations are there at once and without the
 internet; the daily refresh keeps the list current afterwards. The seed is not kept in git (it
@@ -15,7 +15,7 @@ Seed format (read by src/services/catalogue/seed_file.cpp): UTF-8 lines, tab-sep
 most played station first, compressed as Qt's qCompress() does (a 4-byte big-endian length of
 the plain bytes, then a zlib stream):
 
-    #radiobird-seed<TAB>1<TAB><fetched at, epoch seconds><TAB><number of stations>
+    #radiobox-seed<TAB>1<TAB><fetched at, epoch seconds><TAB><number of stations>
     <column names>
     <one station per line>
 """
@@ -32,7 +32,7 @@ import urllib.request
 import zlib
 from pathlib import Path
 
-USER_AGENT = "Radiobird/0.1 (station list fetch)"
+USER_AGENT = "Radiobox/0.1 (station list fetch)"
 DISCOVERY_HOST = "all.api.radio-browser.info"
 FORMAT_VERSION = 1
 COLUMNS = [
@@ -93,7 +93,7 @@ def epoch(station):
 def seed_bytes(stations, fetched_at):
     usable = [s for s in stations if s.get("stationuuid") and (s.get("url") or "").strip()]
     usable.sort(key=lambda s: (-(s.get("clickcount") or 0), -(s.get("votes") or 0), s["stationuuid"]))
-    lines = [f"#radiobird-seed\t{FORMAT_VERSION}\t{fetched_at}\t{len(usable)}", "\t".join(COLUMNS)]
+    lines = [f"#radiobox-seed\t{FORMAT_VERSION}\t{fetched_at}\t{len(usable)}", "\t".join(COLUMNS)]
     for s in usable:
         row = dict(s, lastchange=epoch(s))
         lines.append("\t".join(clean(row.get(c)) for c in COLUMNS))

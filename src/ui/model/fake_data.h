@@ -9,7 +9,7 @@
 #include <optional>
 #include <utility>
 
-namespace radiobird::ui::model {
+namespace radiobox::ui::model {
 
 /// Invented stations, the same ones the approved mocks draw, so a grab of the window can be laid
 /// beside its mock. Stands in for the services until they are wired in.
@@ -216,4 +216,4 @@ private:
     FakeRecordings m_recordings;
 };
 
-} // namespace radiobird::ui::model
+} // namespace radiobox::ui::model

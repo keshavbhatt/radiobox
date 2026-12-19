@@ -5,12 +5,12 @@
 #include <QSqlQuery>
 #include <QString>
 
-namespace radiobird::core::db {
+namespace radiobox::core::db {
 class Connection;
 }
 
 /// The library's SQLite schema and its migrations.
-namespace radiobird::services::library::schema {
+namespace radiobox::services::library::schema {
 
 /// Opens and migrates (PRAGMA user_version) the library database.
 bool open(core::db::Connection& connection, const QString& path);
@@ -19,4 +19,4 @@ bool open(core::db::Connection& connection, const QString& path);
 [[nodiscard]] QString selectColumns();
 [[nodiscard]] LibraryStation readStation(const QSqlQuery& query, int first = 0);
 
-} // namespace radiobird::services::library::schema
+} // namespace radiobox::services::library::schema

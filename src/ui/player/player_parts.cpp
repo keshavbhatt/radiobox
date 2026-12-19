@@ -21,7 +21,7 @@
 using namespace Qt::StringLiterals;
 using namespace tk::ui;
 
-namespace radiobird::ui::player {
+namespace radiobox::ui::player {
 
 namespace {
 
@@ -275,17 +275,17 @@ DayPicker::DayPicker(QWidget* parent)
     row->setContentsMargins(0, 0, 0, 0);
     row->setSpacing(scaled(kDayGap));
     const std::array<std::pair<const char*, const char*>, kDaysInWeek> kDays{{
-        {QT_TRANSLATE_NOOP("radiobird::ui::player", "Mo"), QT_TRANSLATE_NOOP("radiobird::ui::player", "Monday")},
-        {QT_TRANSLATE_NOOP("radiobird::ui::player", "Tu"), QT_TRANSLATE_NOOP("radiobird::ui::player", "Tuesday")},
-        {QT_TRANSLATE_NOOP("radiobird::ui::player", "We"), QT_TRANSLATE_NOOP("radiobird::ui::player", "Wednesday")},
-        {QT_TRANSLATE_NOOP("radiobird::ui::player", "Th"), QT_TRANSLATE_NOOP("radiobird::ui::player", "Thursday")},
-        {QT_TRANSLATE_NOOP("radiobird::ui::player", "Fr"), QT_TRANSLATE_NOOP("radiobird::ui::player", "Friday")},
-        {QT_TRANSLATE_NOOP("radiobird::ui::player", "Sa"), QT_TRANSLATE_NOOP("radiobird::ui::player", "Saturday")},
-        {QT_TRANSLATE_NOOP("radiobird::ui::player", "Su"), QT_TRANSLATE_NOOP("radiobird::ui::player", "Sunday")},
+        {QT_TRANSLATE_NOOP("radiobox::ui::player", "Mo"), QT_TRANSLATE_NOOP("radiobox::ui::player", "Monday")},
+        {QT_TRANSLATE_NOOP("radiobox::ui::player", "Tu"), QT_TRANSLATE_NOOP("radiobox::ui::player", "Tuesday")},
+        {QT_TRANSLATE_NOOP("radiobox::ui::player", "We"), QT_TRANSLATE_NOOP("radiobox::ui::player", "Wednesday")},
+        {QT_TRANSLATE_NOOP("radiobox::ui::player", "Th"), QT_TRANSLATE_NOOP("radiobox::ui::player", "Thursday")},
+        {QT_TRANSLATE_NOOP("radiobox::ui::player", "Fr"), QT_TRANSLATE_NOOP("radiobox::ui::player", "Friday")},
+        {QT_TRANSLATE_NOOP("radiobox::ui::player", "Sa"), QT_TRANSLATE_NOOP("radiobox::ui::player", "Saturday")},
+        {QT_TRANSLATE_NOOP("radiobox::ui::player", "Su"), QT_TRANSLATE_NOOP("radiobox::ui::player", "Sunday")},
     }};
     for (const auto& [shortName, name] : kDays) {
-        auto* day = new DayButton(QCoreApplication::translate("radiobird::ui::player", shortName),
-                                  QCoreApplication::translate("radiobird::ui::player", name), this);
+        auto* day = new DayButton(QCoreApplication::translate("radiobox::ui::player", shortName),
+                                  QCoreApplication::translate("radiobox::ui::player", name), this);
         m_days << day;
         row->addWidget(day);
         connect(day, &DayButton::toggled, this, [this] { Q_EMIT daysChanged(days()); });
@@ -349,4 +349,4 @@ void addMenuNote(QMenu* menu, const QString& text)
     menu->addAction(item);
 }
 
-} // namespace radiobird::ui::player
+} // namespace radiobox::ui::player

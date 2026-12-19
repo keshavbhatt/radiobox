@@ -17,7 +17,7 @@
 using namespace Qt::StringLiterals;
 using namespace tk::ui;
 
-namespace radiobird::ui::player {
+namespace radiobox::ui::player {
 
 namespace {
 
@@ -120,7 +120,7 @@ AlarmSheet::AlarmSheet(model::PlayerTools& tools, const model::Stations& station
     m_ramp->setChecked(alarm.rampUp);
     body()->addWidget(m_ramp);
     body()->addWidget(new NoteBox(State::Note,
-                                  tr("Radiobird must be running at that time, in the tray or its window, and the "
+                                  tr("Radiobox must be running at that time, in the tray or its window, and the "
                                      "computer awake: it cannot wake a sleeping computer. If the computer wakes "
                                      "within ten minutes of the time, the alarm still rings."),
                                   {}, this));
@@ -174,4 +174,4 @@ void AlarmSheet::check()
     setFootLine(State::Note, reason);
 }
 
-} // namespace radiobird::ui::player
+} // namespace radiobox::ui::player

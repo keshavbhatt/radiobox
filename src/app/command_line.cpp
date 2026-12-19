@@ -13,7 +13,7 @@
 
 using namespace Qt::StringLiterals;
 
-namespace radiobird::app {
+namespace radiobox::app {
 
 namespace {
 
@@ -117,4 +117,4 @@ void runCommand(const Command& command, ui::MainWindow& window, ui::model::Playe
     window.topBar()->search()->setText(what);
 }
 
-} // namespace radiobird::app
+} // namespace radiobox::app

@@ -27,7 +27,7 @@
 #include <QTest>
 
 using namespace Qt::StringLiterals;
-using namespace radiobird;
+using namespace radiobox;
 
 namespace model = ui::model;
 
@@ -200,7 +200,7 @@ private Q_SLOTS:
         QVERIFY2(saved.ok(), qPrintable(saved.error));
         QCOMPARE(saved.count, 2);
         QVERIFY(QFile::exists(list));
-        const QString backup = m_dir.filePath(u"radiobird-backup.json"_s);
+        const QString backup = m_dir.filePath(u"radiobox-backup.json"_s);
         QVERIFY(source.backUp(backup).ok());
 
         services::library::Library to;

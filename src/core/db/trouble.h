@@ -2,7 +2,7 @@
 
 #include <QString>
 
-namespace radiobird::core::db {
+namespace radiobox::core::db {
 
 /// Why a database file could not be opened as it should.
 enum class Trouble
@@ -30,4 +30,4 @@ enum class Trouble
 /// new name, or an empty string when it could not be moved.
 QString setAside(const QString& path, QStringView why);
 
-} // namespace radiobird::core::db
+} // namespace radiobox::core::db

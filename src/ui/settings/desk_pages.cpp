@@ -13,15 +13,15 @@
 
 using namespace Qt::StringLiterals;
 using namespace tk::ui;
-using radiobird::ui::model::Option;
+using radiobox::ui::model::Option;
 
-namespace radiobird::ui::settings {
+namespace radiobox::ui::settings {
 
 namespace {
 
 QString tr(const char* text)
 {
-    return QCoreApplication::translate("radiobird::ui::settings", text);
+    return QCoreApplication::translate("radiobox::ui::settings", text);
 }
 
 /// A line's keys in caps, a comma after each but the last, as the shortcut sheet draws them.
@@ -92,4 +92,4 @@ void fillShortcuts(SettingsPage* page)
     }
 }
 
-} // namespace radiobird::ui::settings
+} // namespace radiobox::ui::settings

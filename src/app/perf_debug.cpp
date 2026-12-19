@@ -19,7 +19,7 @@
 
 using namespace Qt::StringLiterals;
 
-namespace radiobird::app {
+namespace radiobox::app {
 
 namespace {
 
@@ -202,7 +202,7 @@ void census()
 
 void installTimerCensus()
 {
-    if (const int seconds = qEnvironmentVariableIntValue("RADIOBIRD_DEBUG_TIMERS"); seconds > 0) {
+    if (const int seconds = qEnvironmentVariableIntValue("RADIOBOX_DEBUG_TIMERS"); seconds > 0) {
         new TimerCensus(seconds);
     }
 }
@@ -261,4 +261,4 @@ bool openPerfStep(ui::MainWindow& window, const QString& what)
     return true;
 }
 
-} // namespace radiobird::app
+} // namespace radiobox::app

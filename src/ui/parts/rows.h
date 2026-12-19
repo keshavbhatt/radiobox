@@ -14,7 +14,7 @@ class Badge;
 class ElidedLabel;
 } // namespace tk::ui
 
-namespace radiobird::ui {
+namespace radiobox::ui {
 
 class Line;
 class StationArt;
@@ -214,4 +214,4 @@ private:
     QLabel* m_size = nullptr;
 };
 
-} // namespace radiobird::ui
+} // namespace radiobox::ui

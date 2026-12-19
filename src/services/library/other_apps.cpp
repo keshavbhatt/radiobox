@@ -15,7 +15,7 @@
 
 using namespace Qt::StringLiterals;
 
-namespace radiobird::services::library::other_apps {
+namespace radiobox::services::library::other_apps {
 
 namespace {
 
@@ -194,4 +194,4 @@ QList<Found> find(const QString& home, const QString& dataHome)
     return result;
 }
 
-} // namespace radiobird::services::library::other_apps
+} // namespace radiobox::services::library::other_apps

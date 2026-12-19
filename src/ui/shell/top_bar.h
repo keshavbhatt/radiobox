@@ -6,7 +6,7 @@ class QLineEdit;
 class QPushButton;
 class QToolButton;
 
-namespace radiobird::ui {
+namespace radiobox::ui {
 
 /// The bar over every place: the search, Add station, and the main menu.
 class TopBar : public QWidget
@@ -45,4 +45,4 @@ private:
     bool m_quiet = false;
 };
 
-} // namespace radiobird::ui
+} // namespace radiobox::ui

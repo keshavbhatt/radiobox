@@ -4,7 +4,7 @@
 #include <QTest>
 
 using namespace Qt::StringLiterals;
-using radiobird::services::MpvLibrary;
+using radiobox::services::MpvLibrary;
 
 /// The player library is found and answers. Skipped where there is no libmpv.
 class TestMpvLibrary : public QObject

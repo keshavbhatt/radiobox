@@ -11,7 +11,7 @@
 
 using namespace Qt::StringLiterals;
 
-namespace radiobird::platform {
+namespace radiobox::platform {
 
 namespace {
 
@@ -35,7 +35,7 @@ bool AutostartPortal::ask(bool on, const QStringList& commandline, QObject* cont
         return false;
     }
     static int asked = 0;
-    const QString token = u"radiobird_autostart_%1"_s.arg(++asked);
+    const QString token = u"radiobox_autostart_%1"_s.arg(++asked);
     // The portal answers on a path made of this connection's name and the token; listening
     // before asking cannot miss an answer that comes at once.
     QString sender = bus.baseService();
@@ -48,7 +48,7 @@ bool AutostartPortal::ask(bool on, const QStringList& commandline, QObject* cont
                                                           u"org.freedesktop.portal.Background"_s, u"RequestBackground"_s);
     QVariantMap options;
     options.insert(u"handle_token"_s, token);
-    options.insert(u"reason"_s, QCoreApplication::translate("radiobird::platform", "To start with the computer"));
+    options.insert(u"reason"_s, QCoreApplication::translate("radiobox::platform", "To start with the computer"));
     options.insert(u"autostart"_s, on);
     options.insert(u"commandline"_s, commandline);
     options.insert(u"dbus-activatable"_s, false);
@@ -101,4 +101,4 @@ void AutostartPortal::finish(bool granted)
     deleteLater();
 }
 
-} // namespace radiobird::platform
+} // namespace radiobox::platform

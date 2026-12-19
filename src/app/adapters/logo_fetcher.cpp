@@ -25,11 +25,11 @@
 
 using namespace Qt::StringLiterals;
 
-namespace radiobird::app {
+namespace radiobox::app {
 
 namespace {
 
-Q_LOGGING_CATEGORY(lcLogos, "radiobird.logos", QtWarningMsg)
+Q_LOGGING_CATEGORY(lcLogos, "radiobox.logos", QtWarningMsg)
 
 /// A logo smaller than this on its longer side is a browser tab's icon: the tile looks better.
 constexpr int kSmallest = 48;
@@ -293,4 +293,4 @@ void LogoFetcher::finished(const QString& address, QNetworkReply* reply)
     });
 }
 
-} // namespace radiobird::app
+} // namespace radiobox::app

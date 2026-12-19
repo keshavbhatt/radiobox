@@ -11,7 +11,7 @@
 
 #include <mpv/client.h>
 
-namespace radiobird::services {
+namespace radiobox::services {
 
 class MpvLibrary;
 
@@ -74,7 +74,7 @@ Q_SIGNALS:
     void fileStarted();
     void fileLoaded();
     void playbackRestarted();
-    void fileEnded(const radiobird::services::MpvHandle::EndFile& end);
+    void fileEnded(const radiobox::services::MpvHandle::EndFile& end);
     void commandFinished(quint64 id, int error, const QVariant& result);
     void propertyRead(quint64 id, int error, const QVariant& value);
     void logMessage(const QString& level, const QString& prefix, const QString& text);
@@ -98,6 +98,6 @@ namespace mpvnode {
 [[nodiscard]] QVariant toVariant(const mpv_node& node, bool rawStrings = false);
 }
 
-} // namespace radiobird::services
+} // namespace radiobox::services
 
-Q_DECLARE_METATYPE(radiobird::services::MpvHandle::EndFile)
+Q_DECLARE_METATYPE(radiobox::services::MpvHandle::EndFile)

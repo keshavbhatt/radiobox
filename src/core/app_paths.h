@@ -4,7 +4,7 @@
 
 /// Where the app keeps its files, always from QStandardPaths, so a profile (a different
 /// application name) and the test mode of QStandardPaths move all of them together.
-namespace radiobird::core::paths {
+namespace radiobox::core::paths {
 
 /// What the app keeps: on Linux ~/.local/share/ktechpit/<application name>.
 [[nodiscard]] QString dataDir();
@@ -15,4 +15,4 @@ namespace radiobird::core::paths {
 /// Makes the data and cache folders; false when one of them cannot be made.
 [[nodiscard]] bool ensure();
 
-} // namespace radiobird::core::paths
+} // namespace radiobox::core::paths

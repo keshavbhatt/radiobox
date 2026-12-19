@@ -18,7 +18,7 @@
 
 using namespace Qt::StringLiterals;
 
-namespace radiobird::services::catalogue {
+namespace radiobox::services::catalogue {
 
 namespace {
 
@@ -325,4 +325,4 @@ QDateTime Catalogue::refreshedAt() const
     return ok ? QDateTime::fromSecsSinceEpoch(seconds, QTimeZone::UTC) : QDateTime();
 }
 
-} // namespace radiobird::services::catalogue
+} // namespace radiobox::services::catalogue

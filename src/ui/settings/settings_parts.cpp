@@ -11,7 +11,7 @@
 
 using namespace tk::ui;
 
-namespace radiobird::ui::settings {
+namespace radiobox::ui::settings {
 
 namespace {
 
@@ -63,4 +63,4 @@ Switch* addOptionSwitch(SettingsSection* section, model::Options& options, model
     return toggle;
 }
 
-} // namespace radiobird::ui::settings
+} // namespace radiobox::ui::settings

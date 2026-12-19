@@ -10,12 +10,12 @@
 
 class QWidget;
 
-namespace radiobird::ui::model {
+namespace radiobox::ui::model {
 class Library;
 class Player;
-} // namespace radiobird::ui::model
+} // namespace radiobox::ui::model
 
-namespace radiobird::app {
+namespace radiobox::app {
 
 /// The desktop's media controls (MPRIS on Linux) kept in step with the player the window shows,
 /// and what they ask for done there: play and stop, the next and previous favourite, the
@@ -54,4 +54,4 @@ private:
     Hooks m_hooks;
 };
 
-} // namespace radiobird::app
+} // namespace radiobox::app

@@ -16,7 +16,7 @@
 class QNetworkAccessManager;
 class QNetworkReply;
 
-namespace radiobird::services {
+namespace radiobox::services {
 
 /// The cover of a song (P5): MusicBrainz names the release group of the recording, the Cover
 /// Art Archive serves its front cover. Asking costs one MusicBrainz request a second at most,
@@ -71,7 +71,7 @@ public:
     /// round, as stations that send the title first mean it); found() follows, also for a song with no cover (then with a null
     /// Art). A song already known is answered at once from memory (still through found(),
     /// after this returns).
-    void lookUp(const radiobird::services::SongInfo& song);
+    void lookUp(const radiobox::services::SongInfo& song);
     /// Forgets the songs waiting and drops the question on its way: nothing more is sent until
     /// the next lookUp() (song covers turned off).
     void cancelAll();
@@ -88,7 +88,7 @@ public:
     [[nodiscard]] static QStringList releaseGroups(const QByteArray& json, int limit = 3);
 
 Q_SIGNALS:
-    void found(const radiobird::services::SongArtwork::Art& art);
+    void found(const radiobox::services::SongArtwork::Art& art);
 
 private:
     struct Job
@@ -126,6 +126,6 @@ private:
     QList<QString> m_order;
 };
 
-} // namespace radiobird::services
+} // namespace radiobox::services
 
-Q_DECLARE_METATYPE(radiobird::services::SongArtwork::Art)
+Q_DECLARE_METATYPE(radiobox::services::SongArtwork::Art)

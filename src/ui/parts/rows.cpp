@@ -23,7 +23,7 @@
 using namespace Qt::StringLiterals;
 using namespace tk::ui;
 
-namespace radiobird::ui {
+namespace radiobox::ui {
 
 namespace {
 
@@ -572,4 +572,4 @@ void RecordingRow::setFile(const QString& name, const QString& line, int hue, co
     }
 }
 
-} // namespace radiobird::ui
+} // namespace radiobox::ui

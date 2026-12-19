@@ -8,7 +8,7 @@
 /// Two listings are one station when they have the same name and the same stream, or the same
 /// name in the same country. Names compare folded (case, accents and punctuation do not count).
 /// The most played listing of a group is the one shown; the others are its other streams.
-namespace radiobird::services::catalogue::dedupe {
+namespace radiobox::services::catalogue::dedupe {
 
 struct Listing
 {
@@ -31,4 +31,4 @@ struct Group
 /// and is left out.
 [[nodiscard]] std::vector<Group> groups(const std::vector<Listing>& listings);
 
-} // namespace radiobird::services::catalogue::dedupe
+} // namespace radiobox::services::catalogue::dedupe

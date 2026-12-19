@@ -4,7 +4,7 @@
 
 using namespace Qt::StringLiterals;
 
-namespace radiobird::ui::model {
+namespace radiobox::ui::model {
 
 namespace {
 
@@ -36,4 +36,4 @@ QString Song::line() const
     return joined({artist, title}, u" - "_s);
 }
 
-} // namespace radiobird::ui::model
+} // namespace radiobox::ui::model

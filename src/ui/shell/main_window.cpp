@@ -85,7 +85,7 @@ protected:
 
 } // namespace
 
-namespace radiobird::ui {
+namespace radiobox::ui {
 
 namespace {
 
@@ -103,7 +103,7 @@ MainWindow::MainWindow(const Sources& sources, QWidget* parent)
     , m_catalogue(sources.catalogue)
     , m_library(sources.library)
     , m_player(sources.player)
-    , m_rail(new Rail(u"Radiobird"_s, u"radio"_s, this))
+    , m_rail(new Rail(u"Radiobox"_s, u"radio"_s, this))
     , m_top(nullptr)
     , m_pages(new QStackedWidget(this))
     , m_home(new HomePage(m_catalogue, m_library, m_pages))
@@ -116,7 +116,7 @@ MainWindow::MainWindow(const Sources& sources, QWidget* parent)
     , m_bar(new PlayingBar(this))
 {
     setObjectName(u"mainWindow"_s);
-    setWindowTitle(u"Radiobird"_s);
+    setWindowTitle(u"Radiobox"_s);
 
     const QList<std::pair<QString, QString>> places{{u"house"_s, tr("Home")},
                                                     {u"compass"_s, tr("Browse")},
@@ -307,7 +307,7 @@ void MainWindow::wireHistory()
 void MainWindow::exportSongs()
 {
     const QString start = QDir(QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation))
-                              .filePath(u"radiobird-songs.txt"_s);
+                              .filePath(u"radiobox-songs.txt"_s);
     QString kind;
     const QString search = m_history->exportSearch();
     const QString path = QFileDialog::getSaveFileName(this, titleWithApp(m_history->exportTitle()), start,
@@ -908,4 +908,4 @@ void MainWindow::fitWidth()
     }
 }
 
-} // namespace radiobird::ui
+} // namespace radiobox::ui

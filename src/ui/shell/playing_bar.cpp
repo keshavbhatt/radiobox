@@ -19,9 +19,9 @@
 
 using namespace Qt::StringLiterals;
 using namespace tk::ui;
-using Phase = radiobird::ui::model::PlayingState::Phase;
+using Phase = radiobox::ui::model::PlayingState::Phase;
 
-namespace radiobird::ui {
+namespace radiobox::ui {
 
 namespace {
 
@@ -340,4 +340,4 @@ void PlayingBar::paintEvent(QPaintEvent* /*event*/)
     p.fillRect(rect(), tokens().bar);
 }
 
-} // namespace radiobird::ui
+} // namespace radiobox::ui

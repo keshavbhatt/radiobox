@@ -18,7 +18,7 @@
 
 using namespace Qt::StringLiterals;
 
-namespace radiobird::services {
+namespace radiobox::services {
 
 namespace {
 
@@ -335,25 +335,25 @@ QString recordingfile::runToken()
 
 QString recordingfile::tempPath(const QString& folder, int counter, const QString& extension)
 {
-    return QDir(folder).filePath(u".radiobird-recording-"_s + runToken() + u'-' + QString::number(counter) + u'.' +
+    return QDir(folder).filePath(u".radiobox-recording-"_s + runToken() + u'-' + QString::number(counter) + u'.' +
                                  extension);
 }
 
 QString recordingfile::runLockPath(const QString& folder, const QString& token)
 {
-    return QDir(folder).filePath(u".radiobird-recording-"_s + token + u".lock"_s);
+    return QDir(folder).filePath(u".radiobox-recording-"_s + token + u".lock"_s);
 }
 
 QList<RecordingInfo> recordingfile::recoverLeftovers(const QString& folder)
 {
     QList<RecordingInfo> found;
-    static const QRegularExpression kLeftover(u"^\\.radiobird-recording-([0-9a-z]+)-\\d+\\.(\\w+)$"_s);
-    static const QRegularExpression kLock(u"^\\.radiobird-recording-([0-9a-z]+)\\.lock$"_s);
+    static const QRegularExpression kLeftover(u"^\\.radiobox-recording-([0-9a-z]+)-\\d+\\.(\\w+)$"_s);
+    static const QRegularExpression kLock(u"^\\.radiobox-recording-([0-9a-z]+)\\.lock$"_s);
     const QDir dir(folder);
     const QFileInfoList files =
-        dir.entryInfoList({u".radiobird-recording-*"_s}, QDir::Files | QDir::Hidden | QDir::NoSymLinks);
+        dir.entryInfoList({u".radiobox-recording-*"_s}, QDir::Files | QDir::Hidden | QDir::NoSymLinks);
     // The runs whose files these are: one still holding its lock is writing them now (another
-    // profile, another Radiobird); the lock of a run that ended goes too.
+    // profile, another Radiobox); the lock of a run that ended goes too.
     QHash<QString, bool> ended;
     const auto runEnded = [&ended, &folder](const QString& token) {
         if (const auto it = ended.constFind(token); it != ended.cend()) {
@@ -431,4 +431,4 @@ bool recordingfile::writeTags(const QString& path, const RecordingInfo& info, co
     return true;
 }
 
-} // namespace radiobird::services
+} // namespace radiobox::services

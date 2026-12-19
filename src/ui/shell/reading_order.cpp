@@ -6,7 +6,7 @@
 
 #include <algorithm>
 
-namespace radiobird::ui {
+namespace radiobox::ui {
 
 namespace {
 
@@ -140,4 +140,4 @@ QWidget* nextInReadingOrder(const QList<QWidget*>& regions, const QWidget* from,
     return stops.at((at + (next ? 1 : count - 1)) % count);
 }
 
-} // namespace radiobird::ui
+} // namespace radiobox::ui

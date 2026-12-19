@@ -17,9 +17,9 @@
 #include <algorithm>
 
 using namespace Qt::StringLiterals;
-using Option = radiobird::ui::model::Option;
+using Option = radiobox::ui::model::Option;
 
-namespace radiobird::app {
+namespace radiobox::app {
 
 namespace keys = core::keys;
 
@@ -360,7 +360,7 @@ void OptionsAdapter::apply(Option option)
         }
         const bool on = m_settings.startWithComputer();
         if (!platform::Autostart::set(on, this, [this] { putBackStartWithComputer(); })) {
-            qWarning("Radiobird could not change starting with the computer");
+            qWarning("Radiobox could not change starting with the computer");
             if (on) {
                 putBackStartWithComputer();
             }
@@ -379,7 +379,7 @@ void OptionsAdapter::putBackStartWithComputer()
     m_puttingBack = true;
     m_settings.setStartWithComputer(false);
     m_puttingBack = false;
-    Q_EMIT problem(tr("The desktop did not allow Radiobird to start with the computer, so it is off again."));
+    Q_EMIT problem(tr("The desktop did not allow Radiobox to start with the computer, so it is off again."));
 }
 
 void OptionsAdapter::forgetOldSongs()
@@ -435,7 +435,7 @@ void OptionsAdapter::showStation(const QString& id)
 QString OptionsAdapter::defaultRecordingFolder() const
 {
     // The folder recordingFolder() falls back to when none was chosen.
-    return QDir(QStandardPaths::writableLocation(QStandardPaths::MusicLocation)).filePath(u"Radiobird"_s);
+    return QDir(QStandardPaths::writableLocation(QStandardPaths::MusicLocation)).filePath(u"Radiobox"_s);
 }
 
 QString OptionsAdapter::desktopCountry() const
@@ -443,4 +443,4 @@ QString OptionsAdapter::desktopCountry() const
     return QLocale::territoryToCode(QLocale::system().territory());
 }
 
-} // namespace radiobird::app
+} // namespace radiobox::app

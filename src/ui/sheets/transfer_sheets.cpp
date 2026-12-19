@@ -20,7 +20,7 @@
 using namespace Qt::StringLiterals;
 using namespace tk::ui;
 
-namespace radiobird::ui {
+namespace radiobox::ui {
 
 namespace {
 
@@ -68,7 +68,7 @@ ImportSheet::ImportSheet(model::Library& library, QWidget* parent)
     }
     auto* file = new ListRow(tr("A file"), list);
     file->setTile(u"file"_s);
-    file->setNote(tr("M3U, PLS, OPML, JSON or a Radiobird full backup"), State::Note, true);
+    file->setNote(tr("M3U, PLS, OPML, JSON or a Radiobox full backup"), State::Note, true);
     QPushButton* choose = button(tr("Choose file..."), tk::ui::Kind::Default, Size::Small, {}, file);
     file->addAction(choose);
     connect(choose, &QPushButton::clicked, this, [this] {
@@ -110,7 +110,7 @@ ImportReadSheet::ImportReadSheet(model::Library& library, const model::ImportRea
         return;
     }
     if (read.backup) {
-        body()->addWidget(new StatusLine(State::Success, tr("A Radiobird full backup."), {}, this));
+        body()->addWidget(new StatusLine(State::Success, tr("A Radiobox full backup."), {}, this));
         body()->addWidget(new StatusLine(
             State::Warning, tr("Its favourites, folders, history and settings take the place of the ones here."), {},
             this));
@@ -248,10 +248,10 @@ void ExportSheet::refresh()
 QString ExportSheet::suggestedName() const
 {
     if (m_backup->isChecked()) {
-        return u"radiobird-backup.json"_s;
+        return u"radiobox-backup.json"_s;
     }
     static const QStringList kEndings{u"opml"_s, u"m3u"_s, u"json"_s};
-    return u"radiobird-favourites."_s + kEndings.value(m_format->current());
+    return u"radiobox-favourites."_s + kEndings.value(m_format->current());
 }
 
 model::TransferResult ExportSheet::saveTo(const QString& path)
@@ -280,4 +280,4 @@ void ExportSheet::save()
     }
 }
 
-} // namespace radiobird::ui
+} // namespace radiobox::ui

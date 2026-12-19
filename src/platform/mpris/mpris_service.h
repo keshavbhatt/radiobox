@@ -5,7 +5,7 @@
 #include <QString>
 #include <QVariantMap>
 
-namespace radiobird::platform {
+namespace radiobox::platform {
 
 class MediaControls;
 
@@ -39,4 +39,4 @@ private:
     QVariantMap m_sent;
 };
 
-} // namespace radiobird::platform
+} // namespace radiobox::platform

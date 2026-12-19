@@ -16,7 +16,7 @@ class IconTile;
 class StatusLine;
 } // namespace tk::ui
 
-namespace radiobird::ui {
+namespace radiobox::ui {
 
 class LineSlider;
 class StationArt;
@@ -58,8 +58,8 @@ public:
 
 Q_SIGNALS:
     /// The station was added; the window says so and shows it.
-    void added(const radiobird::ui::model::Station& station);
-    void removed(const radiobird::ui::model::Station& station);
+    void added(const radiobox::ui::model::Station& station);
+    void removed(const radiobox::ui::model::Station& station);
 
 private:
     void build();
@@ -89,4 +89,4 @@ private:
     QPushButton* m_remove = nullptr;
 };
 
-} // namespace radiobird::ui
+} // namespace radiobox::ui

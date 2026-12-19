@@ -14,9 +14,9 @@
 #include <memory>
 
 using namespace Qt::StringLiterals;
-using namespace radiobird::services::catalogue;
-namespace text = radiobird::core::db::text;
-using radiobird::core::db::Connection;
+using namespace radiobox::services::catalogue;
+namespace text = radiobox::core::db::text;
+using radiobox::core::db::Connection;
 using testdata::station;
 
 class TestCatalogueStore : public QObject
@@ -113,13 +113,13 @@ private Q_SLOTS:
 
     void logoTiles()
     {
-        QCOMPARE(radiobird::services::catalogue::logoFallback(u"Radio Zindagi Lucknow").initials, u"ZL"_s);
-        QCOMPARE(radiobird::services::catalogue::logoFallback(u"Jazz Cellar").initials, u"JC"_s);
-        QCOMPARE(radiobird::services::catalogue::logoFallback(u"Radio FM").initials, u"RF"_s);
-        QCOMPARE(radiobird::services::catalogue::logoFallback(u"!!!").initials, QString());
-        QCOMPARE(radiobird::services::catalogue::logoFallback(u"jazz cellar").hue,
-                 radiobird::services::catalogue::logoFallback(u"Jazz Cellar").hue);
-        const int hue = radiobird::services::catalogue::logoFallback(u"Nordlys FM").hue;
+        QCOMPARE(radiobox::services::catalogue::logoFallback(u"Radio Zindagi Lucknow").initials, u"ZL"_s);
+        QCOMPARE(radiobox::services::catalogue::logoFallback(u"Jazz Cellar").initials, u"JC"_s);
+        QCOMPARE(radiobox::services::catalogue::logoFallback(u"Radio FM").initials, u"RF"_s);
+        QCOMPARE(radiobox::services::catalogue::logoFallback(u"!!!").initials, QString());
+        QCOMPARE(radiobox::services::catalogue::logoFallback(u"jazz cellar").hue,
+                 radiobox::services::catalogue::logoFallback(u"Jazz Cellar").hue);
+        const int hue = radiobox::services::catalogue::logoFallback(u"Nordlys FM").hue;
         QVERIFY(hue >= 0 && hue < 360);
     }
 
@@ -339,10 +339,10 @@ private Q_SLOTS:
     {
         QFETCH(bool, fullText);
         if (!fullText) {
-            qputenv("RADIOBIRD_CATALOGUE_NO_FTS", "1");
+            qputenv("RADIOBOX_CATALOGUE_NO_FTS", "1");
         }
         Store s = open(fullText ? u"big.sqlite"_s : u"big-nofts.sqlite"_s);
-        qunsetenv("RADIOBIRD_CATALOGUE_NO_FTS");
+        qunsetenv("RADIOBOX_CATALOGUE_NO_FTS");
         QVERIFY(s.reader);
         QCOMPARE(s.reader->hasFullText(), fullText);
         const StationList list = testdata::generated(70000);

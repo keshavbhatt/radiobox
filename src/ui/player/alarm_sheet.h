@@ -13,11 +13,11 @@ namespace tk::ui {
 class Switch;
 } // namespace tk::ui
 
-namespace radiobird::ui {
+namespace radiobox::ui {
 class LineSlider;
-} // namespace radiobird::ui
+} // namespace radiobox::ui
 
-namespace radiobird::ui::player {
+namespace radiobox::ui::player {
 
 class DayPicker;
 
@@ -62,7 +62,7 @@ public:
 
 Q_SIGNALS:
     /// Set alarm or Save.
-    void set(const radiobird::ui::model::AlarmState& alarm);
+    void set(const radiobox::ui::model::AlarmState& alarm);
     void turnedOff();
 
 private:
@@ -80,4 +80,4 @@ private:
     QPushButton* m_turnOff = nullptr;
 };
 
-} // namespace radiobird::ui::player
+} // namespace radiobox::ui::player

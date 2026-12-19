@@ -11,10 +11,10 @@
 /// of tab-separated fields, the most played first, compressed the way qCompress() does it (a
 /// 4-byte big-endian length, then a zlib stream).
 ///
-///   #radiobird-seed<TAB>1<TAB><fetched at, seconds since the epoch, UTC><TAB><stations>
+///   #radiobox-seed<TAB>1<TAB><fetched at, seconds since the epoch, UTC><TAB><stations>
 ///   stationuuid<TAB>name<TAB>url ...   (the column names, in any order)
 ///   <one station per line>
-namespace radiobird::services::catalogue::seed {
+namespace radiobox::services::catalogue::seed {
 
 inline constexpr int kFormatVersion = 1;
 
@@ -30,7 +30,7 @@ bool read(const QString& path, int batchSize, const std::function<bool(const Sta
           Info* info = nullptr);
 
 /// The seed the app ships with: next to the program in a build, in the data folder of an
-/// installed app; empty when there is none. RADIOBIRD_SEED names another file.
+/// installed app; empty when there is none. RADIOBOX_SEED names another file.
 [[nodiscard]] QString bundledPath();
 
-} // namespace radiobird::services::catalogue::seed
+} // namespace radiobox::services::catalogue::seed

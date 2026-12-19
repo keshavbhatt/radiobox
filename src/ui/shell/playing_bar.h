@@ -13,7 +13,7 @@ namespace tk::ui {
 class IconTile;
 } // namespace tk::ui
 
-namespace radiobird::ui {
+namespace radiobox::ui {
 
 class Line;
 class LineSlider;
@@ -112,4 +112,4 @@ private:
     QToolButton* m_nowPlaying = nullptr;
 };
 
-} // namespace radiobird::ui
+} // namespace radiobox::ui

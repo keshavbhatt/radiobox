@@ -10,11 +10,11 @@
 
 #include <optional>
 
-namespace radiobird::core::db {
+namespace radiobox::core::db {
 class Connection;
 }
 
-namespace radiobird::services::catalogue {
+namespace radiobox::services::catalogue {
 
 enum class Sort
 {
@@ -111,4 +111,4 @@ private:
     QDateTime m_now;
 };
 
-} // namespace radiobird::services::catalogue
+} // namespace radiobox::services::catalogue

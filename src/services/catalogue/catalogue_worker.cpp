@@ -18,7 +18,7 @@
 
 using namespace Qt::StringLiterals;
 
-namespace radiobird::services::catalogue {
+namespace radiobox::services::catalogue {
 
 CatalogueWorker::CatalogueWorker(QString databasePath)
     : m_path(std::move(databasePath))
@@ -253,4 +253,4 @@ void CatalogueWorker::onRefreshFinished(bool ok, bool unreachable)
     Q_EMIT refreshFinished(ok, !unreachable, ok ? staged : 0);
 }
 
-} // namespace radiobird::services::catalogue
+} // namespace radiobox::services::catalogue

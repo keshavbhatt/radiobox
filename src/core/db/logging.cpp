@@ -1,7 +1,7 @@
 #include "core/db/logging.h"
 
-namespace radiobird::core::db {
+namespace radiobox::core::db {
 
-Q_LOGGING_CATEGORY(lcDb, "radiobird.db", QtInfoMsg)
+Q_LOGGING_CATEGORY(lcDb, "radiobox.db", QtInfoMsg)
 
-} // namespace radiobird::core::db
+} // namespace radiobox::core::db

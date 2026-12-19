@@ -17,11 +17,11 @@
 class QNetworkAccessManager;
 class QTemporaryDir;
 
-namespace radiobird::core::db {
+namespace radiobox::core::db {
 class Connection;
 }
 
-namespace radiobird::services::catalogue {
+namespace radiobox::services::catalogue {
 
 class ApiRequest;
 class CatalogueWriter;
@@ -45,7 +45,7 @@ public:
     void close();
     /// Fills an empty database from the seed file (see seed_file.h); does nothing otherwise.
     void installSeed(const QString& seedPath);
-    void merge(quint64 token, const radiobird::services::catalogue::StationList& stations);
+    void merge(quint64 token, const radiobox::services::catalogue::StationList& stations);
     void recordFailure(const QString& uuid, const QDateTime& when);
     void recordSuccess(const QString& uuid);
     void setHidden(const QString& uuid, const QString& name, bool hidden);
@@ -83,4 +83,4 @@ private:
     bool m_refreshFailed = false;
 };
 
-} // namespace radiobird::services::catalogue
+} // namespace radiobox::services::catalogue

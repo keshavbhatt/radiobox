@@ -11,7 +11,7 @@
 #include "player_measure.h"
 
 using namespace Qt::StringLiterals;
-using namespace radiobird::services;
+using namespace radiobox::services;
 
 namespace {
 
@@ -30,7 +30,7 @@ Station stationOf(const QString& id, const QString& name, const QStringList& url
 
 } // namespace
 
-/// Real stations on the internet. Runs only with RADIOBIRD_NETWORK_TESTS=1, so ordinary runs
+/// Real stations on the internet. Runs only with RADIOBOX_NETWORK_TESTS=1, so ordinary runs
 /// never touch the network. Plays to the null output: nothing is heard.
 class TestPlayerNetwork : public QObject
 {
@@ -39,8 +39,8 @@ class TestPlayerNetwork : public QObject
 private Q_SLOTS:
     void initTestCase()
     {
-        if (qEnvironmentVariableIntValue("RADIOBIRD_NETWORK_TESTS") != 1) {
-            QSKIP("set RADIOBIRD_NETWORK_TESTS=1 to play real stations");
+        if (qEnvironmentVariableIntValue("RADIOBOX_NETWORK_TESTS") != 1) {
+            QSKIP("set RADIOBOX_NETWORK_TESTS=1 to play real stations");
         }
         if (MpvLibrary::instance() == nullptr) {
             QSKIP(qPrintable(u"libmpv not found: "_s + MpvLibrary::lastError()));
@@ -72,7 +72,7 @@ private Q_SLOTS:
         QFETCH(QStringList, urls);
         Player player;
         player.setAudioOutput(u"null"_s);
-        player.setClientName(u"Radiobird"_s, u"test"_s);
+        player.setClientName(u"Radiobox"_s, u"test"_s);
         QSignalSpy first(&player, &Player::firstSound);
         player.play(stationOf(u"net"_s, name, urls));
         QTRY_COMPARE_WITH_TIMEOUT(player.state(), Player::State::Playing, kWait);

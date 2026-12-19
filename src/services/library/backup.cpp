@@ -20,13 +20,13 @@
 
 using namespace Qt::StringLiterals;
 
-namespace radiobird::services::library::backup {
+namespace radiobox::services::library::backup {
 
 namespace {
 
 using core::db::Connection;
 
-constexpr QStringView kFormat = u"radiobird-backup";
+constexpr QStringView kFormat = u"radiobox-backup";
 // Parents before children, so the foreign keys hold while restoring.
 constexpr std::array<QStringView, 5> kTables{u"stations", u"folders", u"favourites", u"station_history",
                                              u"song_history"};
@@ -208,15 +208,15 @@ Restored restore(Library& library, const QByteArray& data, const QString& pictur
     const QJsonObject root = QJsonDocument::fromJson(data, &error).object();
     if (error.error != QJsonParseError::NoError) {
         result.error = data.contains(kFormat.toUtf8()) ? u"This backup is damaged or cut short, so nothing was changed."_s
-                                                       : u"This is not a Radiobird backup."_s;
+                                                       : u"This is not a Radiobox backup."_s;
         return result;
     }
     if (root.value(u"format"_s).toString() != kFormat) {
-        result.error = u"This is not a Radiobird backup."_s;
+        result.error = u"This is not a Radiobox backup."_s;
         return result;
     }
     if (root.value(u"version"_s).toInt() > kFormatVersion) {
-        result.error = u"This backup was made by a newer Radiobird. Update Radiobird to restore it."_s;
+        result.error = u"This backup was made by a newer Radiobox. Update Radiobox to restore it."_s;
         return result;
     }
     const QJsonObject tables = root.value(u"library"_s).toObject();
@@ -259,4 +259,4 @@ Restored restore(Library& library, const QByteArray& data, const QString& pictur
     return result;
 }
 
-} // namespace radiobird::services::library::backup
+} // namespace radiobox::services::library::backup

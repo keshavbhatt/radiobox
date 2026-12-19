@@ -7,7 +7,7 @@
 
 using namespace Qt::StringLiterals;
 
-namespace radiobird::services::library::schema {
+namespace radiobox::services::library::schema {
 
 namespace {
 
@@ -90,4 +90,4 @@ LibraryStation readStation(const QSqlQuery& q, int first)
     return s;
 }
 
-} // namespace radiobird::services::library::schema
+} // namespace radiobox::services::library::schema

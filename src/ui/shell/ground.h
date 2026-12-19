@@ -2,7 +2,7 @@
 
 #include <QWidget>
 
-namespace radiobird::ui {
+namespace radiobox::ui {
 
 /// The window's main side, right of the rail: the page colour with the wash at its top, behind
 /// the top bar and the page.
@@ -19,4 +19,4 @@ protected:
     void paintEvent(QPaintEvent* event) override;
 };
 
-} // namespace radiobird::ui
+} // namespace radiobox::ui

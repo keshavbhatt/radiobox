@@ -14,7 +14,7 @@
 #include <QTest>
 
 using namespace Qt::StringLiterals;
-using namespace radiobird;
+using namespace radiobox;
 
 /// The layers below the window start and stop, in a throwaway profile under Qt's test paths.
 class TestSmoke : public QObject
@@ -29,7 +29,7 @@ private Q_SLOTS:
     {
         QStandardPaths::setTestModeEnabled(true);
         QCoreApplication::setOrganizationName(u"ktechpit"_s);
-        QCoreApplication::setApplicationName(core::applicationNameFor(u"radiobird"_s, u"smoke"_s));
+        QCoreApplication::setApplicationName(core::applicationNameFor(u"radiobox"_s, u"smoke"_s));
         QVERIFY(m_sockets.isValid());
     }
 
@@ -44,7 +44,7 @@ private Q_SLOTS:
     {
         for (const QString& path :
              {core::paths::dataDir(), core::paths::cacheDir(), core::paths::settingsFile()}) {
-            QVERIFY2(path.contains(u"/ktechpit/radiobird-smoke"_s), qPrintable(path));
+            QVERIFY2(path.contains(u"/ktechpit/radiobox-smoke"_s), qPrintable(path));
             QVERIFY2(path.contains(u".qttest"_s), qPrintable(path));
         }
     }
@@ -84,14 +84,14 @@ private Q_SLOTS:
         QVERIFY(!core::isValidProfileName(u"../home"_s));
         QVERIFY(!core::isValidProfileName(u"a b"_s));
         QVERIFY(!core::isValidProfileName(QString(65, u'a')));
-        QCOMPARE(core::applicationNameFor(u"radiobird"_s, QString()), u"radiobird"_s);
-        QCOMPARE(core::applicationNameFor(u"radiobird"_s, u"scratch"_s), u"radiobird-scratch"_s);
-        QVERIFY(core::instanceKeyFor(u"radiobird-scratch"_s).contains(u"radiobird-scratch"_s));
+        QCOMPARE(core::applicationNameFor(u"radiobox"_s, QString()), u"radiobox"_s);
+        QCOMPARE(core::applicationNameFor(u"radiobox"_s, u"scratch"_s), u"radiobox-scratch"_s);
+        QVERIFY(core::instanceKeyFor(u"radiobox-scratch"_s).contains(u"radiobox-scratch"_s));
     }
 
     void laterStartsTalkToTheFirst()
     {
-        const QString key = m_sockets.filePath(u"radiobird.instance"_s);
+        const QString key = m_sockets.filePath(u"radiobox.instance"_s);
         core::SingleInstance first(key);
         QVERIFY(first.isPrimary());
         QVERIFY(!first.isSecondary());

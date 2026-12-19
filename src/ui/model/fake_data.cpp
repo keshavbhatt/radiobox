@@ -10,7 +10,7 @@
 
 using namespace Qt::StringLiterals;
 
-namespace radiobird::ui::model {
+namespace radiobox::ui::model {
 
 namespace {
 
@@ -150,11 +150,11 @@ Stations stations(const QStringList& keys, int count)
     return out;
 }
 
-/// RADIOBIRD_DEBUG_HARD_TEXT=1: the stations named in long words and other scripts, and their
+/// RADIOBOX_DEBUG_HARD_TEXT=1: the stations named in long words and other scripts, and their
 /// songs, for checking clipping, elision and right to left text.
 bool hardText()
 {
-    static const bool hard = qEnvironmentVariableIsSet("RADIOBIRD_DEBUG_HARD_TEXT");
+    static const bool hard = qEnvironmentVariableIsSet("RADIOBOX_DEBUG_HARD_TEXT");
     return hard;
 }
 
@@ -975,7 +975,7 @@ constexpr qint64 kWholeBytes = (96 * kMega) - (24 * kMega);
 
 Recording songFile(const QString& file, const QString& station, int seconds, qint64 bytes, int daysAgo, QTime at)
 {
-    return Recording{u"/home/asha/Music/Radiobird/"_s + file, FakeData::station(station), seconds, bytes,
+    return Recording{u"/home/asha/Music/Radiobox/"_s + file, FakeData::station(station), seconds, bytes,
                      dayAt(daysAgo, at), false};
 }
 
@@ -1014,7 +1014,7 @@ qint64 FakeRecordings::totalBytes() const
 
 QString FakeRecordings::folder() const
 {
-    return u"/home/asha/Music/Radiobird"_s;
+    return u"/home/asha/Music/Radiobox"_s;
 }
 
 bool FakeRecordings::remove(const QString& path)
@@ -1308,4 +1308,4 @@ bool FakeData::apply(const QString& name)
     return true;
 }
 
-} // namespace radiobird::ui::model
+} // namespace radiobox::ui::model

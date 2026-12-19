@@ -4,7 +4,7 @@
 
 #include <QHash>
 
-namespace radiobird::ui::model {
+namespace radiobox::ui::model {
 
 /// The mocks' settings, kept in memory: the defaults, a list updated today at 08:10, two hidden
 /// stations, and the welcome already seen (a debug step opens it).
@@ -36,4 +36,4 @@ private:
     QList<HiddenStation> m_hidden;
 };
 
-} // namespace radiobird::ui::model
+} // namespace radiobox::ui::model

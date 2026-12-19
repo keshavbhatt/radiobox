@@ -10,11 +10,11 @@
 class QNetworkAccessManager;
 class QNetworkReply;
 
-namespace radiobird::services {
+namespace radiobox::services {
 class StreamResolver;
-} // namespace radiobird::services
+} // namespace radiobox::services
 
-namespace radiobird::app {
+namespace radiobox::app {
 
 /// Finds out whether an address the user typed plays: a playlist file is opened first, then
 /// the stream is asked for its headers only (kind, bitrate, the name and style a station
@@ -33,12 +33,12 @@ public:
     /// How long a stream may take to answer, in ms.
     void setTimeout(int ms) { m_timer.setInterval(ms); }
 
-    /// The codec a stream's Content-Type names, as Radiobird writes it; empty when it is not
+    /// The codec a stream's Content-Type names, as Radiobox writes it; empty when it is not
     /// sound.
     [[nodiscard]] static QString codecOf(const QString& contentType);
 
 Q_SIGNALS:
-    void checked(const radiobird::ui::model::AddressCheck& check);
+    void checked(const radiobox::ui::model::AddressCheck& check);
 
 private:
     void ask(const QUrl& stream);
@@ -53,4 +53,4 @@ private:
     bool m_busy = false;
 };
 
-} // namespace radiobird::app
+} // namespace radiobox::app

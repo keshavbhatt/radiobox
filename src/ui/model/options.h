@@ -9,7 +9,7 @@
 /// What Settings, the welcome and the tray need beyond the window's own sources: the stored
 /// choices, and the facts the Settings pages show (the station list's age, the sound outputs,
 /// the hidden stations). The app keeps every value in its settings file; the services follow.
-namespace radiobird::ui::model {
+namespace radiobox::ui::model {
 
 /// One stored choice. Each is a bool unless said otherwise.
 enum class Option
@@ -104,7 +104,7 @@ public:
     [[nodiscard]] virtual QString desktopCountry() const = 0;
 
 Q_SIGNALS:
-    void changed(radiobird::ui::model::Option option);
+    void changed(radiobox::ui::model::Option option);
     void stationListChanged();
     void audioOutputsChanged();
     void hiddenStationsChanged();
@@ -113,4 +113,4 @@ Q_SIGNALS:
     void problem(const QString& text);
 };
 
-} // namespace radiobird::ui::model
+} // namespace radiobox::ui::model

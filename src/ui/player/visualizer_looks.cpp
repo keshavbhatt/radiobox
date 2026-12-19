@@ -13,7 +13,7 @@
 
 using namespace tk::ui;
 
-namespace radiobird::ui::player {
+namespace radiobox::ui::player {
 
 namespace {
 
@@ -489,4 +489,4 @@ void GlowLook::paint(QPainter& painter, const QRect& box, const VisualizerFrame&
     }
 }
 
-} // namespace radiobird::ui::player
+} // namespace radiobox::ui::player

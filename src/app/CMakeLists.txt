@@ -2,7 +2,7 @@
 configure_file(version.h.in "${CMAKE_CURRENT_BINARY_DIR}/generated/app/version.h" @ONLY)
 
 # The services behind the interface's model: a library of its own so the tests can use it.
-qt_add_library(radiobird_adapters STATIC
+qt_add_library(radiobox_adapters STATIC
     adapters/address_checker.cpp
     adapters/address_checker.h
     adapters/catalogue_adapter.cpp
@@ -30,11 +30,11 @@ qt_add_library(radiobird_adapters STATIC
     adapters/real_data.cpp
     adapters/real_data.h
 )
-radiobird_set_warnings(radiobird_adapters)
-target_link_libraries(radiobird_adapters PUBLIC radiobird_ui radiobird_catalogue radiobird_library radiobird_player
-                                                radiobird_platform radiobird_core)
+radiobox_set_warnings(radiobox_adapters)
+target_link_libraries(radiobox_adapters PUBLIC radiobox_ui radiobox_catalogue radiobox_library radiobox_player
+                                                radiobox_platform radiobox_core)
 
-qt_add_executable(radiobird
+qt_add_executable(radiobox
     debug_hooks.cpp
     debug_hooks.h
     main.cpp
@@ -51,12 +51,12 @@ qt_add_executable(radiobird
     window_start.cpp
     window_start.h
 )
-radiobird_set_warnings(radiobird)
-target_include_directories(radiobird PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/generated")
-target_link_libraries(radiobird PRIVATE radiobird_adapters radiobird_services radiobird_ui ktechpit::style_testing)
-set_target_properties(radiobird PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin")
+radiobox_set_warnings(radiobox)
+target_include_directories(radiobox PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/generated")
+target_link_libraries(radiobox PRIVATE radiobox_adapters radiobox_services radiobox_ui ktechpit::style_testing)
+set_target_properties(radiobox PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin")
 # What's new reads the changelog that ships with the program.
-qt_add_resources(radiobird "changelog" PREFIX "/radiobird" BASE "${PROJECT_SOURCE_DIR}"
+qt_add_resources(radiobox "changelog" PREFIX "/radiobox" BASE "${PROJECT_SOURCE_DIR}"
                  FILES "${PROJECT_SOURCE_DIR}/CHANGELOG.md")
 
-install(TARGETS radiobird RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}")
+install(TARGETS radiobox RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}")

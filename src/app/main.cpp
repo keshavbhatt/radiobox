@@ -21,12 +21,12 @@
 #include <cstdio>
 
 using namespace Qt::StringLiterals;
-using namespace radiobird;
-using radiobird::app::quitOnSignals;
+using namespace radiobox;
+using radiobox::app::quitOnSignals;
 
 namespace {
 
-Q_LOGGING_CATEGORY(lcApp, "radiobird.app", QtInfoMsg)
+Q_LOGGING_CATEGORY(lcApp, "radiobox.app", QtInfoMsg)
 
 QString words(const char* text)
 {
@@ -53,7 +53,7 @@ int main(int argc, char* argv[])
     QGuiApplication::setDesktopFileName(QString::fromLatin1(app::version::kDesktopId));
     const QString displayName = QString::fromLatin1(app::version::kDisplayName);
     // The name the desktop shows for the tray icon (its title in the panel's settings) and the
-    // one window titles end with, "Small player - Radiobird", whatever the profile is called.
+    // one window titles end with, "Small player - Radiobox", whatever the profile is called.
     // Every window's title ends with it, so Qt adds nothing of its own to a title.
     QGuiApplication::setApplicationDisplayName(displayName);
     // The words are English; dates and numbers are written as the English of the user's region
@@ -121,7 +121,7 @@ int main(int argc, char* argv[])
                                                      parser.positionalArguments(), QDir::currentPath());
     const core::SingleInstance instance(core::instanceKeyFor(QCoreApplication::applicationName()));
     if (instance.isSecondary()) {
-        // A start with the computer finds Radiobird already open: nothing to bring forward.
+        // A start with the computer finds Radiobox already open: nothing to bring forward.
         if (parser.isSet(autostartOption)) {
             return 0;
         }
@@ -133,7 +133,7 @@ int main(int argc, char* argv[])
     services::Services services;
     services.start();
     qCDebug(lcApp) << "settings in" << settings.fileName();
-    const bool demo = parser.isSet(demoOption) || qEnvironmentVariableIntValue("RADIOBIRD_DEMO") == 1;
+    const bool demo = parser.isSet(demoOption) || qEnvironmentVariableIntValue("RADIOBOX_DEMO") == 1;
     const int code = app::runWindow(app, demo, &instance, parser.isSet(autostartOption), command);
     services.stop();
     return code;

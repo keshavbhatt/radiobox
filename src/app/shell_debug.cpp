@@ -23,7 +23,7 @@
 
 using namespace Qt::StringLiterals;
 
-namespace radiobird::app {
+namespace radiobox::app {
 
 namespace {
 
@@ -168,4 +168,4 @@ bool openShellStep(ui::MainWindow& window, ui::model::FakeData* data, const QStr
     return true;
 }
 
-} // namespace radiobird::app
+} // namespace radiobox::app

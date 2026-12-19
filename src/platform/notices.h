@@ -2,7 +2,7 @@
 
 #include <QString>
 
-namespace radiobird::platform {
+namespace radiobox::platform {
 
 /// Starts finding out, without waiting, whether the desktop has a notification service and
 /// whether it reads markup in a notice's text. showNotice() does it at its first call too.
@@ -16,4 +16,4 @@ enum class Notice : quint8 { Song, Other };
 /// shows it another way. `text` is plain text, escaped where the service reads markup.
 bool showNotice(const QString& title, const QString& text, Notice kind = Notice::Other);
 
-} // namespace radiobird::platform
+} // namespace radiobox::platform

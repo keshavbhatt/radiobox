@@ -9,14 +9,14 @@
 
 using namespace Qt::StringLiterals;
 
-namespace radiobird::core::db {
+namespace radiobox::core::db {
 
 namespace {
 
 QString nextConnectionName()
 {
     static std::atomic_int counter{0};
-    return u"radiobird-db-%1"_s.arg(++counter);
+    return u"radiobox-db-%1"_s.arg(++counter);
 }
 
 } // namespace
@@ -125,10 +125,10 @@ bool Connection::setUserVersion(int version) const
 bool Connection::hasFts5() const
 {
     QSqlQuery q = query();
-    if (!q.exec(u"CREATE VIRTUAL TABLE temp.radiobird_fts5_probe USING fts5(x)"_s)) {
+    if (!q.exec(u"CREATE VIRTUAL TABLE temp.radiobox_fts5_probe USING fts5(x)"_s)) {
         return false;
     }
-    exec(u"DROP TABLE temp.radiobird_fts5_probe"_s);
+    exec(u"DROP TABLE temp.radiobox_fts5_probe"_s);
     return true;
 }
 
@@ -184,4 +184,4 @@ bool migrate(const Connection& connection, const std::vector<MigrationStep>& ste
     return true;
 }
 
-} // namespace radiobird::core::db
+} // namespace radiobox::core::db

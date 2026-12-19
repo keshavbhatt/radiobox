@@ -10,7 +10,7 @@
 #include <functional>
 #include <optional>
 
-namespace radiobird::services {
+namespace radiobox::services {
 
 class Player;
 struct Station;
@@ -86,12 +86,12 @@ public:
     [[nodiscard]] int checkInMs() const { return m_timer.isActive() ? m_timer.interval() : -1; }
 
 Q_SIGNALS:
-    void alarmChanged(const radiobird::services::Alarm& alarm);
+    void alarmChanged(const radiobox::services::Alarm& alarm);
     void nextRingChanged(const QDateTime& when);
     /// Time to wake: play alarm.stationId (see wake()).
-    void ring(const radiobird::services::Alarm& alarm);
+    void ring(const radiobox::services::Alarm& alarm);
     /// The computer was asleep or the app closed at `when`, by more than kGraceMinutes.
-    void missed(const radiobird::services::Alarm& alarm, const QDateTime& when);
+    void missed(const radiobox::services::Alarm& alarm, const QDateTime& when);
 
 private:
     void schedule(const QDateTime& after);
@@ -104,6 +104,6 @@ private:
     QDateTime m_next;
 };
 
-} // namespace radiobird::services
+} // namespace radiobox::services
 
-Q_DECLARE_METATYPE(radiobird::services::Alarm)
+Q_DECLARE_METATYPE(radiobox::services::Alarm)

@@ -11,7 +11,7 @@ namespace tk::ui {
 class SegmentBox;
 } // namespace tk::ui
 
-namespace radiobird::ui {
+namespace radiobox::ui {
 
 /// Import stations, first step: from another radio app found on this computer, or a file.
 class ImportSheet : public tk::ui::Sheet
@@ -46,7 +46,7 @@ public:
 
 Q_SIGNALS:
     /// The stations came in: `folderName` is where (empty for none).
-    void imported(const radiobird::ui::model::TransferResult& result, const QString& folderName);
+    void imported(const radiobox::ui::model::TransferResult& result, const QString& folderName);
 
 private:
     model::Library& m_library;
@@ -70,11 +70,11 @@ public:
     [[nodiscard]] QRadioButton* backupChoice() const { return m_backup; }
     /// Saves to `path` without asking where: for the window's own file dialog, and for tests.
     model::TransferResult saveTo(const QString& path);
-    /// The file name offered: radiobird-favourites.opml, radiobird-backup.json, ...
+    /// The file name offered: radiobox-favourites.opml, radiobox-backup.json, ...
     [[nodiscard]] QString suggestedName() const;
 
 Q_SIGNALS:
-    void saved(const radiobird::ui::model::TransferResult& result, const QString& path, bool backup);
+    void saved(const radiobox::ui::model::TransferResult& result, const QString& path, bool backup);
 
 private:
     void refresh();
@@ -88,4 +88,4 @@ private:
     tk::ui::SegmentBox* m_format;
 };
 
-} // namespace radiobird::ui
+} // namespace radiobox::ui

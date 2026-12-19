@@ -10,7 +10,7 @@
 class QNetworkAccessManager;
 class QNetworkReply;
 
-namespace radiobird::services::playlist {
+namespace radiobox::services::playlist {
 
 /// Playlist files stations hand out instead of the stream itself. HLS is a playlist too, but
 /// mpv plays it directly, so it is never opened here.
@@ -42,9 +42,9 @@ enum class Kind
 /// that is not a master (it is played as it is).
 [[nodiscard]] QUrl hlsVariant(const QByteArray& body, const QUrl& base, bool lightest = false);
 
-} // namespace radiobird::services::playlist
+} // namespace radiobox::services::playlist
 
-namespace radiobird::services {
+namespace radiobox::services {
 
 /// Turns a playlist address (.m3u, .pls, .asx, .xspf) into the stream addresses it lists, in
 /// the background. Other addresses, HLS included, come back as they are without a request,
@@ -85,7 +85,7 @@ public:
 
 Q_SIGNALS:
     void resolved(const QUrl& playlist, const QList<QUrl>& streams);
-    void failed(const QUrl& playlist, const QString& reason, radiobird::services::StreamResolver::Error error);
+    void failed(const QUrl& playlist, const QString& reason, radiobox::services::StreamResolver::Error error);
     void variantChosen(const QUrl& master, const QUrl& variant);
     /// What the address sent is HLS (just before resolved() with the address itself).
     void hlsFound(const QUrl& url);
@@ -102,4 +102,4 @@ private:
     int m_timeoutMs = 8000;
 };
 
-} // namespace radiobird::services
+} // namespace radiobox::services

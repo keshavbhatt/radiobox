@@ -11,7 +11,7 @@
 /// What the interface needs from the services, and nothing more. The services implement these
 /// (or adapters over them do); the interface holds only these pointers. No call blocks: what is
 /// not known yet comes later with a changed signal.
-namespace radiobird::ui::model {
+namespace radiobox::ui::model {
 
 /// The station directory: what is popular, what is new, what there is to browse.
 class Catalogue : public QObject
@@ -75,11 +75,11 @@ Q_SIGNALS:
     void onlineSearchStarted(const QString& text);
     /// The online list answered for `text`; `added` are the stations it had that this computer
     /// did not, now kept here too.
-    void onlineSearchFinished(const QString& text, const radiobird::ui::model::Stations& added);
+    void onlineSearchFinished(const QString& text, const radiobox::ui::model::Stations& added);
     /// The online list could not be reached: the results are the saved list's alone.
     void onlineSearchUnavailable(const QString& text);
     /// The answer to requestSearch() number `ticket`: `total` is -1 when the count was not asked.
-    void searchAnswered(quint64 ticket, int total, const radiobird::ui::model::Stations& stations);
+    void searchAnswered(quint64 ticket, int total, const radiobox::ui::model::Stations& stations);
     /// The answer to requestSuggestions(`text`).
     void suggestionsAnswered(const QString& text, const QStringList& offers);
     /// Something went wrong that the listener must know about, said in plain words with what to
@@ -148,7 +148,7 @@ struct ImportRead
     QStringList sourceFolders;
     /// The folder the stations would go into, named after the file or the app.
     QString folderName;
-    /// A Radiobird full backup: importing it replaces what the library holds.
+    /// A Radiobox full backup: importing it replaces what the library holds.
     bool backup = false;
 };
 
@@ -299,13 +299,13 @@ public:
 Q_SIGNALS:
     void favouritesChanged();
     void foldersChanged();
-    void addressChecked(const radiobird::ui::model::AddressCheck& check);
+    void addressChecked(const radiobox::ui::model::AddressCheck& check);
     void historyChanged();
     /// The answer to requestHistoryDays() number `ticket`.
-    void historyDaysAnswered(quint64 ticket, const QList<radiobird::ui::model::HistoryDay>& days);
+    void historyDaysAnswered(quint64 ticket, const QList<radiobox::ui::model::HistoryDay>& days);
     /// The answer to requestHistoryPage() number `ticket`: songs or station plays, as asked.
-    void historyPageAnswered(quint64 ticket, const QList<radiobird::ui::model::SongPlay>& songs,
-                             const QList<radiobird::ui::model::StationPlay>& stations);
+    void historyPageAnswered(quint64 ticket, const QList<radiobox::ui::model::SongPlay>& songs,
+                             const QList<radiobox::ui::model::StationPlay>& stations);
     /// Something went wrong that the listener must know about, said in plain words with what to
     /// do: the window shows it as a toast that stays until it is put away.
     void problem(const QString& text);
@@ -402,4 +402,4 @@ Q_SIGNALS:
     void problem(const QString& text);
 };
 
-} // namespace radiobird::ui::model
+} // namespace radiobox::ui::model

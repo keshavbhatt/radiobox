@@ -6,7 +6,7 @@
 class QMenu;
 class QSystemTrayIcon;
 
-namespace radiobird::ui {
+namespace radiobox::ui {
 
 namespace model {
 class Library;
@@ -56,4 +56,4 @@ private:
     QPointer<QMenu> m_sleep;
 };
 
-} // namespace radiobird::ui
+} // namespace radiobox::ui

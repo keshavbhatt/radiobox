@@ -1,8 +1,8 @@
 #include "core/logging.h"
 
-namespace radiobird::core {
+namespace radiobox::core {
 
-Q_LOGGING_CATEGORY(lcCore, "radiobird.core", QtInfoMsg)
-Q_LOGGING_CATEGORY(lcSettings, "radiobird.settings", QtInfoMsg)
+Q_LOGGING_CATEGORY(lcCore, "radiobox.core", QtInfoMsg)
+Q_LOGGING_CATEGORY(lcSettings, "radiobox.settings", QtInfoMsg)
 
-} // namespace radiobird::core
+} // namespace radiobox::core

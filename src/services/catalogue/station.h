@@ -4,7 +4,7 @@
 #include <QMetaType>
 #include <QString>
 
-namespace radiobird::services::catalogue {
+namespace radiobox::services::catalogue {
 
 /// A station of the directory as the app keeps it: radio-browser's fields that the screens and
 /// the player use, plus what the app adds locally.
@@ -44,6 +44,6 @@ struct Station
 
 using StationList = QList<Station>;
 
-} // namespace radiobird::services::catalogue
+} // namespace radiobox::services::catalogue
 
-Q_DECLARE_METATYPE(radiobird::services::catalogue::Station)
+Q_DECLARE_METATYPE(radiobox::services::catalogue::Station)

@@ -1,4 +1,4 @@
-# Builds Radiobird on Windows (MSVC, the official Qt) and packs it as an MSIX for the Microsoft
+# Builds Radiobox on Windows (MSVC, the official Qt) and packs it as an MSIX for the Microsoft
 # Store. A workflow of its own, so that a Windows failure never holds back the snap, which waits
 # for CI. Runs for pushes to main and for version tags: the package of a tagged commit is the one
 # uploaded in Partner Center, by hand (the draft release ci-windows-<tag>).
@@ -87,8 +87,8 @@ jobs:
       - name: Configure
         shell: pwsh
         run: >
-          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DRADIOBIRD_BUILD_TESTS=ON
-          -DRADIOBIRD_TEST_LIBMPV="$PWD/libmpv-win/bin/libmpv-2.dll"
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DRADIOBOX_BUILD_TESTS=ON
+          -DRADIOBOX_TEST_LIBMPV="$PWD/libmpv-win/bin/libmpv-2.dll"
 
       - name: Build
         run: cmake --build build

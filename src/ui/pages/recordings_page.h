@@ -12,7 +12,7 @@ class PathLine;
 class SegmentBox;
 } // namespace tk::ui
 
-namespace radiobird::ui {
+namespace radiobox::ui {
 
 class RecycleList;
 class RowFrame;
@@ -81,4 +81,4 @@ private:
     tk::ui::EmptyState* m_empty;
 };
 
-} // namespace radiobird::ui
+} // namespace radiobox::ui

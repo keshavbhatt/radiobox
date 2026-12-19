@@ -18,7 +18,7 @@
 #include <QTest>
 
 using namespace Qt::StringLiterals;
-using namespace radiobird::ui;
+using namespace radiobox::ui;
 
 namespace {
 
@@ -52,7 +52,7 @@ private Q_SLOTS:
     void initTestCase()
     {
         // The demo's names in many scripts, long ones and a 300-character song title.
-        qputenv("RADIOBIRD_DEBUG_HARD_TEXT", "1");
+        qputenv("RADIOBOX_DEBUG_HARD_TEXT", "1");
         tk::ui::init(*qApp, lookConfig());
         tk::ui::setAnimationsOff(true);
     }
@@ -106,12 +106,12 @@ private Q_SLOTS:
 
     void englishCounts()
     {
-        QCOMPARE(plural("radiobird::ui::FavouritesPage", "%Ln station(s)", 1), u"1 station"_s);
-        QCOMPARE(plural("radiobird::ui::FavouritesPage", "%Ln station(s)", 12), u"12 stations"_s);
-        QCOMPARE(plural("radiobird::ui::player", "%n minute(s)", 1), u"1 minute"_s);
-        QCOMPARE(plural("radiobird::ui::ImportReadSheet", "%Ln is/are already in your favourites and left out.", 3),
+        QCOMPARE(plural("radiobox::ui::FavouritesPage", "%Ln station(s)", 1), u"1 station"_s);
+        QCOMPARE(plural("radiobox::ui::FavouritesPage", "%Ln station(s)", 12), u"12 stations"_s);
+        QCOMPARE(plural("radiobox::ui::player", "%n minute(s)", 1), u"1 minute"_s);
+        QCOMPARE(plural("radiobox::ui::ImportReadSheet", "%Ln is/are already in your favourites and left out.", 3),
                  u"3 are already in your favourites and are left out."_s);
-        QCOMPARE(plural("radiobird::ui::WelcomeSheet", "<b>%Ln station(s) from %1</b> are on this computer.", 1),
+        QCOMPARE(plural("radiobox::ui::WelcomeSheet", "<b>%Ln station(s) from %1</b> are on this computer.", 1),
                  u"<b>1 station from %1</b> is on this computer."_s);
     }
 

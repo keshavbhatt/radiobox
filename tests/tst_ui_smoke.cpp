@@ -33,7 +33,7 @@
 #include <QVBoxLayout>
 
 using namespace Qt::StringLiterals;
-using namespace radiobird::ui;
+using namespace radiobox::ui;
 using Phase = model::PlayingState::Phase;
 
 namespace {

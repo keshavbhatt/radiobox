@@ -9,7 +9,7 @@
 class QLocalServer;
 class QLocalSocket;
 
-namespace radiobird::core {
+namespace radiobox::core {
 
 /// One running app per profile, and the channel later starts use to talk to it.
 ///
@@ -55,4 +55,4 @@ private:
 /// runtime folder where there is one, otherwise a name with the user's name in it.
 [[nodiscard]] QString instanceKeyFor(const QString& applicationName);
 
-} // namespace radiobird::core
+} // namespace radiobox::core

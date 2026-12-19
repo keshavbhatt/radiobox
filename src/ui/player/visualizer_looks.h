@@ -11,7 +11,7 @@
 
 class QPainter;
 
-namespace radiobird::ui::player {
+namespace radiobox::ui::player {
 
 /// One look of the visualizer: draws a frame into a box, `dt` seconds after the last time it
 /// drew. A look keeps what moves on its own between frames (a falling peak, a trail).
@@ -113,4 +113,4 @@ private:
     bool m_spritesDark = false;
 };
 
-} // namespace radiobird::ui::player
+} // namespace radiobox::ui::player

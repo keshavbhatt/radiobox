@@ -15,11 +15,11 @@
 
 class QThread;
 
-namespace radiobird::core::db {
+namespace radiobox::core::db {
 class Connection;
 }
 
-namespace radiobird::services::catalogue {
+namespace radiobox::services::catalogue {
 
 class CatalogueWorker;
 
@@ -100,7 +100,7 @@ Q_SIGNALS:
     void liveSearchStarted(const QString& text);
     void liveSearchFinished(const QString& text, const QStringList& added);
     void liveSearchUnavailable(const QString& text);
-    void reachChanged(radiobird::services::catalogue::DirectoryClient::Reach reach);
+    void reachChanged(radiobox::services::catalogue::DirectoryClient::Reach reach);
     /// fresh: the directory confirmed the address just now.
     void playAddress(const QString& uuid, const QUrl& stream, bool fresh);
     void refreshStarted();
@@ -141,4 +141,4 @@ private:
     bool m_toldOffline = false;
 };
 
-} // namespace radiobird::services::catalogue
+} // namespace radiobox::services::catalogue

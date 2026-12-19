@@ -7,7 +7,7 @@
 
 using namespace Qt::StringLiterals;
 
-namespace radiobird::core {
+namespace radiobox::core {
 
 namespace {
 
@@ -193,4 +193,4 @@ void Settings::setTextSize(double size)
     write(keys::kTextSize, size);
 }
 
-} // namespace radiobird::core
+} // namespace radiobox::core

@@ -18,7 +18,7 @@
 using namespace Qt::StringLiterals;
 using namespace tk::ui;
 
-namespace radiobird::ui {
+namespace radiobox::ui {
 
 namespace {
 
@@ -337,4 +337,4 @@ QList<StationCard*> Shelf::cards() const
     return out;
 }
 
-} // namespace radiobird::ui
+} // namespace radiobox::ui

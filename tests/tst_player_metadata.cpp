@@ -4,7 +4,7 @@
 #include <QTest>
 
 using namespace Qt::StringLiterals;
-using namespace radiobird::services;
+using namespace radiobox::services;
 
 /// Song titles from stream metadata: decoding, splitting and what is no song at all.
 class TestPlayerMetadata : public QObject

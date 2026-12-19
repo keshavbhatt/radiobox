@@ -10,7 +10,7 @@
 
 #include <optional>
 
-namespace radiobird::services {
+namespace radiobox::services {
 
 namespace {
 
@@ -107,4 +107,4 @@ RecordingOptions PlayerSettings::recordingOptions() const
     return options;
 }
 
-} // namespace radiobird::services
+} // namespace radiobox::services

@@ -10,8 +10,8 @@
 # now-playing, settings, menu-main, menu-station, or bar-<state> with a state of the playing bar
 # (nothing, stopped, connecting, playing, nosong, reconnecting, error, recording, sleep,
 # equalizer, rec-other, muted). A screen may also be given as <name>=<step>;<step> with the steps
-# of RADIOBIRD_DEBUG_OPEN (src/app/debug_hooks.h). Pictures are <screen>-<theme>-<width>.png.
-# Uses the build in RADIOBIRD_BUILD_DIR (build/app by default) and the invented stations of the
+# of RADIOBOX_DEBUG_OPEN (src/app/debug_hooks.h). Pictures are <screen>-<theme>-<width>.png.
+# Uses the build in RADIOBOX_BUILD_DIR (build/app by default) and the invented stations of the
 # mocks (--demo); REAL=1 grabs the real station list instead.
 set -euo pipefail
 
@@ -80,10 +80,10 @@ for screen in "${screens[@]}"; do
             log="$home/log"
             HOME="$home" XDG_CONFIG_HOME="$home/config" XDG_DATA_HOME="$home/data" XDG_CACHE_HOME="$home/cache" \
                 XDG_RUNTIME_DIR="$home/run" QT_QPA_PLATFORM="offscreen:configfile=$home/screen.json" QT_QPA_PLATFORMTHEME=none \
-                RADIOBIRD_DEBUG_THEME="$theme" RADIOBIRD_DEBUG_WINDOW_SIZE="$size" \
-                RADIOBIRD_DEBUG_OPEN="$steps" RADIOBIRD_DEBUG_GRAB="$file" RADIOBIRD_DEBUG_GRAB_MS=600 \
+                RADIOBOX_DEBUG_THEME="$theme" RADIOBOX_DEBUG_WINDOW_SIZE="$size" \
+                RADIOBOX_DEBUG_OPEN="$steps" RADIOBOX_DEBUG_GRAB="$file" RADIOBOX_DEBUG_GRAB_MS=600 \
                 timeout 60 "$DIR/scripts/dev-run.sh" -- --profile screenshots "${demo[@]}" > "$log" 2>&1 || true
-            grep -E "fault:|RADIOBIRD_DEBUG_OPEN|Warning|warning" "$log" >&2 || true
+            grep -E "fault:|RADIOBOX_DEBUG_OPEN|Warning|warning" "$log" >&2 || true
             if [ -f "$file" ]; then
                 echo "$file"
             else

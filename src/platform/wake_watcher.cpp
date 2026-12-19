@@ -11,13 +11,13 @@
 #include <time.h>
 #endif
 
-#ifdef RADIOBIRD_HAVE_DBUS
+#ifdef RADIOBOX_HAVE_DBUS
 #include <QDBusError>
 #endif
 
 using namespace Qt::StringLiterals;
 
-namespace radiobird::platform {
+namespace radiobox::platform {
 
 namespace {
 
@@ -81,7 +81,7 @@ void WakeWatcher::start()
     m_started = true;
     setClocksWanted(m_clocksWanted);
     watchNetwork();
-#ifdef RADIOBIRD_HAVE_DBUS
+#ifdef RADIOBOX_HAVE_DBUS
     watchSleep(QDBusConnection::systemBus());
 #endif
 }
@@ -100,7 +100,7 @@ void WakeWatcher::setClocksWanted(bool wanted)
     }
 }
 
-#ifdef RADIOBIRD_HAVE_DBUS
+#ifdef RADIOBOX_HAVE_DBUS
 bool WakeWatcher::watchSleep(const QDBusConnection& bus)
 {
     if (!bus.isConnected()) {
@@ -149,4 +149,4 @@ void WakeWatcher::onPrepareForSleep(bool sleeping)
     }
 }
 
-} // namespace radiobird::platform
+} // namespace radiobox::platform

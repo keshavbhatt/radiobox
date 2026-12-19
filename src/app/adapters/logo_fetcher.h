@@ -9,7 +9,7 @@
 class QNetworkAccessManager;
 class QNetworkReply;
 
-namespace radiobird::app {
+namespace radiobox::app {
 
 /// Fetches stations' logos from the addresses the station list gives and keeps them in a folder
 /// of the cache, each made small and saved as PNG. The folder has a bound: the oldest go first.
@@ -59,4 +59,4 @@ private:
     QSet<QString> m_cancelled;
 };
 
-} // namespace radiobird::app
+} // namespace radiobox::app

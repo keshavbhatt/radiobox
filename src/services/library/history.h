@@ -7,11 +7,11 @@
 #include <QObject>
 #include <QString>
 
-namespace radiobird::core::db {
+namespace radiobox::core::db {
 class Connection;
 }
 
-namespace radiobird::services::library {
+namespace radiobox::services::library {
 
 /// The station history (what played, when, for how long) and the song history (each song a
 /// station named), in the library's database. Owned by Library.
@@ -66,4 +66,4 @@ private:
     const core::db::Connection& m_connection;
 };
 
-} // namespace radiobird::services::library
+} // namespace radiobox::services::library

@@ -8,7 +8,7 @@
 
 using namespace Qt::StringLiterals;
 
-namespace radiobird::app::convert {
+namespace radiobox::app::convert {
 
 namespace {
 
@@ -149,4 +149,4 @@ ui::model::Station toModel(const services::library::LibraryStation& s)
     return out;
 }
 
-} // namespace radiobird::app::convert
+} // namespace radiobox::app::convert

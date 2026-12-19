@@ -4,11 +4,11 @@
 add_subdirectory(player)
 add_subdirectory(catalogue)
 add_subdirectory(library)
-qt_add_library(radiobird_services STATIC
+qt_add_library(radiobox_services STATIC
     logging.cpp
     logging.h
     services.cpp
     services.h
 )
-radiobird_set_warnings(radiobird_services)
-target_link_libraries(radiobird_services PUBLIC radiobird_core radiobird_player)
+radiobox_set_warnings(radiobox_services)
+target_link_libraries(radiobox_services PUBLIC radiobox_core radiobox_player)

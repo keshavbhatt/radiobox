@@ -1,12 +1,12 @@
 # Maintainer: Keshav Bhatt <keshavnrj@gmail.com>
 
-pkgname=radiobird-git
-_pkgname=radiobird
+pkgname=radiobox-git
+_pkgname=radiobox
 pkgver=0.r0.g0000000
 pkgrel=1
 pkgdesc="Internet radio player: play stations worldwide"
 arch=('x86_64')
-url="https://github.com/keshavbhatt/radiobird"
+url="https://github.com/keshavbhatt/radiobox"
 license=('GPL-3.0-or-later')
 depends=(
   'glibc'
@@ -29,7 +29,7 @@ optdepends=(
 )
 provides=("${_pkgname}")
 conflicts=("${_pkgname}")
-source=("${_pkgname}::git+https://github.com/keshavbhatt/radiobird.git")
+source=("${_pkgname}::git+https://github.com/keshavbhatt/radiobox.git")
 sha256sums=('SKIP')
 
 pkgver() {
@@ -48,14 +48,14 @@ prepare() {
   # The station list the app starts with, fresh from radio-browser.info. Without it the app
   # still works and fetches the list at its first start.
   python "${_pkgname}/scripts/fetch-stations.py" --out "${_pkgname}/data/stations.seed" ||
-    echo "No station list: Radiobird fetches it at its first start."
+    echo "No station list: Radiobox fetches it at its first start."
 }
 
 build() {
   cmake -B build -S "${_pkgname}" -G Ninja \
     -DCMAKE_BUILD_TYPE=None \
     -DCMAKE_INSTALL_PREFIX=/usr \
-    -DRADIOBIRD_BUILD_TESTS=OFF \
+    -DRADIOBOX_BUILD_TESTS=OFF \
     -Wno-dev
   cmake --build build
 }

@@ -10,7 +10,7 @@
 #include <utility>
 #include <cmath>
 
-namespace radiobird::app {
+namespace radiobox::app {
 
 namespace {
 
@@ -118,4 +118,4 @@ void MediaLink::raiseWindow()
     m_window->activateWindow();
 }
 
-} // namespace radiobird::app
+} // namespace radiobox::app

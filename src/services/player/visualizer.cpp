@@ -9,7 +9,7 @@
 
 using namespace Qt::StringLiterals;
 
-namespace radiobird::services {
+namespace radiobox::services {
 
 namespace {
 
@@ -283,4 +283,4 @@ void Visualizer::readWave()
     }
 }
 
-} // namespace radiobird::services
+} // namespace radiobox::services

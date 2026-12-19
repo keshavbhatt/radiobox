@@ -14,7 +14,7 @@
 #include <QTest>
 
 using namespace Qt::StringLiterals;
-using namespace radiobird::services::catalogue;
+using namespace radiobox::services::catalogue;
 using testdata::FakeDirectory;
 using testdata::FakeReply;
 using testdata::FakeRequest;
@@ -125,7 +125,7 @@ private Q_SLOTS:
             return status(404);
         });
         DirectoryClient client;
-        client.setUserAgent("Radiobird/9.9");
+        client.setUserAgent("Radiobox/9.9");
         client.setServers({FakeDirectory::deadUrl(), broken.url(), good.url()});
         QSignalSpy received(&client, &DirectoryClient::stationsReceived);
         QSignalSpy reach(&client, &DirectoryClient::reachChanged);
@@ -143,7 +143,7 @@ private Q_SLOTS:
         QCOMPARE(client.reach(), DirectoryClient::Reach::Online);
         QCOMPARE(broken.requests().size(), 1);
         const FakeRequest& asked = good.requests().first();
-        QCOMPARE(asked.userAgent, QByteArray("Radiobird/9.9"));
+        QCOMPARE(asked.userAgent, QByteArray("Radiobox/9.9"));
         // Nothing about the listener: not the system's languages, which Qt sends by itself.
         QCOMPARE(asked.acceptLanguage, QByteArray("en"));
         QCOMPARE(asked.query.queryItemValue(u"countrycode"_s), u"DE"_s);

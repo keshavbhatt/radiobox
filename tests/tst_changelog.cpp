@@ -25,7 +25,7 @@ QString read(const char* path)
 
 QString version()
 {
-    return QString::fromLatin1(RADIOBIRD_VERSION);
+    return QString::fromLatin1(RADIOBOX_VERSION);
 }
 
 /// The text people see in the store: names, summaries, paragraphs, list items, keywords,
@@ -35,7 +35,7 @@ QString metainfoText()
     static const QRegularExpression kText(
         u"<(name|summary|p|li|keyword|caption)\\b[^>]*>([\\s\\S]*?)</\\1>"_s);
     QString text;
-    auto it = kText.globalMatch(read(RADIOBIRD_METAINFO_PATH));
+    auto it = kText.globalMatch(read(RADIOBOX_METAINFO_PATH));
     while (it.hasNext()) {
         text += it.next().captured(2) + u'\n';
     }
@@ -51,7 +51,7 @@ class TestChangelog : public QObject
 private Q_SLOTS:
     void changelogHasThisVersion()
     {
-        const QString text = read(RADIOBIRD_CHANGELOG_PATH);
+        const QString text = read(RADIOBOX_CHANGELOG_PATH);
         QVERIFY(!text.isEmpty());
         const QRegularExpression heading(u"^## \\["_s + QRegularExpression::escape(version()) +
                                              u"\\] - (\\d{4}-\\d{2}-\\d{2}|unreleased)$"_s,
@@ -61,7 +61,7 @@ private Q_SLOTS:
 
     void metainfoListsThisVersion()
     {
-        const QString text = read(RADIOBIRD_METAINFO_PATH);
+        const QString text = read(RADIOBOX_METAINFO_PATH);
         QVERIFY(!text.isEmpty());
         QVERIFY2(text.contains(u"<release version=\""_s + version() + u'"'),
                  "the metainfo has no release entry for the project version");
@@ -69,14 +69,14 @@ private Q_SLOTS:
 
     void changelogFollowsTheTextPolicy()
     {
-        const QRegularExpressionMatch m = kForbidden.match(read(RADIOBIRD_CHANGELOG_PATH));
+        const QRegularExpressionMatch m = kForbidden.match(read(RADIOBOX_CHANGELOG_PATH));
         QVERIFY2(!m.hasMatch(), qPrintable(u"CHANGELOG.md says: "_s + m.captured(0)));
     }
 
     void readmeFollowsTheTextPolicy()
     {
         // The README names the program's licence in its last section; nothing else of the kind.
-        QString text = read(RADIOBIRD_README_PATH);
+        QString text = read(RADIOBOX_README_PATH);
         QVERIFY(!text.isEmpty());
         text.remove(QRegularExpression(u"^## Licen[cs]e[\\s\\S]*"_s, QRegularExpression::MultilineOption));
         const QRegularExpressionMatch m = kForbidden.match(text);
@@ -85,8 +85,8 @@ private Q_SLOTS:
 
     void storeTextFollowsTheTextPolicy()
     {
-        const QString store = metainfoText() + read(RADIOBIRD_DESKTOP_PATH);
-        QVERIFY(store.contains(u"Radiobird"_s));
+        const QString store = metainfoText() + read(RADIOBOX_DESKTOP_PATH);
+        QVERIFY(store.contains(u"Radiobox"_s));
         const QRegularExpressionMatch m = kForbidden.match(store);
         QVERIFY2(!m.hasMatch(), qPrintable(u"store text says: "_s + m.captured(0)));
         const QRegularExpressionMatch tech = kTechnology.match(store);

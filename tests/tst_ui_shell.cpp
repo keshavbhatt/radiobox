@@ -47,7 +47,7 @@
 #include <memory>
 
 using namespace Qt::StringLiterals;
-using namespace radiobird::ui;
+using namespace radiobox::ui;
 using model::Option;
 
 namespace {
@@ -165,7 +165,7 @@ private Q_SLOTS:
         QVERIFY(w.window.isVisible());
         bool titled = false;
         for (const QLabel* l : note->findChildren<QLabel*>()) {
-            titled = titled || l->text() == u"Radiobird keeps playing"_s;
+            titled = titled || l->text() == u"Radiobox keeps playing"_s;
         }
         QVERIFY(titled);
         note->findChild<QCheckBox*>(u"noteOff"_s)->setChecked(true);
@@ -225,10 +225,10 @@ private Q_SLOTS:
     void secondStartRaisesTheWindow()
     {
         Window w;
-        const QString key = u"radiobird-tst-shell-%1"_s.arg(QCoreApplication::applicationPid());
-        radiobird::core::SingleInstance first(key);
+        const QString key = u"radiobox-tst-shell-%1"_s.arg(QCoreApplication::applicationPid());
+        radiobox::core::SingleInstance first(key);
         QVERIFY(!first.isSecondary());
-        QObject::connect(&first, &radiobird::core::SingleInstance::commandReceived, &w.desk(),
+        QObject::connect(&first, &radiobox::core::SingleInstance::commandReceived, &w.desk(),
                          [&w](const QJsonObject& command) {
                              if (command.value(u"command"_s).toString() == u"activate") {
                                  w.desk().raiseWindow();
@@ -236,7 +236,7 @@ private Q_SLOTS:
                          });
         w.window.hide();
         QVERIFY(!w.window.isVisible());
-        radiobird::core::SingleInstance second(key);
+        radiobox::core::SingleInstance second(key);
         QVERIFY(second.isSecondary());
         QVERIFY(second.sendToPrimary(QJsonObject{{u"command"_s, u"activate"_s}}));
         QTRY_VERIFY(w.window.isVisible());

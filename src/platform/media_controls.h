@@ -6,7 +6,7 @@
 
 #include <memory>
 
-namespace radiobird::platform {
+namespace radiobox::platform {
 
 /// What the desktop's media controls show of the station and the song.
 struct NowPlaying
@@ -104,4 +104,4 @@ private:
     std::unique_ptr<QObject> m_backend;
 };
 
-} // namespace radiobird::platform
+} // namespace radiobox::platform

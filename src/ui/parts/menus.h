@@ -6,7 +6,7 @@ class QAction;
 class QMenu;
 class QWidget;
 
-namespace radiobird::ui {
+namespace radiobox::ui {
 
 /// The main menu, as the mocks draw it. Each action has an object name to find it by: addStation,
 /// import, export, alarm, smallPlayer, settings, shortcuts, whatsNew, report, moreApps, about, quit.
@@ -28,4 +28,4 @@ QMenu* stationMenu(const model::Station& station, bool favourite, QWidget* paren
 /// The action of `menu` with `name`, or null.
 QAction* menuAction(const QMenu* menu, const QString& name);
 
-} // namespace radiobird::ui
+} // namespace radiobox::ui

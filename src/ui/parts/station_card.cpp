@@ -18,7 +18,7 @@
 using namespace Qt::StringLiterals;
 using namespace tk::ui;
 
-namespace radiobird::ui {
+namespace radiobox::ui {
 
 namespace {
 
@@ -298,4 +298,4 @@ void StationCard::paintWords(QPainter* painter, const QRectF& art) const
                       isolated(QFontMetrics(place).elidedText(m_station.placeAndStyle(), Qt::ElideRight, qFloor(wide))));
 }
 
-} // namespace radiobird::ui
+} // namespace radiobox::ui

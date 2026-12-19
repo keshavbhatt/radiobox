@@ -5,11 +5,11 @@
 #include <QObject>
 #include <QString>
 
-namespace radiobird::core {
+namespace radiobox::core {
 class Settings;
 }
 
-namespace radiobird::services {
+namespace radiobox::services {
 
 class AlarmClock;
 class Player;
@@ -39,4 +39,4 @@ private:
     QString m_displayName;
 };
 
-} // namespace radiobird::services
+} // namespace radiobox::services

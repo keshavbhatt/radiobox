@@ -5,7 +5,7 @@
 #include <QJsonObject>
 #include <QString>
 
-namespace radiobird::services::library {
+namespace radiobox::services::library {
 
 class Library;
 
@@ -48,4 +48,4 @@ struct Restored
 Restored restore(Library& library, const QByteArray& data, const QString& pictureDir);
 
 } // namespace backup
-} // namespace radiobird::services::library
+} // namespace radiobox::services::library
