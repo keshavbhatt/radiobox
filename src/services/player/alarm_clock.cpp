@@ -17,7 +17,10 @@ namespace radiobird::services {
 namespace {
 
 constexpr int kJsonVersion = 1;
-constexpr int kCheckMs = 5000;
+/// The longest the clock goes unread while an alarm is set: a timer does not count the time the
+/// computer sleeps, and nothing tells of a changed clock or time zone.
+constexpr qint64 kLongestWaitMs = 60 * 1000;
+constexpr qint64 kShortestWaitMs = 250;
 
 } // namespace
 
@@ -103,8 +106,8 @@ AlarmClock::AlarmClock(QObject* parent, Clock clock)
     , m_clock(clock ? std::move(clock) : Clock([] { return QDateTime::currentDateTime(); }))
 {
     qRegisterMetaType<Alarm>();
-    m_timer.setInterval(kCheckMs);
-    m_timer.setTimerType(Qt::VeryCoarseTimer);
+    m_timer.setSingleShot(true);
+    m_timer.setTimerType(Qt::CoarseTimer);
     connect(&m_timer, &QTimer::timeout, this, &AlarmClock::check);
 }
 
@@ -123,16 +126,22 @@ void AlarmClock::setAlarm(const Alarm& alarm)
 void AlarmClock::schedule(const QDateTime& after)
 {
     const QDateTime next = m_alarm.nextAfter(after);
+    const bool changed = next != m_next;
+    m_next = next;
     if (next.isValid()) {
-        m_timer.start();
+        wait(after);
     } else {
         m_timer.stop();
     }
-    if (next != m_next) {
-        m_next = next;
+    if (changed) {
         qCInfo(lcTimers) << "alarm next rings" << next;
         Q_EMIT nextRingChanged(next);
     }
+}
+
+void AlarmClock::wait(const QDateTime& now)
+{
+    m_timer.start(int(std::clamp(now.msecsTo(m_next), kShortestWaitMs, kLongestWaitMs)));
 }
 
 void AlarmClock::check()
@@ -142,6 +151,7 @@ void AlarmClock::check()
     }
     const QDateTime now = m_clock();
     if (now < m_next) {
+        wait(now);
         return;
     }
     const QDateTime due = m_next;

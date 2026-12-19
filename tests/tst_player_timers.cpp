@@ -235,10 +235,14 @@ private Q_SLOTS:
         alarm.time = QTime(6, 30);
         clock.setAlarm(alarm);
         QCOMPARE(clock.nextRing(), at("2026-12-21 06:30", berlin));
+        // Half an hour ahead: the clock is read once a minute, not every few seconds.
+        QVERIFY(clock.checkInMs() > 55 * 1000 && clock.checkInMs() <= 60 * 1000);
 
-        now = at("2026-12-21 06:29", berlin);
+        now = at("2026-12-21 06:29", berlin).addSecs(30);
         clock.check();
         QVERIFY(ring.isEmpty());
+        // Half a minute ahead: read again when it is due.
+        QVERIFY(clock.checkInMs() > 25 * 1000 && clock.checkInMs() <= 30 * 1000);
         // Woken from sleep two minutes late: still rings.
         now = at("2026-12-21 06:32", berlin);
         clock.check();
@@ -256,6 +260,7 @@ private Q_SLOTS:
         alarm.enabled = false;
         clock.setAlarm(alarm);
         QVERIFY(!clock.nextRing().isValid());
+        QCOMPARE(clock.checkInMs(), -1);
     }
 };
 

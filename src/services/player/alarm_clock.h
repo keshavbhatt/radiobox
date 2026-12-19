@@ -50,7 +50,8 @@ struct Alarm
     friend bool operator==(const Alarm&, const Alarm&) = default;
 };
 
-/// Rings the alarm while the app runs. It looks at the wall clock every few seconds, so a
+/// Rings the alarm while the app runs. It looks at the wall clock when the alarm is due and at
+/// least once a minute before (nothing wakes the app more often while it waits), so a
 /// computer that wakes from sleep just after the time still rings (within kGraceMinutes);
 /// later than that the alarm counts as missed. It cannot wake a sleeping or switched-off
 /// computer, nor ring when the app is not running.
@@ -79,6 +80,8 @@ public:
 
     /// Reads the clock now (the internal timer calls it; tests call it after moving time).
     void check();
+    /// How long until the clock is read again; -1 when no alarm is set.
+    [[nodiscard]] int checkInMs() const { return m_timer.isActive() ? m_timer.remainingTime() : -1; }
 
 Q_SIGNALS:
     void alarmChanged(const radiobird::services::Alarm& alarm);
@@ -90,6 +93,8 @@ Q_SIGNALS:
 
 private:
     void schedule(const QDateTime& after);
+    /// Reads the clock again when the alarm is due, or in a minute if that is sooner.
+    void wait(const QDateTime& now);
 
     Clock m_clock;
     QTimer m_timer;
