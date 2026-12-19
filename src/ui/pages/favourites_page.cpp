@@ -197,7 +197,7 @@ void FavouritesPage::rebuildFolders()
     QStringList names{tr("All %1").arg(m_library.favouriteCount({}))};
     m_folderIds = {QString()};
     for (const model::Folder& f : folders) {
-        names << tr("%1 %2").arg(f.name).arg(f.count);
+        names << tr("%1 %2").arg(f.name, QString::number(f.count));
         m_folderIds << f.id;
     }
     if (!m_folderIds.contains(m_folder)) {

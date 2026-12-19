@@ -108,6 +108,20 @@ private Q_SLOTS:
         w.faultless();
     }
 
+    void aFolderNameIsShownAsTyped()
+    {
+        Window w;
+        w.data.library()->addFolder(u"Jazz %1 %2"_s);
+        QCoreApplication::processEvents();
+        QStringList labels;
+        for (QAbstractButton* b : w.page()->findChildren<QAbstractButton*>()) {
+            if (qobject_cast<tk::ui::SegmentBox*>(b->parentWidget()) != nullptr) {
+                labels << b->text();
+            }
+        }
+        QVERIFY2(labels.contains(u"Jazz %1 %2 0"_s), qPrintable(labels.join(u" | ")));
+    }
+
     void theViewChoiceIsTold()
     {
         Window w;
