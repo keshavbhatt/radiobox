@@ -1,8 +1,11 @@
 #include "ui/pages/home_page.h"
 
+#include "tk/ui/style.h"
 #include "ui/model/sources.h"
 #include "ui/parts/shelf.h"
+#include "ui/parts/station_card.h"
 
+#include <QApplication>
 #include <QPushButton>
 #include <QVBoxLayout>
 
@@ -73,6 +76,14 @@ Shelf* HomePage::addShelf(const QString& title, const QString& link)
 
 void HomePage::rebuild()
 {
+    // A card that goes away must not hand the focus on as Tab would, ringing a part elsewhere: the
+    // first new card takes it, the ring only if the old one showed it.
+    QWidget* focus = QApplication::focusWidget();
+    const bool hadFocus = focus != nullptr && widget()->isAncestorOf(focus);
+    const bool ringed = hadFocus && tk::ui::showsFocusRing(focus);
+    if (hadFocus) {
+        focus->clearFocus();
+    }
     for (Shelf* shelf : std::as_const(m_shelves)) {
         shelf->hide();
         shelf->deleteLater();
@@ -111,6 +122,9 @@ void HomePage::rebuild()
         connect(styles, &Shelf::linkClicked, this, &HomePage::browseRequested);
         body()->insertWidget(body()->count() - 1, styles);
         m_shelves << styles;
+    }
+    if (hadFocus && !m_shelves.isEmpty() && !m_shelves.constFirst()->cards().isEmpty()) {
+        m_shelves.constFirst()->cards().constFirst()->setFocus(ringed ? Qt::TabFocusReason : Qt::OtherFocusReason);
     }
 }
 

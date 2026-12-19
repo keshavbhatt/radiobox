@@ -91,9 +91,10 @@ void grab(MainWindow& window, const QString& file)
     }
     QPixmap picture = window.grab();
     QPainter p(&picture);
-    // A sheet and a menu are windows of their own: drawn over the window where they stand.
+    // A menu is a window of its own (with its shadow, the window holding it): drawn over the
+    // window where it stands.
     for (QWidget* top : QApplication::topLevelWidgets()) {
-        if (top != &window && top->isVisible() && (qobject_cast<QMenu*>(top) != nullptr)) {
+        if (top != &window && top->isVisible() && top->windowType() == Qt::Popup) {
             p.drawPixmap(window.mapFromGlobal(top->mapToGlobal(QPoint())), top->grab());
         }
     }

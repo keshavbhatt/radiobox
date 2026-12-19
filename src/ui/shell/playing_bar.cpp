@@ -111,6 +111,8 @@ void PlayingBar::buildWho()
     row->addWidget(m_idleTile);
     row->addWidget(m_art);
     row->addLayout(lines, 0);
+    // The two lines stay together in the middle, the mock's gap apart, however tall the bar.
+    row->setAlignment(lines, Qt::AlignVCenter);
     row->addWidget(m_heart);
     row->addWidget(m_tryAgain);
     row->addStretch(1);

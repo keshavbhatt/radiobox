@@ -259,7 +259,9 @@ StationRow::StationRow(const model::Station& station, QWidget* parent)
     QHBoxLayout* r = row();
     r->addWidget(m_art);
     r->addSpacing(scaled(kArtAfter));
-    r->addLayout(words(m_name, second), 1);
+    QVBoxLayout* lines = words(m_name, second);
+    r->addLayout(lines, 1);
+    r->setAlignment(lines, Qt::AlignVCenter);
     r->addWidget(m_new);
     r->addWidget(m_live);
     r->addWidget(m_meta);
@@ -335,7 +337,9 @@ SongRow::SongRow(const model::Song& song, const Options& options, QWidget* paren
     }
     auto* title = new Line(song.title, Role::BodyStrong, Tone::Text, leading::kBody, this);
     auto* artist = new Line(song.artist, Role::Small, Tone::Muted, leading::kBody, this);
-    r->addLayout(words(title, artist), 1);
+    QVBoxLayout* lines = words(title, artist);
+    r->addLayout(lines, 1);
+    r->setAlignment(lines, Qt::AlignVCenter);
     if (!options.station.isEmpty()) {
         auto* station = new Line(options.station, Role::Small, Tone::Muted, leading::kBody, this);
         station->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);

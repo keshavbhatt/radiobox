@@ -38,6 +38,10 @@ read -r -a sizes <<< "${SIZES:-1280x800 1024x640}"
 home="$(mktemp -d)"
 trap 'rm -rf "$home"' EXIT
 mkdir -m 700 -p "$home/run"
+# The offscreen screen is 800 by 600 unless told otherwise, and a menu is kept on its screen.
+cat > "$home/screen.json" <<'JSON'
+{ "screens": [ { "name": "grab", "x": 0, "y": 0, "width": 2560, "height": 1600, "logicalDpi": 96, "dpr": 1 } ] }
+JSON
 failed=0
 for screen in "${screens[@]}"; do
     steps="${STEPS[$screen]:-}"
@@ -52,7 +56,7 @@ for screen in "${screens[@]}"; do
             rm -f "$file"
             log="$home/log"
             HOME="$home" XDG_CONFIG_HOME="$home/config" XDG_DATA_HOME="$home/data" XDG_CACHE_HOME="$home/cache" \
-                XDG_RUNTIME_DIR="$home/run" QT_QPA_PLATFORM=offscreen QT_QPA_PLATFORMTHEME=none \
+                XDG_RUNTIME_DIR="$home/run" QT_QPA_PLATFORM="offscreen:configfile=$home/screen.json" QT_QPA_PLATFORMTHEME=none \
                 RADIOBIRD_DEBUG_THEME="$theme" RADIOBIRD_DEBUG_WINDOW_SIZE="$size" \
                 RADIOBIRD_DEBUG_OPEN="$steps" RADIOBIRD_DEBUG_GRAB="$file" RADIOBIRD_DEBUG_GRAB_MS=600 \
                 timeout 60 "$DIR/scripts/dev-run.sh" -- --profile screenshots > "$log" 2>&1 || true

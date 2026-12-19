@@ -225,7 +225,11 @@ QMenu* MainWindow::openMainMenu()
     menu->setAttribute(Qt::WA_DeleteOnClose);
     connect(menuAction(menu, u"settings"_s), &QAction::triggered, this, &MainWindow::openSettings);
     connect(menuAction(menu, u"quit"_s), &QAction::triggered, this, &QWidget::close);
-    popUnder(menu, m_top->menuButton());
+    // The button stays pressed while its menu is open.
+    QToolButton* button = m_top->menuButton();
+    button->setDown(true);
+    connect(menu, &QMenu::aboutToHide, button, [button] { button->setDown(false); });
+    popUnder(menu, button);
     return menu;
 }
 
