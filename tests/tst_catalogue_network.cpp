@@ -10,6 +10,7 @@
 #include <QElapsedTimer>
 #include <QFile>
 #include <QFileInfo>
+#include <QRegularExpression>
 #include <QSignalSpy>
 #include <QTemporaryDir>
 #include <QTest>
@@ -52,6 +53,12 @@ private Q_SLOTS:
         }
         QCoreApplication::setApplicationName(u"radiobird"_s);
         QCoreApplication::setApplicationVersion(u"0.1.0"_s);
+    }
+
+    void init()
+    {
+        // Qt's HTTP/2 reading a connection the server closed: a request sent over HTTP/2.
+        QTest::failOnWarning(QRegularExpression(u"device not open"_s));
     }
 
     void discoveryAndSearch()

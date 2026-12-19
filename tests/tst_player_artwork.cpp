@@ -1,5 +1,6 @@
 #include "catalogue_fake_directory.h"
 #include "player_fake_station.h"
+#include "services/plain_request.h"
 #include "services/player/recording_file.h"
 #include "services/player/song_artwork.h"
 
@@ -57,6 +58,15 @@ class TestPlayerArtwork : public QObject
     Q_OBJECT
 
 private Q_SLOTS:
+    void requestsAreHttp1()
+    {
+        // Qt 6.11 reads an HTTP/2 connection the server closed for being idle and warns
+        // "QIODevice::read (QSslSocket): device not open" (tst_*_network fail on it).
+        const QNetworkRequest request = radiobird::services::plainRequest(QUrl(u"https://musicbrainz.org/ws/2/recording"_s));
+        QCOMPARE(request.attribute(QNetworkRequest::Http2AllowedAttribute).toBool(), false);
+        QCOMPARE(request.rawHeader("Accept-Language"), QByteArray("en"));
+    }
+
     void query()
     {
         QCOMPARE(SongArtwork::queryFor(

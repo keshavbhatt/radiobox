@@ -3,6 +3,7 @@
 #include "services/player/recorder.h"
 #include "services/player/visualizer.h"
 
+#include <QRegularExpression>
 #include <QSignalSpy>
 #include <QTemporaryDir>
 #include <QTest>
@@ -44,6 +45,12 @@ private Q_SLOTS:
         if (MpvLibrary::instance() == nullptr) {
             QSKIP(qPrintable(u"libmpv not found: "_s + MpvLibrary::lastError()));
         }
+    }
+
+    void init()
+    {
+        // Qt's HTTP/2 reading a connection the server closed: a request sent over HTTP/2.
+        QTest::failOnWarning(QRegularExpression(u"device not open"_s));
     }
 
     void plays_data()
