@@ -310,6 +310,7 @@ void Player::play(const Station& station)
     m_byContent.clear();
     m_hlsUrls.clear();
     m_filler->reset();
+    m_titleOrder.reset();
     m_streamName.clear();
     m_statedBitrate = 0;
     m_measuredBitrate = 0;
@@ -722,7 +723,19 @@ void Player::onMetadata(const QVariantMap& metadata)
         song.artist.clear();
         song.title.clear();
     }
-    setSong(song);
+    setSong(m_titleOrder.isTitleFirst() ? songtitle::titleFirst(song) : song);
+}
+
+void Player::noteSongMatch(const SongInfo& song, TitleOrder::Match match)
+{
+    if (m_titleOrder.isTitleFirst() || song.artist != m_song.artist || song.title != m_song.title) {
+        return;
+    }
+    m_titleOrder.heard(match);
+    if (m_titleOrder.isTitleFirst()) {
+        qCInfo(lcPlayer) << "the station sends the title first";
+        setSong(songtitle::titleFirst(m_song));
+    }
 }
 
 void Player::onTrack(const QVariantMap& track)

@@ -171,6 +171,7 @@ void SongArtwork::lookUp(const SongInfo& song)
     if (const Art* art = known(song); art != nullptr) {
         Art answer = *art;
         answer.song = song;
+        answer.match = TitleOrder::Match::None;
         QMetaObject::invokeMethod(this, [this, answer] { Q_EMIT found(answer); }, Qt::QueuedConnection);
         return;
     }
@@ -223,7 +224,8 @@ void SongArtwork::askMusicBrainz()
 {
     QUrl url = m_musicBrainz;
     url.setPath(url.path() + u"/ws/2/recording"_s);
-    url.setQuery(u"query="_s + QString::fromLatin1(QUrl::toPercentEncoding(queryFor(m_job.song))) +
+    const SongInfo asked = m_job.titleFirst ? songtitle::titleFirst(m_job.song) : m_job.song;
+    url.setQuery(u"query="_s + QString::fromLatin1(QUrl::toPercentEncoding(queryFor(asked))) +
                  u"&fmt=json&limit=5"_s);
     m_lastMusicBrainz.start();
     m_reply = get(url);
@@ -242,9 +244,17 @@ void SongArtwork::onMusicBrainz(QNetworkReply* reply)
     }
     m_job.groups = releaseGroups(reply->readAll());
     if (m_job.groups.isEmpty()) {
+        // Once more with the title first, after the gap MusicBrainz asks for.
+        if (const SongInfo turned = songtitle::titleFirst(m_job.song);
+            !m_job.titleFirst && SongArtwork::keyOf(turned) != m_job.key) {
+            m_job.titleFirst = true;
+            m_wait.start(kMusicBrainzGapMs);
+            return;
+        }
         finish(noCover(m_job.song), true);
         return;
     }
+    m_job.match = m_job.titleFirst ? TitleOrder::Match::TitleFirst : TitleOrder::Match::AsSent;
     askCoverArt();
 }
 
@@ -295,6 +305,7 @@ void SongArtwork::onCoverArt(QNetworkReply* reply)
 
 void SongArtwork::finish(Art art, bool remember)
 {
+    art.match = m_job.match;
     if (remember) {
         if (!m_known.contains(m_job.key)) {
             m_order.append(m_job.key);

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "services/player/mpv_handle.h"
+#include "services/player/song_title.h"
 #include "services/player/station.h"
 
 #include <QElapsedTimer>
@@ -120,6 +121,10 @@ public:
     [[nodiscard]] const Station& station() const { return m_station; }
     /// The song now playing; empty when the station sends no title or a filler.
     [[nodiscard]] const SongInfo& song() const { return m_song; }
+    /// How the music catalogue knew `song` (SongArtwork's answer): enough songs of this station
+    /// known only title first, and its titles are read title first until another station plays.
+    void noteSongMatch(const SongInfo& song, TitleOrder::Match match);
+    [[nodiscard]] bool readsTitleFirst() const { return m_titleOrder.isTitleFirst(); }
     [[nodiscard]] const StreamFacts& facts() const { return m_facts; }
     /// The station's name as its stream gives it (ICY name); empty when it gives none.
     [[nodiscard]] QString streamName() const { return m_streamName; }
@@ -227,6 +232,7 @@ private:
     bool m_graphWanted = true;
     bool m_coreIdle = true;
     std::unique_ptr<RepeatedTitleFilter> m_filler;
+    TitleOrder m_titleOrder;
     QString m_error;
     bool m_started = false;
     QString m_audioOutput;

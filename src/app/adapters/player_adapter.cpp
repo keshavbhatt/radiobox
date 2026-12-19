@@ -211,6 +211,10 @@ void PlayerAdapter::setArtwork(services::SongArtwork* artwork)
         return;
     }
     connect(artwork, &services::SongArtwork::found, this, [this](const services::SongArtwork::Art& art) {
+        // A station that sends the title first is learnt from the songs the catalogue knows.
+        if (art.match != services::TitleOrder::Match::None) {
+            m_player.noteSongMatch(art.song, art.match);
+        }
         if (art.isNull() || !art.url.isLocalFile() ||
             services::SongArtwork::keyOf(art.song) != services::SongArtwork::keyOf(m_song)) {
             return;

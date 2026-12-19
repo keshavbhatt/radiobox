@@ -379,6 +379,14 @@ SongInfo songtitle::parse(const QString& text, const QString& stationName)
             if (again.hasMatch() && isStationName(song.title.mid(again.capturedEnd()), stationName)) {
                 song.title = song.title.left(again.capturedStart()).trimmed();
             }
+            // "... - Single", "... - EP": the kind of release at the end names no part of the song.
+            static const QRegularExpression kRelease(
+                u"\\s+[-\u2013\u2014~]\\s+(?:single|ep|lp|album|maxi[- ]single)$"_s,
+                QRegularExpression::CaseInsensitiveOption);
+            if (const QRegularExpressionMatch release = kRelease.match(song.title);
+                release.hasMatch() && release.capturedStart() > 0) {
+                song.title = song.title.left(release.capturedStart()).trimmed();
+            }
             // "Title song - Film" and "Film - Title song": the film's name is the song's.
             if (isTitleSong(song.artist)) {
                 song.artist.clear();
@@ -446,6 +454,44 @@ SongInfo songtitle::fromMetadata(const QVariantMap& metadata, const QString& sta
         return song;
     }
     return parse(decode(icy), stationName);
+}
+
+SongInfo songtitle::titleFirst(const SongInfo& song)
+{
+    if (song.artist.isEmpty() || song.title.isEmpty()) {
+        return song;
+    }
+    SongInfo turned = song;
+    static const QRegularExpression kSeparator(u"\\s+[-\u2013\u2014~]\\s+"_s);
+    const QRegularExpressionMatch rest = kSeparator.match(song.title);
+    turned.artist = rest.hasMatch() ? song.title.left(rest.capturedStart()).trimmed() : song.title;
+    turned.title = song.artist;
+    return turned;
+}
+
+void TitleOrder::heard(Match match)
+{
+    switch (match) {
+    case Match::AsSent:
+        m_asSent += 1;
+        break;
+    case Match::TitleFirst:
+        m_titleFirst += 1;
+        break;
+    case Match::None:
+        break;
+    }
+}
+
+bool TitleOrder::isTitleFirst() const
+{
+    return m_titleFirst >= kSongs && m_titleFirst > m_asSent * 2;
+}
+
+void TitleOrder::reset()
+{
+    m_asSent = 0;
+    m_titleFirst = 0;
 }
 
 RepeatedTitleFilter::RepeatedTitleFilter(Clock clock)

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "services/player/song_title.h"
 #include "services/player/station.h"
 
 #include <QByteArray>
@@ -46,6 +47,9 @@ public:
         QByteArray image;
         /// image/jpeg or image/png.
         QByteArray mimeType;
+        /// How MusicBrainz knew the song: as sent, or only with its first two parts the other
+        /// way round (songtitle::titleFirst()); None when it did not, or the answer was known.
+        TitleOrder::Match match = TitleOrder::Match::None;
 
         [[nodiscard]] bool isNull() const { return image.isEmpty(); }
     };
@@ -63,7 +67,8 @@ public:
     /// now, on another thread.
     void setCacheFolder(const QString& folder);
 
-    /// Looks the song up; found() follows, also for a song with no cover (then with a null
+    /// Looks the song up (and, when nothing is found, with its first two parts the other way
+    /// round, as stations that send the title first mean it); found() follows, also for a song with no cover (then with a null
     /// Art). A song already known is answered at once from memory (still through found(),
     /// after this returns).
     void lookUp(const radiobird::services::SongInfo& song);
@@ -91,6 +96,9 @@ private:
         SongInfo song;
         QString key;
         QStringList groups;
+        /// Asked title first, after nothing was found as sent.
+        bool titleFirst = false;
+        TitleOrder::Match match = TitleOrder::Match::None;
     };
 
     void next();

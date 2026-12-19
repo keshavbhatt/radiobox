@@ -132,6 +132,58 @@ private Q_SLOTS:
         QTest::newRow("digits") << u"0"_s << QString() << QString() << QString();
         QTest::newRow("iheart advert") << u"Spot - text=\"Buy now\" song_spot=\"F\""_s << QString() << QString()
                                        << QString();
+        // Real titles (round 3's sweep and KEXP's history). KEXP sends "Title - Artist - Album":
+        // the kind of release at the end goes here, the order is learnt (titleOrderIsLearnt).
+        QTest::newRow("kexp single") << u"Will I See the Stars - urban space - SINGLE"_s << u"KEXP"_s
+                                     << u"Will I See the Stars"_s << u"urban space"_s;
+        QTest::newRow("kexp single, other case") << u"In Death - Modele - Single"_s << u"KEXP"_s << u"In Death"_s
+                                                 << u"Modele"_s;
+        QTest::newRow("an ep at the end") << u"Night Tram - Ines Morel - EP"_s << QString() << u"Night Tram"_s
+                                          << u"Ines Morel"_s;
+        QTest::newRow("kexp album stays until learnt") << u"Bells and Dust - La Mano Sinistra - Omelas"_s
+                                                       << u"KEXP"_s << u"Bells and Dust"_s
+                                                       << u"La Mano Sinistra - Omelas"_s;
+        QTest::newRow("a remaster is the song's") << u"Eagles - Please Come Home for Christmas - 2013 Remaster"_s
+                                                  << u"Christmas FM Non-stop!"_s << u"Eagles"_s
+                                                  << u"Please Come Home for Christmas - 2013 Remaster"_s;
+        QTest::newRow("a remix is the song's") << u"Kenan Do\u011Fulu - S\u0131ms\u0131k\u0131 S\u0131k\u0131 S\u0131k\u0131 - Remix"_s
+                                               << u"90lar turkey"_s << u"Kenan Do\u011Fulu"_s
+                                               << u"S\u0131ms\u0131k\u0131 S\u0131k\u0131 S\u0131k\u0131 - Remix"_s;
+        QTest::newRow("a song called Single") << u"Prince - Single"_s << QString() << u"Prince"_s << u"Single"_s;
+        QTest::newRow("a programme in three parts")
+            << u"Viktor und Anna Sawatzki - Wunschbox - KW 51 2026"_s << u"Radio Segenswelle Melodia"_s
+            << u"Viktor und Anna Sawatzki"_s << u"Wunschbox - KW 51 2026"_s;
+    }
+
+    void titleOrderIsLearnt()
+    {
+        const SongInfo sent = songtitle::parse(u"Bells and Dust - La Mano Sinistra - Omelas"_s, u"KEXP"_s);
+        const SongInfo turned = songtitle::titleFirst(sent);
+        QCOMPARE(turned.artist, u"La Mano Sinistra"_s);
+        QCOMPARE(turned.title, u"Bells and Dust"_s);
+        QCOMPARE(turned.raw, sent.raw);
+        const SongInfo two = songtitle::titleFirst(songtitle::parse(u"Meri Aashiqui - Jubin Nautiyal"_s, {}));
+        QCOMPARE(two.artist, u"Jubin Nautiyal"_s);
+        QCOMPARE(two.title, u"Meri Aashiqui"_s);
+        // A title alone is left as it is.
+        const SongInfo alone{.artist = {}, .title = u"Morning Show"_s, .raw = {}};
+        QCOMPARE(songtitle::titleFirst(alone), alone);
+
+        TitleOrder order;
+        using Match = TitleOrder::Match;
+        order.heard(Match::TitleFirst);
+        QVERIFY(!order.isTitleFirst());
+        order.heard(Match::None);
+        order.heard(Match::TitleFirst);
+        QVERIFY(order.isTitleFirst());
+        // A station whose songs are known as sent as often is not turned by a few odd ones.
+        order.reset();
+        for (int i = 0; i < 3; ++i) {
+            order.heard(Match::AsSent);
+        }
+        order.heard(Match::TitleFirst);
+        order.heard(Match::TitleFirst);
+        QVERIFY(!order.isTitleFirst());
     }
 
     void parse()

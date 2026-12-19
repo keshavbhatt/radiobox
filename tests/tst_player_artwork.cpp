@@ -145,6 +145,57 @@ private Q_SLOTS:
         QVERIFY(artwork.known(kSong) != nullptr);
     }
 
+    // A station that sends "Title - Artist - Album" is known to MusicBrainz only the other way
+    // round: asked again title first, and the answer says so.
+    void triedTitleFirstWhenNothingIsFound()
+    {
+        const QByteArray jpeg = playerTestFile(u"cover.jpg"_s);
+        QStringList queries;
+        FakeDirectory server([&jpeg, &queries](const FakeRequest& request) {
+            if (request.path == u"/ws/2/recording") {
+                const QString query = request.query.queryItemValue(u"query"_s, QUrl::FullyDecoded);
+                queries << query;
+                const bool known = query == u"recording:\"Bells and Dust\" AND artist:\"La Mano Sinistra\""_s;
+                return FakeReply{.status = 200,
+                                 .body = answer(known ? QList<std::pair<int, QJsonArray>>{{100, QJsonArray{release(u"g"_s, u"Album"_s)}}}
+                                                      : QList<std::pair<int, QJsonArray>>{}),
+                                 .delayMs = 0,
+                                 .cutShort = false,
+                                 .neverAnswer = false};
+            }
+            return FakeReply{.status = 200, .body = jpeg, .delayMs = 0, .cutShort = false, .neverAnswer = false};
+        });
+        SongArtwork artwork;
+        artwork.setServers(server.url(), server.url());
+        QSignalSpy found(&artwork, &SongArtwork::found);
+        const SongInfo sent{.artist = u"Bells and Dust"_s, .title = u"La Mano Sinistra - Omelas"_s, .raw = {}};
+        artwork.lookUp(sent);
+        QVERIFY(found.wait(kWait));
+        auto art = found.takeFirst().first().value<SongArtwork::Art>();
+        QCOMPARE(art.song, sent);
+        QCOMPARE(art.match, TitleOrder::Match::TitleFirst);
+        QCOMPARE(art.image, jpeg);
+        QCOMPARE(queries.size(), 2);
+
+        // Known as sent: no second question.
+        queries.clear();
+        const SongInfo plain{.artist = u"La Mano Sinistra"_s, .title = u"Bells and Dust"_s, .raw = {}};
+        artwork.lookUp(plain);
+        QVERIFY(found.wait(kWait));
+        art = found.takeFirst().first().value<SongArtwork::Art>();
+        QCOMPARE(art.match, TitleOrder::Match::AsSent);
+        QCOMPARE(queries.size(), 1);
+
+        // Known neither way: no cover, and nothing learnt.
+        queries.clear();
+        artwork.lookUp(SongInfo{.artist = u"Nobody"_s, .title = u"Nothing"_s, .raw = {}});
+        QVERIFY(found.wait(kWait));
+        art = found.takeFirst().first().value<SongArtwork::Art>();
+        QVERIFY(art.isNull());
+        QCOMPARE(art.match, TitleOrder::Match::None);
+        QCOMPARE(queries.size(), 2);
+    }
+
     void noCoverAndNoArtist()
     {
         int searches = 0;
