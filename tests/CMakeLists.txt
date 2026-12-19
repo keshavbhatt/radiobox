@@ -57,6 +57,8 @@ radiobird_add_test(tst_ui_choice_box radiobird_ui)
 radiobird_add_test(tst_ui_player radiobird_adapters ktechpit::style_testing)
 radiobird_add_test(tst_ui_settings radiobird_adapters ktechpit::style_testing)
 radiobird_add_test(tst_ui_shell radiobird_adapters ktechpit::style_testing)
+radiobird_add_test(tst_desktop radiobird_adapters)
+target_sources(tst_desktop PRIVATE "${PROJECT_SOURCE_DIR}/src/app/quit_signals.cpp")
 radiobird_add_test(tst_ui_contrast radiobird_ui)
 
 # The design system's guards over the window's code: spacing and margins from tokens, and no

@@ -1,0 +1,148 @@
+// Radiobird on the desktop: a signal quits even while closing would only hide the window, the
+// media controls' Raise and Quit go through the desk, and a profile starts with the computer
+// through an entry of its own.
+
+#include "app/adapters/media_link.h"
+#include "app/quit_signals.h"
+#include "platform/autostart.h"
+#include "platform/media_controls.h"
+#include "ui/model/fake_data.h"
+#include "ui/model/fake_options.h"
+#include "ui/model/fake_player_tools.h"
+#include "ui/model/sources.h"
+#include "ui/player/player_screens.h"
+#include "ui/player/small_player.h"
+#include "ui/shell/desk.h"
+#include "ui/shell/main_window.h"
+
+#include <QApplication>
+#include <QFile>
+#include <QSignalSpy>
+#include <QStandardPaths>
+#include <QTemporaryDir>
+#include <QTest>
+#include <QTimer>
+
+#include <csignal>
+
+using namespace Qt::StringLiterals;
+using namespace radiobird;
+using namespace radiobird::ui;
+
+namespace {
+
+struct Window
+{
+    model::FakeData data;
+    model::FakePlayerTools tools{*data.player()};
+    model::FakeOptions options;
+    MainWindow window{
+        Sources{*data.catalogue(), *data.library(), *data.player(), data.recordings(), &tools, &options}};
+
+    Window()
+    {
+        window.resize(1280, 800);
+        window.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&window));
+        window.desk()->setTrayAvailable(true);
+    }
+};
+
+} // namespace
+
+class TstDesktop : public QObject
+{
+    Q_OBJECT
+
+private Q_SLOTS:
+    void aSignalQuitsWhileTheWindowWouldCloseToTheTray()
+    {
+        Window w;
+        QVERIFY(w.options.value(model::Option::CloseToTray).toBool());
+        app::quitOnSignals(*qApp);
+        // As the session does at logout: the window is open, and closing it would only hide it.
+        QTimer::singleShot(100, qApp, [] { std::raise(SIGTERM); });
+        QTimer::singleShot(5000, qApp, [] { QCoreApplication::exit(7); });
+        QCOMPARE(QCoreApplication::exec(), 0);
+        QVERIFY(w.window.desk()->closeNote() == nullptr);
+    }
+
+    void mediaControlsRaiseAndQuitThroughTheDesk()
+    {
+        Window w;
+        Desk* desk = w.window.desk();
+        platform::MediaControls controls(
+            {.name = u"radiobird-tst"_s, .displayName = u"Radiobird"_s, .desktopEntry = u"com.ktechpit.radiobird"_s});
+        app::MediaLink link(controls, *w.data.player(), *w.data.library(), w.window,
+                            app::MediaLink::Hooks{.raise = [desk] { desk->raiseWindow(); },
+                                                  .quit = [desk] { desk->quit(); }});
+
+        // From the tray.
+        w.options.setValue(model::Option::CloseNoteOff, true);
+        w.window.close();
+        QVERIFY(!w.window.isVisible());
+        Q_EMIT controls.raiseRequested();
+        QVERIFY(w.window.isVisible());
+
+        // From the small player: the window comes back in its place, never both missing.
+        player::PlayerScreens* screens = w.window.playerScreens();
+        QVERIFY(screens != nullptr);
+        screens->openSmallPlayer();
+        QTRY_VERIFY(screens->smallPlayer() != nullptr && screens->smallPlayer()->isVisible());
+        Q_EMIT controls.raiseRequested();
+        QTRY_VERIFY(w.window.isVisible());
+        QVERIFY(screens->smallPlayer() == nullptr || !screens->smallPlayer()->isVisible());
+
+        // Quit quits: no note that the station plays on.
+        QSignalSpy quit(desk, &Desk::quitRequested);
+        Q_EMIT controls.quitRequested();
+        QCOMPARE(quit.size(), 1);
+        QVERIFY(desk->closeNote() == nullptr);
+    }
+
+    void aProfileStartsWithTheComputerThroughItsOwnEntry()
+    {
+        QTemporaryDir config;
+        QVERIFY(config.isValid());
+        const QByteArray before = qgetenv("XDG_CONFIG_HOME");
+        qputenv("XDG_CONFIG_HOME", config.path().toUtf8());
+        qunsetenv("FLATPAK_ID");
+        const QString name = QCoreApplication::applicationName();
+        const QString usual = config.filePath(u"autostart/com.ktechpit.radiobird.desktop"_s);
+
+        QCoreApplication::setApplicationName(u"radiobird-scratch"_s);
+        const QString own = config.filePath(u"autostart/com.ktechpit.radiobird-scratch.desktop"_s);
+        QCOMPARE(platform::Autostart::entryPath(), own);
+        QVERIFY(platform::Autostart::set(true));
+        QFile entry(own);
+        QVERIFY(entry.open(QIODevice::ReadOnly));
+        const QString text = QString::fromUtf8(entry.readAll());
+        QVERIFY2(text.contains(u"\" --autostart --profile scratch\n"_s), qPrintable(text));
+        QVERIFY(text.contains(u"Exec=\""_s + QCoreApplication::applicationFilePath() + u'"'));
+        QVERIFY(!QFile::exists(usual));
+        QVERIFY(platform::Autostart::set(false));
+        QVERIFY(!QFile::exists(own));
+
+        // The usual profile: the entry the packages name.
+        QCoreApplication::setApplicationName(u"radiobird"_s);
+        QCOMPARE(platform::Autostart::entryPath(), usual);
+        QVERIFY(platform::Autostart::set(true));
+        QFile plain(usual);
+        QVERIFY(plain.open(QIODevice::ReadOnly));
+        const QString plainText = QString::fromUtf8(plain.readAll());
+        QVERIFY2(plainText.contains(u"\" --autostart\n"_s), qPrintable(plainText));
+        QVERIFY(!plainText.contains(u"--profile"_s));
+        QVERIFY(platform::Autostart::set(false));
+        QVERIFY(!QFile::exists(usual));
+
+        QCoreApplication::setApplicationName(name);
+        if (before.isEmpty()) {
+            qunsetenv("XDG_CONFIG_HOME");
+        } else {
+            qputenv("XDG_CONFIG_HOME", before);
+        }
+    }
+};
+
+QTEST_MAIN(TstDesktop)
+#include "tst_desktop.moc"

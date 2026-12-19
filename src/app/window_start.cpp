@@ -130,7 +130,12 @@ int runWindow(QApplication& app, bool demo, const core::SingleInstance* instance
             .name = QCoreApplication::applicationName(),
             .displayName = QString::fromLatin1(version::kDisplayName),
             .desktopEntry = QString::fromLatin1(version::kDesktopId)});
-        link = std::make_unique<MediaLink>(*controls, *real->player(), *real->library(), *window);
+        // Raise brings the window back from the tray or from the small player; Quit quits even
+        // when closing would only put the window in the tray.
+        ui::Desk* const front = window->desk();
+        link = std::make_unique<MediaLink>(*controls, *real->player(), *real->library(), *window,
+                                           MediaLink::Hooks{.raise = [front] { front->raiseWindow(); },
+                                                            .quit = [front] { front->quit(); }});
         controls->publish();
         platform::prepareNotices();
     }

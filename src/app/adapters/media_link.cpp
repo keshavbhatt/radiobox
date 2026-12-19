@@ -7,6 +7,7 @@
 #include <QWidget>
 
 #include <algorithm>
+#include <utility>
 #include <cmath>
 
 namespace radiobird::app {
@@ -18,22 +19,25 @@ constexpr int kFullVolume = 100;
 } // namespace
 
 MediaLink::MediaLink(platform::MediaControls& controls, ui::model::Player& player, ui::model::Library& library,
-                     QWidget& window, QObject* parent)
+                     QWidget& window, Hooks hooks, QObject* parent)
     : QObject(parent)
     , m_controls(controls)
     , m_player(player)
     , m_library(library)
     , m_window(&window)
+    , m_hooks(std::move(hooks))
 {
     connect(&m_player, &ui::model::Player::stateChanged, this, &MediaLink::sync);
     connect(&m_library, &ui::model::Library::favouritesChanged, this, &MediaLink::sync);
 
     connect(&m_controls, &platform::MediaControls::raiseRequested, this, &MediaLink::raiseWindow);
     connect(&m_controls, &platform::MediaControls::quitRequested, this, [this] {
-        if (m_window != nullptr) {
-            m_window->close();
+        if (m_hooks.quit) {
+            m_hooks.quit();
+            return;
         }
-        QCoreApplication::quit();
+        // Not quit(): that asks the window to close first, and one that closes to the tray stays.
+        QCoreApplication::exit(0);
     });
     const auto start = [this] {
         const ui::model::PlayingState state = m_player.state();
@@ -99,6 +103,10 @@ void MediaLink::sync()
 
 void MediaLink::raiseWindow()
 {
+    if (m_hooks.raise) {
+        m_hooks.raise();
+        return;
+    }
     if (m_window == nullptr) {
         return;
     }

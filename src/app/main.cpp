@@ -46,6 +46,9 @@ int main(int argc, char* argv[])
     QCoreApplication::setOrganizationDomain(QString::fromLatin1(app::version::kOrganizationDomain));
     QCoreApplication::setApplicationName(QString::fromLatin1(app::version::kApplicationName));
     QCoreApplication::setApplicationVersion(QString::fromLatin1(app::version::kVersion));
+    // The window's app id on Wayland and its desktop file on X11: the taskbar groups the window
+    // with the launcher, and the desktop finds the icon and the name, whatever the profile.
+    QGuiApplication::setDesktopFileName(QString::fromLatin1(app::version::kDesktopId));
     const QString displayName = QString::fromLatin1(app::version::kDisplayName);
     // The words are English; dates and numbers are written as the English of the user's region
     // writes them ("16 December 2026", "9.420" in Germany), never in a language the window is not in.

@@ -6,6 +6,8 @@
 #include <QObject>
 #include <QPointer>
 
+#include <functional>
+
 class QWidget;
 
 namespace radiobird::ui::model {
@@ -24,8 +26,16 @@ class MediaLink : public QObject
     Q_DISABLE_COPY_MOVE(MediaLink)
 
 public:
+    /// How the app shows its window and quits; when not given, the window is shown and raised,
+    /// and the app quits without asking its windows.
+    struct Hooks
+    {
+        std::function<void()> raise;
+        std::function<void()> quit;
+    };
+
     MediaLink(platform::MediaControls& controls, ui::model::Player& player, ui::model::Library& library,
-              QWidget& window, QObject* parent = nullptr);
+              QWidget& window, Hooks hooks = {}, QObject* parent = nullptr);
     ~MediaLink() override;
 
     /// Sound wanted (connecting, playing, fetching again) is Playing; a radio has no pause.
@@ -41,6 +51,7 @@ private:
     ui::model::Player& m_player;
     ui::model::Library& m_library;
     QPointer<QWidget> m_window;
+    Hooks m_hooks;
 };
 
 } // namespace radiobird::app

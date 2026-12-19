@@ -36,7 +36,9 @@ void quitOnSignals(QCoreApplication& app)
         char byte = 0;
         [[maybe_unused]] const ssize_t read = ::read(g_wake[0], &byte, 1);
         notifier->setEnabled(false);
-        QCoreApplication::quit();
+        // exit(), not quit(): quit() first asks each window to close, and a window that closes
+        // to the tray says no, so the app would stay.
+        QCoreApplication::exit(0);
     });
     struct sigaction action = {};
     action.sa_handler = onSignal;
