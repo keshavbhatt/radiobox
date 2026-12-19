@@ -144,6 +144,13 @@ void RecordingsPage::rebuild()
 {
     const QList<model::Recording> all = m_recordings != nullptr ? m_recordings->recordings() : QList<model::Recording>();
     m_anyFiles = !all.isEmpty();
+    // The newest file's kind shows, when the page is made and when a file arrives: a whole
+    // recording just made is not left behind an empty Songs.
+    if (all.size() > m_knownCount && all.first().whole == m_songs) {
+        m_songs = !all.first().whole;
+        m_kinds->setCurrent(m_songs ? 0 : 1);
+    }
+    m_knownCount = all.size();
     m_today = QDate::currentDate();
     m_shown.clear();
     for (const model::Recording& recording : all) {

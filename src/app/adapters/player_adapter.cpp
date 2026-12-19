@@ -109,7 +109,19 @@ PlayerAdapter::PlayerAdapter(SvcPlayer& player, services::Recorder& recorder, se
                 }
             });
     connect(&m_recorder, &services::Recorder::stateChanged, this, &PlayerAdapter::onRecorder);
+    connect(&m_recorder, &services::Recorder::recordingFinished, this, [this] { ++m_recordingSaved; });
+    connect(&m_recorder, &services::Recorder::stopped, this, [this] {
+        // Recording 00:40 in the bar and then no file at all: say why, and how to keep one.
+        if (m_recordingAsked && m_recordingSaved == 0 && m_recordingSkipsPart) {
+            Q_EMIT problem(tr("Nothing was saved: no song started from its beginning while recording. To keep a song "
+                              "joined in the middle, turn off \"Leave out songs that did not play from their start\" "
+                              "in Settings, Recording."));
+        }
+        m_recordingAsked = false;
+    });
     connect(&m_recorder, &services::Recorder::failed, this, [this](const QString& reason) {
+        // Said here; the stop that follows has nothing more to say.
+        m_recordingAsked = false;
         // A folder that cannot be written is told before the start.
         if (!m_player.isAvailable()) {
             Q_EMIT problem(playerProblem());
@@ -401,7 +413,9 @@ void PlayerAdapter::setRecording(bool recording)
                            .arg(QDir::toNativeSeparators(options.folder)));
         return;
     }
-    options.perSong = m_settings.recordingPerSong();
+    // A station that has not named a song since it began playing has no songs to cut at: it is
+    // recorded as one file, or each song as its own file would keep nothing at all.
+    options.perSong = m_settings.recordingPerSong() && !m_state.song.isEmpty();
     options.songPattern = m_settings.recordingNamePattern();
     options.skipIncompleteFirst = m_settings.recordingSkipIncomplete();
     if (!m_settings.recordingKeepMargin()) {
@@ -409,7 +423,9 @@ void PlayerAdapter::setRecording(bool recording)
     }
     QDir().mkpath(options.folder);
     services::Station station = playable(m_state.station, m_player.currentUrl());
-    m_recorder.start(station, options);
+    m_recordingSaved = 0;
+    m_recordingSkipsPart = options.perSong && options.skipIncompleteFirst;
+    m_recordingAsked = m_recorder.start(station, options);
 }
 
 void PlayerAdapter::onRecorder()

@@ -300,6 +300,65 @@ private Q_SLOTS:
         c->stop();
     }
 
+    // Round 12: Record on a station that names no songs kept nothing, and a recording stopped
+    // before a song began from its start kept nothing either, with "Recording 00:40" shown all
+    // along. The first is now one file; the second says why nothing was saved.
+    void aRecordingKeepsSomethingOrSaysWhy()
+    {
+        auto c = catalogue(u"keeps.sqlite"_s);
+        QVERIFY(c);
+        services::library::Library library;
+        QVERIFY(library.open(m_dir.filePath(u"keeps-library.sqlite"_s)));
+        app::LibraryAdapter favourites(library, *c);
+        core::Settings settings(m_dir.filePath(u"keeps.conf"_s));
+        settings.setRecordingFolder(m_dir.filePath(u"keeps-recordings"_s));
+        services::Player player;
+        player.setAudioOutput(u"null"_s);
+        if (!player.isAvailable()) {
+            QSKIP("libmpv is not available");
+        }
+        services::Recorder recorder;
+        app::PlayerAdapter adapter(player, recorder, *c, favourites, settings);
+        QSignalSpy problems(&adapter, &model::Player::problem);
+        QSignalSpy finished(&recorder, &services::Recorder::recordingFinished);
+        QSignalSpy stopped(&recorder, &services::Recorder::stopped);
+        const auto record = [&](FakeStation& station, const QString& id) {
+            services::Station played;
+            played.id = id;
+            played.name = id;
+            played.streams.append(services::StationStream{.url = station.url(), .codec = {}, .bitrateKbps = 0});
+            player.play(played);
+            QTRY_COMPARE_WITH_TIMEOUT(adapter.state().phase, model::PlayingState::Phase::Playing, 15000);
+            QTest::qWait(1500);
+            adapter.setRecording(true);
+            QTRY_VERIFY_WITH_TIMEOUT(adapter.state().recording, 5000);
+            QTest::qWait(2500);
+            adapter.setRecording(false);
+            QTRY_VERIFY_WITH_TIMEOUT(!stopped.isEmpty(), 15000);
+            stopped.clear();
+            player.stop();
+        };
+
+        FakeStation quiet;
+        quiet.setAudio(playerTestFile(u"tone-1k.mp3"_s), "audio/mpeg", 16000);
+        QVERIFY(quiet.listen());
+        record(quiet, u"no-titles"_s);
+        QCOMPARE(finished.count(), 1);
+        QVERIFY(finished.at(0).first().value<services::RecordingInfo>().whole);
+        QVERIFY(problems.isEmpty());
+
+        FakeStation titled;
+        titled.setAudio(playerTestFile(u"tone-1k.mp3"_s), "audio/mpeg", 16000);
+        titled.setTitle("StreamTitle='Some Artist - Some Song';");
+        QVERIFY(titled.listen());
+        record(titled, u"titled"_s);
+        QCOMPARE(finished.count(), 1);
+        QCOMPARE(problems.count(), 1);
+        QVERIFY(problems.at(0).first().toString().startsWith(u"Nothing was saved"_s));
+        library.close();
+        c->stop();
+    }
+
     void aLookChosenMidPlayAppears()
     {
         auto c = catalogue(u"looks.sqlite"_s);

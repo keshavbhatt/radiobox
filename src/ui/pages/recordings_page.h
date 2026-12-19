@@ -74,6 +74,8 @@ private:
     /// The files shown, and whether there are any of either kind.
     QList<model::Recording> m_shown;
     bool m_anyFiles = false;
+    /// The files there were at the last rebuild: one more means a recording has just arrived.
+    qsizetype m_knownCount = 0;
     QDate m_today;
     tk::ui::PathLine* m_path;
     tk::ui::EmptyState* m_empty;

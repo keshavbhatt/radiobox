@@ -101,6 +101,11 @@ private:
     qint64 m_historyStation = 0;
     services::SongInfo m_song;
     QPointer<services::SongArtwork> m_artwork;
+    /// The recording the listener started: how many files it saved, and whether it leaves out a
+    /// song joined in the middle (then a recording that saved nothing says why).
+    bool m_recordingAsked = false;
+    bool m_recordingSkipsPart = false;
+    int m_recordingSaved = 0;
 };
 
 } // namespace radiobird::app
