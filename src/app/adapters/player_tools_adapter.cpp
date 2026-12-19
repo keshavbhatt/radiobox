@@ -92,6 +92,8 @@ PlayerToolsAdapter::PlayerToolsAdapter(services::Player& player, PlayerAdapter& 
     connect(&m_alarm, &services::AlarmClock::alarmChanged, this, &PlayerToolsAdapter::alarmChanged);
     connect(&m_alarm, &services::AlarmClock::nextRingChanged, this, &PlayerToolsAdapter::alarmChanged);
     connect(&m_alarm, &services::AlarmClock::ring, this, &PlayerToolsAdapter::ring);
+    connect(&m_alarm, &services::AlarmClock::missed, this,
+            [this](const services::Alarm& /*alarm*/, const QDateTime& when) { Q_EMIT alarmMissed(when); });
     connect(&m_player, &Svc::factsChanged, this, &PlayerToolsAdapter::factsChanged);
     connect(&m_player, &Svc::streamIndexChanged, this, &PlayerToolsAdapter::factsChanged);
     connect(&m_player, &Svc::stationChanged, this, [this] {

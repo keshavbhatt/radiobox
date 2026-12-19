@@ -571,6 +571,17 @@ private Q_SLOTS:
         QVERIFY(!w.tools.nextAlarm().isValid());
     }
 
+    void aMissedAlarmIsShown()
+    {
+        Window w;
+        QCOMPARE(player::alarmMissedText(QDateTime(QDate(2026, 12, 21), QTime(6, 30))),
+                 u"The 06:30 alarm did not ring: the computer was asleep."_s);
+        Q_EMIT w.tools.alarmMissed(QDateTime(QDate(2026, 12, 21), QTime(6, 30)));
+        QCoreApplication::processEvents();
+        QVERIFY2(w.toasts().contains(u"The 06:30 alarm did not ring: the computer was asleep."_s),
+                 qPrintable(w.toasts().join(u", ")));
+    }
+
     void wakeWithThisStation()
     {
         Window w;

@@ -134,6 +134,8 @@ Q_SIGNALS:
     void equalizerChanged();
     void sleepChanged();
     void alarmChanged();
+    /// The alarm's time went by while the computer slept, longer ago than it still rings for.
+    void alarmMissed(const QDateTime& when);
     void factsChanged();
     void visualizerModeChanged();
     /// A new frame: Bars, the level of each band low to high; Wave, the wave's height in each

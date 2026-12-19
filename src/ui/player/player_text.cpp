@@ -54,6 +54,11 @@ QString notAnsweringText(model::PlayingState::Why why)
     return tr("This station is not answering.");
 }
 
+QString alarmMissedText(const QDateTime& when)
+{
+    return tr("The %1 alarm did not ring: the computer was asleep.").arg(timeText(when.time()));
+}
+
 QString clockText(int seconds)
 {
     seconds = std::max(0, seconds);

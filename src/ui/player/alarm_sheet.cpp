@@ -120,8 +120,9 @@ AlarmSheet::AlarmSheet(model::PlayerTools& tools, const model::Stations& station
     m_ramp->setChecked(alarm.rampUp);
     body()->addWidget(m_ramp);
     body()->addWidget(new NoteBox(State::Note,
-                                  tr("The computer must be on and awake at that time. Radiobird can wait in the "
-                                     "tray; it does not need its window."),
+                                  tr("Radiobird must be running at that time, in the tray or its window, and the "
+                                     "computer awake: it cannot wake a sleeping computer. If the computer wakes "
+                                     "within ten minutes of the time, the alarm still rings."),
                                   {}, this));
 
     const FootButtons foot = setFoot(alarm.enabled ? tr("Save") : tr("Set alarm"));

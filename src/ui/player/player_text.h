@@ -26,6 +26,9 @@ namespace radiobird::ui::player {
 [[nodiscard]] QString alarmMenuText(const model::AlarmState& alarm);
 /// The toast after setting it: "Alarm set: Sunrise Bhakti at 06:30 on weekdays."
 [[nodiscard]] QString alarmSetText(const model::AlarmState& alarm);
+/// The toast when the computer slept through the alarm: "The 06:30 alarm did not ring: the
+/// computer was asleep."
+[[nodiscard]] QString alarmMissedText(const QDateTime& when);
 /// The band's label under its slider: "32", "1k", "16k".
 [[nodiscard]] QString bandText(int hertz);
 /// A gain as the band shows it over its slider: "+3", "0", "-1".

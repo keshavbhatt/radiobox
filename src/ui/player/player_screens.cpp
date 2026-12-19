@@ -121,6 +121,9 @@ PlayerScreens::PlayerScreens(MainWindow& window, const Sources& sources)
     m_feed = std::make_unique<VisualizerFeed>(*m_tools);
     m_full = new FullVisualizer(*m_tools, *m_feed, &window);
     connect(m_full, &FullVisualizer::leaveRequested, this, &PlayerScreens::closeFullScreen);
+    connect(m_tools, &model::PlayerTools::alarmMissed, this, [this](const QDateTime& when) {
+        m_window.toast(alarmMissedText(when), tr("Change"), [this] { openAlarm(); });
+    });
     window.installEventFilter(this);
     wireBar();
 }
