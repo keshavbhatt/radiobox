@@ -32,7 +32,7 @@ set(RADIOBIRD_SNAP_RUNTIME "" CACHE PATH "kf6-core24 runtime snap root for runni
 set(RADIOBIRD_SNAP_RUNTIME_LIB_PATH "" CACHE STRING "LD_LIBRARY_PATH for the snap runtime (dev builds)")
 set(RADIOBIRD_TEST_LIBMPV "" CACHE FILEPATH "The libmpv the tests load (dev builds)")
 
-find_package(Qt6 ${RADIOBIRD_QT_MIN_VERSION} REQUIRED COMPONENTS Core Network Widgets)
+find_package(Qt6 ${RADIOBIRD_QT_MIN_VERSION} REQUIRED COMPONENTS Core Network Sql Widgets)
 qt_standard_project_setup()
 include(SnapSdkWorkaround)
 

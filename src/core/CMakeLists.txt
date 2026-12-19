@@ -16,3 +16,5 @@ qt_add_library(radiobird_core STATIC
 radiobird_set_warnings(radiobird_core)
 target_include_directories(radiobird_core PUBLIC "${PROJECT_SOURCE_DIR}/src")
 target_link_libraries(radiobird_core PUBLIC Qt6::Core Qt6::Network)
+
+add_subdirectory(db)
