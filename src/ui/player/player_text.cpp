@@ -39,6 +39,21 @@ QString dayName(int isoDay)
 
 } // namespace
 
+QString notAnsweringText(model::PlayingState::Why why)
+{
+    switch (why) {
+    case model::PlayingState::Why::Refused:
+        return tr("This station refused the connection.");
+    case model::PlayingState::Why::Gone:
+        return tr("This station's address no longer works.");
+    case model::PlayingState::Why::NoSound:
+        return tr("This station's address gives no sound.");
+    case model::PlayingState::Why::NoAnswer:
+        break;
+    }
+    return tr("This station is not answering.");
+}
+
 QString clockText(int seconds)
 {
     seconds = std::max(0, seconds);

@@ -25,7 +25,21 @@ struct PlayingState
         NotAnswering,
     };
 
+    /// Why the station is NotAnswering.
+    enum class Why
+    {
+        /// No answer in time, or the connection broke.
+        NoAnswer,
+        /// The station's server refused us.
+        Refused,
+        /// The station's address is gone.
+        Gone,
+        /// The address answers with no sound (a web page, an empty playlist).
+        NoSound,
+    };
+
     Phase phase = Phase::Nothing;
+    Why why = Why::NoAnswer;
     /// The station playing, or the one played last. Not valid in Phase::Nothing.
     Station station;
     /// The song the station names; empty on stations that send no titles.

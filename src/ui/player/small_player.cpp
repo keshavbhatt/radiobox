@@ -6,6 +6,7 @@
 #include "ui/parts/controls.h"
 #include "ui/parts/station_art.h"
 #include "ui/parts/text_lines.h"
+#include "ui/player/player_text.h"
 
 #include <QCloseEvent>
 #include <QHBoxLayout>
@@ -116,7 +117,7 @@ void SmallPlayer::setState(const model::PlayingState& state, bool favourite)
         tone = Tone::Warning;
         break;
     case Phase::NotAnswering:
-        sub = tr("This station is not answering.");
+        sub = notAnsweringText(s.why);
         tone = Tone::Danger;
         break;
     }

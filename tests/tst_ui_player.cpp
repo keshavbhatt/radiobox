@@ -40,6 +40,7 @@
 #include <QTest>
 #include <QToolButton>
 
+#include <array>
 #include <limits>
 
 using namespace Qt::StringLiterals;
@@ -236,6 +237,29 @@ private Q_SLOTS:
         QCoreApplication::processEvents();
         QVERIFY(w.data.player()->state().recording);
         QCOMPARE(w.page().recordButton()->text(), u"Stop recording"_s);
+        w.faultless();
+    }
+
+    void notAnsweringSaysWhy()
+    {
+        Window w;
+        w.openNowPlaying();
+        const std::array<std::pair<model::PlayingState::Why, QString>, 4> cases{{
+            {model::PlayingState::Why::NoAnswer, u"This station is not answering."_s},
+            {model::PlayingState::Why::Refused, u"This station refused the connection."_s},
+            {model::PlayingState::Why::Gone, u"This station's address no longer works."_s},
+            {model::PlayingState::Why::NoSound, u"This station's address gives no sound."_s},
+        }};
+        for (const auto& [why, words] : cases) {
+            model::PlayingState state = w.data.player()->state();
+            state.phase = model::PlayingState::Phase::NotAnswering;
+            state.song = {};
+            state.why = why;
+            w.data.player()->setState(state);
+            QCoreApplication::processEvents();
+            // The bar and Now playing say the same.
+            QVERIFY2(w.shownLines(&w.window).count(words) >= 2, qPrintable(w.shownLines(&w.window).join(u", ")));
+        }
         w.faultless();
     }
 

@@ -8,6 +8,7 @@
 #include "ui/parts/controls.h"
 #include "ui/parts/station_art.h"
 #include "ui/parts/text_lines.h"
+#include "ui/player/player_text.h"
 
 #include <QHBoxLayout>
 #include <QPainter>
@@ -233,7 +234,7 @@ void PlayingBar::refresh()
         tone = Tone::Warning;
         break;
     case Phase::NotAnswering:
-        sub = tr("This station is not answering.");
+        sub = player::notAnsweringText(s.why);
         tone = Tone::Danger;
         break;
     }

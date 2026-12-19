@@ -346,7 +346,7 @@ void NowPlayingPage::refresh()
         words = tr("The stream stopped. Reconnecting...");
         break;
     case Phase::NotAnswering:
-        words = tr("This station is not answering.");
+        words = notAnsweringText(s.why);
         break;
     }
     m_noSong->setText(words);

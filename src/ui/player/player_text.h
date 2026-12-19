@@ -1,12 +1,16 @@
 #pragma once
 
 #include "ui/model/player_tools.h"
+#include "ui/model/playing_state.h"
 
 #include <QString>
 
 /// The words the player's screens build from numbers: the timer's time left, the alarm's days.
 namespace radiobird::ui::player {
 
+/// What the bar and Now playing say when a station gives up: "This station is not answering.",
+/// "This station refused the connection." and so on.
+[[nodiscard]] QString notAnsweringText(model::PlayingState::Why why);
 /// "24:10", "1:05:00".
 [[nodiscard]] QString clockText(int seconds);
 /// "15 minutes", "1 hour", "2 hours", "90 minutes".

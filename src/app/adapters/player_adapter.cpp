@@ -375,6 +375,21 @@ void PlayerAdapter::onPlayerState()
 {
     const SvcPlayer::State state = m_player.state();
     const Phase phase = phaseOf(state);
+    switch (m_player.failure()) {
+    case SvcPlayer::Failure::Refused:
+        m_state.why = ui::model::PlayingState::Why::Refused;
+        break;
+    case SvcPlayer::Failure::Gone:
+        m_state.why = ui::model::PlayingState::Why::Gone;
+        break;
+    case SvcPlayer::Failure::NotSound:
+        m_state.why = ui::model::PlayingState::Why::NoSound;
+        break;
+    case SvcPlayer::Failure::None:
+    case SvcPlayer::Failure::NoAnswer:
+        m_state.why = ui::model::PlayingState::Why::NoAnswer;
+        break;
+    }
     if (phase == Phase::Nothing && m_state.hasStation()) {
         m_state.phase = Phase::Stopped;
     } else {
