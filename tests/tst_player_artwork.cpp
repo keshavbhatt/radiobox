@@ -128,6 +128,9 @@ private Q_SLOTS:
         QCOMPARE(asked.at(0).query.queryItemValue(u"query"_s, QUrl::FullyDecoded),
                  u"recording:\"Saawan Aaya\" AND artist:\"Shreya Nair\""_s);
         QCOMPARE(asked.at(0).userAgent, QByteArray("Radiobird/test ( test@example.invalid )"));
+        for (const FakeRequest& request : std::as_const(asked)) {
+            QCOMPARE(request.acceptLanguage, QByteArray("en"));
+        }
         // The album has no cover (404): the single is tried next.
         QCOMPARE(asked.at(1).path, u"/release-group/nocover/front-250"_s);
         QCOMPARE(asked.at(2).path, u"/release-group/single/front-250"_s);

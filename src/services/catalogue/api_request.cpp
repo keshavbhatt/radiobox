@@ -1,6 +1,7 @@
 #include "services/catalogue/api_request.h"
 
 #include "services/catalogue/logging.h"
+#include "services/plain_request.h"
 
 #include <QNetworkAccessManager>
 #include <QNetworkReply>
@@ -72,7 +73,7 @@ void ApiRequest::tryNext()
     QUrl url = m_options.servers.at(m_next++);
     url.setPath(url.path() + m_options.path);
     url.setQuery(m_options.query);
-    QNetworkRequest request(url);
+    QNetworkRequest request = services::plainRequest(url);
     request.setHeader(QNetworkRequest::UserAgentHeader, m_options.userAgent);
     request.setTransferTimeout(m_options.timeoutMs);
     request.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::NoLessSafeRedirectPolicy);

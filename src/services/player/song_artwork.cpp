@@ -1,5 +1,6 @@
 #include "services/player/song_artwork.h"
 
+#include "services/plain_request.h"
 #include "services/player/player_logging.h"
 #include "services/player/recording_file.h"
 
@@ -210,7 +211,7 @@ void SongArtwork::next()
 
 QNetworkReply* SongArtwork::get(const QUrl& url)
 {
-    QNetworkRequest request(url);
+    QNetworkRequest request = plainRequest(url);
     request.setHeader(QNetworkRequest::UserAgentHeader, m_userAgent);
     request.setRawHeader("Accept", "application/json, image/*");
     request.setTransferTimeout(kTimeoutMs);

@@ -1,5 +1,7 @@
 #include "app/adapters/logo_fetcher.h"
 
+#include "services/plain_request.h"
+
 #include <QBuffer>
 #include <QCoreApplication>
 #include <QCryptographicHash>
@@ -166,7 +168,7 @@ void LogoFetcher::download(const QString& address)
     if (m_replies.contains(address)) {
         return;
     }
-    QNetworkRequest request{QUrl(address)};
+    QNetworkRequest request = services::plainRequest(QUrl(address));
     request.setHeader(QNetworkRequest::UserAgentHeader,
                       u"%1/%2"_s.arg(QCoreApplication::applicationName().section(u'-', 0, 0),
                                     QCoreApplication::applicationVersion()));

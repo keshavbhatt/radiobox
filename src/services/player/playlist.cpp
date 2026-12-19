@@ -1,5 +1,6 @@
 #include "services/player/playlist.h"
 
+#include "services/plain_request.h"
 #include "services/player/player_logging.h"
 
 #include <QHash>
@@ -288,7 +289,7 @@ void StreamResolver::cancel()
 QNetworkReply* StreamResolver::get(const QUrl& url)
 {
     cancel();
-    QNetworkRequest request(url);
+    QNetworkRequest request = plainRequest(url);
     request.setTransferTimeout(m_timeoutMs);
     if (!m_userAgent.isEmpty()) {
         request.setHeader(QNetworkRequest::UserAgentHeader, m_userAgent);

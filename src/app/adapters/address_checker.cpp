@@ -1,5 +1,6 @@
 #include "app/adapters/address_checker.h"
 
+#include "services/plain_request.h"
 #include "services/player/playlist.h"
 
 #include <QCoreApplication>
@@ -126,7 +127,7 @@ void AddressChecker::cancel()
 
 void AddressChecker::ask(const QUrl& stream)
 {
-    QNetworkRequest request(stream);
+    QNetworkRequest request = services::plainRequest(stream);
     request.setRawHeader("Icy-MetaData", "1");
     request.setHeader(QNetworkRequest::UserAgentHeader,
                       u"%1/%2"_s.arg(QCoreApplication::applicationName().section(u'-', 0, 0),

@@ -143,6 +143,8 @@ private Q_SLOTS:
         QCOMPARE(broken.requests().size(), 1);
         const FakeRequest& asked = good.requests().first();
         QCOMPARE(asked.userAgent, QByteArray("Radiobird/9.9"));
+        // Nothing about the listener: not the system's languages, which Qt sends by itself.
+        QCOMPARE(asked.acceptLanguage, QByteArray("en"));
         QCOMPARE(asked.query.queryItemValue(u"countrycode"_s), u"DE"_s);
         QCOMPARE(asked.query.queryItemValue(u"bitrateMin"_s), u"128"_s);
         QCOMPARE(asked.query.queryItemValue(u"order"_s), u"votes"_s);

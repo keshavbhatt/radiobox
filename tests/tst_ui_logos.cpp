@@ -2,6 +2,7 @@
 // kept on disk, and a logo that cannot be had not asked for again.
 
 #include "app/adapters/logo_fetcher.h"
+#include "catalogue_fake_directory.h"
 #include "tk/ui/style.h"
 #include "ui/look.h"
 #include "ui/model/sources.h"
@@ -10,6 +11,7 @@
 #include "ui/parts/rows.h"
 #include "ui/parts/station_art.h"
 
+#include <QBuffer>
 #include <QFile>
 #include <QImage>
 #include <QScrollBar>
@@ -230,6 +232,24 @@ private Q_SLOTS:
         mark.close();
         fetcher.fetch(gone);
         QTRY_COMPARE(failed.size(), 2);
+
+        // Fetched: the station's server learns nothing of the listener's languages.
+        QImage red(64, 64, QImage::Format_RGB32);
+        red.fill(Qt::red);
+        QByteArray png;
+        QBuffer buffer(&png);
+        QVERIFY(buffer.open(QIODevice::WriteOnly) && red.save(&buffer, "PNG"));
+        QList<testdata::FakeRequest> asked;
+        testdata::FakeDirectory server([&asked, &png](const testdata::FakeRequest& request) {
+            asked << request;
+            testdata::FakeReply reply;
+            reply.body = png;
+            return reply;
+        });
+        fetcher.fetch(server.url().toString() + u"/logo.png"_s);
+        QTRY_COMPARE_WITH_TIMEOUT(fetched.size(), 2, 5000);
+        QCOMPARE(asked.size(), 1);
+        QCOMPARE(asked.first().acceptLanguage, QByteArray("en"));
     }
 };
 

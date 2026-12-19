@@ -3,6 +3,7 @@
 #include <QSignalSpy>
 #include <QTest>
 
+#include "catalogue_fake_directory.h"
 #include "player_fake_station.h"
 
 using namespace Qt::StringLiterals;
@@ -188,6 +189,19 @@ private Q_SLOTS:
         resolver.resolve(station.url());
         QVERIFY(resolved.wait(1000));
         QCOMPARE(resolved.last().at(1).value<QList<QUrl>>(), QList<QUrl>{station.url()});
+
+        // The station's server learns nothing about the listener's languages.
+        QList<testdata::FakeRequest> asked;
+        testdata::FakeDirectory server([&asked](const testdata::FakeRequest& request) {
+            asked << request;
+            testdata::FakeReply reply;
+            reply.body = "#EXTM3U\nhttp://radio.example/live\n";
+            return reply;
+        });
+        resolver.resolve(QUrl(server.url().toString() + u"/live.m3u"_s));
+        QVERIFY(resolved.wait(5000));
+        QCOMPARE(asked.size(), 1);
+        QCOMPARE(asked.first().acceptLanguage, QByteArray("en"));
     }
 };
 

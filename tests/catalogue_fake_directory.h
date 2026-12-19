@@ -20,6 +20,8 @@ struct FakeRequest
     QString path;
     QUrlQuery query;
     QByteArray userAgent;
+    /// The Accept-Language header as sent; "(none)" when there was none.
+    QByteArray acceptLanguage = "(none)";
 };
 
 struct FakeReply
@@ -89,6 +91,8 @@ private:
         for (const QByteArray& line : lines) {
             if (line.toLower().startsWith("user-agent:")) {
                 request.userAgent = line.mid(11).trimmed();
+            } else if (line.toLower().startsWith("accept-language:")) {
+                request.acceptLanguage = line.mid(16).trimmed();
             }
         }
         m_requests.append(request);
