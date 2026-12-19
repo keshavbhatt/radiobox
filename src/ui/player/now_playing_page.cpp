@@ -421,8 +421,9 @@ void NowPlayingPage::refresh()
         setButtonIcon(m_record, u"circle-dot"_s);
         // Grey while the station connects or is silent, and says why.
         const bool canRecord = s.phase == Phase::Playing || s.phase == Phase::Reconnecting;
-        m_record->setToolTip(tipWithKey(canRecord ? tr("Record") : tr("Record, once the station plays"),
-                                        QKeySequence(Qt::CTRL | Qt::Key_R)));
+        const QString waiting = s.phase == Phase::Nothing ? tr("Record, once a station plays")
+                                                          : tr("Record, once the station plays");
+        m_record->setToolTip(tipWithKey(canRecord ? tr("Record") : waiting, QKeySequence(Qt::CTRL | Qt::Key_R)));
     }
     // Parts that give way hand the keyboard to More, which stays (setShown).
     setUsable(m_record, recording || s.phase == Phase::Playing || s.phase == Phase::Reconnecting, m_more);

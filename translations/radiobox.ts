@@ -2359,6 +2359,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Record, once a station plays</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Record, once the station plays</source>
         <translation type="unfinished"></translation>
     </message>

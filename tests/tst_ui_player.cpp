@@ -336,6 +336,10 @@ private Q_SLOTS:
         QCoreApplication::processEvents();
         QVERIFY(!w.page().recordButton()->isEnabled());
         QVERIFY(w.page().recordButton()->toolTip().contains(u"Record, once the station plays"_s));
+        // With no station at all there is no "the station" to wait for.
+        w.data.apply(u"bar:nothing"_s);
+        QCoreApplication::processEvents();
+        QVERIFY(w.page().recordButton()->toolTip().contains(u"Record, once a station plays"_s));
         w.faultless();
     }
 
