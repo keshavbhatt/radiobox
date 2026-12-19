@@ -201,9 +201,10 @@ void MainWindow::wireBar()
     connect(m_bar, &PlayingBar::mutedToggled, &m_player, &model::Player::setMuted);
     connect(m_bar, &PlayingBar::volumeChanged, &m_player, &model::Player::setVolume);
     connect(m_bar, &PlayingBar::nowPlayingRequested, this, &MainWindow::toggleNowPlaying);
-    connect(m_bar, &PlayingBar::favouriteToggled, this, [this](bool favourite) {
-        m_library.setFavourite(m_player.state().station, favourite);
-    });
+    // As every other heart: a removal says so, with Undo.
+    connect(m_bar, &PlayingBar::favouriteToggled, this,
+            [this](bool favourite) { changeFavourite(m_player.state().station, favourite); });
+    connect(m_results, &ResultsPage::favouriteChangeRequested, this, &MainWindow::changeFavourite);
 }
 
 void MainWindow::wireBrowse()

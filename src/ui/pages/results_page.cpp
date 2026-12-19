@@ -475,7 +475,7 @@ QWidget* ResultsPage::makeRow(QWidget* parent)
     connect(row, &StationRow::menuRequested, this,
             [this, row](QWidget* anchor, const QPoint& at) { Q_EMIT stationMenuRequested(row->station(), anchor, at); });
     connect(row, &StationRow::favouriteToggled, this,
-            [this, row](bool favourite) { m_library.setFavourite(row->station(), favourite); });
+            [this, row](bool favourite) { Q_EMIT favouriteChangeRequested(row->station(), favourite); });
     return row;
 }
 

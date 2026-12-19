@@ -80,6 +80,8 @@ Q_SIGNALS:
     void addStationRequested();
     /// A suggestion was clicked: search for it.
     void suggestionChosen(const QString& text);
+    /// A row's heart: removing says so, with Undo.
+    void favouriteChangeRequested(const radiobird::ui::model::Station& station, bool favourite);
 
 private:
     QWidget* buildFilters();
