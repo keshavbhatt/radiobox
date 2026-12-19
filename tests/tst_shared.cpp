@@ -13,12 +13,15 @@
 #include <QMenu>
 #include <QMimeData>
 #include <QPlainTextEdit>
+#include <QPointer>
 #include <QPushButton>
 #include <QElapsedTimer>
 #include <QScrollArea>
 #include <QScrollBar>
+#include <QScopeGuard>
 #include <QScreen>
 #include <QSignalSpy>
+#include <QWheelEvent>
 #include <QTest>
 #include <QToolButton>
 #include <QVBoxLayout>
@@ -108,6 +111,80 @@ private Q_SLOTS:
                 const ElidedLabel* name = row->titleLabel();
                 QVERIFY2(name->width() >= name->fontMetrics().horizontalAdvance(row->title()), qPrintable(row->title()));
             }
+        }
+    }
+
+    // At 200% text (a desktop at 13.3 pt and 150% chosen: the most the style gives) in a
+    // 1280x800 window, every page of
+    // a long settings list can be reached: the list scrolls, by the wheel and after the keyboard.
+    void settingsReachesEveryPageAt200Percent()
+    {
+        const QFont was = QApplication::font();
+        const auto putBack = qScopeGuard([was] {
+            QApplication::setFont(was);
+            QTest::qWait(50);
+            setTextSize(1.0);
+            QTest::qWait(50);
+        });
+        QFont desktop = was;
+        desktop.setPointSizeF(13.33);
+        QApplication::setFont(desktop);
+        QTest::qWait(50);
+        setTextSize(1.5);
+        QTest::qWait(50);
+        // Twice the floor asked for; the controls stop growing at the style's cap.
+        QVERIFY2(textScale() > 1.59, "the largest size the style gives");
+        {
+            QWidget window;
+            window.resize(1280, 800);
+            window.show();
+            QVERIFY(QTest::qWaitForWindowExposed(&window));
+            auto* sheet = new SettingsSheet;
+            const QStringList names{u"General"_s, u"Playing"_s, u"Sound"_s, u"Recording"_s, u"Library"_s,
+                                    u"Station list"_s, u"Privacy"_s, u"Notifications"_s, u"Shortcuts"_s};
+            for (const QString& name : names) {
+                sheet->addPage(u"settings"_s, name)->addSection(name)->addSwitch(name + u" switch"_s);
+            }
+            sheet->addAppearancePage();
+            sheet->open(&window);
+            QTRY_VERIFY(sheet->height() > 0 && sheet->height() <= window.height());
+            QList<ListRow*> rows;
+            for (ListRow* row : sheet->findChildren<ListRow*>()) {
+                if (row->focusPolicy() != Qt::NoFocus) {
+                    rows << row;
+                }
+            }
+            QCOMPARE(rows.size(), names.size() + 1);
+            // From the keyboard: each name, in turn, comes into sight whole and opens its page.
+            rows.first()->setFocus(Qt::TabFocusReason);
+            for (int i = 0; i < rows.size(); ++i) {
+                ListRow* row = rows.at(i);
+                if (i > 0) {
+                    QTest::keyClick(rows.at(i - 1), Qt::Key_Tab);
+                }
+                QTRY_VERIFY2(row->hasFocus(), qPrintable(row->title()));
+                // Whole: not squeezed, nothing above it clips it, and it is inside the window.
+                QVERIFY2(row->height() >= row->sizeHint().height(), qPrintable(row->title() + u" is squeezed"_s));
+                QTRY_VERIFY2(row->visibleRegion().boundingRect() == row->rect(), qPrintable(row->title() + u" is cut off"_s));
+                QVERIFY(window.rect().contains(QRect(row->mapTo(&window, QPoint(0, 0)), row->size())));
+                QTest::keyClick(row, Qt::Key_Space);
+                QTRY_COMPARE(sheet->currentPage(), i);
+            }
+            // By the wheel: back to the top, the first name in sight again.
+            QScrollArea* list = nullptr;
+            for (QWidget* up = rows.first()->parentWidget(); up != nullptr && list == nullptr; up = up->parentWidget()) {
+                list = qobject_cast<QScrollArea*>(up);
+            }
+            QVERIFY(list != nullptr);
+            QVERIFY2(list->verticalScrollBar()->maximum() > 0, "the page list is taller than the room here");
+            QWheelEvent up(QPointF(list->viewport()->rect().center()), list->viewport()->mapToGlobal(QPointF(list->viewport()->rect().center())),
+                           QPoint(), QPoint(0, 120 * 20), Qt::NoButton, Qt::NoModifier, Qt::NoScrollPhase, false);
+            QApplication::sendEvent(list->viewport(), &up);
+            QTRY_COMPARE(list->verticalScrollBar()->value(), 0);
+            QCOMPARE(testing::allFaults(&window), QStringList());
+            const QPointer<SettingsSheet> gone(sheet);
+            sheet->finish(false);
+            QTRY_VERIFY(gone.isNull());
         }
     }
 
