@@ -1,9 +1,12 @@
 #include "app/adapters/catalogue_adapter.h"
 
 #include "app/adapters/convert.h"
+#include "core/db/connection.h"
 #include "services/catalogue/catalogue.h"
+#include "services/catalogue/catalogue_reader.h"
 
 #include <QHash>
+#include <QThread>
 #include <QLocale>
 
 using namespace Qt::StringLiterals;
@@ -71,7 +74,119 @@ CatalogueAdapter::CatalogueAdapter(cat::Catalogue& catalogue, QObject* parent)
             });
 }
 
-CatalogueAdapter::~CatalogueAdapter() = default;
+/// The searches' own connection to the list, used on their thread alone.
+struct CatalogueAdapter::Searcher
+{
+    std::unique_ptr<core::db::Connection> connection;
+    std::unique_ptr<cat::CatalogueReader> reader;
+};
+
+CatalogueAdapter::~CatalogueAdapter()
+{
+    if (m_searchThread != nullptr) {
+        m_dropBelow->store(m_ticket);
+        QMetaObject::invokeMethod(
+            m_searchContext,
+            [searcher = m_searcher] {
+                searcher->reader.reset();
+                searcher->connection.reset();
+            },
+            Qt::QueuedConnection);
+        m_searchThread->quit();
+        m_searchThread->wait();
+    }
+}
+
+void CatalogueAdapter::setSearchFile(const QString& file)
+{
+    m_searchFile = file;
+    if (m_catalogue.isReady()) {
+        startSearcher();
+    } else {
+        connect(&m_catalogue, &cat::Catalogue::ready, this, &CatalogueAdapter::startSearcher, Qt::SingleShotConnection);
+    }
+}
+
+void CatalogueAdapter::startSearcher()
+{
+    if (m_searchThread != nullptr || m_searchFile.isEmpty()) {
+        return;
+    }
+    m_searcher = std::make_shared<Searcher>();
+    m_searchThread = new QThread(this);
+    m_searchThread->setObjectName(u"searches"_s);
+    m_searchContext = new QObject;
+    m_searchContext->moveToThread(m_searchThread);
+    connect(m_searchThread, &QThread::finished, m_searchContext, &QObject::deleteLater);
+    m_searchThread->start(QThread::LowPriority);
+    QMetaObject::invokeMethod(
+        m_searchContext,
+        [searcher = m_searcher, file = m_searchFile] {
+            auto connection = std::make_unique<core::db::Connection>();
+            if (!connection->open(file)) {
+                return;
+            }
+            searcher->reader = std::make_unique<cat::CatalogueReader>(*connection);
+            searcher->connection = std::move(connection);
+        },
+        Qt::QueuedConnection);
+}
+
+quint64 CatalogueAdapter::requestSearch(const ui::model::SearchQuery& query, int offset, int count, bool withCount)
+{
+    const quint64 ticket = ++m_ticket;
+    const bool empty = query.isEmpty();
+    const cat::StationQuery asked = toQuery(query, count, offset);
+    if (m_searchContext == nullptr || empty) {
+        QMetaObject::invokeMethod(
+            this,
+            [this, ticket, asked, withCount, empty] {
+                if (ticket <= m_dropBelow->load()) {
+                    return;
+                }
+                const bool read = !empty && m_catalogue.isReady();
+                Q_EMIT searchAnswered(ticket,
+                                      !withCount ? -1
+                                      : read     ? m_catalogue.reader().count(asked)
+                                                 : 0,
+                                      read ? listed(asked) : Stations());
+            },
+            Qt::QueuedConnection);
+        return ticket;
+    }
+    QMetaObject::invokeMethod(
+        m_searchContext,
+        [this, searcher = m_searcher, drop = m_dropBelow, ticket, asked, withCount] {
+            if (ticket <= drop->load()) {
+                return;
+            }
+            int total = withCount ? 0 : -1;
+            Stations found;
+            if (searcher->reader) {
+                if (withCount) {
+                    total = searcher->reader->count(asked);
+                }
+                for (const cat::Station& s : searcher->reader->search(asked)) {
+                    found << convert::toModel(s);
+                }
+            }
+            QMetaObject::invokeMethod(
+                this,
+                [this, ticket, total, found] {
+                    if (ticket > m_dropBelow->load()) {
+                        Q_EMIT searchAnswered(ticket, total, found);
+                    }
+                },
+                Qt::QueuedConnection);
+        },
+        Qt::QueuedConnection);
+    return ticket;
+}
+
+void CatalogueAdapter::dropSearches()
+{
+    m_dropBelow->store(m_ticket);
+}
 
 void CatalogueAdapter::setHomeCountryCode(const QString& code)
 {

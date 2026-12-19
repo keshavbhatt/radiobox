@@ -97,6 +97,9 @@ public:
     ~StationRow() override;
 
     [[nodiscard]] const model::Station& station() const { return m_station; }
+    /// Shows another station, as a list reusing its rows does; an empty station leaves the row
+    /// blank until its station is read.
+    void setStation(const model::Station& station);
     void setMatch(const QString& match);
     void setFavourite(bool favourite);
     void setPlaying(bool playing);
@@ -156,6 +159,9 @@ public:
     ~SongRow() override;
 
     [[nodiscard]] const model::Song& song() const { return m_song; }
+    /// Shows another song, as a list reusing its rows does. The parts the row was made without
+    /// (the picture, the station's column, the time) stay out.
+    void setSong(const model::Song& song, const Options& options);
 
 Q_SIGNALS:
     void copyRequested();
@@ -164,6 +170,12 @@ Q_SIGNALS:
 
 private:
     model::Song m_song;
+    StationArt* m_art = nullptr;
+    Line* m_title;
+    Line* m_artist;
+    Line* m_station = nullptr;
+    QLabel* m_time = nullptr;
+    QToolButton* m_play = nullptr;
 };
 
 /// A recording in Recordings: the file's name, the station, length and day under it, its size,

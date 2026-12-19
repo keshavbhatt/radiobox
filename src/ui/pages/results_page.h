@@ -5,6 +5,7 @@
 #include "ui/pages/page.h"
 
 #include <QHash>
+#include <QSet>
 
 class QLabel;
 
@@ -12,7 +13,6 @@ namespace tk::ui {
 class BusyRing;
 class EmptyState;
 class Icon;
-class LongList;
 } // namespace tk::ui
 
 namespace radiobird::ui {
@@ -24,6 +24,7 @@ class Library;
 
 class ChoiceBox;
 class FlowRow;
+class RecycleList;
 class StationRow;
 
 /// The stations a search or a filter finds: the list on this computer at once, then what the
@@ -64,6 +65,9 @@ public:
     [[nodiscard]] model::Station stationAt(int index) const;
     /// The row at `index` while it is in sight, else null.
     [[nodiscard]] StationRow* row(int index) const;
+    [[nodiscard]] RecycleList* list() const { return m_list; }
+    /// Whether the list still waits for the first rows of the last search.
+    [[nodiscard]] bool isReading() const { return m_reading; }
     [[nodiscard]] ChoiceBox* filter(model::ChoiceKind kind) const;
     [[nodiscard]] ChoiceBox* quality() const { return m_quality; }
     [[nodiscard]] ChoiceBox* sort() const { return m_sort; }
@@ -85,9 +89,14 @@ private:
     void readFilters();
     void showCount();
     void setOnline(Online online, int found = 0);
-    QWidget* makeRow(int index);
+    QWidget* makeRow(QWidget* parent);
+    void fillRow(QWidget* widget, int index);
+    void askPage(int number);
+    void takeAnswer(quint64 ticket, int total, const model::Stations& stations);
+    void showFirst(int total, const model::Stations& stations);
+    void keepPagesNear(int number);
+    void showHearts();
     void showNothing();
-    [[nodiscard]] const model::Stations& page(int number) const;
 
     model::Catalogue& m_catalogue;
     model::Library& m_library;
@@ -97,7 +106,13 @@ private:
     int m_localCount = 0;
     int m_localRows = 0;
     model::Stations m_added;
-    mutable QHash<int, model::Stations> m_pages;
+    /// The pages of rows read, by number, and the pages asked for, by the ticket of the ask.
+    QHash<int, model::Stations> m_pages;
+    QHash<quint64, int> m_asked;
+    QSet<int> m_asking;
+    quint64 m_first = 0;
+    bool m_reading = false;
+    bool m_settling = false;
     Online m_online = Online::Quiet;
 
     QWidget* m_filters;
@@ -112,7 +127,7 @@ private:
     tk::ui::Icon* m_liveIcon;
     QLabel* m_liveWords;
     QWidget* m_live;
-    tk::ui::LongList* m_list;
+    RecycleList* m_list;
     QWidget* m_nothingHolder;
     tk::ui::EmptyState* m_nothing = nullptr;
 };

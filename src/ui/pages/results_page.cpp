@@ -10,6 +10,7 @@
 #include "ui/model/sources.h"
 #include "ui/parts/choice_box.h"
 #include "ui/parts/flow_row.h"
+#include "ui/parts/recycle_list.h"
 #include "ui/parts/rows.h"
 #include "ui/parts/shelf.h"
 
@@ -17,6 +18,7 @@
 #include <QLabel>
 #include <QLocale>
 #include <QPushButton>
+#include <QScopedValueRollback>
 #include <QScrollBar>
 #include <QSet>
 #include <QToolButton>
@@ -33,6 +35,8 @@ namespace {
 
 /// Rows read from the list at a time, as they come into sight.
 constexpr int kPage = 50;
+/// Pages of rows kept read around the place in the list.
+constexpr int kKeptPages = 12;
 /// The qualities offered, in kbps.
 constexpr std::array kQualities{64, 128, 192, 320};
 /// The live line's glyph, in px at the base text size.
@@ -69,7 +73,8 @@ ResultsPage::ResultsPage(model::Catalogue& catalogue, model::Library& library, Q
     , m_liveIcon(new Icon(u"circle-check"_s, Tone::Muted, scaled(kLiveGlyph), this))
     , m_liveWords(label({}, Role::Small, Tone::Muted, this))
     , m_live(new QWidget(this))
-    , m_list(new LongList([this](int index) { return makeRow(index); }, this))
+    , m_list(new RecycleList([this](int, QWidget* holder) { return makeRow(holder); },
+                             [this](QWidget* row, int index) { fillRow(row, index); }, this))
     , m_nothingHolder(new QWidget(this))
 {
     setObjectName(u"resultsPage"_s);
@@ -116,7 +121,8 @@ ResultsPage::ResultsPage(model::Catalogue& catalogue, model::Library& library, Q
         fillChoices();
         run();
     });
-    connect(&m_library, &model::Library::favouritesChanged, m_list, &LongList::refresh);
+    connect(&m_library, &model::Library::favouritesChanged, this, &ResultsPage::showHearts);
+    connect(&m_catalogue, &model::Catalogue::searchAnswered, this, &ResultsPage::takeAnswer);
     connect(&m_catalogue, &model::Catalogue::onlineSearchStarted, this, [this](const QString& text) {
         if (text == m_query.text.trimmed()) {
             setOnline(Online::Checking);
@@ -134,8 +140,10 @@ ResultsPage::ResultsPage(model::Catalogue& catalogue, model::Library& library, Q
                 }
                 // Only those not shown yet; they go under the rows already there.
                 QSet<QString> shown;
-                for (int i = 0; i < m_localRows; ++i) {
-                    shown.insert(stationAt(i).id);
+                for (const model::Stations& page : std::as_const(m_pages)) {
+                    for (const model::Station& s : page) {
+                        shown.insert(s.id);
+                    }
                 }
                 int found = 0;
                 for (const model::Station& s : added) {
@@ -269,17 +277,33 @@ ChoiceBox* ResultsPage::filter(model::ChoiceKind kind) const
 
 void ResultsPage::run()
 {
+    // The rows read for the last search are not wanted any more; the rows shown stay until the
+    // first of the new ones come, a moment later.
+    m_catalogue.dropSearches();
     m_pages.clear();
+    m_asked.clear();
+    m_asking.clear();
     m_added.clear();
     setOnline(Online::Quiet);
-    m_localCount = m_catalogue.searchCount(m_query);
-    // Rows only for the stations the list really gives: the count may be ahead of it.
-    m_localRows = m_localCount;
-    if (const auto first = static_cast<int>(page(0).size()); first < kPage) {
-        m_localRows = std::min(m_localCount, first);
-    }
     head()->setTitle(titleText());
     setAccessibleName(titleText());
+    m_reading = true;
+    m_first = m_catalogue.requestSearch(m_query, 0, kPage, true);
+    m_asked.insert(m_first, 0);
+    m_asking.insert(0);
+    m_catalogue.searchOnline(m_query);
+}
+
+void ResultsPage::showFirst(int total, const model::Stations& stations)
+{
+    m_reading = false;
+    m_localCount = total;
+    m_pages.insert(0, stations);
+    // Rows only for the stations the list really gives: the count may be ahead of it.
+    m_localRows = m_localCount;
+    if (const auto first = static_cast<int>(stations.size()); first < kPage) {
+        m_localRows = std::min(m_localCount, first);
+    }
     showCount();
     const bool nothing = m_localRows == 0 && !m_query.text.trimmed().isEmpty();
     m_count->parentWidget()->setVisible(!nothing);
@@ -295,9 +319,57 @@ void ResultsPage::run()
                               m_query.format.size() + m_query.minBitrate >
                           0;
     m_filters->setVisible(!nothing || filtered);
+    {
+        // Back at the top before the rows are filled, so the old place asks for nothing.
+        const QScopedValueRollback settling(m_settling, true);
+        verticalScrollBar()->setValue(0);
+    }
     m_list->setCount(rowCount());
-    verticalScrollBar()->setValue(0);
-    m_catalogue.searchOnline(m_query);
+}
+
+void ResultsPage::takeAnswer(quint64 ticket, int total, const model::Stations& stations)
+{
+    const auto at = m_asked.constFind(ticket);
+    if (at == m_asked.cend()) {
+        return;
+    }
+    const int number = *at;
+    m_asked.erase(at);
+    m_asking.remove(number);
+    if (ticket == m_first) {
+        showFirst(total, stations);
+        return;
+    }
+    m_pages.insert(number, stations);
+    keepPagesNear(number);
+    const int from = number * kPage;
+    const int to = std::min(from + kPage, m_localRows);
+    const QMap<int, QWidget*>& shown = m_list->rowsInSight();
+    for (auto it = shown.lowerBound(from); it != shown.cend() && it.key() < to; ++it) {
+        fillRow(it.value(), it.key());
+    }
+}
+
+void ResultsPage::askPage(int number)
+{
+    if (m_asking.contains(number) || m_pages.contains(number)) {
+        return;
+    }
+    m_asking.insert(number);
+    m_asked.insert(m_catalogue.requestSearch(m_query, number * kPage, kPage, false), number);
+}
+
+void ResultsPage::keepPagesNear(int number)
+{
+    while (m_pages.size() > kKeptPages) {
+        int farthest = number;
+        for (auto it = m_pages.cbegin(); it != m_pages.cend(); ++it) {
+            if (std::abs(it.key() - number) > std::abs(farthest - number)) {
+                farthest = it.key();
+            }
+        }
+        m_pages.remove(farthest);
+    }
 }
 
 QString ResultsPage::titleText() const
@@ -370,43 +442,52 @@ int ResultsPage::rowCount() const
     return m_localRows + static_cast<int>(m_added.size());
 }
 
-const model::Stations& ResultsPage::page(int number) const
-{
-    const auto at = m_pages.constFind(number);
-    if (at != m_pages.cend()) {
-        return *at;
-    }
-    return *m_pages.insert(number, m_catalogue.search(m_query, kPage, number * kPage));
-}
-
 model::Station ResultsPage::stationAt(int index) const
 {
     if (index < 0) {
         return {};
     }
     if (index < m_localRows) {
-        return page(index / kPage).value(index % kPage);
+        return m_pages.value(index / kPage).value(index % kPage);
     }
     return m_added.value(index - m_localRows);
 }
 
-QWidget* ResultsPage::makeRow(int index)
+QWidget* ResultsPage::makeRow(QWidget* parent)
 {
-    const model::Station station = stationAt(index);
-    if (!station.isValid()) {
-        // The list changed under a page not read yet: an empty place until it is read again.
-        return new QWidget(m_list);
-    }
-    auto* row = new StationRow(station, m_list);
-    row->setMatch(m_query.text.trimmed());
-    row->setFavourite(m_library.isFavourite(station.id));
-    row->setPlaying(!m_playing.isEmpty() && station.id == m_playing);
-    connect(row, &StationRow::clicked, this, [this, row] { Q_EMIT playRequested(row->station()); });
+    auto* row = new StationRow({}, parent);
+    connect(row, &StationRow::clicked, this, [this, row] {
+        if (row->station().isValid()) {
+            Q_EMIT playRequested(row->station());
+        }
+    });
     connect(row, &StationRow::menuRequested, this,
             [this, row](QWidget* anchor, const QPoint& at) { Q_EMIT stationMenuRequested(row->station(), anchor, at); });
     connect(row, &StationRow::favouriteToggled, this,
             [this, row](bool favourite) { m_library.setFavourite(row->station(), favourite); });
     return row;
+}
+
+void ResultsPage::fillRow(QWidget* widget, int index)
+{
+    auto* row = static_cast<StationRow*>(widget);
+    const model::Station station = stationAt(index);
+    if (!station.isValid() && index < m_localRows && !m_reading && !m_settling) {
+        askPage(index / kPage);
+    }
+    row->setStation(station);
+    row->setMatch(m_query.text.trimmed());
+    row->setFavourite(station.isValid() && m_library.isFavourite(station.id));
+    row->setPlaying(station.isValid() && !m_playing.isEmpty() && station.id == m_playing);
+}
+
+void ResultsPage::showHearts()
+{
+    const QMap<int, QWidget*>& shown = m_list->rowsInSight();
+    for (QWidget* widget : shown) {
+        auto* row = static_cast<StationRow*>(widget);
+        row->setFavourite(row->station().isValid() && m_library.isFavourite(row->station().id));
+    }
 }
 
 StationRow* ResultsPage::row(int index) const
@@ -419,8 +500,16 @@ void ResultsPage::setPlaying(const QString& stationId)
     if (stationId == m_playing) {
         return;
     }
-    m_playing = stationId;
-    m_list->refresh();
+    // Only the row that played and the row that plays change.
+    const QString before = std::exchange(m_playing, stationId);
+    const QMap<int, QWidget*>& shown = m_list->rowsInSight();
+    for (QWidget* widget : shown) {
+        auto* row = static_cast<StationRow*>(widget);
+        const QString& id = row->station().id;
+        if (!id.isEmpty() && (id == before || id == stationId)) {
+            row->setPlaying(id == stationId);
+        }
+    }
 }
 
 bool ResultsPage::showsNothingFound() const

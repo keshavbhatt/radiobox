@@ -6,6 +6,8 @@
 
 #include <QAction>
 #include <QActionGroup>
+#include <QListView>
+#include <QStandardItemModel>
 #include <QMenu>
 
 #include <algorithm>
@@ -32,6 +34,11 @@ ChoiceBox::ChoiceBox(QWidget* parent, bool asMenu)
     setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
     setMaxVisibleItems(16);
     styleComboPopup(this);
+    // A list of thousands of styles: every line as tall as the first, so opening it measures one.
+    if (auto* list = qobject_cast<QListView*>(view())) {
+        list->setUniformItemSizes(true);
+        list->setLayoutMode(QListView::Batched);
+    }
     connect(this, &QComboBox::activated, this, [this] { Q_EMIT chosen(); });
     connect(this, &QComboBox::currentIndexChanged, this, [this] {
         setToolTip(currentText());
@@ -46,10 +53,18 @@ void ChoiceBox::setChoices(const QStringList& names, const QStringList& keys)
 {
     const QString key = currentKey();
     const QSignalBlocker block(this);
-    clear();
+    // All in one insertion, not one by one: thousands of styles.
+    auto* choices = new QStandardItemModel(this);
+    QList<QStandardItem*> items;
+    items.reserve(names.size());
     for (qsizetype i = 0; i < names.size(); ++i) {
-        addItem(names.at(i), keys.value(i));
+        auto* item = new QStandardItem(names.at(i));
+        item->setData(keys.value(i), Qt::UserRole);
+        item->setEditable(false);
+        items << item;
     }
+    choices->invisibleRootItem()->appendRows(items);
+    setModel(choices);
     setCurrentKey(key);
     updateGeometry();
 }

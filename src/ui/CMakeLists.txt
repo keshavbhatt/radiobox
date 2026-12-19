@@ -60,6 +60,8 @@ qt_add_library(radiobird_ui STATIC
     parts/menus.h
     parts/picture_button.cpp
     parts/picture_button.h
+    parts/recycle_list.cpp
+    parts/recycle_list.h
     parts/rows.cpp
     parts/rows.h
     parts/shelf.cpp

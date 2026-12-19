@@ -4,11 +4,16 @@
 #include "tk/ui/style.h"
 #include "ui/parts/text_lines.h"
 
+#include <QApplication>
+#include <QImageReader>
 #include <QPainter>
 #include <QPainterPath>
 #include <QPixmapCache>
 #include <QRadialGradient>
 #include <QRegularExpression>
+#include <QSet>
+#include <QThreadPool>
+#include <QWidget>
 
 #include <cmath>
 #include <numbers>
@@ -40,18 +45,64 @@ constexpr int kPillAlpha = 184;
 constexpr int kButtonAlpha = 158;
 constexpr int kShadowAlpha = 102;
 
+/// Reads the pictures of stations away from the window's thread. A picture not read yet is
+/// asked for and the station's tile shows meanwhile; once read, it is kept in the pixmap cache
+/// (which has a bound of its own) and the windows paint again.
+class LogoLoader : public QObject
+{
+public:
+    static LogoLoader& instance()
+    {
+        static auto* loader = new LogoLoader(qApp);
+        return *loader;
+    }
+
+    void ask(const QString& key, const QString& file, const QSize& pixels)
+    {
+        if (m_asked.contains(key)) {
+            return;
+        }
+        m_asked.insert(key);
+        QThreadPool::globalInstance()->start([this, key, file, pixels] {
+            QImageReader reader(file);
+            reader.setAutoTransform(true);
+            QImage image = reader.read();
+            if (!image.isNull()) {
+                image = image.scaled(pixels, Qt::KeepAspectRatioByExpanding, Qt::SmoothTransformation);
+            }
+            QMetaObject::invokeMethod(this, [this, key, image] { take(key, image); }, Qt::QueuedConnection);
+        });
+    }
+
+private:
+    using QObject::QObject;
+
+    void take(const QString& key, const QImage& image)
+    {
+        if (image.isNull()) {
+            return;
+        }
+        QPixmapCache::insert(key, QPixmap::fromImage(image));
+        // Read again when the cache lets it go.
+        m_asked.remove(key);
+        for (QWidget* window : QApplication::topLevelWidgets()) {
+            if (window->isVisible()) {
+                window->update();
+            }
+        }
+    }
+
+    QSet<QString> m_asked;
+};
+
 QPixmap logoPixmap(const QString& file, const QSizeF& size, qreal ratio)
 {
     const QSize pixels = (size * ratio).toSize();
     const QString key = u"rb-logo:"_s + file + u':' + QString::number(pixels.width());
     QPixmap out;
     if (!QPixmapCache::find(key, &out)) {
-        const QPixmap source(file);
-        if (source.isNull()) {
-            return {};
-        }
-        out = source.scaled(pixels, Qt::KeepAspectRatioByExpanding, Qt::SmoothTransformation);
-        QPixmapCache::insert(key, out);
+        LogoLoader::instance().ask(key, file, pixels);
+        return {};
     }
     out.setDevicePixelRatio(ratio);
     return out;

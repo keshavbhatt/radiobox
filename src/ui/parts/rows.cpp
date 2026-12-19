@@ -283,6 +283,26 @@ StationRow::StationRow(const model::Station& station, QWidget* parent)
 
 StationRow::~StationRow() = default;
 
+void StationRow::setStation(const model::Station& station)
+{
+    m_station = station;
+    setAccessibleName(station.name);
+    m_art->setStation(station);
+    m_name->setName(station.name);
+    m_place->setText(station.placeAndStyle());
+    m_place->setToolTip(station.placeAndStyle());
+    m_meta->setText(station.format());
+    refresh();
+    const bool blank = !station.isValid();
+    m_heart->setVisible(!blank);
+    m_more->setVisible(!blank);
+    if (blank) {
+        m_new->hide();
+        m_try->hide();
+        m_dead->hide();
+    }
+}
+
 void StationRow::setMatch(const QString& match)
 {
     m_name->setName(m_station.name, match);
@@ -344,32 +364,30 @@ void StationRow::refresh()
 SongRow::SongRow(const model::Song& song, const Options& options, QWidget* parent)
     : RowFrame(parent)
     , m_song(song)
+    , m_title(new Line(song.title, Role::BodyStrong, Tone::Text, leading::kBody, this))
+    , m_artist(new Line(song.artist, Role::Small, Tone::Muted, leading::kBody, this))
 {
     setObjectName(u"songRow"_s);
     setAccessibleName(song.line());
     QHBoxLayout* r = row();
     if (options.picture) {
-        auto* art = new StationArt(kArt, this);
-        model::Station tint;
-        tint.hue = options.hue;
-        art->setStation(tint);
-        art->setSong(true);
-        r->addWidget(art);
+        m_art = new StationArt(kArt, this);
+        m_art->setSong(true);
+        r->addWidget(m_art);
         r->addSpacing(scaled(kArtAfter));
     }
-    auto* title = new Line(song.title, Role::BodyStrong, Tone::Text, leading::kBody, this);
-    auto* artist = new Line(song.artist, Role::Small, Tone::Muted, leading::kBody, this);
-    QVBoxLayout* lines = words(title, artist);
+    QVBoxLayout* lines = words(m_title, m_artist);
     r->addLayout(lines, 1);
     r->setAlignment(lines, Qt::AlignVCenter);
     if (!options.station.isEmpty()) {
-        auto* station = new Line(options.station, Role::Small, Tone::Muted, leading::kBody, this);
-        station->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
-        station->setFixedWidth(scaled(kStationColumn));
-        r->addWidget(station);
+        m_station = new Line(options.station, Role::Small, Tone::Muted, leading::kBody, this);
+        m_station->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
+        m_station->setFixedWidth(scaled(kStationColumn));
+        r->addWidget(m_station);
     }
     if (!options.time.isEmpty()) {
-        r->addWidget(meta(options.time, this));
+        m_time = meta(options.time, this);
+        r->addWidget(m_time);
     }
     auto* actions = new QHBoxLayout;
     actions->setSpacing(gap::small());
@@ -380,13 +398,38 @@ SongRow::SongRow(const model::Song& song, const Options& options, QWidget* paren
     actions->addWidget(search);
     connect(copy, &QToolButton::clicked, this, &SongRow::copyRequested);
     connect(search, &QToolButton::clicked, this, &SongRow::searchRequested);
-    if (options.playAction && !options.station.isEmpty()) {
-        QToolButton* play =
-            iconButton(u"play"_s, tr("Play %1").arg(options.station), {}, tk::ui::Kind::Flat, Size::Small, this);
-        actions->addWidget(play);
-        connect(play, &QToolButton::clicked, this, &SongRow::playRequested);
+    if (m_station != nullptr) {
+        m_play = iconButton(u"play"_s, {}, {}, tk::ui::Kind::Flat, Size::Small, this);
+        actions->addWidget(m_play);
+        connect(m_play, &QToolButton::clicked, this, &SongRow::playRequested);
     }
     r->addLayout(actions);
+    setSong(song, options);
+}
+
+void SongRow::setSong(const model::Song& song, const Options& options)
+{
+    m_song = song;
+    setAccessibleName(song.line());
+    m_title->setText(song.title);
+    m_artist->setText(song.artist);
+    if (m_art != nullptr) {
+        model::Station tint;
+        tint.hue = options.hue;
+        m_art->setStation(tint);
+    }
+    if (m_station != nullptr) {
+        m_station->setText(options.station);
+    }
+    if (m_time != nullptr) {
+        m_time->setText(options.time);
+    }
+    if (m_play != nullptr) {
+        const QString tip = tr("Play %1").arg(options.station);
+        m_play->setToolTip(tip);
+        m_play->setAccessibleName(tip);
+        m_play->setVisible(options.playAction && !options.station.isEmpty());
+    }
 }
 
 SongRow::~SongRow() = default;

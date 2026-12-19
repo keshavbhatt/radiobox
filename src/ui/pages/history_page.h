@@ -3,6 +3,8 @@
 #include "ui/model/sources.h"
 #include "ui/pages/page.h"
 
+#include <QHash>
+
 class QLineEdit;
 class QPushButton;
 class QToolButton;
@@ -15,6 +17,7 @@ class SegmentBox;
 
 namespace radiobird::ui {
 
+class RecycleList;
 class SongRow;
 class StationRow;
 
@@ -64,7 +67,8 @@ private:
     void rebuild();
     void fillSongs(const QString& search);
     void fillStations(const QString& search);
-    [[nodiscard]] QVBoxLayout* daySection(const QString& day);
+    QWidget* makeRow(int kind, QWidget* parent);
+    void fillRow(QWidget* row, int index);
     void fitSearch();
 
     model::Library& m_library;
@@ -78,9 +82,18 @@ private:
     QPushButton* m_clear;
     tk::ui::SegmentBox* m_views;
     QWidget* m_list;
-    /// The day sections, made again on each change.
-    QWidget* m_days = nullptr;
-    QVBoxLayout* m_listColumn = nullptr;
+    RecycleList* m_rows;
+    /// What the list shows, row by row: a day's heading, or a song or station of the lists below.
+    struct Entry
+    {
+        int kind = 0;
+        int item = -1;
+        QString day;
+    };
+    QList<Entry> m_entries;
+    QList<model::SongPlay> m_songs;
+    QList<model::StationPlay> m_stations;
+    QHash<const QWidget*, int> m_itemOf;
     tk::ui::EmptyState* m_empty;
 };
 

@@ -47,6 +47,12 @@ public:
     [[nodiscard]] virtual Stations search(const SearchQuery& query, int count, int offset = 0) const = 0;
     /// How many stations the query finds, without a limit.
     [[nodiscard]] virtual int searchCount(const SearchQuery& query) const = 0;
+    /// Asks for the stations `query` finds from `offset`, at most `count`, and with `withCount`
+    /// how many it finds in all, without waiting: searchAnswered() brings them with the number
+    /// returned here. A list reads its rows this way, so the window never waits for the list.
+    virtual quint64 requestSearch(const SearchQuery& query, int offset, int count, bool withCount) = 0;
+    /// The answers to the searches asked so far are not wanted any more.
+    virtual void dropSearches() = 0;
     /// Searches to offer when `text` finds nothing, each of which finds something.
     [[nodiscard]] virtual QStringList suggestions(const QString& text) const = 0;
 
@@ -70,6 +76,8 @@ Q_SIGNALS:
     void onlineSearchFinished(const QString& text, const radiobird::ui::model::Stations& added);
     /// The online list could not be reached: the results are the saved list's alone.
     void onlineSearchUnavailable(const QString& text);
+    /// The answer to requestSearch() number `ticket`: `total` is -1 when the count was not asked.
+    void searchAnswered(quint64 ticket, int total, const radiobird::ui::model::Stations& stations);
 };
 
 /// The user's own stations: favourites and what was played.

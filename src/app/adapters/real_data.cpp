@@ -4,6 +4,7 @@
 #include "app/adapters/library_adapter.h"
 #include "app/adapters/player_adapter.h"
 #include "app/adapters/recordings_adapter.h"
+#include "core/app_paths.h"
 #include "core/settings/settings.h"
 #include "services/catalogue/catalogue.h"
 #include "services/library/library.h"
@@ -59,6 +60,8 @@ RealData::RealData(core::Settings& settings)
                      [recorder, artwork](bool get) { recorder->setArtwork(get ? artwork : nullptr); });
 
     m_catalogueAdapter = std::make_unique<CatalogueAdapter>(*m_catalogue);
+    // The same file the catalogue opens by default.
+    m_catalogueAdapter->setSearchFile(QDir(core::paths::dataDir()).filePath(u"catalogue.sqlite"_s));
     m_libraryAdapter = std::make_unique<LibraryAdapter>(*m_library, *m_catalogue);
     m_playerAdapter = std::make_unique<PlayerAdapter>(*m_player, *m_recorder, *m_catalogue, *m_libraryAdapter, settings);
     m_recordingsAdapter = std::make_unique<RecordingsAdapter>(*m_recordings, settings);

@@ -291,6 +291,20 @@ Stations FakeCatalogue::search(const SearchQuery& query, int count, int offset) 
     return stations(keysFor(query).mid(offset), count);
 }
 
+quint64 FakeCatalogue::requestSearch(const SearchQuery& query, int offset, int count, bool withCount)
+{
+    const quint64 ticket = ++m_ticket;
+    QMetaObject::invokeMethod(
+        this,
+        [this, ticket, query, offset, count, withCount] {
+            if (ticket > m_dropBelow) {
+                Q_EMIT searchAnswered(ticket, withCount ? searchCount(query) : -1, search(query, count, offset));
+            }
+        },
+        Qt::QueuedConnection);
+    return ticket;
+}
+
 int FakeCatalogue::searchCount(const SearchQuery& query) const
 {
     if (query.isEmpty()) {

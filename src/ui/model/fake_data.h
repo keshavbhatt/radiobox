@@ -28,6 +28,8 @@ public:
     [[nodiscard]] QList<Choice> choices(ChoiceKind kind, int count = -1) const override;
     [[nodiscard]] int choiceCount(ChoiceKind kind) const override;
     [[nodiscard]] Stations search(const SearchQuery& query, int count, int offset = 0) const override;
+    quint64 requestSearch(const SearchQuery& query, int offset, int count, bool withCount) override;
+    void dropSearches() override { m_dropBelow = m_ticket; }
     [[nodiscard]] int searchCount(const SearchQuery& query) const override;
     [[nodiscard]] QStringList suggestions(const QString& text) const override;
     void searchOnline(const SearchQuery& query) override;
@@ -45,6 +47,8 @@ private:
 
     bool m_firstStart = false;
     QString m_onlineText;
+    quint64 m_ticket = 0;
+    quint64 m_dropBelow = 0;
 };
 
 class FakeLibrary : public Library

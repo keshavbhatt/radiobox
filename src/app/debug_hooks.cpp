@@ -20,14 +20,19 @@
 #include "ui/shell/top_bar.h"
 
 #include <QAbstractButton>
+#include <QAbstractItemView>
+#include <QMouseEvent>
 #include <QApplication>
+#include <QElapsedTimer>
 #include <QDir>
 #include <QRadioButton>
 #include <QLineEdit>
 #include <QMenu>
 #include <QPainter>
+#include <QScreen>
 #include <QPixmap>
 #include <QPushButton>
+#include <QScrollBar>
 #include <QToolButton>
 #include <QTimer>
 
@@ -58,6 +63,48 @@ ui::StationCard* cardOf(const MainWindow& window, const QString& key)
         }
     }
     return first;
+}
+
+/// A press and a release of the left button at `at`, as the pointer gives them.
+void pointerClick(QWidget* widget, const QPoint& at)
+{
+    const QPointF global = widget->mapToGlobal(QPointF(at));
+    QMouseEvent press(QEvent::MouseButtonPress, QPointF(at), global, Qt::LeftButton, Qt::LeftButton, Qt::NoModifier);
+    QApplication::sendEvent(widget, &press);
+    QMouseEvent release(QEvent::MouseButtonRelease, QPointF(at), global, Qt::LeftButton, Qt::NoButton,
+                        Qt::NoModifier);
+    QApplication::sendEvent(widget, &release);
+}
+
+/// `pick:<kind>=<key>`: opens a filter's list and chooses `key` in it with the pointer, timed.
+void pickFilter(MainWindow& window, const QString& rest)
+{
+    const QString kind = rest.section(u'=', 0, 0);
+    const QString key = rest.section(u'=', 1);
+    static const QStringList kinds{u"country"_s, u"language"_s, u"style"_s, u"format"_s};
+    if (!kinds.contains(kind)) {
+        qWarning("RADIOBIRD_DEBUG_OPEN: no filter \"%s\"", qPrintable(kind));
+        return;
+    }
+    ui::ChoiceBox* box = window.resultsPage()->filter(static_cast<ui::model::ChoiceKind>(kinds.indexOf(kind)));
+    QElapsedTimer clock;
+    clock.start();
+    pointerClick(box, box->rect().center());
+    qInfo("RADIOBIRD_DEBUG_OPEN: %s list opened in %lld ms", qPrintable(kind), clock.elapsed());
+    QTimer::singleShot(800, box, [box, key, kind] {
+        QAbstractItemView* view = box->view();
+        const int at = box->findData(key);
+        if (at < 0) {
+            qWarning("RADIOBIRD_DEBUG_OPEN: no %s \"%s\"", qPrintable(kind), qPrintable(key));
+            return;
+        }
+        const QModelIndex index = view->model()->index(at, 0);
+        view->scrollTo(index);
+        QElapsedTimer chosen;
+        chosen.start();
+        pointerClick(view->viewport(), view->visualRect(index).center());
+        qInfo("RADIOBIRD_DEBUG_OPEN: %s chosen in %lld ms", qPrintable(kind), chosen.elapsed());
+    });
 }
 
 /// `filter:<kind>=<key>`: country, language, style, quality or format set as if chosen.
@@ -92,10 +139,38 @@ void openRow(MainWindow& window, const QString& rest)
         qWarning("RADIOBIRD_DEBUG_OPEN: no row %d", index);
         return;
     }
+    if (rest.startsWith(u"play"_s)) {
+        // As the pointer does it, timed: the click and all the window does about it.
+        QElapsedTimer clock;
+        clock.start();
+        pointerClick(row, row->rect().center());
+        qInfo("RADIOBIRD_DEBUG_OPEN: row %d clicked in %lld ms", index, clock.elapsed());
+        return;
+    }
     row->setForcedHover(true);
     if (rest.startsWith(u"menu"_s)) {
         window.openStationMenu(row->station(), row->moreButton(), {});
     }
+}
+
+/// `results:<kind>=<key>`: the results of one filter, as a Browse chip opens them (style,
+/// country, language).
+void openResultsOf(MainWindow& window, const QString& rest)
+{
+    ui::model::SearchQuery query;
+    const QString kind = rest.section(u'=', 0, 0);
+    const QString key = rest.section(u'=', 1);
+    if (kind == u"style"_s) {
+        query.style = key;
+    } else if (kind == u"country"_s) {
+        query.country = key;
+    } else if (kind == u"language"_s) {
+        query.language = key;
+    } else {
+        qWarning("RADIOBIRD_DEBUG_OPEN: no results of \"%s\"", qPrintable(rest));
+        return;
+    }
+    window.openResults(query);
 }
 
 /// `fav:<what>`: list, cards, folder=<name>, hover=<key or index>, menu=<index>, more, remove=<key>,
@@ -283,10 +358,36 @@ void open(MainWindow& window, ui::model::FakeData* data, const QString& step)
         window.topBar()->search()->end(false);
     } else if (what == u"filter"_s) {
         openFilter(window, rest);
+    } else if (what == u"pick"_s) {
+        pickFilter(window, rest);
+    } else if (what == u"scroll"_s) {
+        // `scroll:<steps>`: the results scrolled down by wheel-sized steps, each timed.
+        QScrollBar* bar = window.resultsPage()->verticalScrollBar();
+        qint64 worst = 0;
+        QElapsedTimer all;
+        all.start();
+        const int steps = rest.toInt();
+        for (int i = 0; i < steps && bar->value() < bar->maximum(); ++i) {
+            QElapsedTimer one;
+            one.start();
+            bar->setValue(bar->value() + (bar->singleStep() * 3));
+            QCoreApplication::sendPostedEvents();
+            worst = std::max(worst, one.elapsed());
+        }
+        const QList<ui::StationRow*> rows = window.resultsPage()->findChildren<ui::StationRow*>();
+        qInfo("RADIOBIRD_DEBUG_OPEN: scrolled to %d of %d in %lld ms, worst step %lld ms, %lld rows",
+              bar->value(), bar->maximum(), all.elapsed(), worst, static_cast<long long>(rows.size()));
     } else if (what == u"sort"_s && rest == u"open"_s) {
         window.resultsPage()->sort()->showPopup();
     } else if (what == u"row"_s) {
         openRow(window, rest);
+    } else if (what == u"results"_s) {
+        openResultsOf(window, rest);
+    } else if (what == u"rows"_s) {
+        // How many rows the results page holds, and how many of them are in sight.
+        const QList<ui::StationRow*> rows = window.resultsPage()->findChildren<ui::StationRow*>();
+        const auto shown = std::count_if(rows.cbegin(), rows.cend(), [](const ui::StationRow* r) { return r->isVisible(); });
+        qInfo("RADIOBIRD_DEBUG_OPEN: %lld rows, %lld shown", static_cast<long long>(rows.size()), static_cast<long long>(shown));
     } else if (what == u"sheet"_s) {
         openSheet(window, data, rest);
     } else if (what == u"fav"_s) {
@@ -308,7 +409,11 @@ void grab(MainWindow& window, const QString& file)
     for (const QString& fault : faults) {
         qWarning("fault: %s", qPrintable(fault));
     }
-    QPixmap picture = window.grab();
+    // RADIOBIRD_DEBUG_GRAB_SCREEN takes what the window last put on the screen, painting faults
+    // and all, where grab() paints the window afresh.
+    QPixmap picture = qEnvironmentVariableIsSet("RADIOBIRD_DEBUG_GRAB_SCREEN")
+                          ? window.screen()->grabWindow(window.winId())
+                          : window.grab();
     QPainter p(&picture);
     // A menu is a window of its own (with its shadow, the window holding it): drawn over the
     // window where it stands.

@@ -86,6 +86,8 @@ public:
     /// Back to the place before, as Alt+Left; false when there is none.
     bool goBack();
     void toggleNowPlaying();
+    /// The results of `query`, opened from Browse: the search field is emptied.
+    void openResults(const model::SearchQuery& query);
     /// Settings, at `page` (0 Playback, 1 Recording, ...).
     void openSettings(int page = 0);
     QMenu* openMainMenu();
@@ -140,8 +142,6 @@ private:
     /// Asks a new folder's name; the station, if one is given, goes into it.
     void askNewFolder(const model::Station& station = {});
     void search(const QString& text);
-    /// The results of `query`, opened from Browse: the search field is emptied.
-    void openResults(const model::SearchQuery& query);
     void showState();
     void fitWidth();
 
