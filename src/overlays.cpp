@@ -99,6 +99,12 @@ public:
             deleteLater();
         });
         m_timer->start(toast->actionButton() != nullptr ? kToastWithActionMs : kToastMs);
+        // Where the keyboard came from, so it goes back there when the toast goes.
+        connect(qApp, &QApplication::focusChanged, this, [this](QWidget* old, QWidget* now) {
+            if (now != nullptr && isAncestorOf(now) && old != nullptr && !isAncestorOf(old)) {
+                m_cameFrom = old;
+            }
+        });
         connect(toast, &Toast::dismissed, this, &QObject::deleteLater);
         connect(toast, &Toast::actionTriggered, this, &QObject::deleteLater);
         auto* reach = new QShortcut(QKeySequence(Qt::Key_F6), this);
@@ -121,6 +127,19 @@ public:
             slide->start(QAbstractAnimation::DeleteWhenStopped);
         }
     }
+
+    ~ToastHost() override
+    {
+        // Gone with the keyboard in it (Undo pressed from the keys): the keyboard goes back.
+        QWidget* back = m_cameFrom.data();
+        if (back != nullptr && back->isVisible() && isAncestorOf(QApplication::focusWidget())) {
+            back->setFocus(Qt::ShortcutFocusReason);
+        }
+    }
+    ToastHost(const ToastHost&) = delete;
+    ToastHost& operator=(const ToastHost&) = delete;
+    ToastHost(ToastHost&&) = delete;
+    ToastHost& operator=(ToastHost&&) = delete;
 
 protected:
     bool eventFilter(QObject* watched, QEvent* event) override
@@ -155,6 +174,7 @@ private:
     Toast* m_toast;
     QTimer* m_timer;
     QList<QPointer<QWidget>> m_bars;
+    QPointer<QWidget> m_cameFrom;
 };
 
 } // namespace

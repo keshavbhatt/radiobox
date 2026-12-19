@@ -1134,6 +1134,31 @@ private Q_SLOTS:
         }
     }
 
+    // Reached with F6 and used from the keys, a toast gives the keyboard back as it goes.
+    void aToastGivesTheKeyboardBack()
+    {
+        QWidget window;
+        window.resize(scaled(800), scaled(560));
+        auto* layout = new QVBoxLayout(&window);
+        auto* before = new QPushButton(u"Remove"_s, &window);
+        layout->addWidget(before);
+        layout->addStretch(1);
+        window.show();
+        window.activateWindow();
+        QVERIFY(QTest::qWaitForWindowActive(&window));
+        before->setFocus(Qt::TabFocusReason);
+        bool undone = false;
+        Toast* toast = showToast(&window, u"Removed one."_s, u"Undo"_s, [&undone] { undone = true; });
+        QPointer<QWidget> host = toast->parentWidget();
+        QTest::keyClick(before, Qt::Key_F6);
+        QTRY_VERIFY(toast->actionButton()->hasFocus());
+        QTest::keyClick(toast->actionButton(), Qt::Key_Space);
+        QVERIFY(undone);
+        QTRY_VERIFY(host.isNull());
+        QTRY_VERIFY(before->hasFocus());
+        QVERIFY(showsFocusRing(before));
+    }
+
     // Closed with Esc, the sheet gives the keyboard back where the ring shows it; closed with the
     // pointer, no ring is drawn.
     void theKeyboardComesBackInSight()
