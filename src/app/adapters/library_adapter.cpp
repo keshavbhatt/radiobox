@@ -73,8 +73,9 @@ struct LibraryAdapter::Reader
 LibraryAdapter::~LibraryAdapter()
 {
     if (m_readerThread != nullptr) {
+        // Closed on its own thread before that thread stops.
         QMetaObject::invokeMethod(
-            m_readerContext, [reader = m_reader] { reader->library.reset(); }, Qt::QueuedConnection);
+            m_readerContext, [reader = m_reader] { reader->library.reset(); }, Qt::BlockingQueuedConnection);
         m_readerThread->quit();
         m_readerThread->wait();
     }

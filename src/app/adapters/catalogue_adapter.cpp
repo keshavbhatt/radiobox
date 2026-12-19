@@ -87,7 +87,8 @@ CatalogueAdapter::~CatalogueAdapter()
                 searcher->reader.reset();
                 searcher->connection.reset();
             },
-            Qt::QueuedConnection);
+            // Closed on its own thread before that thread stops.
+            Qt::BlockingQueuedConnection);
         m_searchThread->quit();
         m_searchThread->wait();
     }
