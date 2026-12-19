@@ -99,7 +99,9 @@ WelcomeSheet::WelcomeSheet(model::Options& options, model::Catalogue& catalogue,
         m_import = new NoteBox(State::Note, {}, tr("Bring them in"), this);
         m_import->setObjectName(u"welcomeImport"_s);
         m_import->setRichText(
-            tr("<b>%1 stations from %2</b> are on this computer.").arg(from.stations).arg(from.app.toHtmlEscaped()));
+            //: %1 is another radio app, as "Shortwave".
+            tr("<b>%Ln station(s) from %1</b> are on this computer.", nullptr, from.stations)
+                .arg(from.app.toHtmlEscaped()));
         connect(m_import, &NoteBox::actionTriggered, this, [this, from] {
             keep();
             finish(true);

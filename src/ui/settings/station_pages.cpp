@@ -28,21 +28,22 @@ namespace {
 
 constexpr int kKeepWidth = 140;
 
-QString tr(const char* text)
+QString tr(const char* text, const char* disambiguation = nullptr, int n = -1)
 {
-    return QCoreApplication::translate("radiobird::ui::Settings", text);
+    return QCoreApplication::translate("radiobird::ui::settings", text, disambiguation, n);
 }
 
 QString listTitle(const model::StationListInfo& list, const QDateTime& now)
 {
-    const QString count = QLocale().toString(list.stations);
+    const int count = list.stations;
     if (list.updating) {
-        return tr("%1 stations, updating now...").arg(count);
+        return tr("%Ln station(s), updating now...", nullptr, count);
     }
     if (!list.updatedAt.isValid()) {
-        return tr("%1 stations").arg(count);
+        return tr("%Ln station(s)", nullptr, count);
     }
-    return tr("%1 stations, %2").arg(count, updatedWords(list.updatedAt, now));
+    //: %1 says when the list was updated: "updated today at 08:10".
+    return tr("%Ln station(s), %1", nullptr, count).arg(updatedWords(list.updatedAt, now));
 }
 
 /// Home shows stations from: every country of the list, by name, the chosen one or the
@@ -118,9 +119,8 @@ void addHistory(SettingsPage* page, Sheet* sheet, model::Options& options)
     const OptionRow hidden = addOptionRow(history, tr("Hidden stations"), {}, show);
     const auto count = [&options, hidden, show] {
         const auto n = options.hiddenStations().size();
-        hidden.note->setText(n == 0   ? tr("You have not hidden any station.")
-                             : n == 1 ? tr("1 station you chose never to show.")
-                                      : tr("%1 stations you chose never to show.").arg(n));
+        hidden.note->setText(n == 0 ? tr("You have not hidden any station.")
+                                    : tr("%n station(s) you chose never to show.", nullptr, static_cast<int>(n)));
         hidden.note->show();
         show->setEnabled(n > 0);
     };

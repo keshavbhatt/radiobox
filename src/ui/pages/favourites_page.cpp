@@ -103,7 +103,7 @@ private:
 
 QString countText(int count)
 {
-    return count == 1 ? FavouritesPage::tr("1 station") : FavouritesPage::tr("%1 stations").arg(count);
+    return FavouritesPage::tr("%Ln station(s)", nullptr, count);
 }
 
 } // namespace

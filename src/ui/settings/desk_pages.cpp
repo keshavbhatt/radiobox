@@ -21,7 +21,7 @@ namespace {
 
 QString tr(const char* text)
 {
-    return QCoreApplication::translate("radiobird::ui::Settings", text);
+    return QCoreApplication::translate("radiobird::ui::settings", text);
 }
 
 /// A line's keys in caps, a comma after each but the last, as the shortcut sheet draws them.

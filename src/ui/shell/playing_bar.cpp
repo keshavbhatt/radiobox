@@ -268,10 +268,8 @@ void PlayingBar::refresh()
     m_sleep->setVisible(!sleeping);
     m_sleepOn->setVisible(sleeping);
     if (sleeping) {
-        const int minutes = s.sleepSecondsLeft / kSecondsInMinute;
         m_sleepOn->setText(clock(s.sleepSecondsLeft));
-        const QString left = minutes == 1 ? tr("Sleep timer: stops in 1 minute. Click to change or turn it off")
-                                          : tr("Sleep timer: stops in %1 minutes. Click to change or turn it off").arg(minutes);
+        const QString left = player::sleepTip(s.sleepSecondsLeft);
         m_sleepOn->setToolTip(tk::ui::plainTip(left));
         m_sleepOn->setAccessibleName(left);
         m_sleepOn->updateGeometry();

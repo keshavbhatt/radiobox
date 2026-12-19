@@ -22,9 +22,9 @@ constexpr quint8 kWeekdays = 0x1F;
 constexpr quint8 kWeekends = 0x60;
 constexpr quint8 kEveryDay = 0x7F;
 
-QString tr(const char* text)
+QString tr(const char* text, const char* disambiguation = nullptr, int n = -1)
 {
-    return QCoreApplication::translate("radiobird::ui::player", text);
+    return QCoreApplication::translate("radiobird::ui::player", text, disambiguation, n);
 }
 
 QString dayName(int isoDay)
@@ -71,20 +71,16 @@ QString clockText(int seconds)
 
 QString minutesText(int minutes)
 {
-    if (minutes == kMinutesInHour) {
-        return tr("1 hour");
+    if (minutes >= kMinutesInHour && minutes % kMinutesInHour == 0) {
+        return tr("%n hour(s)", nullptr, minutes / kMinutesInHour);
     }
-    if (minutes > kMinutesInHour && minutes % kMinutesInHour == 0) {
-        return tr("%1 hours").arg(minutes / kMinutesInHour);
-    }
-    return minutes == 1 ? tr("1 minute") : tr("%1 minutes").arg(minutes);
+    return tr("%n minute(s)", nullptr, minutes);
 }
 
 QString sleepTip(int seconds)
 {
     const int minutes = std::max(0, seconds) / kSecondsInMinute;
-    return minutes == 1 ? tr("Sleep timer: stops in 1 minute. Click to change or turn it off")
-                        : tr("Sleep timer: stops in %1 minutes. Click to change or turn it off").arg(minutes);
+    return tr("Sleep timer: stops in %n minute(s). Click to change or turn it off", nullptr, minutes);
 }
 
 QString daysText(quint8 days)

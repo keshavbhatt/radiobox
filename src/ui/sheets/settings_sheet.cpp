@@ -12,7 +12,7 @@ namespace {
 
 QString tr(const char* text)
 {
-    return QCoreApplication::translate("radiobird::ui::Settings", text);
+    return QCoreApplication::translate("radiobird::ui", text);
 }
 
 constexpr int kPagesHeight = 414;

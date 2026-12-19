@@ -209,7 +209,7 @@ private:
 
     bool m_live;
     Line* m_title = nullptr;
-    QLabel* m_line = nullptr;
+    Line* m_line = nullptr;
     StationArt* m_art = nullptr;
     QLabel* m_size = nullptr;
 };

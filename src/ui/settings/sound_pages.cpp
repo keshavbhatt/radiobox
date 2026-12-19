@@ -27,7 +27,7 @@ namespace {
 
 QString tr(const char* text)
 {
-    return QCoreApplication::translate("radiobird::ui::Settings", text);
+    return QCoreApplication::translate("radiobird::ui::settings", text);
 }
 
 /// A segment box that stores its index in `option` and follows it.

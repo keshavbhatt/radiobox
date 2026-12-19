@@ -44,11 +44,6 @@ constexpr int kLiveGap = 6;
 /// Rows the empty list keeps room for while it fills.
 constexpr int kEmptyStretch = 1;
 
-QString number(int n)
-{
-    return QLocale(QLocale::English).toString(n);
-}
-
 /// Words in typographic quotes, as the mocks write a search.
 QString quoted(const QString& text)
 {
@@ -406,7 +401,7 @@ QString ResultsPage::titleText() const
 QString ResultsPage::countText() const
 {
     const int n = m_localCount + static_cast<int>(m_added.size());
-    QStringList parts{n == 1 ? tr("1 station") : tr("%1 stations").arg(number(n))};
+    QStringList parts{tr("%Ln station(s)", nullptr, n)};
     for (ChoiceBox* box : {m_country, m_language, m_style, m_quality, m_format}) {
         if (!box->currentKey().isEmpty() && !(box == m_style && titleText() == box->currentText())) {
             parts << box->currentText();
@@ -436,7 +431,7 @@ void ResultsPage::setOnline(Online online, int found)
         m_liveIcon->setIcon(u"circle-check"_s);
         m_liveIcon->setTone(Tone::Success);
         setTone(m_liveWords, Tone::Success);
-        m_liveWords->setText(found == 1 ? tr("1 new station added") : tr("%1 new stations added").arg(found));
+        m_liveWords->setText(tr("%Ln new station(s) added", nullptr, found));
         break;
     case Online::Offline:
         m_liveIcon->setIcon(u"wifi-off"_s);

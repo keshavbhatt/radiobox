@@ -316,13 +316,11 @@ void HistoryPage::showCount()
     if (m_shown.songs) {
         const int count = m_shown.count;
         setSubtitle(count == 0 && m_shown.search.isEmpty() ? QString()
-                    : count == 1 ? tr("1 song in the last %1 days").arg(model::kHistoryDays)
-                                 : tr("%1 songs in the last %2 days").arg(count).arg(model::kHistoryDays));
+                    : tr("%Ln song(s) in the last %1 days", nullptr, count).arg(model::kHistoryDays));
     } else {
         const int count = m_library.stationHistoryCount();
         setSubtitle(count == 0 ? QString()
-                    : count == 1 ? tr("1 station in the last %1 days").arg(model::kHistoryDays)
-                                 : tr("%1 stations in the last %2 days").arg(count).arg(model::kHistoryDays));
+                    : tr("%Ln station(s) in the last %1 days", nullptr, count).arg(model::kHistoryDays));
     }
 }
 

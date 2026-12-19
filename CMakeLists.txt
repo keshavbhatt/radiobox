@@ -32,7 +32,7 @@ set(RADIOBIRD_SNAP_RUNTIME "" CACHE PATH "kf6-core24 runtime snap root for runni
 set(RADIOBIRD_SNAP_RUNTIME_LIB_PATH "" CACHE STRING "LD_LIBRARY_PATH for the snap runtime (dev builds)")
 set(RADIOBIRD_TEST_LIBMPV "" CACHE FILEPATH "The libmpv the tests load (dev builds)")
 
-find_package(Qt6 ${RADIOBIRD_QT_MIN_VERSION} REQUIRED COMPONENTS Core Network Sql Widgets)
+find_package(Qt6 ${RADIOBIRD_QT_MIN_VERSION} REQUIRED COMPONENTS Core Network Sql Widgets LinguistTools)
 qt_standard_project_setup()
 include(SnapSdkWorkaround)
 
@@ -52,6 +52,17 @@ add_subdirectory(libs/ktechpit-style)
 add_subdirectory(libs/ktechpit-apps)
 
 add_subdirectory(src)
+
+# Words. Every string is English in the code. translations/radiobird_en.ts holds only the English
+# plural forms ("1 station", "12 stations"); translations/radiobird.ts is the empty list a
+# translation starts from. Both are refreshed from the code with
+#   cmake --build <build dir> --target update_translations
+qt_add_translations(TARGETS radiobird_ui
+    SOURCE_TARGETS radiobird_ui radiobird_adapters radiobird
+    TS_FILES translations/radiobird.ts
+    PLURALS_TS_FILE translations/radiobird_en.ts
+    RESOURCE_PREFIX /i18n
+    LUPDATE_OPTIONS -no-obsolete -locations none)
 
 if(UNIX AND NOT APPLE)
     install(FILES dist/linux/com.ktechpit.radiobird.desktop

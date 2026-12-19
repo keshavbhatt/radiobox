@@ -154,9 +154,9 @@ void RecordingsPage::rebuild()
     m_files->setCount(static_cast<int>(m_shown.size()));
     const bool none = all.isEmpty();
     setSubtitle(none ? QString()
-                     : tr("%1 · %2")
-                           .arg(all.size() == 1 ? tr("1 file") : tr("%1 files").arg(all.size()),
-                                sizeText(m_recordings->totalBytes())));
+                     //: The number of recordings and the room they take: "18 files · 96 MB".
+                     : tr("%Ln file(s) · %1", nullptr, static_cast<int>(all.size()))
+                           .arg(sizeText(m_recordings->totalBytes())));
     m_path->setPath(m_recordings != nullptr ? m_recordings->folder() : QString());
     m_kinds->setVisible(!none);
     m_openFolder->setVisible(!none);

@@ -47,17 +47,17 @@ QString libraryProblem(const services::library::Library::Problem& problem)
     using core::db::Trouble;
     switch (problem.trouble) {
     case Trouble::Damaged:
-        return tr("Your favourites and history could not be read: the file was damaged. Radiobird started a new "
+        return QCoreApplication::translate("radiobird::app::RealData", "Your favourites and history could not be read: the file was damaged. Radiobird started a new "
                   "one and kept the old file as %1. A backup can be brought back with Import in Favourites.")
             .arg(QFileInfo(problem.keptAs).fileName());
     case Trouble::Newer:
-        return tr("Your favourites were saved by a newer Radiobird. Update Radiobird to see them. Until then, what "
+        return QCoreApplication::translate("radiobird::app::RealData", "Your favourites were saved by a newer Radiobird. Update Radiobird to see them. Until then, what "
                   "you change here is not kept.");
     case Trouble::Busy:
-        return tr("Your favourites are in use by another program. Close it and start Radiobird again. Until then, "
+        return QCoreApplication::translate("radiobird::app::RealData", "Your favourites are in use by another program. Close it and start Radiobird again. Until then, "
                   "what you change here is not kept.");
     case Trouble::Unwritable:
-        return tr("Radiobird cannot save in %1, so what you change is not kept. Check that the folder is yours and "
+        return QCoreApplication::translate("radiobird::app::RealData", "Radiobird cannot save in %1, so what you change is not kept. Check that the folder is yours and "
                   "that the disk has room.")
             .arg(QDir::toNativeSeparators(QFileInfo(problem.file).absolutePath()));
     case Trouble::None:
@@ -72,10 +72,10 @@ QString catalogueProblem(core::db::Trouble trouble)
     switch (trouble) {
     case Trouble::Damaged:
     case Trouble::Newer:
-        return tr("The station list on this computer could not be read and was made again. Stations you hid "
+        return QCoreApplication::translate("radiobird::app::RealData", "The station list on this computer could not be read and was made again. Stations you hid "
                   "show again.");
     case Trouble::Busy:
-        return tr("The station list is in use by another program, so Radiobird uses a copy of its own until it "
+        return QCoreApplication::translate("radiobird::app::RealData", "The station list is in use by another program, so Radiobird uses a copy of its own until it "
                   "is closed.");
     case Trouble::Unwritable:
     case Trouble::None:

@@ -12,6 +12,7 @@
 #include <QCommandLineParser>
 #include <QCoreApplication>
 #include <QJsonObject>
+#include <QLocale>
 #include <QLoggingCategory>
 
 #include <cstdio>
@@ -23,6 +24,11 @@ using radiobird::app::quitOnSignals;
 namespace {
 
 Q_LOGGING_CATEGORY(lcApp, "radiobird.app", QtInfoMsg)
+
+QString words(const char* text)
+{
+    return QCoreApplication::translate("main", text);
+}
 
 void printLine(std::FILE* stream, const QString& text)
 {
@@ -40,16 +46,26 @@ int main(int argc, char* argv[])
     QCoreApplication::setApplicationName(QString::fromLatin1(app::version::kApplicationName));
     QCoreApplication::setApplicationVersion(QString::fromLatin1(app::version::kVersion));
     const QString displayName = QString::fromLatin1(app::version::kDisplayName);
+    // The words are English; dates and numbers are written as the English of the user's region
+    // writes them ("16 December 2026", "9.420" in Germany), never in a language the window is not in.
+    QLocale::setDefault(QLocale(QLocale::English, QLocale::system().territory()));
 
     QCommandLineParser parser;
-    parser.setApplicationDescription(u"Play stations worldwide."_s);
+    parser.setApplicationDescription(words(QT_TRANSLATE_NOOP("main", "Play stations worldwide.")));
     parser.addHelpOption();
-    const QCommandLineOption versionOption({u"v"_s, u"version"_s}, u"Show the version and exit."_s);
+    const QCommandLineOption versionOption({u"v"_s, u"version"_s},
+                                           words(QT_TRANSLATE_NOOP("main", "Show the version and exit.")));
     const QCommandLineOption profileOption(
-        u"profile"_s, u"Keep settings and data apart from the usual ones, under <name>."_s, u"name"_s);
-    const QCommandLineOption demoOption(u"demo"_s, u"Show invented stations instead of the real list, for pictures."_s);
-    const QCommandLineOption autostartOption(u"autostart"_s,
-                                             u"Started with the computer: stay in the tray if Settings say so."_s);
+        u"profile"_s,
+        //: <name> is the value given after --profile; keep it as written.
+        words(QT_TRANSLATE_NOOP("main", "Keep settings and data apart from the usual ones, under <name>.")),
+        //: The value's name in the help: --profile <name>.
+        words(QT_TRANSLATE_NOOP("main", "name")));
+    const QCommandLineOption demoOption(
+        u"demo"_s, words(QT_TRANSLATE_NOOP("main", "Show invented stations instead of the real list, for pictures.")));
+    const QCommandLineOption autostartOption(
+        u"autostart"_s,
+        words(QT_TRANSLATE_NOOP("main", "Started with the computer: stay in the tray if Settings say so.")));
     parser.addOptions({versionOption, profileOption, demoOption, autostartOption});
     parser.process(app);
 
@@ -61,7 +77,7 @@ int main(int argc, char* argv[])
 
     const QString profile = parser.value(profileOption);
     if (parser.isSet(profileOption) && !core::isValidProfileName(profile)) {
-        printLine(stderr, u"A profile name is 1 to 64 letters, digits, - or _."_s);
+        printLine(stderr, words(QT_TRANSLATE_NOOP("main", "A profile name is 1 to 64 letters, digits, - or _.")));
         return 2;
     }
     QCoreApplication::setApplicationName(

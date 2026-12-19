@@ -2,15 +2,38 @@
 
 #include "tk/ui/text.h"
 
+#include <QCoreApplication>
 #include <QEvent>
 #include <QFontInfo>
 #include <QFontMetrics>
 #include <QPainter>
 #include <QStyle>
 #include <QStyleOption>
+#include <QTranslator>
 #include <QtMath>
 
 #include <algorithm>
+
+using namespace Qt::StringLiterals;
+
+namespace {
+
+/// The words are English in the code; their English plural forms ("1 station", "12 stations")
+/// are a translation of their own, built from translations/radiobird_en.ts. Installed as the
+/// application starts, in the app and in every test that shows a window, since any count needs it.
+void installEnglishPlurals()
+{
+    auto* plurals = new QTranslator(QCoreApplication::instance());
+    if (plurals->load(u":/i18n/radiobird_en.qm"_s)) {
+        QCoreApplication::installTranslator(plurals);
+    } else {
+        delete plurals;
+    }
+}
+
+} // namespace
+
+Q_COREAPP_STARTUP_FUNCTION(installEnglishPlurals)
 
 namespace radiobird::ui {
 
@@ -44,7 +67,7 @@ QString cut(const QString& text, const QFont& font, int width)
 
 QString isolated(const QString& text)
 {
-    if (!hasRightToLeft(text)) {
+    if (text.isEmpty()) {
         return text;
     }
     // FIRST STRONG ISOLATE ... POP DIRECTIONAL ISOLATE: drawn, never seen.
@@ -86,7 +109,7 @@ void Line::changeEvent(QEvent* event)
 
 void Line::paintEvent(QPaintEvent* event)
 {
-    if (!hasRightToLeft(text())) {
+    if (!hasRightToLeft(text()) && layoutDirection() == Qt::LeftToRight) {
         ElidedLabel::paintEvent(event);
         return;
     }

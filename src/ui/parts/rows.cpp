@@ -216,7 +216,7 @@ void MarkedName::paintEvent(QPaintEvent* /*event*/)
         p.drawText(QRectF(x, box.top(), box.right() - x, box.height()), Qt::AlignLeft | Qt::AlignVCenter, piece);
         x += fm.horizontalAdvance(piece);
     };
-    if (hasRightToLeft(shown)) {
+    if (hasRightToLeft(shown) || layoutDirection() == Qt::RightToLeft) {
         // Drawn whole in its own direction: pieces placed one after another from the left would
         // put an Arabic or Hebrew name's words in the wrong order.
         p.setPen(t.text);
@@ -533,7 +533,9 @@ void RecordingRow::build(const QString& name, const QString& line)
     setAccessibleName(name);
     m_title = new Line(name, Role::BodyStrong, Tone::Text, leading::kBody, this);
     m_title->setToolTip(tk::ui::plainTip(name));
-    m_line = label(line, Role::Small, m_live ? Tone::Danger : Tone::Muted, this);
+    // Cut with "..." and the whole line in a tooltip: a long station name must not push the
+    // recording's length out of sight unmarked.
+    m_line = new Line(line, Role::Small, m_live ? Tone::Danger : Tone::Muted, leading::kBody, this);
     m_line->setFont(numeric(m_line->font()));
     QVBoxLayout* lines = words(m_title, m_line);
     row()->addLayout(lines, 1);

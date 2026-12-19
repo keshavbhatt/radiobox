@@ -31,7 +31,7 @@ constexpr int kIndent = 28;
 
 QString stationsText(int count)
 {
-    return count == 1 ? ImportSheet::tr("1 station") : ImportSheet::tr("%1 stations").arg(count);
+    return ImportSheet::tr("%Ln station(s)", nullptr, count);
 }
 
 } // namespace
@@ -58,8 +58,7 @@ ImportSheet::ImportSheet(model::Library& library, QWidget* parent)
             row->setNote(tr("Not found on this computer"));
             row->setEnabled(false);
         } else {
-            row->setNote(source->stations == 1 ? tr("1 station found on this computer")
-                                               : tr("%1 stations found on this computer").arg(source->stations));
+            row->setNote(tr("%Ln station(s) found on this computer", nullptr, source->stations));
             QPushButton* import = button(tr("Import"), tk::ui::Kind::Default, Size::Small, {}, row);
             row->addAction(import);
             connect(import, &QPushButton::clicked, this,
@@ -118,21 +117,19 @@ ImportReadSheet::ImportReadSheet(model::Library& library, const model::ImportRea
     } else {
         body()->addWidget(new StatusLine(
             State::Success,
-            read.stations == 1 ? tr("1 station found.") : tr("%1 stations found.").arg(read.stations), {}, this));
+            tr("%Ln station(s) found.", nullptr, read.stations), {}, this));
         if (read.alreadyThere > 0) {
             body()->addWidget(new StatusLine(State::Note,
-                                             read.alreadyThere == 1
-                                                 ? tr("1 is already in your favourites and is left out.")
-                                                 : tr("%1 are already in your favourites and are left out.")
-                                                       .arg(read.alreadyThere),
+                                             //: Stations of the file read; "1 is" or "3 are".
+                                             tr("%Ln is/are already in your favourites and left out.", nullptr,
+                                                read.alreadyThere),
                                              {}, this));
         }
         if (read.skipped > 0) {
             body()->addWidget(new StatusLine(State::Note,
-                                             read.skipped == 1
-                                                 ? tr("1 has no address a radio can play and is left out.")
-                                                 : tr("%1 have no address a radio can play and are left out.")
-                                                       .arg(read.skipped),
+                                             //: Stations of the file read; "1 has" or "3 have".
+                                             tr("%Ln has/have no address a radio can play and left out.", nullptr,
+                                                read.skipped),
                                              {}, this));
         }
         QStringList names;
@@ -164,8 +161,7 @@ ImportReadSheet::ImportReadSheet(model::Library& library, const model::ImportRea
         body()->addWidget(m_check);
     }
     const FootButtons foot = setFoot(read.backup ? tr("Restore backup")
-                                     : coming == 1 ? tr("Import 1 station")
-                                                   : tr("Import %1 stations").arg(coming));
+                                     : tr("Import %Ln station(s)", nullptr, coming));
     foot.primary->setEnabled(read.backup || coming > 0);
     connect(foot.primary, &QPushButton::clicked, this, [this] {
         const QString key = m_where != nullptr ? m_where->currentData().toString() : QString();

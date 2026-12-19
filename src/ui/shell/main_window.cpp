@@ -12,7 +12,6 @@
 #include "ui/pages/favourites_page.h"
 #include "ui/pages/history_page.h"
 #include "ui/pages/home_page.h"
-#include "ui/pages/place_pages.h"
 #include "ui/pages/recordings_page.h"
 #include "ui/pages/results_page.h"
 #include "ui/parts/menus.h"
@@ -42,6 +41,7 @@
 #include <QLineEdit>
 #include <QMenu>
 #include <QPushButton>
+#include <QScreen>
 #include <QScrollArea>
 #include <QShortcut>
 #include <QStandardPaths>
@@ -50,6 +50,8 @@
 #include <QToolButton>
 #include <QUrl>
 #include <QVBoxLayout>
+
+#include <algorithm>
 
 using namespace Qt::StringLiterals;
 using namespace tk::ui;
@@ -89,6 +91,9 @@ namespace {
 
 /// Below this many px of window at the user's text size, the window folds its words away.
 constexpr int kNarrowBelow = 1000;
+/// The pages keep this much height at the base text size, a row of cards or a sheet's first
+/// fields: below it the window stops getting lower.
+constexpr int kLeastPagesHigh = 380;
 constexpr int kTrailLength = 32;
 
 } // namespace
@@ -147,6 +152,14 @@ MainWindow::MainWindow(const Sources& sources, QWidget* parent)
     main->setSpacing(0);
     main->addWidget(m_top);
     main->addWidget(m_pages, 1);
+    const auto keepRoom = [this] {
+        // Never more than half a low screen, so the window still fits on it.
+        const int screenHigh = screen() != nullptr ? screen()->availableGeometry().height() : 0;
+        m_pages->setMinimumHeight(screenHigh > 0 ? std::min(scaled(kLeastPagesHigh), screenHigh / 2)
+                                                 : scaled(kLeastPagesHigh));
+    };
+    keepRoom();
+    connect(notifier(), &StyleNotifier::scaleChanged, this, keepRoom);
 
     auto* top = new QHBoxLayout;
     top->setContentsMargins(0, 0, 0, 0);
@@ -308,7 +321,7 @@ void MainWindow::exportSongs()
         return;
     }
     const QString name = QFileInfo(path).fileName();
-    toast(result.count == 1 ? tr("Saved 1 song as %1.").arg(name) : tr("Saved %1 songs as %2.").arg(result.count).arg(name),
+    toast(tr("Saved %Ln song(s) as %1.", nullptr, result.count).arg(name),
           tr("Show in folder"),
           [path] { QDesktopServices::openUrl(QUrl::fromLocalFile(QFileInfo(path).absolutePath())); });
 }
@@ -362,15 +375,17 @@ ImportReadSheet* MainWindow::openImportRead(const QString& path, const QString& 
                 openPlace(Favourites);
                 m_favourites->openFolder(result.folderId);
                 if (result.restored) {
-                    const QString favourites = result.count == 1 ? tr("1 favourite") : tr("%1 favourites").arg(result.count);
-                    const QString songs = result.songs == 1 ? tr("1 song") : tr("%1 songs").arg(result.songs);
+                    //: Followed by "214 songs" in "Restored the backup: 12 favourites and 214 songs."
+                    const QString favourites = tr("%Ln favourite(s)", nullptr, result.count);
+                    const QString songs = tr("%Ln song(s)", nullptr, result.songs);
+                    //: %1 is "12 favourites", %2 is "214 songs".
                     toast(tr("Restored the backup: %1 and %2. Its settings apply from the next start.")
                               .arg(favourites, songs));
                 } else if (folderName.isEmpty()) {
-                    toast(result.count == 1 ? tr("Imported 1 station.") : tr("Imported %1 stations.").arg(result.count));
+                    toast(tr("Imported %Ln station(s).", nullptr, result.count));
                 } else {
-                    toast(result.count == 1 ? tr("Imported 1 station into %1.").arg(folderName)
-                                            : tr("Imported %1 stations into %2.").arg(result.count).arg(folderName));
+                    //: %1 is the name of a folder of favourites.
+                    toast(tr("Imported %Ln station(s) into %1.", nullptr, result.count).arg(folderName));
                 }
             });
     sheet->open(sheetHost());
@@ -383,8 +398,7 @@ ExportSheet* MainWindow::openExport()
     connect(sheet, &ExportSheet::saved, this, [this](const model::TransferResult& result, const QString& path, bool backup) {
         const QString name = QFileInfo(path).fileName();
         const QString words = backup ? tr("Saved a full backup as %1.").arg(name)
-                              : result.count == 1 ? tr("Saved 1 favourite as %1.").arg(name)
-                                                  : tr("Saved %1 favourites as %2.").arg(result.count).arg(name);
+                                     : tr("Saved %Ln favourite(s) as %1.", nullptr, result.count).arg(name);
         toast(words, tr("Show in folder"),
               [path] { QDesktopServices::openUrl(QUrl::fromLocalFile(QFileInfo(path).absolutePath())); });
     });

@@ -1,0 +1,233 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!DOCTYPE TS>
+<TS version="2.1" language="en_US">
+<context>
+    <name>radiobird::ui::FavouritesPage</name>
+    <message numerus="yes">
+        <source>%Ln station(s)</source>
+        <translation>
+            <numerusform>%Ln station</numerusform>
+            <numerusform>%Ln stations</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
+    <name>radiobird::ui::HistoryPage</name>
+    <message numerus="yes">
+        <source>%Ln song(s) in the last %1 days</source>
+        <translation>
+            <numerusform>%Ln song in the last %1 days</numerusform>
+            <numerusform>%Ln songs in the last %1 days</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%Ln station(s) in the last %1 days</source>
+        <translation>
+            <numerusform>%Ln station in the last %1 days</numerusform>
+            <numerusform>%Ln stations in the last %1 days</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
+    <name>radiobird::ui::ImportReadSheet</name>
+    <message numerus="yes">
+        <source>%Ln station(s) found.</source>
+        <translation>
+            <numerusform>%Ln station found.</numerusform>
+            <numerusform>%Ln stations found.</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%Ln is/are already in your favourites and left out.</source>
+        <extracomment>Stations of the file read; &quot;1 is&quot; or &quot;3 are&quot;.</extracomment>
+        <translation>
+            <numerusform>%Ln is already in your favourites and is left out.</numerusform>
+            <numerusform>%Ln are already in your favourites and are left out.</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%Ln has/have no address a radio can play and left out.</source>
+        <extracomment>Stations of the file read; &quot;1 has&quot; or &quot;3 have&quot;.</extracomment>
+        <translation>
+            <numerusform>%Ln has no address a radio can play and is left out.</numerusform>
+            <numerusform>%Ln have no address a radio can play and are left out.</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Import %Ln station(s)</source>
+        <translation>
+            <numerusform>Import %Ln station</numerusform>
+            <numerusform>Import %Ln stations</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
+    <name>radiobird::ui::ImportSheet</name>
+    <message numerus="yes">
+        <source>%Ln station(s)</source>
+        <translation>
+            <numerusform>%Ln station</numerusform>
+            <numerusform>%Ln stations</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%Ln station(s) found on this computer</source>
+        <translation>
+            <numerusform>%Ln station found on this computer</numerusform>
+            <numerusform>%Ln stations found on this computer</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
+    <name>radiobird::ui::MainWindow</name>
+    <message numerus="yes">
+        <source>Saved %Ln song(s) as %1.</source>
+        <translation>
+            <numerusform>Saved %Ln song as %1.</numerusform>
+            <numerusform>Saved %Ln songs as %1.</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%Ln favourite(s)</source>
+        <extracomment>Followed by &quot;214 songs&quot; in &quot;Restored the backup: 12 favourites and 214 songs.&quot;</extracomment>
+        <translation>
+            <numerusform>%Ln favourite</numerusform>
+            <numerusform>%Ln favourites</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%Ln song(s)</source>
+        <translation>
+            <numerusform>%Ln song</numerusform>
+            <numerusform>%Ln songs</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Imported %Ln station(s).</source>
+        <translation>
+            <numerusform>Imported %Ln station.</numerusform>
+            <numerusform>Imported %Ln stations.</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Imported %Ln station(s) into %1.</source>
+        <extracomment>%1 is the name of a folder of favourites.</extracomment>
+        <translation>
+            <numerusform>Imported %Ln station into %1.</numerusform>
+            <numerusform>Imported %Ln stations into %1.</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Saved %Ln favourite(s) as %1.</source>
+        <translation>
+            <numerusform>Saved %Ln favourite as %1.</numerusform>
+            <numerusform>Saved %Ln favourites as %1.</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
+    <name>radiobird::ui::RecordingsPage</name>
+    <message numerus="yes">
+        <source>%Ln file(s) · %1</source>
+        <extracomment>The number of recordings and the room they take: &quot;18 files · 96 MB&quot;.</extracomment>
+        <translation>
+            <numerusform>%Ln file · %1</numerusform>
+            <numerusform>%Ln files · %1</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
+    <name>radiobird::ui::ResultsPage</name>
+    <message numerus="yes">
+        <source>%Ln station(s)</source>
+        <translation>
+            <numerusform>%Ln station</numerusform>
+            <numerusform>%Ln stations</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%Ln new station(s) added</source>
+        <translation>
+            <numerusform>%Ln new station added</numerusform>
+            <numerusform>%Ln new stations added</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
+    <name>radiobird::ui::WelcomeSheet</name>
+    <message numerus="yes">
+        <source>&lt;b&gt;%Ln station(s) from %1&lt;/b&gt; are on this computer.</source>
+        <extracomment>%1 is another radio app, as &quot;Shortwave&quot;.</extracomment>
+        <translation>
+            <numerusform>&lt;b&gt;%Ln station from %1&lt;/b&gt; is on this computer.</numerusform>
+            <numerusform>&lt;b&gt;%Ln stations from %1&lt;/b&gt; are on this computer.</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
+    <name>radiobird::ui::info</name>
+    <message numerus="yes">
+        <source>%Ln app(s).</source>
+        <translation>
+            <numerusform>%Ln app.</numerusform>
+            <numerusform>%Ln apps.</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
+    <name>radiobird::ui::player</name>
+    <message numerus="yes">
+        <source>%n hour(s)</source>
+        <translation>
+            <numerusform>%n hour</numerusform>
+            <numerusform>%n hours</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n minute(s)</source>
+        <translation>
+            <numerusform>%n minute</numerusform>
+            <numerusform>%n minutes</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Sleep timer: stops in %n minute(s). Click to change or turn it off</source>
+        <translation>
+            <numerusform>Sleep timer: stops in %n minute. Click to change or turn it off</numerusform>
+            <numerusform>Sleep timer: stops in %n minutes. Click to change or turn it off</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
+    <name>radiobird::ui::settings</name>
+    <message numerus="yes">
+        <source>%Ln station(s), updating now...</source>
+        <translation>
+            <numerusform>%Ln station, updating now...</numerusform>
+            <numerusform>%Ln stations, updating now...</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%Ln station(s)</source>
+        <translation>
+            <numerusform>%Ln station</numerusform>
+            <numerusform>%Ln stations</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%Ln station(s), %1</source>
+        <extracomment>%1 says when the list was updated: &quot;updated today at 08:10&quot;.</extracomment>
+        <translation>
+            <numerusform>%Ln station, %1</numerusform>
+            <numerusform>%Ln stations, %1</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n station(s) you chose never to show.</source>
+        <translation>
+            <numerusform>%n station you chose never to show.</numerusform>
+            <numerusform>%n stations you chose never to show.</numerusform>
+        </translation>
+    </message>
+</context>
+</TS>

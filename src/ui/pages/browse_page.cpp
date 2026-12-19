@@ -28,7 +28,8 @@ constexpr int kTopVoted = 12;
 
 QString number(int n)
 {
-    return QLocale(QLocale::English).toString(n);
+    // In the user's own way of writing numbers (the English of their region, see installWords()).
+    return QLocale().toString(n);
 }
 
 } // namespace

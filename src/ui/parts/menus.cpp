@@ -17,7 +17,7 @@ constexpr int kMenuWidth = 280;
 
 QString tr(const char* text)
 {
-    return QCoreApplication::translate("radiobird::ui::menus", text);
+    return QCoreApplication::translate("radiobird::ui", text);
 }
 
 QAction* item(QMenu* menu, const QString& name, const QString& icon, const QString& text, const QKeySequence& key = {})

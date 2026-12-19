@@ -16,9 +16,9 @@ namespace {
 
 constexpr int kAppIcon = 64;
 
-QString tr(const char* text)
+QString tr(const char* text, const char* disambiguation = nullptr, int n = -1)
 {
-    return QCoreApplication::translate("radiobird::ui::info", text);
+    return QCoreApplication::translate("radiobird::ui::info", text, disambiguation, n);
 }
 
 /// A changelog line as plain words: no bold, no code marks, links as their words.
@@ -170,7 +170,7 @@ tk::ui::MoreAppsSheet* moreAppsSheet(QWidget* parent)
     const auto fill = [sheet, apps] {
         const QList<tk::ui::OtherApp> list = otherApps(apps);
         sheet->setApps(list);
-        sheet->setStatus(list.size() == 1 ? tr("1 app.") : tr("%1 apps.").arg(list.size()));
+        sheet->setStatus(tr("%Ln app(s).", nullptr, static_cast<int>(list.size())));
     };
     fill();
     QObject::connect(apps, &ktechpit::AppCatalog::changed, sheet, fill);

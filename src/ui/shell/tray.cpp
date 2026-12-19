@@ -6,6 +6,7 @@
 #include "tk/ui/text.h"
 #include "ui/model/player_tools.h"
 #include "ui/model/sources.h"
+#include "ui/parts/text_lines.h"
 #include "ui/player/sleep_menu.h"
 
 #include <QAction>
@@ -86,9 +87,13 @@ void Tray::fill()
 {
     m_menu->clear();
     const model::PlayingState state = m_player.state();
+    // A long name or song title is cut, so the menu keeps its width.
+    const int words = scaled(kMenuWidth) - (2 * pad::row()) - gap::small();
     if (state.hasStation()) {
-        addMenuHeading(m_menu, state.song.isEmpty() ? state.station.name
-                                                    : tr("%1 · %2").arg(state.station.name, state.song.line()));
+        addMenuHeading(m_menu,
+                       cut(state.song.isEmpty() ? state.station.name
+                                                : tr("%1 · %2").arg(isolated(state.station.name), state.song.line()),
+                           tk::ui::font(Role::Label), words));
     }
     const bool active = state.isActive();
     QAction* play = addMenuItem(m_menu, active ? u"square"_s : u"play"_s, active ? tr("Stop") : tr("Play"));
@@ -112,7 +117,8 @@ void Tray::fill()
         addMenuHeading(m_menu, tr("Favourites"));
         for (const model::Station& station : favourites) {
             const bool playing = active && station.id == state.station.id;
-            QAction* item = m_menu->addAction(tk::ui::buttonText(station.name));
+            QAction* item =
+                m_menu->addAction(tk::ui::buttonText(cut(station.name, m_menu->font(), words - size::icon() - gap::items())));
             if (playing) {
                 item->setIcon(icons::themed(u"check"_s, Tone::Accent));
             }

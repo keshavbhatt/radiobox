@@ -25,8 +25,6 @@ qt_add_library(radiobird_ui STATIC
     pages/home_page.h
     pages/page.cpp
     pages/page.h
-    pages/place_pages.cpp
-    pages/place_pages.h
     pages/recordings_page.cpp
     pages/recordings_page.h
     pages/results_page.cpp
