@@ -309,7 +309,7 @@ void MainWindow::exportSongs()
     const QString start = QDir(QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation))
                               .filePath(u"radiobird-songs.txt"_s);
     QString kind;
-    const QString path = QFileDialog::getSaveFileName(this, tr("Export the song history"), start,
+    const QString path = QFileDialog::getSaveFileName(this, titleWithApp(tr("Export the song history")), start,
                                                       tr("Text (*.txt);;CSV (*.csv)"), &kind);
     if (path.isEmpty()) {
         return;

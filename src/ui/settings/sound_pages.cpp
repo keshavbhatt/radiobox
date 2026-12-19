@@ -132,7 +132,7 @@ void fillRecording(SettingsPage* page, model::Options& options)
     line->addStretch(1);
     where->addRow(holder, tr("Change folder"));
     QObject::connect(change, &QPushButton::clicked, page, [page, &options, folderNow] {
-        const QString picked = QFileDialog::getExistingDirectory(page->window(), tr("Recordings go to"), folderNow());
+        const QString picked = QFileDialog::getExistingDirectory(page->window(), titleWithApp(tr("Recordings go to")), folderNow());
         if (!picked.isEmpty()) {
             options.setValue(Option::RecordingFolder, picked);
         }

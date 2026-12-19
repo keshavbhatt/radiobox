@@ -10,8 +10,10 @@
 #include "ui/player/sleep_menu.h"
 
 #include <QAction>
+#include <QLabel>
 #include <QMenu>
 #include <QSystemTrayIcon>
+#include <QWidgetAction>
 
 using namespace Qt::StringLiterals;
 using namespace tk::ui;
@@ -22,6 +24,26 @@ namespace {
 
 constexpr int kPresets = 9;
 constexpr int kMenuWidth = 330;
+
+/// The panel draws the tray's menu itself from its actions (StatusNotifierItem's dbusmenu), not
+/// from the widgets: a heading or a note drawn by a widget reaches it as an empty line unless the
+/// action carries the words too.
+void nameWidgetLines(QMenu* menu)
+{
+    for (QAction* action : menu->actions()) {
+        auto* line = qobject_cast<QWidgetAction*>(action);
+        if (line == nullptr || !line->text().isEmpty() || line->defaultWidget() == nullptr) {
+            continue;
+        }
+        auto* words = qobject_cast<QLabel*>(line->defaultWidget());
+        if (words == nullptr) {
+            words = line->defaultWidget()->findChild<QLabel*>();
+        }
+        if (words != nullptr) {
+            line->setText(words->text());
+        }
+    }
+}
 
 } // namespace
 
@@ -40,6 +62,9 @@ Tray::Tray(model::Player& player, model::Library& library, model::PlayerTools* t
     connect(m_icon, &QSystemTrayIcon::activated, this, [this](QSystemTrayIcon::ActivationReason reason) {
         if (reason == QSystemTrayIcon::Trigger || reason == QSystemTrayIcon::DoubleClick) {
             Q_EMIT activated();
+        } else if (reason == QSystemTrayIcon::MiddleClick && m_player.state().hasStation()) {
+            // As a media player's icon does: the middle button plays or stops.
+            m_player.playOrStop();
         }
     });
     connect(&m_player, &model::Player::stateChanged, this, &Tray::showState);
@@ -86,6 +111,8 @@ void Tray::showState()
 void Tray::fill()
 {
     m_menu->clear();
+    // The sleep timer's menu is made anew each time; the last one goes with the old lines.
+    delete m_sleep;
     const model::PlayingState state = m_player.state();
     // A long name or song title is cut, so the menu keeps its width.
     const int words = scaled(kMenuWidth) - (2 * pad::row()) - gap::small();
@@ -139,6 +166,8 @@ void Tray::fill()
         sleep->setIcon(icons::themed(u"timer"_s));
         sleep->menuAction()->setObjectName(u"sleepTimer"_s);
         m_menu->addMenu(sleep);
+        nameWidgetLines(sleep);
+        m_sleep = sleep;
     }
     QAction* open = addMenuItem(m_menu, u"app-window"_s, tr("Open Radiobird"));
     open->setObjectName(u"open"_s);
@@ -146,6 +175,7 @@ void Tray::fill()
     QAction* quit = addMenuItem(m_menu, u"power"_s, tr("Quit"), QKeySequence(Qt::CTRL | Qt::Key_Q));
     quit->setObjectName(u"quit"_s);
     connect(quit, &QAction::triggered, this, &Tray::quitRequested);
+    nameWidgetLines(m_menu);
 }
 
 } // namespace radiobird::ui

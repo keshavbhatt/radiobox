@@ -73,7 +73,7 @@ ImportSheet::ImportSheet(model::Library& library, QWidget* parent)
     file->addAction(choose);
     connect(choose, &QPushButton::clicked, this, [this] {
         const QString path = QFileDialog::getOpenFileName(
-            this, tr("Import stations"), QStandardPaths::writableLocation(QStandardPaths::DownloadLocation),
+            this, titleWithApp(tr("Import stations")), QStandardPaths::writableLocation(QStandardPaths::DownloadLocation),
             tr("Station lists (*.m3u *.m3u8 *.pls *.opml *.xml *.json)"));
         if (!path.isEmpty()) {
             Q_EMIT chosen(path, {});
@@ -274,7 +274,7 @@ void ExportSheet::save()
 {
     const QString start =
         QDir(QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation)).filePath(suggestedName());
-    const QString path = QFileDialog::getSaveFileName(this, primaryButton()->text().chopped(3), start);
+    const QString path = QFileDialog::getSaveFileName(this, titleWithApp(primaryButton()->text().chopped(3)), start);
     if (!path.isEmpty()) {
         saveTo(path);
     }

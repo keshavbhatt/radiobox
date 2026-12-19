@@ -53,6 +53,7 @@ private:
     model::PlayerTools* m_tools;
     QSystemTrayIcon* m_icon;
     QPointer<QMenu> m_menu;
+    QPointer<QMenu> m_sleep;
 };
 
 } // namespace radiobird::ui

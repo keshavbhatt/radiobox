@@ -14,9 +14,12 @@
 #include "ui/player/small_player.h"
 #include "ui/shell/desk.h"
 #include "ui/shell/main_window.h"
+#include "ui/shell/tray.h"
 
 #include <QApplication>
 #include <QFile>
+#include <QMenu>
+#include <QSystemTrayIcon>
 #include <QSignalSpy>
 #include <QStandardPaths>
 #include <QTemporaryDir>
@@ -24,6 +27,7 @@
 #include <QTimer>
 
 #include <csignal>
+#include <functional>
 
 using namespace Qt::StringLiterals;
 using namespace radiobird;
@@ -98,6 +102,50 @@ private Q_SLOTS:
         Q_EMIT controls.quitRequested();
         QCOMPARE(quit.size(), 1);
         QVERIFY(desk->closeNote() == nullptr);
+    }
+
+    void theTrayMenuReadsWellOnThePanel()
+    {
+        Window w;
+        Tray* tray = w.window.desk()->tray();
+        QVERIFY(tray != nullptr);
+        QVERIFY(w.data.apply(u"bar:playing"_s));
+
+        // The panel draws the menu from the actions: no line of it is empty.
+        const auto emptyLines = [](QMenu* menu) {
+            QStringList empty;
+            const std::function<void(QMenu*)> walk = [&](QMenu* m) {
+                for (QAction* a : m->actions()) {
+                    if (!a->isSeparator() && a->text().isEmpty()) {
+                        empty << a->objectName();
+                    }
+                    if (a->menu() != nullptr) {
+                        walk(a->menu());
+                    }
+                }
+            };
+            walk(menu);
+            return empty;
+        };
+        tray->fill();
+        QVERIFY2(emptyLines(tray->menu()).isEmpty(), qPrintable(emptyLines(tray->menu()).join(u',')));
+        bool favourites = false;
+        for (QAction* a : tray->menu()->actions()) {
+            favourites = favourites || a->text() == u"Favourites"_s;
+        }
+        QVERIFY(favourites);
+
+        // Opened again and again, the menu keeps one sleep timer menu.
+        tray->fill();
+        tray->fill();
+        QCOMPARE(tray->menu()->findChildren<QMenu*>().size(), 1);
+
+        // The middle button plays or stops.
+        QVERIFY(w.data.player()->state().isActive());
+        Q_EMIT tray->icon()->activated(QSystemTrayIcon::MiddleClick);
+        QVERIFY(!w.data.player()->state().isActive());
+        Q_EMIT tray->icon()->activated(QSystemTrayIcon::MiddleClick);
+        QVERIFY(w.data.player()->state().isActive());
     }
 
     void aProfileStartsWithTheComputerThroughItsOwnEntry()

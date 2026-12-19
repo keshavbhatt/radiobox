@@ -173,7 +173,7 @@ void StationSheet::build()
     pictureRow->addStretch(1);
     connect(choose, &QPushButton::clicked, this, [this] {
         const QString file = QFileDialog::getOpenFileName(
-            this, tr("Choose a picture"), QStandardPaths::writableLocation(QStandardPaths::PicturesLocation),
+            this, titleWithApp(tr("Choose a picture")), QStandardPaths::writableLocation(QStandardPaths::PicturesLocation),
             tr("Pictures (*.png *.jpg *.jpeg *.webp *.svg)"));
         if (!file.isEmpty()) {
             m_picture = file;

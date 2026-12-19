@@ -50,6 +50,10 @@ int main(int argc, char* argv[])
     // with the launcher, and the desktop finds the icon and the name, whatever the profile.
     QGuiApplication::setDesktopFileName(QString::fromLatin1(app::version::kDesktopId));
     const QString displayName = QString::fromLatin1(app::version::kDisplayName);
+    // The name the desktop shows for the tray icon (its title in the panel's settings) and the
+    // one window titles end with, "Small player - Radiobird", whatever the profile is called.
+    // Every window's title ends with it, so Qt adds nothing of its own to a title.
+    QGuiApplication::setApplicationDisplayName(displayName);
     // The words are English; dates and numbers are written as the English of the user's region
     // writes them ("16 December 2026", "9.420" in Germany), never in a language the window is not in.
     QLocale::setDefault(QLocale(QLocale::English, QLocale::system().territory()));
