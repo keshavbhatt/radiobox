@@ -5,8 +5,10 @@
 #include "tk/ui/style.h"
 #include "tk/ui/surfaces.h"
 #include "ui/model/sources.h"
+#include "ui/pages/browse_page.h"
 #include "ui/pages/home_page.h"
 #include "ui/pages/place_pages.h"
+#include "ui/pages/results_page.h"
 #include "ui/parts/menus.h"
 #include "ui/sheets/settings_sheet.h"
 #include "ui/shell/ground.h"
@@ -16,12 +18,17 @@
 #include <QAbstractButton>
 #include <QAction>
 #include <QButtonGroup>
+#include <QClipboard>
+#include <QDesktopServices>
+#include <QGuiApplication>
 #include <QKeyEvent>
 #include <QLineEdit>
 #include <QMenu>
 #include <QShortcut>
 #include <QStackedWidget>
+#include <QTimer>
 #include <QToolButton>
+#include <QUrl>
 #include <QVBoxLayout>
 
 using namespace Qt::StringLiterals;
@@ -46,6 +53,8 @@ MainWindow::MainWindow(const Sources& sources, QWidget* parent)
     , m_top(nullptr)
     , m_pages(new QStackedWidget(this))
     , m_home(new HomePage(m_catalogue, m_library, m_pages))
+    , m_browse(new BrowsePage(m_catalogue, m_pages))
+    , m_results(new ResultsPage(m_catalogue, m_library, m_pages))
     , m_bar(new PlayingBar(this))
 {
     setObjectName(u"mainWindow"_s);
@@ -68,11 +77,13 @@ MainWindow::MainWindow(const Sources& sources, QWidget* parent)
     settings->setToolTip(tipWithKey(tr("Settings"), QKeySequence(Qt::CTRL | Qt::Key_Comma)));
 
     m_pages->addWidget(m_home);
-    for (const QString& title : {tr("Browse"), tr("Favourites"), tr("History"), tr("Recordings")}) {
+    m_pages->addWidget(m_browse);
+    for (const QString& title : {tr("Favourites"), tr("History"), tr("Recordings")}) {
         m_pages->addWidget(new PlacePage(title, m_pages));
     }
     auto* nowPlaying = new NowPlayingPage(m_pages);
     m_pages->addWidget(nowPlaying);
+    m_pages->addWidget(m_results);
 
     auto* ground = new Ground(this);
     m_top = new TopBar(m_catalogue.stationCount(), ground);
@@ -103,10 +114,15 @@ MainWindow::MainWindow(const Sources& sources, QWidget* parent)
     connect(m_home, &HomePage::historyRequested, this, [this] { openPlace(History); });
     connect(m_home, &HomePage::favouritesRequested, this, [this] { openPlace(Favourites); });
     connect(m_home, &HomePage::browseRequested, this, [this] { openPlace(Browse); });
-    connect(m_home, &HomePage::styleRequested, this, [this] { openPlace(Browse); });
+    connect(m_home, &HomePage::styleRequested, this, [this](const QString& style) {
+        model::SearchQuery query;
+        query.style = style.toLower();
+        openResults(query);
+    });
     connect(&m_library, &model::Library::favouritesChanged, this, &MainWindow::showState);
     connect(&m_catalogue, &model::Catalogue::changed, this, [this] { m_top->setStationCount(m_catalogue.stationCount()); });
     wireBar();
+    wireBrowse();
     buildShortcuts();
     showState();
     fitWidth();
@@ -130,6 +146,76 @@ void MainWindow::wireBar()
     });
 }
 
+void MainWindow::wireBrowse()
+{
+    connect(m_top, &TopBar::searchChanged, this, &MainWindow::search);
+    connect(m_browse, &BrowsePage::playRequested, &m_player, &model::Player::play);
+    connect(m_browse, &BrowsePage::stationMenuRequested, this, &MainWindow::openStationMenu);
+    connect(m_browse, &BrowsePage::choiceRequested, this,
+            [this](model::ChoiceKind kind, const QString& key, const QString& /*label*/) {
+                model::SearchQuery query;
+                switch (kind) {
+                case model::ChoiceKind::Country:
+                    query.country = key;
+                    break;
+                case model::ChoiceKind::Language:
+                    query.language = key;
+                    break;
+                case model::ChoiceKind::Style:
+                    query.style = key;
+                    break;
+                case model::ChoiceKind::Format:
+                    query.format = key;
+                    break;
+                }
+                openResults(query);
+            });
+    connect(m_browse, &BrowsePage::allRequested, this, [this](model::ChoiceKind kind) {
+        openResults({});
+        QTimer::singleShot(0, m_results, [this, kind] { m_results->openChoices(kind); });
+    });
+    connect(m_browse, &BrowsePage::topVotedRequested, this, [this] {
+        model::SearchQuery query;
+        query.sort = model::Sort::Votes;
+        openResults(query);
+    });
+    connect(m_results, &ResultsPage::playRequested, &m_player, &model::Player::play);
+    connect(m_results, &ResultsPage::stationMenuRequested, this, &MainWindow::openStationMenu);
+    connect(m_results, &ResultsPage::suggestionChosen, this, [this](const QString& text) {
+        m_top->search()->setText(text);
+    });
+}
+
+void MainWindow::search(const QString& text)
+{
+    if (text.trimmed().isEmpty()) {
+        // The field was emptied: back to where the search started.
+        if (currentPlace() == Results && m_results->query().text.trimmed().size() > 0) {
+            m_results->setText(text);
+            goBack();
+        }
+        return;
+    }
+    if (currentPlace() == Results) {
+        m_results->setText(text);
+        return;
+    }
+    model::SearchQuery query;
+    query.text = text;
+    m_results->setQuery(query);
+    openPlace(Results);
+}
+
+void MainWindow::openResults(const model::SearchQuery& query)
+{
+    {
+        const QSignalBlocker block(m_top->search());
+        m_top->search()->clear();
+    }
+    m_results->setQuery(query);
+    openPlace(Results);
+}
+
 void MainWindow::buildShortcuts()
 {
     const auto shortcut = [this](const QKeySequence& key, auto slot) {
@@ -150,7 +236,10 @@ void MainWindow::showState()
 {
     const model::PlayingState state = m_player.state();
     m_bar->setState(state, state.hasStation() && m_library.isFavourite(state.station.id));
-    m_home->setPlaying(state.isActive() ? state.station.id : QString());
+    const QString playing = state.isActive() ? state.station.id : QString();
+    m_home->setPlaying(playing);
+    m_browse->setPlaying(playing);
+    m_results->setPlaying(playing);
 }
 
 Page* MainWindow::page(int place) const
@@ -186,7 +275,12 @@ void MainWindow::openPlace(int place)
             group->setExclusive(true);
         }
     } else {
-        m_rail->setCurrent(place);
+        m_rail->setCurrent(place == Results ? Browse : place);
+    }
+    m_top->setBackShown(place == Results);
+    if (place != Results && !m_top->search()->text().isEmpty()) {
+        const QSignalBlocker block(m_top->search());
+        m_top->search()->clear();
     }
     m_bar->setNowPlayingOpen(place == NowPlaying);
 }
@@ -242,7 +336,21 @@ QMenu* MainWindow::openStationMenu(const model::Station& station, QWidget* ancho
     connect(menuAction(menu, u"play"_s), &QAction::triggered, this, [this, station] { m_player.play(station); });
     connect(menuAction(menu, u"favourite"_s), &QAction::triggered, this,
             [this, station, favourite] { m_library.setFavourite(station, !favourite); });
+    connect(menuAction(menu, u"copyAddress"_s), &QAction::triggered, this,
+            [station] { QGuiApplication::clipboard()->setText(station.address); });
+    menuAction(menu, u"copyAddress"_s)->setEnabled(!station.address.isEmpty());
+    const QUrl site(station.homepage);
+    const bool web = site.isValid() && (site.scheme() == u"https" || site.scheme() == u"http");
+    menuAction(menu, u"website"_s)->setEnabled(web);
+    connect(menuAction(menu, u"website"_s), &QAction::triggered, this, [site] { QDesktopServices::openUrl(site); });
+    connect(menuAction(menu, u"vote"_s), &QAction::triggered, this, [this, station] { m_catalogue.vote(station); });
+    connect(menuAction(menu, u"hide"_s), &QAction::triggered, this, [this, station] { m_catalogue.hide(station); });
     if (anchor != nullptr) {
+        // The button that opened the menu stays pressed while it is open.
+        if (auto* button = qobject_cast<QAbstractButton*>(anchor)) {
+            button->setDown(true);
+            connect(menu, &QMenu::aboutToHide, button, [button] { button->setDown(false); });
+        }
         popUnder(menu, anchor);
     } else {
         menu->popup(globalPos);

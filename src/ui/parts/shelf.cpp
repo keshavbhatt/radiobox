@@ -75,6 +75,31 @@ void EvenRow::setColumns(int columns)
     }
 }
 
+void EvenRow::setRows(int rows)
+{
+    if (rows != m_rows) {
+        m_rows = std::max(0, rows);
+        updateGeometry();
+        place();
+    }
+}
+
+int EvenRow::rowsShown() const
+{
+    const int needed = static_cast<int>((m_parts.size() + m_columns - 1) / m_columns);
+    return m_rows == 0 ? needed : std::min(m_rows, std::max(1, needed));
+}
+
+int EvenRow::rowHeight(int column) const
+{
+    int high = 0;
+    for (const QWidget* part : m_parts) {
+        const int own = part->heightForWidth(column);
+        high = std::max(high, own > 0 ? own : part->sizeHint().height());
+    }
+    return high;
+}
+
 int EvenRow::columnWidth(int width) const
 {
     const int gap = scaled(m_gap);
@@ -83,13 +108,8 @@ int EvenRow::columnWidth(int width) const
 
 int EvenRow::heightForWidth(int width) const
 {
-    const int column = columnWidth(width);
-    int high = 0;
-    for (const QWidget* part : m_parts) {
-        const int own = part->heightForWidth(column);
-        high = std::max(high, own > 0 ? own : part->sizeHint().height());
-    }
-    return high;
+    const int rows = rowsShown();
+    return (rows * rowHeight(columnWidth(width))) + ((rows - 1) * scaled(m_gap));
 }
 
 QSize EvenRow::sizeHint() const
@@ -122,20 +142,22 @@ void EvenRow::place()
     }
     const int gap = scaled(m_gap);
     const int column = columnWidth(width());
+    const int high = rowHeight(column);
+    const int shown = rowsShown() * m_columns;
     // The pixels the division leaves over go to the first columns, one each.
-    int spare = width() - (m_columns * column) - ((m_columns - 1) * gap);
-    int x = 0;
+    const int spare = width() - (m_columns * column) - ((m_columns - 1) * gap);
     for (int i = 0; i < m_parts.size(); ++i) {
         QWidget* part = m_parts.at(i);
-        if (i >= m_columns) {
+        if (i >= shown) {
             part->hide();
             continue;
         }
-        const int wide = column + (spare > 0 ? 1 : 0);
-        spare = std::max(0, spare - 1);
-        part->setGeometry(x, 0, wide, height());
+        const int col = i % m_columns;
+        const int row = i / m_columns;
+        const int x = (col * (column + gap)) + std::min(col, spare);
+        const int wide = column + (col < spare ? 1 : 0);
+        part->setGeometry(x, row * (high + gap), wide, high);
         part->show();
-        x += wide + gap;
     }
 }
 
@@ -261,6 +283,11 @@ void Shelf::setPlaying(const QString& stationId)
 void Shelf::setColumns(int columns)
 {
     m_row->setColumns(columns);
+}
+
+void Shelf::setRows(int rows)
+{
+    m_row->setRows(rows);
 }
 
 QList<StationCard*> Shelf::cards() const

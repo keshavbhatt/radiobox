@@ -1,5 +1,6 @@
 #pragma once
 
+#include "ui/model/search.h"
 #include "ui/model/station.h"
 
 #include <QList>
@@ -21,8 +22,10 @@ class Library;
 class Player;
 } // namespace model
 
+class BrowsePage;
 class HomePage;
 class Page;
+class ResultsPage;
 class PlayingBar;
 class TopBar;
 
@@ -50,6 +53,8 @@ public:
         History,
         Recordings,
         NowPlaying,
+        /// What a search or a filter finds, opened from Browse or the search: Browse stays marked.
+        Results,
     };
 
     explicit MainWindow(const Sources& sources, QWidget* parent = nullptr);
@@ -71,6 +76,8 @@ public:
     [[nodiscard]] TopBar* topBar() const { return m_top; }
     [[nodiscard]] PlayingBar* playingBar() const { return m_bar; }
     [[nodiscard]] HomePage* homePage() const { return m_home; }
+    [[nodiscard]] BrowsePage* browsePage() const { return m_browse; }
+    [[nodiscard]] ResultsPage* resultsPage() const { return m_results; }
     [[nodiscard]] Page* page(int place) const;
 
 protected:
@@ -80,6 +87,10 @@ protected:
 private:
     void buildShortcuts();
     void wireBar();
+    void wireBrowse();
+    void search(const QString& text);
+    /// The results of `query`, opened from Browse: the search field is emptied.
+    void openResults(const model::SearchQuery& query);
     void showState();
     void fitWidth();
 
@@ -90,6 +101,8 @@ private:
     TopBar* m_top;
     QStackedWidget* m_pages;
     HomePage* m_home;
+    BrowsePage* m_browse;
+    ResultsPage* m_results;
     PlayingBar* m_bar;
     QList<QAbstractButton*> m_places;
     QList<int> m_trail;

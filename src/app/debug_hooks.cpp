@@ -4,15 +4,21 @@
 #include "tk/ui/testing.h"
 #include "ui/model/fake_data.h"
 #include "ui/pages/home_page.h"
+#include "ui/pages/results_page.h"
+#include "ui/parts/choice_box.h"
+#include "ui/parts/rows.h"
 #include "ui/parts/shelf.h"
 #include "ui/parts/station_card.h"
 #include "ui/shell/main_window.h"
+#include "ui/shell/top_bar.h"
 
 #include <QAbstractButton>
 #include <QApplication>
+#include <QLineEdit>
 #include <QMenu>
 #include <QPainter>
 #include <QPixmap>
+#include <QToolButton>
 #include <QTimer>
 
 using namespace Qt::StringLiterals;
@@ -42,6 +48,40 @@ ui::StationCard* cardOf(const MainWindow& window, const QString& key)
         }
     }
     return first;
+}
+
+/// `filter:<kind>=<key>`: country, language, style, quality or format set as if chosen.
+void openFilter(MainWindow& window, const QString& rest)
+{
+    const QString kind = rest.section(u'=', 0, 0);
+    const QString key = rest.section(u'=', 1);
+    ui::ResultsPage* results = window.resultsPage();
+    static const QStringList kinds{u"country"_s, u"language"_s, u"style"_s, u"format"_s};
+    ui::ChoiceBox* box = kind == u"quality"_s ? results->quality()
+                         : kinds.contains(kind)
+                             ? results->filter(static_cast<ui::model::ChoiceKind>(kinds.indexOf(kind)))
+                             : nullptr;
+    if (box == nullptr) {
+        qWarning("RADIOBIRD_DEBUG_OPEN: no filter \"%s\"", qPrintable(kind));
+        return;
+    }
+    box->setCurrentKey(key);
+    Q_EMIT box->chosen();
+}
+
+/// `row:hover=<i>` or `row:menu=<i>`: a row of the results under the pointer, or its menu open.
+void openRow(MainWindow& window, const QString& rest)
+{
+    const int index = rest.section(u'=', 1).toInt();
+    ui::StationRow* row = window.resultsPage()->row(index);
+    if (row == nullptr) {
+        qWarning("RADIOBIRD_DEBUG_OPEN: no row %d", index);
+        return;
+    }
+    row->setForcedHover(true);
+    if (rest.startsWith(u"menu"_s)) {
+        window.openStationMenu(row->station(), row->moreButton(), {});
+    }
 }
 
 void open(MainWindow& window, ui::model::FakeData* data, const QString& step)
@@ -76,6 +116,17 @@ void open(MainWindow& window, ui::model::FakeData* data, const QString& step)
             card->setForcedHover(true);
             window.openStationMenu(card->station(), card->moreButton(), {});
         }
+    } else if (what == u"search"_s) {
+        window.topBar()->search()->setText(rest);
+    } else if (what == u"focus"_s && rest == u"search"_s) {
+        window.topBar()->search()->setFocus(Qt::ShortcutFocusReason);
+        window.topBar()->search()->end(false);
+    } else if (what == u"filter"_s) {
+        openFilter(window, rest);
+    } else if (what == u"sort"_s && rest == u"open"_s) {
+        window.resultsPage()->sort()->showPopup();
+    } else if (what == u"row"_s) {
+        openRow(window, rest);
     } else if (what == u"wait"_s) {
         return;
     } else {

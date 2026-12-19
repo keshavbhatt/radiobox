@@ -38,6 +38,28 @@ Page::Page(const QString& title, QWidget* parent)
 
 Page::~Page() = default;
 
+void Page::setHeadLine(QWidget* line)
+{
+    // The title's column is the one layout in the head's row.
+    QLayout* row = m_head->layout();
+    for (int i = 0; i < row->count(); ++i) {
+        if (auto* words = qobject_cast<QVBoxLayout*>(row->itemAt(i)->layout())) {
+            line->setParent(m_head);
+            words->addWidget(line);
+            m_lined = true;
+            fitMargins();
+            return;
+        }
+    }
+}
+
+void Page::setSubtitle(const QString& subtitle)
+{
+    m_head->setSubtitle(subtitle);
+    m_lined = !subtitle.isEmpty();
+    fitMargins();
+}
+
 void Page::setNarrow(bool narrow)
 {
     m_narrow = narrow;
@@ -58,7 +80,7 @@ void Page::fitMargins()
     const QFont title = tk::ui::font(Role::Title);
     const int line = qRound(leading::kTitle * QFontInfo(title).pixelSize());
     const int tails = std::max(0, (QFontMetrics(title).height() - line + 1) / 2);
-    m_outer->setSpacing(std::max(0, gap::sections() - tails));
+    m_outer->setSpacing(m_lined ? gap::sections() : std::max(0, gap::sections() - tails));
 }
 
 } // namespace radiobird::ui

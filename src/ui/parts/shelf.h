@@ -12,8 +12,8 @@ namespace radiobird::ui {
 
 class StationCard;
 
-/// Parts of equal width in one row, as many as there are columns; those past the columns are
-/// hidden. As tall as its tallest part at that width.
+/// Parts of equal width in rows of `columns`, one row unless told otherwise; those past the rows
+/// are hidden. Each row as tall as its tallest part at that width.
 class EvenRow : public QWidget
 {
     Q_OBJECT
@@ -28,6 +28,8 @@ public:
     void clear();
     void setColumns(int columns);
     [[nodiscard]] int columns() const { return m_columns; }
+    /// How many rows show; 0 for as many as the parts need.
+    void setRows(int rows);
     [[nodiscard]] const QList<QWidget*>& parts() const { return m_parts; }
 
     [[nodiscard]] int heightForWidth(int width) const override;
@@ -39,11 +41,14 @@ protected:
 
 private:
     [[nodiscard]] int columnWidth(int width) const;
+    [[nodiscard]] int rowsShown() const;
+    [[nodiscard]] int rowHeight(int column) const;
     void place();
 
     QList<QWidget*> m_parts;
     int m_gap;
     int m_columns = 6;
+    int m_rows = 1;
 };
 
 /// A style to browse by, as a coloured tile with its name.
@@ -90,6 +95,8 @@ public:
     /// Marks the card of the station that plays.
     void setPlaying(const QString& stationId);
     void setColumns(int columns);
+    /// How many rows of cards or tiles show; 0 for all of them.
+    void setRows(int rows);
     [[nodiscard]] QList<StationCard*> cards() const;
     [[nodiscard]] QPushButton* link() const { return m_link; }
     /// How far the cards reach past the heading at each side.

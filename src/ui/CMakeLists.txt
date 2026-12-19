@@ -9,16 +9,24 @@ qt_add_library(radiobird_ui STATIC
     model/sources.h
     model/station.cpp
     model/station.h
+    pages/browse_page.cpp
+    pages/browse_page.h
     pages/home_page.cpp
     pages/home_page.h
     pages/page.cpp
     pages/page.h
     pages/place_pages.cpp
     pages/place_pages.h
+    pages/results_page.cpp
+    pages/results_page.h
     look.cpp
     look.h
+    parts/choice_box.cpp
+    parts/choice_box.h
     parts/controls.cpp
     parts/controls.h
+    parts/flow_row.cpp
+    parts/flow_row.h
     parts/menus.cpp
     parts/menus.h
     parts/picture_button.cpp

@@ -22,6 +22,11 @@ public:
     ~Page() override;
 
     [[nodiscard]] tk::ui::PageHead* head() const { return m_head; }
+    /// Puts `line` under the title, where a second line goes, for one that is more than words
+    /// (a count with a state beside it).
+    void setHeadLine(QWidget* line);
+    /// The line of words under the title ("214 songs in the last 30 days").
+    void setSubtitle(const QString& subtitle);
     [[nodiscard]] QString title() const { return m_title; }
     /// Below 1000 px of window. Pages that change with it override this.
     virtual void setNarrow(bool narrow);
@@ -41,6 +46,8 @@ private:
     QVBoxLayout* m_body;
     tk::ui::PageHead* m_head;
     bool m_narrow = false;
+    /// The head ends with a line under the title, not with the title's tails.
+    bool m_lined = false;
 };
 
 } // namespace radiobird::ui
