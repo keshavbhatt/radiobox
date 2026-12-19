@@ -4,6 +4,7 @@
 
 #include "app/adapters/media_link.h"
 #include "app/quit_signals.h"
+#include "tk/ui/overlays.h"
 #include "platform/autostart.h"
 #include "platform/media_controls.h"
 #include "ui/model/fake_data.h"
@@ -18,6 +19,7 @@
 
 #include <QApplication>
 #include <QFile>
+#include <QLabel>
 #include <QMenu>
 #include <QSystemTrayIcon>
 #include <QSignalSpy>
@@ -102,6 +104,23 @@ private Q_SLOTS:
         Q_EMIT controls.quitRequested();
         QCOMPARE(quit.size(), 1);
         QVERIFY(desk->closeNote() == nullptr);
+    }
+
+    void theCloseNoteSaysWhatPlaysOn()
+    {
+        Window w;
+        QVERIFY(w.data.apply(u"bar:stopped"_s));
+        w.window.close();
+        QCoreApplication::processEvents();
+        tk::ui::Sheet* note = w.window.desk()->closeNote();
+        QVERIFY(note != nullptr);
+        QStringList words;
+        for (const QLabel* l : note->findChildren<QLabel*>()) {
+            words << l->text();
+        }
+        // Nothing plays: no station plays on.
+        QVERIFY2(words.contains(u"Radiobird is in the tray"_s), qPrintable(words.join(u'|')));
+        QVERIFY(!words.join(u' ').contains(u"plays on"_s));
     }
 
     void theTrayMenuReadsWellOnThePanel()

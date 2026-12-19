@@ -394,11 +394,15 @@ bool Desk::closeToTray()
         return true;
     }
     m_noteShownThisRun = true;
-    auto* note = new Sheet(tr("Radiobird keeps playing"), &m_window);
+    // With nothing playing there is no station to play on: the note says only where Radiobird is.
+    const bool playing = m_player.state().isActive();
+    auto* note = new Sheet(playing ? tr("Radiobird keeps playing") : tr("Radiobird is in the tray"), &m_window);
     note->setObjectName(u"closeNote"_s);
     note->setWidthPx(kNoteWidth);
-    auto* words = new Paragraph(tr("The window is closed, and the station plays on. Radiobird is in the tray, by the "
-                                   "clock: click the radio to bring the window back or to stop."),
+    auto* words = new Paragraph(playing ? tr("The window is closed, and the station plays on. Radiobird is in the "
+                                             "tray, by the clock: click the radio to bring the window back or to stop.")
+                                        : tr("The window is closed. Radiobird is in the tray, by the clock: click the "
+                                             "radio to bring the window back."),
                                 note);
     note->body()->addWidget(words);
     auto* again = new QCheckBox(tr("Do not tell me again"), note);
