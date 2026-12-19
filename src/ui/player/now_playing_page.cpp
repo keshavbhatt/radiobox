@@ -46,6 +46,11 @@ constexpr int kBars = 72;
 constexpr int kBarsNarrow = 56;
 constexpr int kVizLeast = 64;
 constexpr int kVizMost = 160;
+/// The Ring needs height more than width: with it the song takes its compact form, and the
+/// ring may be this high (owner, 2026-12-20: small and crowded in a window).
+constexpr int kRingMost = 340;
+/// And in a tall window it may take this share of the window's height, more than the others.
+constexpr qreal kRingShare = 0.45;
 /// In a tall window the visualizer may take this share of the window's height, so a large
 /// screen is not left empty under it.
 constexpr qreal kVizShare = 0.3;
@@ -155,7 +160,7 @@ void NowPlayingPage::buildHead()
     connect(back, &QPushButton::clicked, this, &NowPlayingPage::backRequested);
 
     m_choiceLabel = label(tr("Visualizer"), Role::Small, Tone::Muted, this);
-    m_choice = segmentBox({tr("Bars"), tr("Wave"), tr("Mirror"), tr("Glow"), tr("Ring"), tr("Off")}, static_cast<int>(m_tools.visualizerMode()), nullptr, this);
+    m_choice = segmentBox({tr("Bars"), tr("Wave"), tr("Mirror"), tr("Glow"), tr("Ring"), tr("Lights"), tr("Off")}, static_cast<int>(m_tools.visualizerMode()), nullptr, this);
     m_choice->setObjectName(u"visualizerChoice"_s);
     m_choice->setAccessibleName(tr("Visualizer"));
     m_fullScreen = iconButton(u"audio-waveform"_s, tr("Visualizer full screen"), QKeySequence(Qt::Key_F11),
@@ -305,16 +310,18 @@ void NowPlayingPage::fit()
     const QWidget* top = window();
     const qreal high = (top != nullptr ? top->height() : height()) / textScale();
     const bool narrow = isNarrow();
-    const bool low = narrow || high < kLowBelow;
-    const bool off = m_tools.visualizerMode() == model::VisualizerMode::Off;
+    const model::VisualizerMode mode = m_tools.visualizerMode();
+    const bool ring = mode == model::VisualizerMode::Ring;
+    const bool low = narrow || ring || high < kLowBelow;
+    const bool off = mode == model::VisualizerMode::Off;
     m_art->setSide(low ? kArtLow : kArt);
     m_choiceLabel->setVisible(!narrow);
-    // Five choices: in a narrow window the choice is the small one, so the title keeps its room.
+    // Seven choices: in a narrow window the choice is the small one, so the title keeps its room.
     m_choice->setSmall(narrow);
     m_fullScreen->setVisible(!off);
     m_vizHolder->setVisible(!off);
-    const bool standing = m_tools.visualizerMode() == model::VisualizerMode::Bars ||
-                          m_tools.visualizerMode() == model::VisualizerMode::Glow;
+    const bool standing = mode == model::VisualizerMode::Bars || mode == model::VisualizerMode::Glow ||
+                          mode == model::VisualizerMode::Lights;
     body()->setStretch(body()->indexOf(m_vizAbove), 1);
     body()->setStretch(body()->indexOf(m_vizBelow), standing || off ? 0 : 1);
     m_viz->setBars(narrow ? kBarsNarrow : kBars);
@@ -323,8 +330,8 @@ void NowPlayingPage::fit()
         m_vizHolder->setFixedHeight(scaled(kVizLeast));
     } else {
         m_vizHolder->setMinimumHeight(scaled(kVizLeast));
-        const int tall = top != nullptr ? qRound(top->height() * kVizShare) : 0;
-        m_vizHolder->setMaximumHeight(std::max(scaled(kVizMost), tall));
+        const int tall = top != nullptr ? qRound(top->height() * (ring ? kRingShare : kVizShare)) : 0;
+        m_vizHolder->setMaximumHeight(std::max(scaled(ring ? kRingMost : kVizMost), tall));
     }
     // Too short for it all: the visualizer keeps its height under the song, the earlier songs
     // go under it, and the page scrolls to them.
@@ -460,7 +467,8 @@ void NowPlayingPage::refreshEarlier()
     const QWidget* top = window();
     const qreal high = (top != nullptr ? top->height() : height()) / textScale();
     // Under the visualizer in a short window there is room for as many as in a tall one.
-    const int most = high >= kShortBelow && (isNarrow() || high < kLowBelow) ? kEarlierLow : kEarlier;
+    const bool ring = m_tools.visualizerMode() == model::VisualizerMode::Ring;
+    const int most = high >= kShortBelow && (isNarrow() || ring || high < kLowBelow) ? kEarlierLow : kEarlier;
     int shown = 0;
     // The song playing heads the history: the ones before it are listed.
     bool skippedNow = false;

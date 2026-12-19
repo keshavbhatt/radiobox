@@ -91,6 +91,9 @@ enum class VisualizerMode
     /// The spectrum round a circle with rays, and the wave as a loop inside. Its frames carry
     /// the spectrum's levels and colours, then kRingWaveColumns levels of the wave after them.
     Ring,
+    /// An amplifier's lights: a column of round lights for each band of the spectrum, lit from
+    /// the bottom, green, then amber, orange and red at the top.
+    Lights,
     Off,
 };
 

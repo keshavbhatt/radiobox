@@ -478,12 +478,13 @@ private Q_SLOTS:
         w.openNowPlaying();
         QVERIFY(w.page().visualizer()->isVisible());
         QVERIFY(w.page().fullScreenButton()->isVisible());
-        // Bars, Wave, Mirror, Glow, Ring, Off.
-        QCOMPARE(w.page().visualizerChoice()->group()->buttons().size(), 6);
+        // Bars, Wave, Mirror, Glow, Ring, Lights, Off.
+        QCOMPARE(w.page().visualizerChoice()->group()->buttons().size(), 7);
         QCOMPARE(w.page().visualizerChoice()->segment(2)->text(), u"Mirror"_s);
         QCOMPARE(w.page().visualizerChoice()->segment(3)->text(), u"Glow"_s);
         QCOMPARE(w.page().visualizerChoice()->segment(4)->text(), u"Ring"_s);
-        w.page().visualizerChoice()->setCurrent(5);
+        QCOMPARE(w.page().visualizerChoice()->segment(5)->text(), u"Lights"_s);
+        w.page().visualizerChoice()->setCurrent(6);
         QCoreApplication::processEvents();
         QCOMPARE(w.tools.visualizerMode(), VisualizerMode::Off);
         QVERIFY(!w.page().visualizer()->isVisible());
@@ -1086,11 +1087,80 @@ private Q_SLOTS:
             }
             return lit;
         };
-        // The marks' circle is lit nearly all round; the middle is not.
-        const int ring = std::max({litAround(0.56), litAround(0.57), litAround(0.58)});
+        // The marks' circle is lit nearly all round; the middle is not. A small ring's circle is
+        // larger in its box.
+        const int ring = std::max({litAround(0.56), litAround(0.57), litAround(0.58), litAround(0.69),
+                                   litAround(0.7), litAround(0.71)});
         QVERIFY2(ring > 40, qPrintable(QString::number(ring)));
         QCOMPARE(picture.pixelColor(centre), ground);
         QCOMPARE(picture.pixelColor(picture.width() - 1, picture.height() - 1), ground);
+        w.faultless(&w.window);
+    }
+
+    // Owner, 2026-12-20: in a window the ring was small and crowded. With Ring the song takes
+    // its compact form, one earlier song, and the ring gets the height.
+    void ringTakesTheRoomInAWindow()
+    {
+        Window w;
+        w.openNowPlaying();
+        w.window.resize(1440, 1000);
+        QCoreApplication::processEvents();
+        w.tools.setVisualizerMode(VisualizerMode::Bars);
+        QCoreApplication::processEvents();
+        const int barsHigh = w.page().visualizer()->height();
+        const int barsEarlier = w.page().earlierCount();
+        w.tools.setVisualizerMode(VisualizerMode::Ring);
+        QCoreApplication::processEvents();
+        const int ringHigh = w.page().visualizer()->height();
+        qInfo() << "visualizer height: bars" << barsHigh << "ring" << ringHigh;
+        QVERIFY2(ringHigh > barsHigh * 4 / 3, qPrintable(u"%1 against %2"_s.arg(ringHigh).arg(barsHigh)));
+        QVERIFY(w.page().earlierCount() <= 1);
+        QVERIFY(barsEarlier >= w.page().earlierCount());
+        w.faultless(&w.window);
+    }
+
+    // The Lights look (owner, 2026-12-20): columns of round lights, lit from the bottom, green
+    // there, red at the top, the unlit ones dark but there.
+    void lightsStandInColumnsGreenToRed()
+    {
+        Window w;
+        w.openNowPlaying();
+        w.window.resize(1280, 1000);
+        w.page().visualizerChoice()->setCurrent(5);
+        QCoreApplication::processEvents();
+        QCOMPARE(w.tools.visualizerMode(), VisualizerMode::Lights);
+        player::VisualizerView* view = w.page().visualizer();
+        QElapsedTimer settling;
+        settling.start();
+        while (settling.elapsed() < 500) {
+            view->repaint();
+            QTest::qWait(16);
+        }
+        const QImage picture = view->grab().toImage().convertToFormat(QImage::Format_RGB32);
+        const qreal ratio = picture.devicePixelRatio();
+        const QSize box = view->size();
+        const int rows = player::LightsLook::rowsFor(box);
+        const double across = static_cast<double>(box.width()) / player::LightsLook::kColumns;
+        const double high = std::min(across, static_cast<double>(box.height()) / rows);
+        const auto lamp = [&](int column, int row) {
+            const QPointF at((column + 0.5) * across, box.height() - ((row + 0.5) * high));
+            return picture.pixelColor((at * ratio).toPoint());
+        };
+        int greenLit = 0;
+        int redDark = 0;
+        for (int column = 0; column < player::LightsLook::kColumns; ++column) {
+            const QColor foot = lamp(column, 0);
+            greenLit += foot.hsvHue() > 90 && foot.hsvHue() < 160 && foot.value() > 150 ? 1 : 0;
+            const QColor top = lamp(column, rows - 1);
+            redDark += (top.hsvHue() > 320 || top.hsvHue() < 20) && top.value() < 110 ? 1 : 0;
+        }
+        qInfo() << rows << "rows; lit green at the foot" << greenLit << "dark red at the top" << redDark;
+        QVERIFY(rows >= player::LightsLook::kLeastRows);
+        QVERIFY(greenLit > player::LightsLook::kColumns / 2);
+        QVERIFY(redDark > player::LightsLook::kColumns / 2);
+        // Between two lamps of the foot row, the ground.
+        const QPointF between(across, box.height() - (high / 2));
+        QVERIFY(picture.pixelColor((between * ratio).toPoint()).value() < lamp(1, 0).value());
         w.faultless(&w.window);
     }
 

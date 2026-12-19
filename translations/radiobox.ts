@@ -2199,6 +2199,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Lights</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Visualizer full screen</source>
         <translation type="unfinished"></translation>
     </message>
@@ -2251,6 +2255,10 @@
     </message>
     <message>
         <source>Ring</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Lights</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

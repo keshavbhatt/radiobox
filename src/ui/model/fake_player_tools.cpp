@@ -242,7 +242,7 @@ void FakePlayerTools::frame()
     if (m_mode == VisualizerMode::Ring) {
         Q_EMIT levelsChanged(mirrorLevels(kSpectrumColumns, seed) + waveLevels(kRingWaveColumns, seed),
                              mirrorColours(kSpectrumColumns, seed));
-    } else if (m_mode == VisualizerMode::Mirror || m_mode == VisualizerMode::Glow) {
+    } else if (m_mode == VisualizerMode::Mirror || m_mode == VisualizerMode::Glow || m_mode == VisualizerMode::Lights) {
         Q_EMIT levelsChanged(mirrorLevels(kSpectrumColumns, seed), mirrorColours(kSpectrumColumns, seed));
     } else {
         Q_EMIT levelsChanged(mockLevels(kColumns, seed), {});

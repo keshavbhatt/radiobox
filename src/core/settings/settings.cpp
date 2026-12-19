@@ -287,12 +287,12 @@ void Settings::setPreferLightStream(bool prefer)
 QString Settings::visualizer() const
 {
     const QString mode = read(keys::kVisualizer).toString();
-    return mode == u"wave" || mode == u"mirror" || mode == u"glow" || mode == u"ring" || mode == u"off" ? mode : u"bars"_s;
+    return mode == u"wave" || mode == u"mirror" || mode == u"glow" || mode == u"ring" || mode == u"lights" || mode == u"off" ? mode : u"bars"_s;
 }
 
 void Settings::setVisualizer(const QString& mode)
 {
-    write(keys::kVisualizer, mode == u"wave" || mode == u"mirror" || mode == u"glow" || mode == u"ring" || mode == u"off" ? mode : u"bars"_s);
+    write(keys::kVisualizer, mode == u"wave" || mode == u"mirror" || mode == u"glow" || mode == u"ring" || mode == u"lights" || mode == u"off" ? mode : u"bars"_s);
 }
 
 int Settings::sleepMinutes() const

@@ -8,6 +8,7 @@
 #include <QPainterPath>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstring>
 #include <numbers>
@@ -82,6 +83,24 @@ constexpr double kLoopWidth = 1.6;
 constexpr double kRingFall = 0.12;
 /// The ray's picture, px along it.
 constexpr int kRaySprite = 128;
+/// A ring smaller than this many px across is drawn for its size, as the mock draws it in Now
+/// playing: fewer marks, shorter rays, so its circle can be larger.
+constexpr int kRingSmallBelow = 480;
+constexpr double kRingRadiusSmall = 148;
+constexpr double kRayReachSmall = 44;
+constexpr double kLoopRadiusSmall = 116;
+
+// Lights: a lamp's width as a share of its cell, so dark lamps stand apart.
+constexpr double kLamp = 0.7;
+/// The glow round a lit lamp, as a share of its width, past its edge.
+constexpr double kLampGlow = 0.45;
+/// From the bottom: green up to this share of the column, then amber, orange and red.
+constexpr double kGreenTo = 0.5;
+constexpr double kAmberTo = 0.7;
+constexpr double kOrangeTo = 0.83;
+constexpr double kLightsFall = 0.12;
+constexpr double kLightsPeakWait = 0.5;
+constexpr double kLightsPeakDrop = 0.6;
 
 /// The rainbow stops short of coming back to red.
 constexpr double kHueSpan = 300.0 / 360.0;
@@ -560,22 +579,24 @@ void RingLook::paint(QPainter& painter, const QRect& box, const VisualizerFrame&
     const qsizetype spectrum = count > model::kRingWaveColumns ? count - model::kRingWaveColumns : 0;
     m_spectrum.resize(spectrum);
     std::copy_n(frame.levels.cbegin(), spectrum, m_spectrum.begin());
-    if (m_shown.size() != kMarks) {
-        m_shown.assign(kMarks, 0.0F);
+    const bool small = std::min(box.width(), box.height()) < kRingSmallBelow;
+    const int marks = small ? kMarksSmall : kMarks;
+    if (m_shown.size() != marks) {
+        m_shown.assign(marks, 0.0F);
     }
     const bool dark = tokens().dark;
-    if (m_hues.size() != kMarks || m_huesDark != dark) {
+    if (m_hues.size() != marks || m_huesDark != dark) {
         m_hues.clear();
-        for (int i = 0; i < kMarks; ++i) {
-            const auto hue = static_cast<float>(kHueSpan * i / kMarks);
+        for (int i = 0; i < marks; ++i) {
+            const auto hue = static_cast<float>(kHueSpan * i / marks);
             m_hues << (dark ? QColor::fromHsvF(hue, 0.75F, 1.0F) : QColor::fromHsvF(hue, 0.85F, 0.78F));
         }
         m_huesDark = dark;
     }
     const auto fall = static_cast<float>(1 - std::exp(-dt / kRingFall));
     bool settled = true;
-    for (int i = 0; i < kMarks; ++i) {
-        const float target = spectrum > 0 ? clamped(levelOf(m_spectrum, i, kMarks)) : 0.0F;
+    for (int i = 0; i < marks; ++i) {
+        const float target = spectrum > 0 ? clamped(levelOf(m_spectrum, i, marks)) : 0.0F;
         float& shown = m_shown[i];
         shown = target >= shown ? target : shown + ((target - shown) * fall);
         settled = settled && std::abs(shown - target) < kNear;
@@ -590,7 +611,9 @@ void RingLook::paint(QPainter& painter, const QRect& box, const VisualizerFrame&
     const auto at = [&centre](double angle, double radius) {
         return centre + QPointF(radius * std::cos(angle), radius * std::sin(angle));
     };
-    const double ring = kRingRadius * unit;
+    const double ring = (small ? kRingRadiusSmall : kRingRadius) * unit;
+    const double rayReach = small ? kRayReachSmall : kRayReach;
+    const double loopRadius = small ? kLoopRadiusSmall : kLoopRadius;
     painter.save();
     painter.setRenderHint(QPainter::Antialiasing);
 
@@ -605,13 +628,13 @@ void RingLook::paint(QPainter& painter, const QRect& box, const VisualizerFrame&
     const QTransform base = painter.transform();
     // The picture's own edges are soft: smoothing its outline again only costs.
     painter.setRenderHint(QPainter::Antialiasing, false);
-    for (int i = 0; i < kMarks; ++i) {
+    for (int i = 0; i < marks; ++i) {
         const double lift = m_shown.at(i);
         if (lift < 0.01) {
             continue;
         }
-        const double away = std::numbers::pi * (i + 0.5) / kMarks;
-        const double length = (2 + (kRayReach * lift)) * unit;
+        const double away = std::numbers::pi * (i + 0.5) / marks;
+        const double length = (2 + (rayReach * lift)) * unit;
         for (const double side : {-1.0, 1.0}) {
             const double angle = (std::numbers::pi / 2) + (side * away);
             QTransform along = base;
@@ -633,13 +656,13 @@ void RingLook::paint(QPainter& painter, const QRect& box, const VisualizerFrame&
         for (qsizetype i = 0; i < waves; ++i) {
             const double swing = (static_cast<double>(clamped(frame.levels.at(spectrum + i))) - 0.5) * 2.0;
             const double angle = (-std::numbers::pi / 2) + (2 * std::numbers::pi * static_cast<double>(i) / static_cast<double>(waves));
-            points << at(angle, (kLoopRadius + (kLoopSwing * swing)) * unit);
+            points << at(angle, (loopRadius + (kLoopSwing * swing)) * unit);
         }
         QPainterPath loop((points.constLast() + points.constFirst()) / 2);
         for (qsizetype i = 0; i < waves; ++i) {
             loop.quadTo(points.at(i), (points.at(i) + points.at((i + 1) % waves)) / 2);
         }
-        const double reach = kLoopRadius * unit;
+        const double reach = loopRadius * unit;
         QLinearGradient round(centre - QPointF(reach, reach), centre + QPointF(reach, reach));
         round.setColorAt(0, dark ? QColor::fromHsvF(280.0F / 360, 0.75F, 1.0F) : QColor::fromHsvF(280.0F / 360, 0.85F, 0.78F));
         round.setColorAt(0.5, dark ? QColor::fromHsvF(150.0F / 360, 0.75F, 1.0F) : QColor::fromHsvF(150.0F / 360, 0.85F, 0.7F));
@@ -661,14 +684,185 @@ void RingLook::paint(QPainter& painter, const QRect& box, const VisualizerFrame&
 
     // The marks on the circle, in the rainbow, over the foot of the rays.
     QPen mark(Qt::NoBrush, std::max(1.5, kMarkWidth * unit), Qt::SolidLine, Qt::RoundCap);
-    for (int i = 0; i < kMarks; ++i) {
+    for (int i = 0; i < marks; ++i) {
         const double reach = (kMarkLeast + (kMarkReach * static_cast<double>(m_shown.at(i)))) * unit;
         mark.setColor(m_hues.at(i));
         painter.setPen(mark);
-        const double away = std::numbers::pi * (i + 0.5) / kMarks;
+        const double away = std::numbers::pi * (i + 0.5) / marks;
         for (const double side : {-1.0, 1.0}) {
             const double angle = (std::numbers::pi / 2) + (side * away);
             painter.drawLine(at(angle, ring - reach), at(angle, ring + reach));
+        }
+    }
+    painter.restore();
+}
+
+// ---- Lights ----
+
+namespace {
+
+/// A lamp's four colours, from the bottom of a column: green, amber, orange, red.
+constexpr std::array<double, 4> kLampHues{128, 48, 30, 352};
+
+QColor hsl(double hue, double saturation, double lightness, double alpha = 1)
+{
+    return QColor::fromHslF(static_cast<float>(std::fmod(hue, 360.0) / 360.0), static_cast<float>(saturation),
+                            static_cast<float>(lightness), static_cast<float>(alpha));
+}
+
+/// Which colour the light at this row from the bottom has, in a column this many high: red at
+/// the top, then orange, amber, and green for the rest, as the mock counts them.
+int lampColour(int row, int rows)
+{
+    const int red = std::max(1, static_cast<int>(std::lround(rows * 0.17)));
+    const int orange = std::max(1, static_cast<int>(std::lround(rows * 0.15)));
+    const int amber = std::max(1, static_cast<int>(std::lround(rows * 0.2)));
+    const int fromTop = rows - 1 - row;
+    return fromTop < red ? 3 : fromTop < red + orange ? 2 : fromTop < red + orange + amber ? 1 : 0;
+}
+
+} // namespace
+
+void LightsLook::reset()
+{
+    m_shown.clear();
+    m_peaks.clear();
+    m_holds.clear();
+    m_settled = true;
+}
+
+int LightsLook::rowsFor(const QSize& box)
+{
+    const double cell = static_cast<double>(box.width()) / kColumns;
+    if (cell <= 0) {
+        return kLeastRows;
+    }
+    return std::clamp(static_cast<int>(box.height() / cell), kLeastRows, kMostRows);
+}
+
+void LightsLook::makeLamps(int side, qreal ratio, bool dark)
+{
+    m_lampSide = side;
+    m_lampRatio = ratio;
+    m_lampsDark = dark;
+    m_lit.clear();
+    m_unlit.clear();
+    // Made in the screen's own pixels, so each is laid without scaling.
+    const auto big = static_cast<int>(std::lround(side * ratio));
+    const int glow = static_cast<int>(std::ceil(big * kLampGlow));
+    for (const double hue : kLampHues) {
+        const QPointF shine(big * 0.4, big * 0.35);
+        const QRectF lamp(glow, glow, big, big);
+
+        QImage lit(big + (2 * glow), big + (2 * glow), QImage::Format_ARGB32_Premultiplied);
+        lit.fill(Qt::transparent);
+        QPainter p(&lit);
+        p.setRenderHint(QPainter::Antialiasing);
+        p.setPen(Qt::NoPen);
+        // The glow round it, as the mock's shadow: strongest at the lamp's edge.
+        QRadialGradient halo(lamp.center(), (big / 2.0) + glow);
+        const QColor glowColour = dark ? hsl(hue, 0.95, 0.55, 0.55) : hsl(hue, 0.95, 0.45, 0.45);
+        QColor none = glowColour;
+        none.setAlphaF(0);
+        const double edge = (big / 2.0) / ((big / 2.0) + glow);
+        halo.setColorAt(0, glowColour);
+        halo.setColorAt(edge, glowColour);
+        halo.setColorAt(1, none);
+        p.setBrush(halo);
+        p.drawEllipse(lit.rect());
+        QRadialGradient body(lamp.topLeft() + shine, big * 0.75);
+        if (dark) {
+            body.setColorAt(0, hsl(hue, 1.0, 0.88));
+            body.setColorAt(0.55, hsl(hue, 0.98, 0.58));
+            body.setColorAt(1, hsl(hue, 0.95, 0.46));
+        } else {
+            body.setColorAt(0, hsl(hue, 1.0, 0.72));
+            body.setColorAt(0.55, hsl(hue, 0.95, 0.48));
+            body.setColorAt(1, hsl(hue, 0.9, 0.4));
+        }
+        p.setBrush(body);
+        p.drawEllipse(lamp);
+        p.end();
+        m_lit << lit;
+
+        QImage unlit(big, big, QImage::Format_ARGB32_Premultiplied);
+        unlit.fill(Qt::transparent);
+        QPainter q(&unlit);
+        q.setRenderHint(QPainter::Antialiasing);
+        q.setPen(Qt::NoPen);
+        QRadialGradient off(shine, big * 0.75);
+        if (dark) {
+            off.setColorAt(0, hsl(hue, 0.45, 0.22));
+            off.setColorAt(0.7, hsl(hue, 0.55, 0.11));
+        } else {
+            off.setColorAt(0, hsl(hue, 0.2, 0.95));
+            off.setColorAt(0.7, hsl(hue, 0.15, 0.88));
+        }
+        q.setBrush(off);
+        q.drawEllipse(QRectF(0, 0, big, big));
+        q.end();
+        m_unlit << unlit;
+    }
+}
+
+void LightsLook::paint(QPainter& painter, const QRect& box, const VisualizerFrame& frame, double dt)
+{
+    if (m_shown.size() != kColumns) {
+        m_shown.assign(kColumns, 0.0F);
+        m_peaks.assign(kColumns, 0.0F);
+        m_holds.assign(kColumns, 0.0F);
+    }
+    const float fall = static_cast<float>(1 - std::exp(-dt / kLightsFall));
+    bool settled = true;
+    for (int i = 0; i < kColumns; ++i) {
+        const float target = clamped(levelOf(frame.levels, i, kColumns));
+        float& shown = m_shown[i];
+        shown = target >= shown ? target : shown + ((target - shown) * fall);
+        float& peak = m_peaks[i];
+        float& wait = m_holds[i];
+        if (shown >= peak) {
+            peak = shown;
+            wait = static_cast<float>(kLightsPeakWait);
+        } else if (wait > 0) {
+            wait -= static_cast<float>(dt);
+        } else {
+            peak = std::max(shown, peak - static_cast<float>(kLightsPeakDrop * dt));
+        }
+        settled = settled && std::abs(shown - target) < kNear && peak - shown < kNear;
+    }
+    m_settled = settled;
+
+    const int rows = rowsFor(box.size());
+    const double across = static_cast<double>(box.width()) / kColumns;
+    const double high = std::min(across, static_cast<double>(box.height()) / rows);
+    const int side = static_cast<int>(std::lround(std::min(across, high) * kLamp));
+    if (side < 2) {
+        return;
+    }
+    const bool dark = tokens().dark;
+    const qreal ratio = painter.device() != nullptr ? painter.device()->devicePixelRatioF() : 1.0;
+    if (m_lit.isEmpty() || m_lampSide != side || m_lampsDark != dark || !qFuzzyCompare(m_lampRatio, ratio)) {
+        makeLamps(side, ratio, dark);
+    }
+    const double glow = side * (static_cast<double>(m_lit.constFirst().width()) / m_unlit.constFirst().width() - 1) / 2;
+    const double bottom = box.top() + box.height();
+    painter.save();
+    painter.setRenderHint(QPainter::SmoothPixmapTransform);
+    // The dark lamps first, then the lit ones over them, so no dark lamp covers a glow.
+    for (const bool lighting : {false, true}) {
+        for (int i = 0; i < kColumns; ++i) {
+            const double x = box.left() + ((i + 0.5) * across);
+            const int lit = static_cast<int>(std::lround(static_cast<double>(m_shown.at(i)) * rows));
+            const int peak = static_cast<int>(std::ceil(static_cast<double>(m_peaks.at(i)) * rows)) - 1;
+            for (int row = 0; row < rows; ++row) {
+                if ((row < lit || (row == peak && peak >= lit)) != lighting) {
+                    continue;
+                }
+                const double y = bottom - ((row + 0.5) * high);
+                const double reach = (side / 2.0) + (lighting ? glow : 0.0);
+                painter.drawImage(QRectF(x - reach, y - reach, 2 * reach, 2 * reach),
+                                  (lighting ? m_lit : m_unlit).at(lampColour(row, rows)));
+            }
         }
     }
     painter.restore();

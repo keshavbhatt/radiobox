@@ -121,8 +121,10 @@ private:
 class RingLook : public VisualizerLook
 {
 public:
-    /// Marks on each side of the circle, low to high.
+    /// Marks on each side of the circle, low to high; fewer on a small ring, so it is not
+    /// crowded (owner, 2026-12-20).
     static constexpr int kMarks = 64;
+    static constexpr int kMarksSmall = 40;
 
     void paint(QPainter& painter, const QRect& box, const VisualizerFrame& frame, double dt) override;
     [[nodiscard]] bool isSettled() const override { return m_settled; }
@@ -139,6 +141,42 @@ private:
     QList<QColor> m_hues;
     bool m_huesDark = false;
     bool m_settled = true;
+};
+
+/// An amplifier's lights without the amplifier: a column of round lights for each band of the
+/// spectrum, low notes on the left, lit from the bottom as loud as the band is. Green for the
+/// lower half, then amber, orange, and red at the top; unlit lights stay dark in their own
+/// colour, as lamps do. A light comes on at once and goes out a little slower, and the highest
+/// one reached lately stays lit a moment. The columns stand on the bottom of the box, as many
+/// lights high as fit.
+class LightsLook : public VisualizerLook
+{
+public:
+    /// Columns, as the mock draws them.
+    static constexpr int kColumns = 32;
+    /// Lights in a column at most, and at least.
+    static constexpr int kMostRows = 12;
+    static constexpr int kLeastRows = 4;
+
+    void paint(QPainter& painter, const QRect& box, const VisualizerFrame& frame, double dt) override;
+    [[nodiscard]] bool isSettled() const override { return m_settled; }
+    void reset() override;
+    /// Lights in each column in a box of this size, for the tests.
+    [[nodiscard]] static int rowsFor(const QSize& box);
+
+private:
+    void makeLamps(int side, qreal ratio, bool dark);
+
+    QList<float> m_shown;
+    QList<float> m_peaks;
+    QList<float> m_holds;
+    bool m_settled = true;
+    /// For each colour, lit and unlit, made once for the size and theme.
+    QList<QImage> m_lit;
+    QList<QImage> m_unlit;
+    int m_lampSide = 0;
+    qreal m_lampRatio = 1;
+    bool m_lampsDark = false;
 };
 
 } // namespace radiobox::ui::player
