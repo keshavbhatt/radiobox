@@ -69,7 +69,7 @@ ImportSheet::ImportSheet(model::Library& library, QWidget* parent)
     }
     auto* file = new ListRow(tr("A file"), list);
     file->setTile(u"file"_s);
-    file->setNote(tr("M3U, PLS, OPML, JSON or a Radiobird full backup"));
+    file->setNote(tr("M3U, PLS, OPML, JSON or a Radiobird full backup"), State::Note, true);
     QPushButton* choose = button(tr("Choose file..."), tk::ui::Kind::Default, Size::Small, {}, file);
     file->addAction(choose);
     connect(choose, &QPushButton::clicked, this, [this] {

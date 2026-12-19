@@ -107,6 +107,7 @@ MainWindow::MainWindow(const Sources& sources, QWidget* parent)
     m_pages->addWidget(m_results);
 
     auto* ground = new Ground(this);
+    m_ground = ground;
     m_top = new TopBar(m_catalogue.stationCount(), ground);
     auto* main = new QVBoxLayout(ground);
     main->setContentsMargins(0, 0, 0, 0);
@@ -228,12 +229,12 @@ void MainWindow::wireHistory()
     });
     connect(m_history, &HistoryPage::exportRequested, this, &MainWindow::exportSongs);
     connect(m_history, &HistoryPage::clearSongsRequested, this, [this] {
-        confirmDestructive(this, tr("Clear the song history?"),
+        confirmDestructive(sheetHost(), tr("Clear the song history?"),
                            tr("The songs heard are forgotten. Recordings and favourites stay."), tr("Clear history"),
                            [this] { m_library.clearSongHistory(); });
     });
     connect(m_history, &HistoryPage::clearStationsRequested, this, [this] {
-        confirmDestructive(this, tr("Clear the station history?"),
+        confirmDestructive(sheetHost(), tr("Clear the station history?"),
                            tr("The stations played are forgotten. Favourites stay."), tr("Clear history"),
                            [this] { m_library.clearStationHistory(); });
     });
@@ -308,7 +309,7 @@ ImportSheet* MainWindow::openImport()
         sheet->finish(true);
         openImportRead(path, app);
     });
-    sheet->open(this);
+    sheet->open(sheetHost());
     return sheet;
 }
 
@@ -330,7 +331,7 @@ ImportReadSheet* MainWindow::openImportRead(const QString& path, const QString& 
                                             : tr("Imported %1 stations into %2.").arg(result.count).arg(folderName));
                 }
             });
-    sheet->open(this);
+    sheet->open(sheetHost());
     return sheet;
 }
 
@@ -345,7 +346,7 @@ ExportSheet* MainWindow::openExport()
         toast(words, tr("Show in folder"),
               [path] { QDesktopServices::openUrl(QUrl::fromLocalFile(QFileInfo(path).absolutePath())); });
     });
-    sheet->open(this);
+    sheet->open(sheetHost());
     return sheet;
 }
 
@@ -359,7 +360,7 @@ StationSheet* MainWindow::openAddStation()
         toast(tr("Added %1 to Favourites.").arg(station.name), tr("Play"),
               [this, station] { m_player.play(station); });
     });
-    sheet->open(this);
+    sheet->open(sheetHost());
     sheet->address()->setFocus(Qt::OtherFocusReason);
     return sheet;
 }
@@ -380,7 +381,7 @@ StationSheet* MainWindow::openEditStation(const model::Station& station)
                   [this, gone] { m_library.undoRemove(gone); });
         }
     });
-    sheet->open(this);
+    sheet->open(sheetHost());
     sheet->name()->setFocus(Qt::OtherFocusReason);
     return sheet;
 }
@@ -391,9 +392,13 @@ void MainWindow::askNewFolder(const model::Station& station)
     auto* name = new Field(tr("Name"), new QLineEdit(sheet), sheet);
     sheet->body()->addWidget(name);
     const FootButtons foot = sheet->setFoot(tr("Make folder"));
-    foot.primary->setEnabled(false);
-    connect(name->lineEdit(), &QLineEdit::textChanged, foot.primary,
-            [primary = foot.primary](const QString& text) { primary->setEnabled(!text.trimmed().isEmpty()); });
+    const auto fit = [sheet, primary = foot.primary](const QString& text) {
+        const bool named = !text.trimmed().isEmpty();
+        primary->setEnabled(named);
+        sheet->setFootLine(State::Note, named ? QString() : tr("Type a name first."));
+    };
+    fit({});
+    connect(name->lineEdit(), &QLineEdit::textChanged, foot.primary, fit);
     connect(foot.primary, &QPushButton::clicked, sheet, [this, sheet, name, station] {
         const QString id = m_library.addFolder(name->lineEdit()->text().trimmed());
         if (!id.isEmpty() && station.isValid()) {
@@ -407,7 +412,7 @@ void MainWindow::askNewFolder(const model::Station& station)
             m_favourites->openFolder(id);
         }
     });
-    sheet->open(this);
+    sheet->open(sheetHost());
     name->lineEdit()->setFocus(Qt::OtherFocusReason);
 }
 
@@ -473,6 +478,15 @@ void MainWindow::openPlace(int place)
 {
     if (place < 0 || place >= m_pages->count()) {
         return;
+    }
+    // The rail stays usable beside a sheet: going to a place closes it as a click beside it does.
+    for (Sheet* sheet : m_ground->findChildren<Sheet*>()) {
+        if (sheet->isOpen()) {
+            sheet->requestClose();
+            if (sheet->isOpen()) {
+                return;
+            }
+        }
     }
     const int from = currentPlace();
     if (from != place) {
@@ -554,8 +568,17 @@ QMenu* MainWindow::openMainMenu()
 QMenu* MainWindow::buildStationMenu(const model::Station& station, bool inFavourites)
 {
     const bool favourite = m_library.isFavourite(station.id);
-    QMenu* menu = stationMenu(station, favourite, this, StationMenuPlace{inFavourites});
+    const model::PlayingState now = m_player.state();
+    const bool here = now.station.id == station.id;
+    const bool playing = here && (now.phase == model::PlayingState::Phase::Playing
+                                  || now.phase == model::PlayingState::Phase::Reconnecting);
+    QMenu* menu = stationMenu(station, favourite, this,
+                              StationMenuPlace{.inFavourites = inFavourites, .playing = playing,
+                                               .recording = here && now.recording});
     menu->setAttribute(Qt::WA_DeleteOnClose);
+    if (QAction* record = menuAction(menu, u"record"_s)) {
+        connect(record, &QAction::triggered, this, [this, start = !now.recording] { m_player.setRecording(start); });
+    }
     connect(menuAction(menu, u"play"_s), &QAction::triggered, this, [this, station] { m_player.play(station); });
     connect(menuAction(menu, u"favourite"_s), &QAction::triggered, this,
             [this, station, favourite] { changeFavourite(station, !favourite); });

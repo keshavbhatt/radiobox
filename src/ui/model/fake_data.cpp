@@ -135,8 +135,8 @@ constexpr std::array kFormats{
     ChoiceRow{u"Vorbis", u"Vorbis", 1200}, ChoiceRow{u"FLAC", u"FLAC", 160},
 };
 constexpr int kCountryCount = 234;
-constexpr int kLanguageCount = 631;
-constexpr int kStyleCount = 420;
+constexpr int kLanguageCount = 159;
+constexpr int kStyleCount = 300;
 
 Stations stations(const QStringList& keys, int count)
 {

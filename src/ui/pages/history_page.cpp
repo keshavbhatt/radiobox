@@ -441,6 +441,9 @@ void HistoryPage::openMoreMenu()
     menu->setAttribute(Qt::WA_DeleteOnClose);
     connect(addDangerItem(menu, u"trash"_s, tr("Clear song history...")), &QAction::triggered, this,
             &HistoryPage::clearSongsRequested);
+    // The button stays pressed while its menu is open, as every menu button does.
+    m_more->setDown(true);
+    connect(menu, &QMenu::aboutToHide, m_more, [this] { m_more->setDown(false); });
     popUnder(menu, m_more);
 }
 

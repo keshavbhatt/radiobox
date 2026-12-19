@@ -356,6 +356,10 @@ void open(MainWindow& window, ui::model::FakeData* data, const QString& step)
         if (!openPlayerStep(window, rest)) {
             qWarning("RADIOBIRD_DEBUG_OPEN: no player step \"%s\"", qPrintable(rest));
         }
+    } else if (what == u"shell"_s) {
+        if (!openShellStep(window, data, rest)) {
+            qWarning("RADIOBIRD_DEBUG_OPEN: no shell step \"%s\"", qPrintable(rest));
+        }
     } else if (what == u"settings"_s) {
         window.openSettings();
     } else if (what == u"back"_s) {
@@ -363,10 +367,6 @@ void open(MainWindow& window, ui::model::FakeData* data, const QString& step)
     } else if (what == u"menu"_s && rest == u"main"_s) {
         window.openMainMenu();
     } else if (what == u"menu"_s && rest == u"station"_s) {
-    } else if (what == u"shell"_s) {
-        if (!openShellStep(window, data, rest)) {
-            qWarning("RADIOBIRD_DEBUG_OPEN: no shell step \"%s\"", qPrintable(rest));
-        }
         if (ui::StationCard* card = cardOf(window, u"gold"_s)) {
             card->setForcedHover(true);
             window.openStationMenu(card->station(), card->moreButton(), {});

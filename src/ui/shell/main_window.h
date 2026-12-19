@@ -131,6 +131,9 @@ public:
     /// The keys, the main menu's sheets, the welcome and the tray.
     [[nodiscard]] Desk* desk() const { return m_desk; }
     [[nodiscard]] Page* page(int place) const;
+    /// What a sheet opens over and dims: the search bar and the place, as the mocks draw it. The
+    /// rail and the playing bar stay usable.
+    [[nodiscard]] QWidget* sheetHost() const { return m_ground; }
 
 protected:
     void keyPressEvent(QKeyEvent* event) override;
@@ -156,6 +159,7 @@ private:
     model::Player& m_player;
     tk::ui::Rail* m_rail;
     TopBar* m_top;
+    QWidget* m_ground = nullptr;
     QStackedWidget* m_pages;
     HomePage* m_home;
     BrowsePage* m_browse;

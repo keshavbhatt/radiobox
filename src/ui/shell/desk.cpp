@@ -225,7 +225,7 @@ SettingsSheet* Desk::openSettings(int page)
         &m_window, SettingsContext{.options = m_options, .catalogue = &m_catalogue, .trayAvailable = m_trayAvailable});
     sheet->setCurrentPage(page);
     sheet->setAttribute(Qt::WA_DeleteOnClose);
-    sheet->open(&m_window);
+    sheet->open(m_window.sheetHost());
     return sheet;
 }
 
@@ -237,7 +237,7 @@ ShortcutSheet* Desk::openShortcuts()
     sheet->setWidthPx(kShortcutsWidth);
     sheet->setMaximumHeight(scaled(kShortcutsHeight));
     shortcuts::showRanges(sheet);
-    sheet->open(&m_window);
+    sheet->open(m_window.sheetHost());
     return sheet;
 }
 
@@ -245,7 +245,7 @@ Sheet* Desk::openWhatsNew()
 {
     WhatsNewSheet* sheet = info::whatsNewSheet(m_hooks.changelog, &m_window);
     if (sheet != nullptr) {
-        sheet->open(&m_window);
+        sheet->open(m_window.sheetHost());
     }
     return sheet;
 }
@@ -253,14 +253,14 @@ Sheet* Desk::openWhatsNew()
 Sheet* Desk::openReport()
 {
     ReportSheet* sheet = info::reportSheet(m_hooks.version, &m_window);
-    sheet->open(&m_window);
+    sheet->open(m_window.sheetHost());
     return sheet;
 }
 
 Sheet* Desk::openMoreApps()
 {
     MoreAppsSheet* sheet = info::moreAppsSheet(&m_window);
-    sheet->open(&m_window);
+    sheet->open(m_window.sheetHost());
     return sheet;
 }
 
@@ -270,7 +270,7 @@ Sheet* Desk::openAbout()
     connect(sheet, &AboutSheet::whatsNewRequested, this, [this] { openWhatsNew(); });
     connect(sheet, &AboutSheet::reportRequested, this, [this] { openReport(); });
     connect(sheet, &AboutSheet::shortcutsRequested, this, [this] { openShortcuts(); });
-    sheet->open(&m_window);
+    sheet->open(m_window.sheetHost());
     return sheet;
 }
 
@@ -282,7 +282,7 @@ WelcomeSheet* Desk::openWelcome(bool force)
     auto* sheet = new WelcomeSheet(*m_options, m_catalogue, m_library, &m_window);
     connect(sheet, &WelcomeSheet::importRequested, this,
             [this](const QString& path, const QString& app) { m_window.openImportRead(path, app); });
-    sheet->open(&m_window);
+    sheet->open(m_window.sheetHost());
     return sheet;
 }
 
@@ -418,7 +418,7 @@ bool Desk::closeToTray()
         }
     });
     m_closeNote = note;
-    note->open(&m_window);
+    note->open(m_window.sheetHost());
     return true;
 }
 

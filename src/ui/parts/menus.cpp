@@ -84,7 +84,11 @@ QMenu* stationMenu(const model::Station& station, bool favourite, QWidget* paren
     if (!place.inFavourites) {
         item(menu, u"folder"_s, u"folder-plus"_s, tr("Add to a folder"));
     }
-    item(menu, u"record"_s, u"circle-dot"_s, tr("Record"), QKeySequence(Qt::CTRL | Qt::Key_R));
+    if (place.recording) {
+        item(menu, u"record"_s, u"circle-stop"_s, tr("Stop recording"), QKeySequence(Qt::CTRL | Qt::Key_R));
+    } else if (place.playing) {
+        item(menu, u"record"_s, u"circle-dot"_s, tr("Record"), QKeySequence(Qt::CTRL | Qt::Key_R));
+    }
     item(menu, u"wake"_s, u"alarm-clock"_s, tr("Wake me with this station..."));
     menu->addSeparator();
     item(menu, u"edit"_s, u"pencil"_s, tr("Edit..."), QKeySequence(Qt::Key_F2));

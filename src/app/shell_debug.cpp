@@ -8,8 +8,14 @@
 #include "ui/shell/main_window.h"
 #include "ui/shell/tray.h"
 #include "ui/shell/welcome.h"
+#include "ui/pages/favourites_page.h"
+#include "ui/pages/history_page.h"
+#include "ui/pages/recordings_page.h"
+#include "ui/parts/menus.h"
+#include "ui/parts/rows.h"
 
 #include <QAbstractScrollArea>
+#include <QToolButton>
 #include <QMenu>
 #include <QPushButton>
 #include <QScrollBar>
@@ -39,6 +45,18 @@ void openSettingsAt(ui::Desk& desk, int page, bool end)
 
 /// The offscreen platform has no tray; the pictures draw a desktop with one unless told.
 bool g_noTray = false;
+
+/// The first visible button under `parent` whose tooltip starts with `tip`, clicked.
+bool clickByTip(QWidget* parent, const QString& tip)
+{
+    for (QToolButton* button : parent->findChildren<QToolButton*>()) {
+        if (button->isVisible() && button->toolTip().startsWith(tip)) {
+            button->click();
+            return true;
+        }
+    }
+    return false;
+}
 
 ui::model::FakeOptions* fakeOptions(ui::MainWindow& window)
 {
@@ -99,6 +117,36 @@ bool openShellStep(ui::MainWindow& window, ui::model::FakeData* data, const QStr
         for (const ui::model::HiddenStation& h : options->hiddenStations()) {
             options->showStation(h.id);
         }
+    } else if (what.startsWith(u"folder-menu="_s)) {
+        // A favourite's menu in the list, then its Move to a folder.
+        window.openPlace(ui::MainWindow::Favourites);
+        if (ui::StationRow* row = window.favouritesPage()->row(what.section(u'=', 1).toInt())) {
+            row->setForcedHover(true);
+            QMenu* menu = window.openFavouriteMenu(row->station(), row->moreButton(), {});
+            if (QAction* folder = ui::menuAction(menu, u"folder"_s)) {
+                menu->close();
+                folder->trigger();
+            }
+        }
+    } else if (what == u"new-folder"_s) {
+        window.openPlace(ui::MainWindow::Favourites);
+        Q_EMIT window.favouritesPage()->newFolderRequested();
+    } else if (what == u"hist-more"_s) {
+        window.openPlace(ui::MainWindow::History);
+        window.historyPage()->openMoreMenu();
+    } else if (what == u"clear-songs"_s) {
+        window.openPlace(ui::MainWindow::History);
+        Q_EMIT window.historyPage()->clearSongsRequested();
+    } else if (what == u"clear-stations"_s) {
+        window.openPlace(ui::MainWindow::History);
+        window.historyPage()->setView(ui::HistoryPage::View::Stations);
+        Q_EMIT window.historyPage()->clearStationsRequested();
+    } else if (what == u"copy-song"_s) {
+        window.openPlace(ui::MainWindow::History);
+        return clickByTip(window.historyPage(), u"Copy"_s);
+    } else if (what == u"delete-recording"_s) {
+        window.openPlace(ui::MainWindow::Recordings);
+        return clickByTip(window.recordingsPage(), u"Delete"_s);
     } else if (what == u"shortcuts"_s) {
         desk.openShortcuts();
     } else if (what == u"whatsnew"_s) {

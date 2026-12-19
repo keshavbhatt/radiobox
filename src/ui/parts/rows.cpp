@@ -289,6 +289,7 @@ void StationRow::setStation(const model::Station& station)
     setAccessibleName(station.name);
     m_art->setStation(station);
     m_name->setName(station.name);
+    m_name->setPinned(m_pinShown && station.pinned);
     m_place->setText(station.placeAndStyle());
     m_place->setToolTip(station.placeAndStyle());
     m_meta->setText(station.format());
@@ -346,6 +347,7 @@ void StationRow::setGripShown(bool shown)
 
 void StationRow::setPinShown(bool shown)
 {
+    m_pinShown = shown;
     m_name->setPinned(shown && m_station.pinned);
 }
 

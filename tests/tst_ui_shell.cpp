@@ -6,12 +6,16 @@
 #include "tk/ui/overlays.h"
 #include "tk/ui/shared.h"
 #include "tk/ui/style.h"
+#include "tk/ui/surfaces.h"
 #include "tk/ui/testing.h"
 #include "ui/look.h"
 #include "ui/model/fake_data.h"
 #include "ui/model/fake_options.h"
 #include "ui/model/fake_player_tools.h"
 #include "ui/model/sources.h"
+#include "ui/pages/favourites_page.h"
+#include "ui/pages/history_page.h"
+#include "ui/shell/playing_bar.h"
 #include "ui/parts/menus.h"
 #include "ui/shell/desk.h"
 #include "ui/shell/info_sheets.h"
@@ -26,6 +30,7 @@
 #include <QComboBox>
 #include <QJsonObject>
 #include <QLabel>
+#include <QLineEdit>
 #include <QMenu>
 #include <QPushButton>
 #include <QShortcut>
@@ -378,6 +383,85 @@ private Q_SLOTS:
         QCOMPARE(url.host(), u"github.com"_s);
         QVERIFY(url.path().endsWith(u"/issues/new"_s));
         QVERIFY(url.query(QUrl::FullyDecoded).contains(u"it stopped"_s));
+    }
+
+    // Sheets and confirmations cover the pages only: the rail and the playing bar stay in sight
+    // and usable, and going to a place from the rail closes the sheet as a click beside it does.
+    void sheetsOpenOverThePages()
+    {
+        Window w;
+        QWidget* host = w.window.sheetHost();
+        QVERIFY(host != nullptr);
+        const auto openSheet = [host]() -> tk::ui::Sheet* {
+            for (tk::ui::Sheet* sheet : host->findChildren<tk::ui::Sheet*>()) {
+                if (sheet->isOpen()) {
+                    return sheet;
+                }
+            }
+            return nullptr;
+        };
+        w.window.openSettings();
+        QCoreApplication::processEvents();
+        QVERIFY(openSheet() != nullptr);
+        QVERIFY(!host->geometry().intersects(w.window.rail()->geometry()));
+        const QRect bar(w.window.playingBar()->mapTo(&w.window, QPoint(0, 0)), w.window.playingBar()->size());
+        QVERIFY(!QRect(host->mapTo(&w.window, QPoint(0, 0)), host->size()).intersects(bar));
+        w.window.openPlace(MainWindow::History);
+        QCoreApplication::processEvents();
+        QVERIFY(openSheet() == nullptr);
+        QVERIFY(w.window.historyPage()->isVisible());
+        w.window.openAddStation();
+        QCoreApplication::processEvents();
+        QVERIFY(openSheet() != nullptr);
+    }
+
+    // New folder's Make folder is grey with its reason under it until a name is typed.
+    void newFolderSaysWhyItIsGrey()
+    {
+        Window w;
+        w.window.openPlace(MainWindow::Favourites);
+        Q_EMIT w.window.favouritesPage()->newFolderRequested();
+        QCoreApplication::processEvents();
+        tk::ui::Sheet* sheet = nullptr;
+        for (tk::ui::Sheet* s : w.window.sheetHost()->findChildren<tk::ui::Sheet*>()) {
+            sheet = s->isOpen() ? s : sheet;
+        }
+        QVERIFY(sheet != nullptr);
+        QVERIFY(!sheet->primaryButton()->isEnabled());
+        QVERIFY2(tk::ui::testing::greyMainButtonsWithoutReason(sheet).isEmpty(),
+                 qPrintable(tk::ui::testing::greyMainButtonsWithoutReason(sheet).join(u'\n')));
+        auto* name = sheet->findChild<QLineEdit*>();
+        QVERIFY(name != nullptr);
+        QVERIFY(name->hasFocus());
+        QTest::keyClicks(name, u"Work"_s);
+        QVERIFY(sheet->primaryButton()->isEnabled());
+    }
+
+    // Record is in a station's menu only for the station that plays, and it works.
+    void stationMenuRecordsOnlyThePlayingStation()
+    {
+        Window w;
+        const model::Station gold = model::FakeData::station(u"gold"_s);
+        model::PlayingState state;
+        state.phase = model::PlayingState::Phase::Playing;
+        state.station = model::FakeData::station(u"jazz"_s);
+        w.data.player()->setState(state);
+        QMenu* other = w.window.openStationMenu(gold, nullptr, QPoint(100, 100));
+        QVERIFY(other != nullptr);
+        QVERIFY(menuAction(other, u"record"_s) == nullptr);
+        other->close();
+        QMenu* menu = w.window.openStationMenu(state.station, nullptr, QPoint(100, 100));
+        QAction* record = menuAction(menu, u"record"_s);
+        QVERIFY(record != nullptr);
+        QCOMPARE(record->text(), u"Record"_s);
+        record->trigger();
+        QVERIFY(w.data.player()->state().recording);
+        menu->close();
+        menu = w.window.openStationMenu(state.station, nullptr, QPoint(100, 100));
+        record = menuAction(menu, u"record"_s);
+        QVERIFY(record != nullptr);
+        QCOMPARE(record->text(), u"Stop recording"_s);
+        menu->close();
     }
 
     void trayMenuFollowsThePlayer()

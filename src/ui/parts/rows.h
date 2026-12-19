@@ -127,6 +127,7 @@ private:
     tk::ui::Badge* m_new;
     QWidget* m_live;
     QWidget* m_grip = nullptr;
+    bool m_pinShown = false;
     QLabel* m_meta;
     QPushButton* m_try;
     QToolButton* m_heart;

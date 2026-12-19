@@ -16,9 +16,12 @@ QMenu* mainMenu(QWidget* parent, bool alarmSet = false, const QString& alarm = {
 /// copyAddress, website, vote, hide.
 /// Where a station's menu opens: in Favourites it can be pinned, moved up and down and put in
 /// a folder, and it cannot be hidden.
+/// Record is offered only for the station that plays (Stop recording while it records).
 struct StationMenuPlace
 {
     bool inFavourites = false;
+    bool playing = false;
+    bool recording = false;
 };
 QMenu* stationMenu(const model::Station& station, bool favourite, QWidget* parent, StationMenuPlace place = {});
 

@@ -396,8 +396,10 @@ void ChoiceBox::showList()
     QSize box = measure(scaled(kMostWidth), rows * rowHeight());
     const int sides = box.width() - scaled(kMostWidth);
     const int ends = box.height() - (rows * rowHeight());
-    const int boxWidth =
-        std::min(std::clamp(wanted + sides, width(), std::max(width(), scaled(kMostWidth))), room);
+    // A list with a field to narrow it is always at its widest, as drawn: the field keeps room
+    // for its words, and the width does not jump from one filter to the next.
+    const int least = find != nullptr ? std::max(width(), scaled(kMostWidth)) : width();
+    const int boxWidth = std::min(std::clamp(wanted + sides, least, std::max(width(), scaled(kMostWidth))), room);
 
     // Under the box, or above it when there is more room there; never past the window's ends.
     const int below = inWindow.bottom() - edge - (from.bottom() + apart);

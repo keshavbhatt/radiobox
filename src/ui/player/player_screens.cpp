@@ -271,7 +271,7 @@ QMenu* PlayerScreens::openSleepMenu()
 SleepTimeSheet* PlayerScreens::openSleepTime()
 {
     auto* sheet = new SleepTimeSheet(*m_tools, &m_window);
-    sheet->open(&m_window);
+    sheet->open(m_window.sheetHost());
     sheet->minutes()->setFocus(Qt::OtherFocusReason);
     sheet->minutes()->selectAll();
     return sheet;
@@ -294,7 +294,7 @@ AlarmSheet* PlayerScreens::openAlarm(const model::Station& station)
         m_window.toast(alarmSetText(alarm), tr("Change"), [this] { openAlarm(); });
     });
     connect(sheet, &AlarmSheet::turnedOff, this, [this] { m_window.toast(tr("The alarm is off.")); });
-    sheet->open(&m_window);
+    sheet->open(m_window.sheetHost());
     return sheet;
 }
 
