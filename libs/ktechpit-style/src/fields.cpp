@@ -160,8 +160,12 @@ public:
 protected:
     bool eventFilter(QObject* /*watched*/, QEvent* event) override
     {
-        if (event->type() == QEvent::FocusOut || event->type() == QEvent::Resize) {
+        if (event->type() == QEvent::Resize) {
             settle();
+        } else if (event->type() == QEvent::FocusOut) {
+            // Queued: a field being deleted with the keyboard in it loses it halfway through, when
+            // it is no longer a line edit; this filter goes with it, and so does the call.
+            QMetaObject::invokeMethod(this, &IdleStart::settle, Qt::QueuedConnection);
         }
         return false;
     }

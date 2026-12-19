@@ -25,6 +25,11 @@
 - The Settings sheet's scrolling pane, a Tab stop, is named after the page it shows.
 - New focusReasonNow(): the reason to give a part the keyboard on the user's behalf, so it shows
   the ring when the keyboard was in use.
+- The Settings sheet's page list scrolls, and follows the keyboard, when it is taller than the
+  room (large text, a short window); the panes no longer squeeze its names, and in a short
+  window they give way down to a few rows.
+- A field deleted with the keyboard in it no longer crashes: the field's tidying on focus out
+  waits until the field is whole or gone.
 - The rail's status can be taken away (Rail::clearStatus), for a job that was turned off.
 - A window can hold its toasts back (holdToasts), for a film in full screen: one already showing waits
   too, and let go, the last three come one after another.

@@ -36,6 +36,8 @@ namespace {
 
 /// The list of pages at the side of Settings.
 constexpr int kSideWidth = 190;
+/// The least height of the settings panes in a short window: a few page names, the rest scrolls.
+constexpr int kPanesLeastPx = 160;
 
 // A square in a quiet fill or the app's colour, with an icon in its middle.
 class Tile : public QWidget
@@ -321,9 +323,30 @@ SettingsSheet::SettingsSheet(QWidget* parent)
     auto* side = new Surface(Surface::Kind::SheetSide, panes);
     m_side = side;
     side->setFixedWidth(scaled(kSideWidth));
-    m_list = listColumn(side);
+    // The page list scrolls when it is taller than the room (large text, a short window), and
+    // follows the keyboard down it.
+    auto* sideColumn = new QVBoxLayout(side);
+    sideColumn->setContentsMargins(0, 0, 0, 0);
+    auto* sideScroll = new QScrollArea(side);
+    sideScroll->setObjectName(u"settingsPageList"_s);
+    sideScroll->setFrameShape(QFrame::NoFrame);
+    sideScroll->setWidgetResizable(true);
+    sideScroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    sideScroll->setFocusPolicy(Qt::NoFocus);
+    sideScroll->setAutoFillBackground(false);
+    sideScroll->viewport()->setAutoFillBackground(false);
+    auto* names = new QWidget;
+    names->setAutoFillBackground(false);
+    m_list = listColumn(names);
     m_list->setContentsMargins(pad::list(), gap::items(), pad::list(), gap::items());
     m_list->addStretch(1);
+    sideScroll->setWidget(names);
+    sideColumn->addWidget(sideScroll);
+    connect(qApp, &QApplication::focusChanged, sideScroll, [sideScroll, names](QWidget* /*old*/, QWidget* now) {
+        if (now != nullptr && names->isAncestorOf(now)) {
+            sideScroll->ensureWidgetVisible(now, 0, gap::items());
+        }
+    });
     across->addWidget(side);
     m_scroll->setWidgetResizable(true);
     m_scroll->setFrameShape(QFrame::NoFrame);
@@ -461,7 +484,8 @@ void SettingsSheet::fitInto(int wanted, int room)
     m_side->setFixedWidth(narrow ? std::min(side, names + around) : side);
     const int full = scaled(m_pagesPx);
     const int rest = wanted - m_panesBox->minimumHeight();
-    const int least = std::min(m_list->sizeHint().height(), full);
+    // The page list scrolls, so in a short window the panes give way down to a few rows.
+    const int least = std::min(scaled(kPanesLeastPx), full);
     m_panesBox->setFixedHeight(std::clamp(room - rest, least, full));
 }
 
