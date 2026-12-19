@@ -230,11 +230,9 @@ void ChoiceBox::setChoices(const QStringList& names, const QStringList& keys)
         items << item;
     }
     choices->invisibleRootItem()->appendRows(items);
-    QAbstractItemModel* old = model();
+    // QComboBox deletes the list it had when that list is its own child: nothing to free here,
+    // and the old list must not be touched after this line.
     setModel(choices);
-    if (old != nullptr && old->parent() == this) {
-        old->deleteLater();
-    }
     setCurrentKey(key);
     updateGeometry();
 }
