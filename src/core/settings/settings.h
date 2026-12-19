@@ -127,6 +127,11 @@ public:
     /// Favourites as a list rather than cards, as last chosen.
     [[nodiscard]] bool favouritesAsList() const;
     void setFavouritesAsList(bool list);
+    /// The window's size, place and whether it filled the screen, as QWidget::saveGeometry()
+    /// gives them; empty before the first quit. Kept as text, and never taken from another
+    /// computer's settings.
+    [[nodiscard]] QByteArray windowGeometry() const;
+    void setWindowGeometry(const QByteArray& geometry);
 
     // Settings pages, the welcome and the desktop (settings_desk.cpp).
     /// The loudness Radiobird starts with: as it was left, or always 50%.

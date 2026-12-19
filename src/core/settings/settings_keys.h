@@ -46,6 +46,7 @@ inline constexpr QStringView kNotifyRecording = u"desk/notifyRecording";
 inline constexpr QStringView kWelcomeDone = u"app/welcomeDone";
 inline constexpr QStringView kTastes = u"home/tastes";
 inline constexpr QStringView kTextSize = u"appearance/textSize";
+inline constexpr QStringView kWindowGeometry = u"window/geometry";
 
 inline constexpr std::array kAll{kTheme,
                                  kShowOtherApps,
@@ -85,6 +86,7 @@ inline constexpr std::array kAll{kTheme,
                                  kNotifyRecording,
                                  kWelcomeDone,
                                  kTastes,
-                                 kTextSize};
+                                 kTextSize,
+                                 kWindowGeometry};
 
 } // namespace radiobird::core::keys

@@ -113,7 +113,11 @@ int runWindow(QApplication& app, bool demo, const core::SingleInstance* instance
         window = std::make_unique<ui::MainWindow>(ui::Sources{*real->catalogue(), *real->library(), *real->player(),
                                                               real->recordings(), real->tools(), real->options()});
     }
-    window->resize(kStartWidth, kStartHeight);
+    // As the window was left: its size, and its place where the desktop lets a program choose it
+    // (not on Wayland, where the desktop places windows itself).
+    if (demo || !window->restoreGeometry(settings.windowGeometry())) {
+        window->resize(kStartWidth, kStartHeight);
+    }
     watchStart(*window);
     // Favourites open as they were last shown, as cards or as a list.
     ui::FavouritesPage* favourites = window->favouritesPage();
@@ -175,6 +179,9 @@ int runWindow(QApplication& app, bool demo, const core::SingleInstance* instance
         });
     }
     const int code = QApplication::exec();
+    if (!demo) {
+        settings.setWindowGeometry(window->saveGeometry());
+    }
     link.reset();
     controls.reset();
     window.reset();

@@ -1,6 +1,7 @@
 #include "core/settings/settings.h"
 #include "core/settings/settings_keys.h"
 
+#include <QJsonObject>
 #include <QSettings>
 #include <QSignalSpy>
 #include <QTemporaryDir>
@@ -63,6 +64,29 @@ private Q_SLOTS:
         QCOMPARE(settings->volume(), 35);
         QVERIFY(!settings->showOtherApps());
         QCOMPARE(settings->whatsNewSeen(), u"0.1.0"_s);
+    }
+
+    void windowGeometryComesBackWhole()
+    {
+        QByteArray geometry(64, '\0');
+        for (int i = 0; i < geometry.size(); ++i) {
+            geometry[i] = static_cast<char>(i * 7);
+        }
+        {
+            const auto settings = open();
+            QVERIFY(settings->windowGeometry().isEmpty());
+            settings->setWindowGeometry(geometry);
+            settings->sync();
+        }
+        const auto settings = open();
+        QCOMPARE(settings->windowGeometry(), geometry);
+        // Kept in the copy of the settings, but another computer's screen is not this one's.
+        const QJsonObject copy = settings->exported();
+        QVERIFY(copy.contains(keys::kWindowGeometry.toString()));
+        QFile::remove(file());
+        const auto fresh = open();
+        fresh->imported(copy);
+        QVERIFY(fresh->windowGeometry().isEmpty());
     }
 
     void fileIsReadable()

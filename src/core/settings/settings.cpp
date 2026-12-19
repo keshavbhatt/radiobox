@@ -61,6 +61,7 @@ const std::array<Default, keys::kAll.size()>& defaults()
         Default{.key = keys::kWelcomeDone, .value = false},
         Default{.key = keys::kTastes, .value = QStringList()},
         Default{.key = keys::kTextSize, .value = 1.0},
+        Default{.key = keys::kWindowGeometry, .value = QString()},
     };
     return kTable;
 }
@@ -128,7 +129,7 @@ QJsonObject Settings::exported() const
 int Settings::imported(const QJsonObject& values)
 {
     static constexpr std::array kThisComputer{keys::kAudioDevice, keys::kRecordingFolder, keys::kStartWithComputer,
-                                              keys::kWelcomeDone, keys::kWhatsNewSeen};
+                                              keys::kWelcomeDone, keys::kWhatsNewSeen, keys::kWindowGeometry};
     int taken = 0;
     for (const QStringView key : keys::kAll) {
         const QJsonValue value = values.value(key);
@@ -435,6 +436,16 @@ bool Settings::favouritesAsList() const
 void Settings::setFavouritesAsList(bool list)
 {
     write(keys::kFavouritesView, list ? u"list"_s : u"cards"_s);
+}
+
+QByteArray Settings::windowGeometry() const
+{
+    return QByteArray::fromBase64(read(keys::kWindowGeometry).toString().toLatin1());
+}
+
+void Settings::setWindowGeometry(const QByteArray& geometry)
+{
+    write(keys::kWindowGeometry, QString::fromLatin1(geometry.toBase64()));
 }
 
 } // namespace radiobird::core
