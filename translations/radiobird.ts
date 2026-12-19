@@ -2395,7 +2395,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Also sent: the station list and its daily update come from radio-browser.info, and a vote you give goes there. Playing, recording or adding a station connects to that station&apos;s own server. A station&apos;s logo is fetched from the address the station list gives for it, often the station&apos;s own site, and kept on this computer. More apps from Ktechpit asks ktechpit.com for its list and pictures once you open it. Each request names Radiobird and adds nothing about you.</source>
+        <source>Also sent: the station list and its updates come from radio-browser.info, and a vote you give goes there. Playing, recording or adding a station connects to that station&apos;s own server. A station&apos;s logo is fetched from the address the station list gives for it, often the station&apos;s own site, and kept on this computer. More apps from Ktechpit asks ktechpit.com for its list and pictures once you open it. Each request names Radiobird and adds nothing about you.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

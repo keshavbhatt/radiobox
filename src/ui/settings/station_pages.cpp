@@ -82,7 +82,7 @@ void addSends(SettingsPage* page, model::Options& options)
     addOptionSwitch(sends, options, Option::SongCovers, tr("Get covers for songs"),
                     tr("Sends the artist and title to MusicBrainz, and fetches the picture from the Cover Art "
                        "Archive."));
-    auto* also = label(tr("Also sent: the station list and its daily update come from radio-browser.info, and a vote "
+    auto* also = label(tr("Also sent: the station list and its updates come from radio-browser.info, and a vote "
                           "you give goes there. Playing, recording or adding a station connects to that station's "
                           "own server. A station's logo is fetched from the address the station list gives for it, "
                           "often the station's own site, and kept on this computer. More apps from Ktechpit asks ktechpit.com for its list and pictures once you "
