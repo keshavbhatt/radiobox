@@ -72,7 +72,7 @@ jobs:
         shell: pwsh
         run: |
           $prefix = python packaging/windows/fetch-qt.py --host windows_x86 --version $env:QT_VERSION `
-            --compiler msvc2022_64 --modules qtbase qtsvg qtimageformats --dest C:/Qt
+            --compiler msvc2022_64 --modules qtbase qtsvg qtimageformats qttools --dest C:/Qt
           "CMAKE_PREFIX_PATH=$prefix" | Out-File -FilePath $env:GITHUB_ENV -Append
           "$prefix/bin" | Out-File -FilePath $env:GITHUB_PATH -Append
 
