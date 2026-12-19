@@ -5,6 +5,7 @@
 #include "core/profile.h"
 #include "core/settings/settings.h"
 #include "core/single_instance.h"
+#include "services/player/mpv_library.h"
 #include "services/services.h"
 
 #include <QApplication>
@@ -66,13 +67,27 @@ int main(int argc, char* argv[])
     const QCommandLineOption autostartOption(
         u"autostart"_s,
         words(QT_TRANSLATE_NOOP("main", "Started with the computer: stay in the tray if Settings say so.")));
-    parser.addOptions({versionOption, profileOption, demoOption, autostartOption});
+    // For the packages' CI: loads libmpv as a run would and starts a player that sends no sound.
+    QCommandLineOption checkPlayerOption(u"check-player"_s, u"Load the player library and exit."_s);
+    checkPlayerOption.setFlags(QCommandLineOption::HiddenFromHelp);
+    parser.addOptions({versionOption, profileOption, demoOption, autostartOption, checkPlayerOption});
     parser.process(app);
 
     if (parser.isSet(versionOption)) {
         printLine(stdout, displayName + u' ' + QCoreApplication::applicationVersion() + u" ("_s +
                               QString::fromLatin1(app::version::kGitRevision) + u')');
         return 0;
+    }
+    if (parser.isSet(checkPlayerOption)) {
+        const services::MpvLibrary* mpv = services::MpvLibrary::instance();
+        if (mpv == nullptr) {
+            printLine(stderr, u"no player: "_s + services::MpvLibrary::lastError());
+            return 1;
+        }
+        const QString version = mpv->version();
+        printLine(stdout, u"libmpv "_s + version + u" from "_s + mpv->fileName() +
+                              (mpv->api().hasRender() ? u", with the render API"_s : u", without the render API"_s));
+        return !version.isEmpty() && mpv->api().hasRender() ? 0 : 1;
     }
 
     const QString profile = parser.value(profileOption);

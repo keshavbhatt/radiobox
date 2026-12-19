@@ -55,6 +55,39 @@ jobs:
         uses: snapcore/action-build@v1
         id: build
 
+      # The snap is tried before it is published: libmpv and every library it needs must load
+      # from the snap and its runtime (kf6-core24, core24) as a user's run would find them.
+      - name: Install the snap with its runtime
+        env:
+          SNAP_FILE: ${{ steps.build.outputs.snap }}
+        run: |
+          sudo snap install kf6-core24 mesa-2404
+          sudo snap install --dangerous "$SNAP_FILE"
+          # A snap installed from a file is not connected to its runtime by itself.
+          sudo snap connect radiobird:kf6-core24 kf6-core24:kf6-core24-slot
+          sudo snap connect radiobird:gpu-2404 mesa-2404:gpu-2404
+          snap connections radiobird
+
+      - name: Check that libmpv's libraries are all found in the snap
+        run: |
+          set -o pipefail
+          # The shell runs the app's command chain, so the library path is the one a run has;
+          # $RADIOBIRD_LIBMPV is expanded inside the snap.
+          # shellcheck disable=SC2016
+          snap run --shell radiobird -c 'ldd "$RADIOBIRD_LIBMPV"' | tee ldd.txt
+          if grep -q 'not found' ldd.txt; then
+            echo "libraries libmpv needs are missing from the snap:" >&2
+            grep 'not found' ldd.txt >&2
+            exit 1
+          fi
+
+      - name: Start the snap's player without a screen or sound
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: |
+          radiobird --version
+          radiobird --check-player
+
       - name: Publish to the Snap Store
         if: >-
           vars.PUBLISH_TO_STORE == 'true' &&
