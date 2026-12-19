@@ -4,6 +4,9 @@
 #include "ui/model/station.h"
 
 #include <QList>
+#include <QPointer>
+
+#include <functional>
 #include <QWidget>
 
 class QAbstractButton;
@@ -11,6 +14,7 @@ class QMenu;
 class QStackedWidget;
 
 namespace tk::ui {
+class Toast;
 class Rail;
 } // namespace tk::ui
 
@@ -23,6 +27,11 @@ class Player;
 } // namespace model
 
 class BrowsePage;
+class FavouritesPage;
+class StationSheet;
+class ImportSheet;
+class ImportReadSheet;
+class ExportSheet;
 class HomePage;
 class Page;
 class ResultsPage;
@@ -69,6 +78,19 @@ public:
     QMenu* openMainMenu();
     /// The station menu of `station`, under `anchor` or else at `globalPos`.
     QMenu* openStationMenu(const model::Station& station, QWidget* anchor, const QPoint& globalPos);
+    /// A favourite's menu in Favourites, with pin, Move up, Move down and the folders.
+    QMenu* openFavouriteMenu(const model::Station& station, QWidget* anchor, const QPoint& globalPos);
+    /// Add a station, by its address.
+    StationSheet* openAddStation();
+    /// Edit station.
+    StationSheet* openEditStation(const model::Station& station);
+    ImportSheet* openImport();
+    ImportReadSheet* openImportRead(const QString& path, const QString& app);
+    ExportSheet* openExport();
+    /// Adds or removes a favourite; a removal says so with a way back.
+    void changeFavourite(const model::Station& station, bool favourite);
+    /// A toast over the place, above the playing bar, as the mocks place it.
+    tk::ui::Toast* toast(const QString& text, const QString& action = {}, std::function<void()> onAction = {});
     /// Below 1000 px of window at the user's text size.
     [[nodiscard]] bool isNarrow() const { return m_narrow; }
 
@@ -76,7 +98,9 @@ public:
     [[nodiscard]] TopBar* topBar() const { return m_top; }
     [[nodiscard]] PlayingBar* playingBar() const { return m_bar; }
     [[nodiscard]] HomePage* homePage() const { return m_home; }
+    [[nodiscard]] model::Library& library() const { return m_library; }
     [[nodiscard]] BrowsePage* browsePage() const { return m_browse; }
+    [[nodiscard]] FavouritesPage* favouritesPage() const { return m_favourites; }
     [[nodiscard]] ResultsPage* resultsPage() const { return m_results; }
     [[nodiscard]] Page* page(int place) const;
 
@@ -88,6 +112,12 @@ private:
     void buildShortcuts();
     void wireBar();
     void wireBrowse();
+    void wireFavourites();
+    QMenu* buildStationMenu(const model::Station& station, bool inFavourites);
+    /// The folders to put a station in, under the menu entry that opened it.
+    void openFolderMenu(const model::Station& station, bool move);
+    /// Asks a new folder's name; the station, if one is given, goes into it.
+    void askNewFolder(const model::Station& station = {});
     void search(const QString& text);
     /// The results of `query`, opened from Browse: the search field is emptied.
     void openResults(const model::SearchQuery& query);
@@ -102,10 +132,12 @@ private:
     QStackedWidget* m_pages;
     HomePage* m_home;
     BrowsePage* m_browse;
+    FavouritesPage* m_favourites;
     ResultsPage* m_results;
     PlayingBar* m_bar;
     QList<QAbstractButton*> m_places;
     QList<int> m_trail;
+    QPointer<QWidget> m_menuAnchor;
     bool m_narrow = false;
     bool m_fitted = false;
 };

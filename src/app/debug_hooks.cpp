@@ -1,10 +1,14 @@
 #include "app/debug_hooks.h"
 
+#include "tk/ui/overlays.h"
 #include "tk/ui/style.h"
 #include "tk/ui/testing.h"
 #include "ui/model/fake_data.h"
+#include "ui/pages/favourites_page.h"
 #include "ui/pages/home_page.h"
 #include "ui/pages/results_page.h"
+#include "ui/sheets/station_sheet.h"
+#include "ui/sheets/transfer_sheets.h"
 #include "ui/parts/choice_box.h"
 #include "ui/parts/rows.h"
 #include "ui/parts/shelf.h"
@@ -14,10 +18,13 @@
 
 #include <QAbstractButton>
 #include <QApplication>
+#include <QDir>
+#include <QRadioButton>
 #include <QLineEdit>
 #include <QMenu>
 #include <QPainter>
 #include <QPixmap>
+#include <QPushButton>
 #include <QToolButton>
 #include <QTimer>
 
@@ -88,6 +95,95 @@ void openRow(MainWindow& window, const QString& rest)
     }
 }
 
+/// `fav:<what>`: list, cards, folder=<name>, hover=<key or index>, menu=<index>, more, remove=<key>,
+/// imported, empty.
+void openFavourites(MainWindow& window, ui::model::FakeData* data, const QString& rest)
+{
+    ui::FavouritesPage* page = window.favouritesPage();
+    window.openPlace(MainWindow::Favourites);
+    const QString what = rest.section(u'=', 0, 0);
+    const QString arg = rest.section(u'=', 1);
+    if (what == u"list"_s) {
+        page->setView(ui::FavouritesPage::View::List);
+    } else if (what == u"cards"_s) {
+        page->setView(ui::FavouritesPage::View::Cards);
+    } else if (what == u"folder"_s) {
+        for (const ui::model::Folder& f : window.library().folders()) {
+            if (f.name == arg) {
+                page->openFolder(f.id);
+            }
+        }
+    } else if (what == u"hover"_s || what == u"menu"_s) {
+        if (page->view() == ui::FavouritesPage::View::Cards) {
+            if (ui::StationCard* card = page->card(arg)) {
+                card->setForcedHover(true);
+                if (what == u"menu"_s) {
+                    window.openFavouriteMenu(card->station(), card->moreButton(), {});
+                }
+            }
+        } else if (ui::StationRow* row = page->row(arg.toInt())) {
+            row->setForcedHover(true);
+            if (what == u"menu"_s) {
+                window.openFavouriteMenu(row->station(), row->moreButton(), {});
+            }
+        }
+    } else if (what == u"more"_s) {
+        page->openMoreMenu();
+    } else if (what == u"remove"_s) {
+        window.changeFavourite(ui::model::FakeData::station(arg), false);
+    } else if (data == nullptr || !data->apply(u"fav:"_s + rest)) {
+        qWarning("RADIOBIRD_DEBUG_OPEN: nothing called \"fav:%s\"", qPrintable(rest));
+    }
+}
+
+/// `sheet:add`, `sheet:add=<address>`, `sheet:checking=<address>`, `sheet:edit=<key>`.
+void openSheet(MainWindow& window, ui::model::FakeData* data, const QString& rest)
+{
+    const QString what = rest.section(u'=', 0, 0);
+    const QString arg = rest.section(u'=', 1);
+    if (what == u"edit"_s) {
+        window.openEditStation(ui::model::FakeData::station(arg));
+        return;
+    }
+    if (what == u"import"_s) {
+        if (arg.isEmpty()) {
+            window.openImport();
+        } else {
+            window.openImportRead(arg, {});
+        }
+        return;
+    }
+    if (what == u"export"_s) {
+        ui::ExportSheet* sheet = window.openExport();
+        if (arg == u"backup"_s) {
+            sheet->backupChoice()->setChecked(true);
+        } else if (arg == u"saved"_s) {
+            sheet->saveTo(QDir(QDir::tempPath()).filePath(sheet->suggestedName()));
+        }
+        return;
+    }
+    if (what == u"accept"_s) {
+        for (tk::ui::Sheet* sheet : window.findChildren<tk::ui::Sheet*>()) {
+            if (sheet->isOpen() && sheet->primaryButton() != nullptr) {
+                sheet->primaryButton()->click();
+            }
+        }
+        return;
+    }
+    if (what != u"add"_s && what != u"checking"_s) {
+        qWarning("RADIOBIRD_DEBUG_OPEN: no sheet \"%s\"", qPrintable(rest));
+        return;
+    }
+    if (data != nullptr) {
+        data->library()->setChecksHeld(what == u"checking"_s);
+    }
+    ui::StationSheet* sheet = window.openAddStation();
+    if (!arg.isEmpty()) {
+        sheet->address()->setText(arg);
+        sheet->checkNow();
+    }
+}
+
 void open(MainWindow& window, ui::model::FakeData* data, const QString& step)
 {
     const QString what = step.section(u':', 0, 0);
@@ -135,6 +231,10 @@ void open(MainWindow& window, ui::model::FakeData* data, const QString& step)
         window.resultsPage()->sort()->showPopup();
     } else if (what == u"row"_s) {
         openRow(window, rest);
+    } else if (what == u"sheet"_s) {
+        openSheet(window, data, rest);
+    } else if (what == u"fav"_s) {
+        openFavourites(window, data, rest);
     } else if (what == u"wait"_s) {
         return;
     } else {

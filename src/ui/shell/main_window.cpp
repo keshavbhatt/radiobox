@@ -1,16 +1,20 @@
 #include "ui/shell/main_window.h"
 
+#include "tk/ui/fields.h"
 #include "tk/ui/overlays.h"
 #include "tk/ui/shared.h"
 #include "tk/ui/style.h"
 #include "tk/ui/surfaces.h"
 #include "ui/model/sources.h"
 #include "ui/pages/browse_page.h"
+#include "ui/pages/favourites_page.h"
 #include "ui/pages/home_page.h"
 #include "ui/pages/place_pages.h"
 #include "ui/pages/results_page.h"
 #include "ui/parts/menus.h"
 #include "ui/sheets/settings_sheet.h"
+#include "ui/sheets/station_sheet.h"
+#include "ui/sheets/transfer_sheets.h"
 #include "ui/shell/ground.h"
 #include "ui/shell/playing_bar.h"
 #include "ui/shell/top_bar.h"
@@ -20,11 +24,14 @@
 #include <QApplication>
 #include <QButtonGroup>
 #include <QClipboard>
+#include <QCursor>
 #include <QDesktopServices>
+#include <QFileInfo>
 #include <QGuiApplication>
 #include <QKeyEvent>
 #include <QLineEdit>
 #include <QMenu>
+#include <QPushButton>
 #include <QShortcut>
 #include <QStackedWidget>
 #include <QTimer>
@@ -55,6 +62,7 @@ MainWindow::MainWindow(const Sources& sources, QWidget* parent)
     , m_pages(new QStackedWidget(this))
     , m_home(new HomePage(m_catalogue, m_library, m_pages))
     , m_browse(new BrowsePage(m_catalogue, m_pages))
+    , m_favourites(new FavouritesPage(m_library, m_pages))
     , m_results(new ResultsPage(m_catalogue, m_library, m_pages))
     , m_bar(new PlayingBar(this))
 {
@@ -79,7 +87,8 @@ MainWindow::MainWindow(const Sources& sources, QWidget* parent)
 
     m_pages->addWidget(m_home);
     m_pages->addWidget(m_browse);
-    for (const QString& title : {tr("Favourites"), tr("History"), tr("Recordings")}) {
+    m_pages->addWidget(m_favourites);
+    for (const QString& title : {tr("History"), tr("Recordings")}) {
         m_pages->addWidget(new PlacePage(title, m_pages));
     }
     auto* nowPlaying = new NowPlayingPage(m_pages);
@@ -124,6 +133,7 @@ MainWindow::MainWindow(const Sources& sources, QWidget* parent)
     connect(&m_catalogue, &model::Catalogue::changed, this, [this] { m_top->setStationCount(m_catalogue.stationCount()); });
     wireBar();
     wireBrowse();
+    wireFavourites();
     buildShortcuts();
     showState();
     fitWidth();
@@ -187,6 +197,129 @@ void MainWindow::wireBrowse()
     });
 }
 
+void MainWindow::wireFavourites()
+{
+    connect(m_favourites, &FavouritesPage::playRequested, &m_player, &model::Player::play);
+    connect(m_favourites, &FavouritesPage::stationMenuRequested, this, &MainWindow::openFavouriteMenu);
+    connect(m_favourites, &FavouritesPage::favouriteChangeRequested, this, &MainWindow::changeFavourite);
+    connect(m_favourites, &FavouritesPage::browseRequested, this, [this] { openPlace(Browse); });
+    connect(m_favourites, &FavouritesPage::newFolderRequested, this, [this] { askNewFolder(); });
+    connect(m_top, &TopBar::addStationRequested, this, &MainWindow::openAddStation);
+    connect(m_favourites, &FavouritesPage::importRequested, this, &MainWindow::openImport);
+    connect(m_favourites, &FavouritesPage::exportRequested, this, &MainWindow::openExport);
+    connect(m_results, &ResultsPage::addStationRequested, this, &MainWindow::openAddStation);
+}
+
+ImportSheet* MainWindow::openImport()
+{
+    auto* sheet = new ImportSheet(m_library, this);
+    connect(sheet, &ImportSheet::chosen, this, [this, sheet](const QString& path, const QString& app) {
+        sheet->finish(true);
+        openImportRead(path, app);
+    });
+    sheet->open(this);
+    return sheet;
+}
+
+ImportReadSheet* MainWindow::openImportRead(const QString& path, const QString& app)
+{
+    auto* sheet = new ImportReadSheet(m_library, m_library.readImport(path, app), this);
+    connect(sheet, &ImportReadSheet::imported, this,
+            [this](const model::TransferResult& result, const QString& folderName) {
+                if (!result.ok()) {
+                    toast(tr("Nothing was imported: %1").arg(result.error));
+                    return;
+                }
+                openPlace(Favourites);
+                m_favourites->openFolder(result.folderId);
+                if (folderName.isEmpty()) {
+                    toast(result.count == 1 ? tr("Imported 1 station.") : tr("Imported %1 stations.").arg(result.count));
+                } else {
+                    toast(result.count == 1 ? tr("Imported 1 station into %1.").arg(folderName)
+                                            : tr("Imported %1 stations into %2.").arg(result.count).arg(folderName));
+                }
+            });
+    sheet->open(this);
+    return sheet;
+}
+
+ExportSheet* MainWindow::openExport()
+{
+    auto* sheet = new ExportSheet(m_library, this);
+    connect(sheet, &ExportSheet::saved, this, [this](const model::TransferResult& result, const QString& path, bool backup) {
+        const QString name = QFileInfo(path).fileName();
+        const QString words = backup ? tr("Saved a full backup as %1.").arg(name)
+                              : result.count == 1 ? tr("Saved 1 favourite as %1.").arg(name)
+                                                  : tr("Saved %1 favourites as %2.").arg(result.count).arg(name);
+        toast(words, tr("Show in folder"),
+              [path] { QDesktopServices::openUrl(QUrl::fromLocalFile(QFileInfo(path).absolutePath())); });
+    });
+    sheet->open(this);
+    return sheet;
+}
+
+StationSheet* MainWindow::openAddStation()
+{
+    auto* sheet = new StationSheet(m_library, this);
+    connect(sheet, &StationSheet::added, this, [this](const model::Station& station) {
+        openPlace(Favourites);
+        m_favourites->openFolder(station.folderId);
+        m_favourites->reveal(station.id);
+        toast(tr("Added %1 to Favourites.").arg(station.name), tr("Play"),
+              [this, station] { m_player.play(station); });
+    });
+    sheet->open(this);
+    sheet->address()->setFocus(Qt::OtherFocusReason);
+    return sheet;
+}
+
+StationSheet* MainWindow::openEditStation(const model::Station& station)
+{
+    model::Station kept = station;
+    // The favourite as the library keeps it: its folder and loudness.
+    for (const model::Station& f : m_library.favourites()) {
+        if (f.id == station.id) {
+            kept = f;
+        }
+    }
+    auto* sheet = new StationSheet(m_library, kept, this);
+    connect(sheet, &StationSheet::removed, this, [this](const model::Station& gone) {
+        if (!gone.own) {
+            toast(tr("Removed %1 from Favourites.").arg(gone.name), tr("Undo"),
+                  [this, gone] { m_library.undoRemove(gone); });
+        }
+    });
+    sheet->open(this);
+    sheet->name()->setFocus(Qt::OtherFocusReason);
+    return sheet;
+}
+
+void MainWindow::askNewFolder(const model::Station& station)
+{
+    auto* sheet = new Sheet(tr("New folder"), this);
+    auto* name = new Field(tr("Name"), new QLineEdit(sheet), sheet);
+    sheet->body()->addWidget(name);
+    const FootButtons foot = sheet->setFoot(tr("Make folder"));
+    foot.primary->setEnabled(false);
+    connect(name->lineEdit(), &QLineEdit::textChanged, foot.primary,
+            [primary = foot.primary](const QString& text) { primary->setEnabled(!text.trimmed().isEmpty()); });
+    connect(foot.primary, &QPushButton::clicked, sheet, [this, sheet, name, station] {
+        const QString id = m_library.addFolder(name->lineEdit()->text().trimmed());
+        if (!id.isEmpty() && station.isValid()) {
+            if (!m_library.isFavourite(station.id)) {
+                m_library.setFavourite(station, true);
+            }
+            m_library.moveToFolder(station, id);
+        }
+        sheet->finish(true);
+        if (!id.isEmpty() && !station.isValid()) {
+            m_favourites->openFolder(id);
+        }
+    });
+    sheet->open(this);
+    name->lineEdit()->setFocus(Qt::OtherFocusReason);
+}
+
 void MainWindow::search(const QString& text)
 {
     if (text.trimmed().isEmpty()) {
@@ -231,6 +364,7 @@ void MainWindow::buildShortcuts()
     shortcut(QKeySequence(Qt::Key_Back), [this] { goBack(); });
     shortcut(QKeySequence(Qt::CTRL | Qt::Key_Comma), [this] { openSettings(); });
     shortcut(QKeySequence(Qt::CTRL | Qt::Key_Q), [this] { close(); });
+    shortcut(QKeySequence(Qt::CTRL | Qt::Key_N), [this] { openAddStation(); });
 }
 
 void MainWindow::showState()
@@ -240,6 +374,7 @@ void MainWindow::showState()
     const QString playing = state.isActive() ? state.station.id : QString();
     m_home->setPlaying(playing);
     m_browse->setPlaying(playing);
+    m_favourites->setPlaying(playing);
     m_results->setPlaying(playing);
 }
 
@@ -324,6 +459,9 @@ QMenu* MainWindow::openMainMenu()
     QMenu* menu = mainMenu(this);
     menu->setAttribute(Qt::WA_DeleteOnClose);
     connect(menuAction(menu, u"settings"_s), &QAction::triggered, this, &MainWindow::openSettings);
+    connect(menuAction(menu, u"addStation"_s), &QAction::triggered, this, &MainWindow::openAddStation);
+    connect(menuAction(menu, u"import"_s), &QAction::triggered, this, &MainWindow::openImport);
+    connect(menuAction(menu, u"export"_s), &QAction::triggered, this, &MainWindow::openExport);
     connect(menuAction(menu, u"quit"_s), &QAction::triggered, this, &QWidget::close);
     // The button stays pressed while its menu is open.
     QToolButton* button = m_top->menuButton();
@@ -333,14 +471,17 @@ QMenu* MainWindow::openMainMenu()
     return menu;
 }
 
-QMenu* MainWindow::openStationMenu(const model::Station& station, QWidget* anchor, const QPoint& globalPos)
+QMenu* MainWindow::buildStationMenu(const model::Station& station, bool inFavourites)
 {
     const bool favourite = m_library.isFavourite(station.id);
-    QMenu* menu = stationMenu(station, favourite, this);
+    QMenu* menu = stationMenu(station, favourite, this, StationMenuPlace{inFavourites});
     menu->setAttribute(Qt::WA_DeleteOnClose);
     connect(menuAction(menu, u"play"_s), &QAction::triggered, this, [this, station] { m_player.play(station); });
     connect(menuAction(menu, u"favourite"_s), &QAction::triggered, this,
-            [this, station, favourite] { m_library.setFavourite(station, !favourite); });
+            [this, station, favourite] { changeFavourite(station, !favourite); });
+    connect(menuAction(menu, u"folder"_s), &QAction::triggered, this,
+            [this, station, inFavourites] { openFolderMenu(station, inFavourites); });
+    connect(menuAction(menu, u"edit"_s), &QAction::triggered, this, [this, station] { openEditStation(station); });
     connect(menuAction(menu, u"copyAddress"_s), &QAction::triggered, this,
             [station] { QGuiApplication::clipboard()->setText(station.address); });
     menuAction(menu, u"copyAddress"_s)->setEnabled(!station.address.isEmpty());
@@ -349,18 +490,103 @@ QMenu* MainWindow::openStationMenu(const model::Station& station, QWidget* ancho
     menuAction(menu, u"website"_s)->setEnabled(web);
     connect(menuAction(menu, u"website"_s), &QAction::triggered, this, [site] { QDesktopServices::openUrl(site); });
     connect(menuAction(menu, u"vote"_s), &QAction::triggered, this, [this, station] { m_catalogue.vote(station); });
-    connect(menuAction(menu, u"hide"_s), &QAction::triggered, this, [this, station] { m_catalogue.hide(station); });
+    if (QAction* hide = menuAction(menu, u"hide"_s)) {
+        connect(hide, &QAction::triggered, this, [this, station] { m_catalogue.hide(station); });
+    }
+    if (inFavourites) {
+        const QString folder = m_favourites->folder();
+        const model::Stations shown = m_library.favouritesIn(folder);
+        int at = -1;
+        for (int i = 0; i < shown.size(); ++i) {
+            if (shown.at(i).id == station.id) {
+                at = i;
+            }
+        }
+        // Pinned ones stay first: an unpinned one does not go above them, nor a pinned one below.
+        const bool upOk = at > 0 && shown.at(at - 1).pinned == station.pinned;
+        const bool downOk = at >= 0 && at + 1 < shown.size() && shown.at(at + 1).pinned == station.pinned;
+        menuAction(menu, u"moveUp"_s)->setEnabled(upOk);
+        menuAction(menu, u"moveDown"_s)->setEnabled(downOk);
+        connect(menuAction(menu, u"moveUp"_s), &QAction::triggered, this,
+                [this, station, at, folder] { m_library.moveFavourite(station, at - 1, folder); });
+        connect(menuAction(menu, u"moveDown"_s), &QAction::triggered, this,
+                [this, station, at, folder] { m_library.moveFavourite(station, at + 1, folder); });
+        connect(menuAction(menu, u"pin"_s), &QAction::triggered, this,
+                [this, station] { m_library.setPinned(station, !station.pinned); });
+    }
+    return menu;
+}
+
+namespace {
+
+void popMenu(QMenu* menu, QWidget* anchor, const QPoint& globalPos)
+{
     if (anchor != nullptr) {
         // The button that opened the menu stays pressed while it is open.
         if (auto* button = qobject_cast<QAbstractButton*>(anchor)) {
             button->setDown(true);
-            connect(menu, &QMenu::aboutToHide, button, [button] { button->setDown(false); });
+            QObject::connect(menu, &QMenu::aboutToHide, button, [button] { button->setDown(false); });
         }
         popUnder(menu, anchor);
     } else {
         menu->popup(globalPos);
     }
+}
+
+} // namespace
+
+QMenu* MainWindow::openStationMenu(const model::Station& station, QWidget* anchor, const QPoint& globalPos)
+{
+    QMenu* menu = buildStationMenu(station, false);
+    popMenu(menu, anchor, globalPos);
+    m_menuAnchor = anchor;
     return menu;
+}
+
+QMenu* MainWindow::openFavouriteMenu(const model::Station& station, QWidget* anchor, const QPoint& globalPos)
+{
+    QMenu* menu = buildStationMenu(station, true);
+    popMenu(menu, anchor, globalPos);
+    m_menuAnchor = anchor;
+    return menu;
+}
+
+void MainWindow::openFolderMenu(const model::Station& station, bool move)
+{
+    auto* menu = new QMenu(this);
+    menu->setAttribute(Qt::WA_DeleteOnClose);
+    menu->setObjectName(u"folderMenu"_s);
+    addMenuHeading(menu, move ? tr("Move to") : tr("Add to"));
+    const auto put = [this, station](const QString& folderId) {
+        if (!m_library.isFavourite(station.id)) {
+            m_library.setFavourite(station, true);
+        }
+        m_library.moveToFolder(station, folderId);
+    };
+    for (const model::Folder& f : m_library.folders()) {
+        connect(addMenuItem(menu, u"folder"_s, f.name), &QAction::triggered, this, [put, id = f.id] { put(id); });
+    }
+    if (move) {
+        connect(addMenuItem(menu, u"x"_s, tr("No folder")), &QAction::triggered, this, [put] { put({}); });
+    }
+    menu->addSeparator();
+    connect(addMenuItem(menu, u"folder-plus"_s, tr("New folder...")), &QAction::triggered, this,
+            [this, station] { askNewFolder(station); });
+    popMenu(menu, m_menuAnchor, QCursor::pos());
+}
+
+Toast* MainWindow::toast(const QString& text, const QString& action, std::function<void()> onAction)
+{
+    return showToast(m_pages, text, action, std::move(onAction));
+}
+
+void MainWindow::changeFavourite(const model::Station& station, bool favourite)
+{
+    m_library.setFavourite(station, favourite);
+    if (!favourite) {
+        toast(tr("Removed %1 from Favourites.").arg(station.name), tr("Undo"),
+              [this, station] { m_library.undoRemove(station); });
+    }
 }
 
 void MainWindow::keyPressEvent(QKeyEvent* event)

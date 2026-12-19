@@ -14,7 +14,13 @@ QMenu* mainMenu(QWidget* parent, bool alarmSet = false, const QString& alarm = {
 
 /// A station's menu outside Favourites. Object names: play, favourite, folder, record, wake, edit,
 /// copyAddress, website, vote, hide.
-QMenu* stationMenu(const model::Station& station, bool favourite, QWidget* parent);
+/// Where a station's menu opens: in Favourites it can be pinned, moved up and down and put in
+/// a folder, and it cannot be hidden.
+struct StationMenuPlace
+{
+    bool inFavourites = false;
+};
+QMenu* stationMenu(const model::Station& station, bool favourite, QWidget* parent, StationMenuPlace place = {});
 
 /// The action of `menu` with `name`, or null.
 QAction* menuAction(const QMenu* menu, const QString& name);

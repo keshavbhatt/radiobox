@@ -58,19 +58,32 @@ QMenu* mainMenu(QWidget* parent, bool alarmSet, const QString& alarm)
     return menu;
 }
 
-QMenu* stationMenu(const model::Station& station, bool favourite, QWidget* parent)
+QMenu* stationMenu(const model::Station& station, bool favourite, QWidget* parent, StationMenuPlace place)
 {
     QMenu* menu = newMenu(parent);
     menu->setObjectName(u"stationMenu"_s);
     menu->setAccessibleName(station.name);
     item(menu, u"play"_s, u"play"_s, tr("Play"), QKeySequence(Qt::Key_Return));
     menu->addSeparator();
+    if (place.inFavourites) {
+        if (station.pinned) {
+            item(menu, u"pin"_s, u"pin-off"_s, tr("Unpin"));
+        } else {
+            item(menu, u"pin"_s, u"pin"_s, tr("Pin to the top"));
+        }
+        item(menu, u"moveUp"_s, u"arrow-up"_s, tr("Move up"), QKeySequence(Qt::ALT | Qt::Key_Up));
+        item(menu, u"moveDown"_s, u"arrow-down"_s, tr("Move down"), QKeySequence(Qt::ALT | Qt::Key_Down));
+        item(menu, u"folder"_s, u"folder-plus"_s, tr("Move to a folder"));
+        menu->addSeparator();
+    }
     if (favourite) {
         item(menu, u"favourite"_s, u"heart-off"_s, tr("Remove from Favourites"), QKeySequence(Qt::CTRL | Qt::Key_D));
     } else {
         item(menu, u"favourite"_s, u"heart"_s, tr("Add to Favourites"), QKeySequence(Qt::CTRL | Qt::Key_D));
     }
-    item(menu, u"folder"_s, u"folder-plus"_s, tr("Add to a folder"));
+    if (!place.inFavourites) {
+        item(menu, u"folder"_s, u"folder-plus"_s, tr("Add to a folder"));
+    }
     item(menu, u"record"_s, u"circle-dot"_s, tr("Record"), QKeySequence(Qt::CTRL | Qt::Key_R));
     item(menu, u"wake"_s, u"alarm-clock"_s, tr("Wake me with this station..."));
     menu->addSeparator();
@@ -78,8 +91,10 @@ QMenu* stationMenu(const model::Station& station, bool favourite, QWidget* paren
     item(menu, u"copyAddress"_s, u"copy"_s, tr("Copy stream address"));
     item(menu, u"website"_s, u"external-link"_s, tr("Open its website"));
     item(menu, u"vote"_s, u"thumbs-up"_s, tr("Vote for this station"));
-    menu->addSeparator();
-    item(menu, u"hide"_s, u"ban"_s, tr("Never show this station"));
+    if (!place.inFavourites) {
+        menu->addSeparator();
+        item(menu, u"hide"_s, u"ban"_s, tr("Never show this station"));
+    }
     return menu;
 }
 

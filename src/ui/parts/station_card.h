@@ -27,6 +27,9 @@ public:
     [[nodiscard]] bool isPlaying() const { return m_playing; }
     /// Shows the pin before a pinned favourite's name (in Favourites).
     void setPinShown(bool shown);
+    /// Shows the drag handle on the picture while the card is under the pointer (in Favourites).
+    void setGripShown(bool shown);
+    [[nodiscard]] QAbstractButton* gripButton() const;
     /// Draws the card as under the pointer whatever the pointer does: for grabs and tests.
     void setForcedHover(bool hover);
     [[nodiscard]] bool looksHovered() const;
@@ -59,8 +62,10 @@ private:
 
     model::Station m_station;
     PictureButton* m_more;
+    PictureButton* m_grip;
     bool m_playing = false;
     bool m_pinShown = false;
+    bool m_gripShown = false;
     bool m_forcedHover = false;
 };
 

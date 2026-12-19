@@ -40,6 +40,10 @@ struct Station
     QString homepage;
     /// Added by the user by its address, not from the station list.
     bool own = false;
+    /// The favourite's folder, empty for none.
+    QString folderId;
+    /// -100 to 100: percent louder or quieter than the other stations.
+    int loudness = 0;
 
     [[nodiscard]] bool isValid() const { return !id.isEmpty(); }
     /// "France · Jazz": what a card and a row show under the name.

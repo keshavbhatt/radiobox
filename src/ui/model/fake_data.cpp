@@ -1,5 +1,8 @@
 #include "ui/model/fake_data.h"
 
+#include <QFileInfo>
+#include <QTimer>
+
 #include <QHash>
 
 #include <algorithm>
@@ -79,6 +82,18 @@ constexpr int kSleepLeft = (24 * 60) + 10;
 const QStringList kFavourites{u"jazz"_s, u"gold"_s, u"lofi"_s, u"nord"_s, u"raag"_s, u"sol"_s,
                               u"indie"_s, u"tide"_s, u"dhun"_s, u"vinyl"_s, u"attic"_s, u"city"_s};
 const QStringList kPinned{u"jazz"_s, u"gold"_s};
+const QStringList kMorning{u"nord"_s, u"vinyl"_s, u"attic"_s};
+const QStringList kWork{u"jazz"_s, u"lofi"_s, u"sol"_s, u"indie"_s, u"tide"_s};
+const QStringList kHindi{u"gold"_s, u"raag"_s, u"dhun"_s};
+const QStringList kImported{u"vinyl"_s, u"news"_s,   u"attic"_s,  u"rock"_s, u"sunr"_s, u"punj"_s,
+                            u"bbop"_s,  u"swing"_s,  u"smooth"_s, u"jfm"_s,  u"late"_s, u"milano"_s};
+/// How many favourites the imported folder holds in the mocks, most of them not drawn.
+constexpr int kImportedCount = 27;
+/// What the mocks find to import: Shortwave's stations, and those of a file already kept.
+constexpr int kShortwaveCount = 23;
+constexpr int kImportedAlready = 4;
+/// How much louder the mocks have Jazz Cellar play than the other stations.
+constexpr int kJazzLoudness = 20;
 const QStringList kRecent{u"gold"_s, u"lofi"_s, u"news"_s, u"tide"_s, u"punj"_s, u"rock"_s};
 const QStringList kPopularIndia{u"dhun"_s, u"punj"_s, u"raag"_s, u"sunr"_s, u"gold"_s, u"city"_s};
 const QStringList kPopularIndiaFirst{u"gold"_s, u"dhun"_s, u"punj"_s, u"raag"_s, u"sunr"_s, u"city"_s};
@@ -349,19 +364,83 @@ void FakeCatalogue::setFirstStart(bool firstStart)
 FakeLibrary::FakeLibrary(QObject* parent)
     : Library(parent)
     , m_favourites(kFavourites)
+    , m_pinned(kPinned)
+    , m_folders{{u"1"_s, u"Morning"_s, kMorning}, {u"2"_s, u"Work"_s, kWork}, {u"3"_s, u"Hindi"_s, kHindi}}
     , m_recent(kRecent)
 {
 }
 
 FakeLibrary::~FakeLibrary() = default;
 
-Stations FakeLibrary::favourites() const
+QStringList FakeLibrary::ordered(const QStringList& keys) const
 {
-    Stations out = stations(m_favourites, static_cast<int>(m_favourites.size()));
-    for (Station& s : out) {
-        s.pinned = kPinned.contains(s.id);
+    QStringList out;
+    for (const QString& key : m_favourites) {
+        if (m_pinned.contains(key) && keys.contains(key)) {
+            out << key;
+        }
+    }
+    for (const QString& key : m_favourites) {
+        if (!m_pinned.contains(key) && keys.contains(key)) {
+            out << key;
+        }
     }
     return out;
+}
+
+Stations FakeLibrary::favourites() const
+{
+    return favouritesIn({});
+}
+
+Stations FakeLibrary::favouritesIn(const QString& folderId) const
+{
+    QStringList keys = m_favourites;
+    if (!folderId.isEmpty()) {
+        keys.clear();
+        for (const FakeFolder& f : m_folders) {
+            if (f.id == folderId) {
+                keys = f.keys;
+            }
+        }
+    }
+    QStringList order = ordered(keys);
+    if (m_imported && folderId == m_folders.constLast().id) {
+        order = keys;
+    }
+    Stations out;
+    for (const QString& key : std::as_const(order)) {
+        Station s = m_own.contains(key) ? m_own.value(key) : FakeData::station(key);
+        if (!s.isValid()) {
+            continue;
+        }
+        s.pinned = m_pinned.contains(s.id);
+        s.loudness = m_loudness.value(s.id, s.id == u"jazz" ? kJazzLoudness : 0);
+        for (const FakeFolder& f : m_folders) {
+            if (f.keys.contains(s.id)) {
+                s.folderId = f.id;
+            }
+        }
+        out << s;
+    }
+    return out;
+}
+
+int FakeLibrary::favouriteCount(const QString& folderId) const
+{
+    if (folderId.isEmpty()) {
+        return static_cast<int>(m_favourites.size()) + (m_imported ? kImportedCount : 0);
+    }
+    for (const FakeFolder& f : m_folders) {
+        if (f.id == folderId) {
+            if (f.name == u"my-stations") {
+                return kImportedCount;
+            }
+            return static_cast<int>(std::count_if(f.keys.cbegin(), f.keys.cend(),
+                                                  [this](const QString& k) { return m_favourites.contains(k); }));
+        }
+    }
+    return 0;
 }
 
 bool FakeLibrary::isFavourite(const QString& stationId) const
@@ -377,9 +456,210 @@ void FakeLibrary::setFavourite(const Station& station, bool favourite)
     if (favourite) {
         m_favourites << station.id;
     } else {
+        m_removedAt.insert(station.id, static_cast<int>(m_favourites.indexOf(station.id)));
         m_favourites.removeAll(station.id);
     }
     Q_EMIT favouritesChanged();
+    Q_EMIT foldersChanged();
+}
+
+void FakeLibrary::undoRemove(const Station& station)
+{
+    const auto at = m_removedAt.constFind(station.id);
+    if (at == m_removedAt.cend() || m_favourites.contains(station.id)) {
+        return;
+    }
+    m_favourites.insert(std::clamp(*at, 0, static_cast<int>(m_favourites.size())), station.id);
+    m_removedAt.erase(at);
+    Q_EMIT favouritesChanged();
+    Q_EMIT foldersChanged();
+}
+
+void FakeLibrary::setPinned(const Station& station, bool pinned)
+{
+    m_pinned.removeAll(station.id);
+    if (pinned) {
+        m_pinned << station.id;
+    }
+    Q_EMIT favouritesChanged();
+}
+
+void FakeLibrary::moveFavourite(const Station& station, int index, const QString& folderId)
+{
+    const Stations shown = favouritesIn(folderId);
+    if (index < 0 || index >= shown.size() || !m_favourites.contains(station.id)) {
+        return;
+    }
+    const QString& target = shown.at(index).id;
+    if (target == station.id) {
+        return;
+    }
+    m_favourites.removeAll(station.id);
+    const auto at = m_favourites.indexOf(target);
+    const bool down = std::find_if(shown.cbegin(), shown.cend(), [&](const Station& s) { return s.id == station.id; }) -
+                          shown.cbegin() <
+                      index;
+    m_favourites.insert(down ? at + 1 : at, station.id);
+    Q_EMIT favouritesChanged();
+}
+
+void FakeLibrary::moveToFolder(const Station& station, const QString& folderId)
+{
+    for (FakeFolder& f : m_folders) {
+        f.keys.removeAll(station.id);
+        if (f.id == folderId) {
+            f.keys << station.id;
+        }
+    }
+    Q_EMIT favouritesChanged();
+    Q_EMIT foldersChanged();
+}
+
+void FakeLibrary::sortFavourites(FavouriteOrder order)
+{
+    if (order == FavouriteOrder::Name) {
+        std::sort(m_favourites.begin(), m_favourites.end(), [](const QString& a, const QString& b) {
+            return FakeData::station(a).name.compare(FakeData::station(b).name, Qt::CaseInsensitive) < 0;
+        });
+    } else {
+        std::stable_sort(m_favourites.begin(), m_favourites.end(), [this](const QString& a, const QString& b) {
+            const auto rank = [this](const QString& k) {
+                const auto at = m_recent.indexOf(k);
+                return at < 0 ? m_recent.size() : at;
+            };
+            return rank(a) < rank(b);
+        });
+    }
+    Q_EMIT favouritesChanged();
+}
+
+QList<Folder> FakeLibrary::folders() const
+{
+    QList<Folder> out;
+    for (const FakeFolder& f : m_folders) {
+        out << Folder{f.id, f.name, favouriteCount(f.id)};
+    }
+    return out;
+}
+
+QString FakeLibrary::addFolder(const QString& name)
+{
+    const QString id = QString::number(m_folders.size() + 1);
+    m_folders << FakeFolder{id, name, {}};
+    Q_EMIT foldersChanged();
+    return id;
+}
+
+void FakeLibrary::checkAddress(const QString& address)
+{
+    m_checking = address;
+    if (!m_checksHeld) {
+        QTimer::singleShot(0, this, &FakeLibrary::answerCheck);
+    }
+}
+
+void FakeLibrary::cancelAddressCheck()
+{
+    m_checking.clear();
+}
+
+void FakeLibrary::answerCheck()
+{
+    if (m_checking.isEmpty()) {
+        return;
+    }
+    AddressCheck check;
+    check.address = m_checking;
+    if (m_checking.contains(u"radiozindagi")) {
+        check = AddressCheck{m_checking, true, u"MP3"_s, 128, 2, u"Radio Zindagi Lucknow"_s, u"Hindi pop"_s};
+    } else if (m_checking.startsWith(u"https://stream.")) {
+        // Any station of the mocks plays at its own address.
+        const QString key = m_checking.section(u'.', 1, 1);
+        const Station known = FakeData::station(key == u"jazzcellar" ? u"jazz"_s : key);
+        if (known.isValid()) {
+            check = AddressCheck{m_checking, true, known.codec, known.bitrate, 2, known.name, known.styles};
+        }
+    }
+    m_checking.clear();
+    Q_EMIT addressChecked(check);
+}
+
+Station FakeLibrary::addStation(const StationDetails& details)
+{
+    Station s = details.address.contains(u"radiozindagi") ? FakeData::station(u"zind"_s) : Station{};
+    if (!s.isValid()) {
+        s.id = u"own:"_s + QString::number(m_own.size() + 1);
+        s.address = details.address;
+        s.own = true;
+    }
+    s.name = details.name;
+    s.styles = details.style;
+    s.logoFile = details.picture;
+    m_own.insert(s.id, s);
+    m_favourites << s.id;
+    if (!details.folderId.isEmpty()) {
+        moveToFolder(s, details.folderId);
+    }
+    Q_EMIT favouritesChanged();
+    Q_EMIT foldersChanged();
+    return s;
+}
+
+void FakeLibrary::editStation(const Station& station, const StationDetails& details)
+{
+    Station s = station;
+    s.name = details.name;
+    s.styles = details.style;
+    s.address = details.address;
+    s.logoFile = details.picture;
+    m_own.insert(s.id, s);
+    moveToFolder(s, details.folderId);
+}
+
+void FakeLibrary::setLoudness(const Station& station, int percent)
+{
+    m_loudness.insert(station.id, percent);
+    Q_EMIT favouritesChanged();
+}
+
+void FakeLibrary::removeStation(const Station& station)
+{
+    setFavourite(station, false);
+    m_own.remove(station.id);
+}
+
+QList<ImportSource> FakeLibrary::importSources() const
+{
+    return {ImportSource{u"Shortwave"_s, u"/home/asha/.local/share/Shortwave/Shortwave.db"_s, kShortwaveCount}};
+}
+
+ImportRead FakeLibrary::readImport(const QString& path, const QString& app)
+{
+    ImportRead read;
+    read.path = path;
+    read.folderName = app.isEmpty() ? QFileInfo(path).completeBaseName() : app;
+    read.stations = kImportedCount + kImportedAlready;
+    read.alreadyThere = kImportedAlready;
+    return read;
+}
+
+TransferResult FakeLibrary::importRead(const QString& folderId, const QString& newFolder, bool /*check*/)
+{
+    addImported();
+    TransferResult result;
+    result.count = kImportedCount;
+    result.folderId = folderId.isEmpty() && !newFolder.isEmpty() ? m_folders.constLast().id : folderId;
+    return result;
+}
+
+TransferResult FakeLibrary::exportFavourites(const QString& folderId, ExportFormat /*format*/, const QString& /*path*/)
+{
+    return TransferResult{{}, favouriteCount(folderId), folderId};
+}
+
+TransferResult FakeLibrary::backUp(const QString& /*path*/)
+{
+    return TransferResult{{}, favouriteCount({}), {}};
 }
 
 Stations FakeLibrary::recentlyPlayed(int count) const
@@ -391,8 +671,33 @@ void FakeLibrary::clear()
 {
     m_favourites.clear();
     m_recent.clear();
+    for (FakeFolder& f : m_folders) {
+        f.keys.clear();
+    }
     Q_EMIT favouritesChanged();
+    Q_EMIT foldersChanged();
     Q_EMIT historyChanged();
+}
+
+void FakeLibrary::addImported()
+{
+    QString id;
+    for (const FakeFolder& f : m_folders) {
+        if (f.name == u"my-stations") {
+            id = f.id;
+        }
+    }
+    if (id.isEmpty()) {
+        id = addFolder(u"my-stations"_s);
+    }
+    for (FakeFolder& f : m_folders) {
+        if (f.id == id) {
+            f.keys = kImported;
+        }
+    }
+    m_imported = true;
+    Q_EMIT favouritesChanged();
+    Q_EMIT foldersChanged();
 }
 
 FakePlayer::FakePlayer(const FakeLibrary& library, QObject* parent)
@@ -519,7 +824,8 @@ Station FakeData::station(const QString& key)
             s.bitrate = row.bitrate;
             s.hue = row.hue;
             s.answering = !kNotAnswering.contains(key);
-            s.address = u"https://stream."_s + key + u".example/live"_s;
+            s.address = key == u"jazz" ? u"https://stream.jazzcellar.example/live.aac"_s
+                                       : u"https://stream."_s + key + u".example/live"_s;
             s.homepage = u"https://"_s + key + u".example"_s;
             return s;
         }
@@ -539,6 +845,17 @@ bool FakeData::apply(const QString& name)
         m_library.clear();
         m_catalogue.setFirstStart(true);
         m_player.setState(PlayingState{});
+        return true;
+    }
+    if (name == u"fav:empty") {
+        m_library.clear();
+        PlayingState s = playing(u"news"_s, false);
+        s.phase = PlayingState::Phase::Stopped;
+        m_player.setState(s);
+        return true;
+    }
+    if (name == u"fav:imported") {
+        m_library.addImported();
         return true;
     }
     if (name.startsWith(u"online:")) {

@@ -1,24 +1,56 @@
 #include "app/adapters/library_adapter.h"
 
+#include "app/adapters/address_checker.h"
 #include "app/adapters/convert.h"
 #include "services/catalogue/catalogue.h"
 #include "services/library/history.h"
+#include "services/library/backup.h"
+#include "services/library/importer.h"
 #include "services/library/library.h"
+#include "services/library/other_apps.h"
+
+#include <QFile>
+#include <QFileInfo>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QSaveFile>
 
 namespace radiobird::app {
 
 namespace lib = services::library;
+using namespace Qt::StringLiterals;
 using ui::model::Stations;
 
 LibraryAdapter::LibraryAdapter(lib::Library& library, services::catalogue::Catalogue& catalogue, QObject* parent)
     : ui::model::Library(parent)
     , m_library(library)
     , m_catalogue(catalogue)
+    , m_checker(new AddressChecker(this))
+    , m_tryer(new AddressChecker(this))
 {
+    // Imported stations are tried one after another; a directory station that does not play
+    // is marked as not answering.
+    connect(m_tryer, &AddressChecker::checked, this, [this](const ui::model::AddressCheck& check) {
+        const QString uuid = m_tryUuid.take(check.address);
+        if (!uuid.isEmpty()) {
+            if (check.plays) {
+                m_catalogue.recordPlaySuccess(uuid);
+            } else {
+                m_catalogue.recordPlayFailure(uuid);
+            }
+        }
+        if (!m_toTry.isEmpty()) {
+            m_tryer->check(m_toTry.takeFirst());
+        }
+    });
+    connect(m_checker, &AddressChecker::checked, this, &LibraryAdapter::addressChecked);
     connect(&m_library, &lib::Library::favouritesChanged, this, [this] {
         readFavourites();
         Q_EMIT favouritesChanged();
+        Q_EMIT foldersChanged();
     });
+    connect(&m_library, &lib::Library::foldersChanged, this, &LibraryAdapter::foldersChanged);
+    connect(&m_library, &lib::Library::stationChanged, this, &LibraryAdapter::favouritesChanged);
     if (m_library.isOpen()) {
         connect(&m_library.history(), &lib::History::stationsChanged, this, &LibraryAdapter::historyChanged);
     }
@@ -38,16 +70,95 @@ void LibraryAdapter::readFavourites()
     }
 }
 
+namespace {
+
+/// How much of a file is read to tell a backup from a list of stations.
+constexpr qint64 kBackupPeek = 512;
+
+qint64 folderOf(const QString& folderId)
+{
+    return folderId.isEmpty() ? 0 : folderId.toLongLong();
+}
+
+} // namespace
+
 Stations LibraryAdapter::favourites() const
+{
+    return favouritesIn({});
+}
+
+Stations LibraryAdapter::favouritesIn(const QString& folderId) const
 {
     Stations out;
     if (!m_library.isOpen()) {
         return out;
     }
-    for (const lib::LibraryStation& s : m_library.favourites()) {
+    for (const lib::LibraryStation& s : m_library.favourites(folderOf(folderId))) {
         out << convert::toModel(s);
     }
     return out;
+}
+
+int LibraryAdapter::favouriteCount(const QString& folderId) const
+{
+    return m_library.isOpen() ? m_library.favouriteCount(folderOf(folderId)) : 0;
+}
+
+void LibraryAdapter::undoRemove(const ui::model::Station& station)
+{
+    if (const qint64 id = libraryId(station.id); id != 0) {
+        m_library.undoRemove(id);
+    }
+}
+
+void LibraryAdapter::setPinned(const ui::model::Station& station, bool pinned)
+{
+    if (const qint64 id = libraryId(station.id); id != 0) {
+        m_library.setPinned(id, pinned);
+    }
+}
+
+void LibraryAdapter::moveFavourite(const ui::model::Station& station, int index, const QString& folderId)
+{
+    if (const qint64 id = libraryId(station.id); id != 0) {
+        m_library.moveFavourite(id, index, folderOf(folderId));
+    }
+}
+
+void LibraryAdapter::moveToFolder(const ui::model::Station& station, const QString& folderId)
+{
+    if (const qint64 id = libraryId(station.id); id != 0) {
+        m_library.setFolder(id, folderOf(folderId));
+    }
+}
+
+void LibraryAdapter::sortFavourites(ui::model::FavouriteOrder order)
+{
+    if (m_library.isOpen()) {
+        m_library.sortFavourites(order == ui::model::FavouriteOrder::Name ? lib::Library::Order::Name
+                                                                          : lib::Library::Order::MostPlayed);
+    }
+}
+
+QList<ui::model::Folder> LibraryAdapter::folders() const
+{
+    QList<ui::model::Folder> out;
+    if (!m_library.isOpen()) {
+        return out;
+    }
+    for (const lib::Folder& f : m_library.folders()) {
+        out << ui::model::Folder{QString::number(f.id), f.name, f.stations};
+    }
+    return out;
+}
+
+QString LibraryAdapter::addFolder(const QString& name)
+{
+    if (!m_library.isOpen()) {
+        return {};
+    }
+    const qint64 id = m_library.addFolder(name);
+    return id != 0 ? QString::number(id) : QString();
 }
 
 bool LibraryAdapter::isFavourite(const QString& stationId) const
@@ -113,6 +224,210 @@ void LibraryAdapter::setFavourite(const ui::model::Station& station, bool favour
     } else if (const qint64 id = libraryId(station.id); id != 0) {
         m_library.removeFavourite(id);
     }
+}
+
+void LibraryAdapter::checkAddress(const QString& address)
+{
+    m_checker->check(address);
+}
+
+void LibraryAdapter::cancelAddressCheck()
+{
+    m_checker->cancel();
+}
+
+ui::model::Station LibraryAdapter::addStation(const ui::model::StationDetails& details)
+{
+    if (!m_library.isOpen()) {
+        return {};
+    }
+    lib::Library::NewStation station;
+    station.name = details.name.trimmed();
+    station.url = details.address.trimmed();
+    station.picture = details.picture;
+    station.tags = details.style.trimmed();
+    station.folderId = folderOf(details.folderId);
+    const qint64 id = m_library.addOwnStation(station);
+    const auto kept = id != 0 ? m_library.station(id) : std::nullopt;
+    return kept ? convert::toModel(*kept) : ui::model::Station{};
+}
+
+void LibraryAdapter::editStation(const ui::model::Station& station, const ui::model::StationDetails& details)
+{
+    const qint64 id = remember(station);
+    if (id == 0) {
+        return;
+    }
+    lib::Library::Edit edit;
+    edit.name = details.name.trimmed();
+    edit.tags = details.style.trimmed();
+    edit.picture = details.picture;
+    if (station.own) {
+        edit.url = details.address.trimmed();
+    }
+    m_library.editStation(id, edit);
+    if (m_library.isFavourite(id)) {
+        m_library.setFolder(id, folderOf(details.folderId));
+    }
+}
+
+void LibraryAdapter::setLoudness(const ui::model::Station& station, int percent)
+{
+    if (const qint64 id = remember(station); id != 0) {
+        m_library.setLoudness(id, percent);
+    }
+}
+
+void LibraryAdapter::removeStation(const ui::model::Station& station)
+{
+    const qint64 id = libraryId(station.id);
+    if (id == 0) {
+        return;
+    }
+    if (station.own) {
+        m_library.removeOwnStation(id);
+    } else {
+        m_library.removeFavourite(id);
+    }
+}
+
+QList<ui::model::ImportSource> LibraryAdapter::importSources() const
+{
+    QList<ui::model::ImportSource> out;
+    for (const lib::other_apps::Found& found : lib::other_apps::find()) {
+        out << ui::model::ImportSource{found.app, found.path, found.stations};
+    }
+    return out;
+}
+
+ui::model::ImportRead LibraryAdapter::readImport(const QString& path, const QString& app)
+{
+    m_pending.clear();
+    m_pendingBackup.clear();
+    ui::model::ImportRead read;
+    read.path = path;
+    read.folderName = app.isEmpty() ? QFileInfo(path).completeBaseName() : app;
+    lib::formats::ImportResult result;
+    if (!app.isEmpty()) {
+        result = lib::other_apps::read(lib::other_apps::Found{app, path, 0});
+    } else {
+        QFile file(path);
+        const QByteArray head = file.open(QIODevice::ReadOnly) ? file.peek(kBackupPeek) : QByteArray();
+        if (head.contains("\"radiobird-backup\"")) {
+            m_pendingBackup = file.readAll();
+            const QJsonObject root = QJsonDocument::fromJson(m_pendingBackup).object();
+            if (root.value(u"format"_s).toString() == u"radiobird-backup") {
+                read.backup = true;
+                return read;
+            }
+            m_pendingBackup.clear();
+        }
+        result = lib::formats::readFile(path);
+    }
+    if (!result.ok()) {
+        read.error = result.error;
+        return read;
+    }
+    m_pending = result.stations;
+    read.stations = static_cast<int>(m_pending.size());
+    read.alreadyThere = m_library.isOpen() ? lib::importer::countAlreadyFavourite(m_library, m_pending) : 0;
+    return read;
+}
+
+ui::model::TransferResult LibraryAdapter::importRead(const QString& folderId, const QString& newFolder, bool check)
+{
+    ui::model::TransferResult result;
+    if (!m_library.isOpen()) {
+        result.error = tr("The library could not be opened.");
+        return result;
+    }
+    if (!m_pendingBackup.isEmpty()) {
+        const lib::backup::Restored restored = lib::backup::restore(m_library, m_pendingBackup, m_pictureFolder);
+        m_pendingBackup.clear();
+        if (!restored.ok) {
+            result.error = restored.error;
+            return result;
+        }
+        m_library.announceRestore();
+        result.count = restored.favourites;
+        return result;
+    }
+    lib::importer::Options options;
+    options.folderId = folderOf(folderId);
+    if (options.folderId == 0 && !newFolder.trimmed().isEmpty()) {
+        options.folderId = m_library.folderNamed(newFolder.trimmed());
+    }
+    options.lookup = [this](const QString& uuid) -> std::optional<services::catalogue::Station> {
+        return m_catalogue.isReady() ? m_catalogue.reader().station(uuid) : std::nullopt;
+    };
+    const lib::importer::Summary summary = lib::importer::importStations(m_library, m_pending, options);
+    m_pending.clear();
+    result.count = summary.added;
+    result.folderId = options.folderId != 0 ? QString::number(options.folderId) : QString();
+    if (check) {
+        for (const qint64 id : summary.addedIds) {
+            if (const auto kept = m_library.station(id); kept && !kept->url.isEmpty()) {
+                m_toTry << kept->url;
+                m_tryUuid.insert(kept->url, kept->uuid);
+            }
+        }
+        if (!m_toTry.isEmpty()) {
+            m_tryer->check(m_toTry.takeFirst());
+        }
+    }
+    return result;
+}
+
+namespace {
+
+QString save(const QString& path, const QByteArray& bytes)
+{
+    QSaveFile file(path);
+    if (!file.open(QIODevice::WriteOnly) || file.write(bytes) != bytes.size() || !file.commit()) {
+        return file.errorString();
+    }
+    return {};
+}
+
+} // namespace
+
+ui::model::TransferResult LibraryAdapter::exportFavourites(const QString& folderId, ui::model::ExportFormat format,
+                                                           const QString& path)
+{
+    ui::model::TransferResult result;
+    if (!m_library.isOpen()) {
+        result.error = tr("The library could not be opened.");
+        return result;
+    }
+    const auto stations = lib::importer::favouritesForExport(m_library, folderOf(folderId));
+    QByteArray bytes;
+    switch (format) {
+    case ui::model::ExportFormat::Opml:
+        bytes = lib::formats::writeOpml(stations, QFileInfo(path).completeBaseName());
+        break;
+    case ui::model::ExportFormat::M3u:
+        bytes = lib::formats::writeM3u(stations);
+        break;
+    case ui::model::ExportFormat::Json:
+        bytes = lib::formats::writeJson(stations);
+        break;
+    }
+    result.error = save(path, bytes);
+    result.count = static_cast<int>(stations.size());
+    result.folderId = folderId;
+    return result;
+}
+
+ui::model::TransferResult LibraryAdapter::backUp(const QString& path)
+{
+    ui::model::TransferResult result;
+    if (!m_library.isOpen()) {
+        result.error = tr("The library could not be opened.");
+        return result;
+    }
+    result.error = save(path, lib::backup::make(m_library, {}));
+    result.count = m_library.favouriteCount();
+    return result;
 }
 
 Stations LibraryAdapter::recentlyPlayed(int count) const

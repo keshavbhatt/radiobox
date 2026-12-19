@@ -103,6 +103,9 @@ public:
     /// The value at the right in place of the format: when and how long it played (History).
     void setMeta(const QString& meta);
     void setPinShown(bool shown);
+    /// The drag handle before the picture, in Favourites.
+    void setGripShown(bool shown);
+    [[nodiscard]] QWidget* grip() const { return m_grip; }
     [[nodiscard]] QToolButton* heart() const { return m_heart; }
     [[nodiscard]] QToolButton* moreButton() const { return m_more; }
     [[nodiscard]] QPushButton* tryAnyway() const { return m_try; }
@@ -120,6 +123,7 @@ private:
     QWidget* m_dead;
     tk::ui::Badge* m_new;
     QWidget* m_live;
+    QWidget* m_grip = nullptr;
     QLabel* m_meta;
     QPushButton* m_try;
     QToolButton* m_heart;

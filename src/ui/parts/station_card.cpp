@@ -60,12 +60,16 @@ QColor brightAccent()
 StationCard::StationCard(const model::Station& station, QWidget* parent)
     : QAbstractButton(parent)
     , m_more(new PictureButton(u"ellipsis"_s, tr("More"), kMore, this))
+    , m_grip(new PictureButton(u"grip-vertical"_s, tr("Drag to reorder"), kMore, this))
 {
     setObjectName(u"stationCard"_s);
     setFocusPolicy(Qt::StrongFocus);
     setAttribute(Qt::WA_Hover);
     setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
     m_more->hide();
+    m_grip->hide();
+    m_grip->setFocusPolicy(Qt::NoFocus);
+    m_grip->setCursor(Qt::OpenHandCursor);
     connect(m_more, &QAbstractButton::clicked, this, [this] { Q_EMIT menuRequested(m_more, {}); });
     connect(notifier(), &StyleNotifier::scaleChanged, this, [this] {
         updateGeometry();
@@ -98,6 +102,17 @@ void StationCard::setPinShown(bool shown)
     update();
 }
 
+void StationCard::setGripShown(bool shown)
+{
+    m_gripShown = shown;
+    refresh();
+}
+
+QAbstractButton* StationCard::gripButton() const
+{
+    return m_grip;
+}
+
 void StationCard::setForcedHover(bool hover)
 {
     m_forcedHover = hover;
@@ -123,6 +138,9 @@ void StationCard::refresh()
     const int inset = scaled(kMoreInset);
     m_more->resize(m_more->sizeHint());
     m_more->move(qRound(art.right()) - inset - m_more->width(), qRound(art.top()) + inset);
+    m_grip->setVisible(m_gripShown && looksHovered());
+    m_grip->resize(m_grip->sizeHint());
+    m_grip->move(qRound(art.left()) + inset, qRound(art.top()) + inset);
     update();
 }
 

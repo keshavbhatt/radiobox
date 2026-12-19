@@ -3,6 +3,8 @@ configure_file(version.h.in "${CMAKE_CURRENT_BINARY_DIR}/generated/app/version.h
 
 # The services behind the interface's model: a library of its own so the tests can use it.
 qt_add_library(radiobird_adapters STATIC
+    adapters/address_checker.cpp
+    adapters/address_checker.h
     adapters/catalogue_adapter.cpp
     adapters/catalogue_adapter.h
     adapters/convert.cpp

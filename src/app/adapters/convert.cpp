@@ -124,6 +124,8 @@ ui::model::Station toModel(const services::library::LibraryStation& s)
     out.address = s.url;
     out.homepage = s.homepage;
     out.own = s.own;
+    out.folderId = s.folderId != 0 ? QString::number(s.folderId) : QString();
+    out.loudness = s.loudness;
     return out;
 }
 

@@ -1,0 +1,123 @@
+#pragma once
+
+#include "ui/model/station.h"
+#include "ui/pages/page.h"
+
+#include <QHash>
+#include <QList>
+#include <QPoint>
+
+class QButtonGroup;
+class QHBoxLayout;
+class QMenu;
+class QPushButton;
+class QToolButton;
+
+namespace tk::ui {
+class EmptyState;
+class LongList;
+class SegmentBox;
+class StatusLine;
+} // namespace tk::ui
+
+namespace radiobird::ui {
+
+namespace model {
+class Library;
+struct Folder;
+} // namespace model
+
+class EvenRow;
+class StationCard;
+class StationRow;
+
+/// The favourites, as cards or as a list, a folder at a time: pinned ones first, the rest in
+/// the user's order, which Move up and Move down in a station's menu change.
+class FavouritesPage : public Page
+{
+    Q_OBJECT
+    Q_DISABLE_COPY_MOVE(FavouritesPage)
+
+public:
+    enum class View
+    {
+        Cards,
+        List,
+    };
+
+    explicit FavouritesPage(model::Library& library, QWidget* parent = nullptr);
+    ~FavouritesPage() override;
+
+    void setNarrow(bool narrow) override;
+    void setPlaying(const QString& stationId);
+
+    [[nodiscard]] QString folder() const { return m_folder; }
+    /// Opens a folder; an empty id: all the favourites.
+    void openFolder(const QString& folderId);
+    [[nodiscard]] View view() const { return m_view; }
+    void setView(View view);
+    /// Scrolls until the station is in sight.
+    void reveal(const QString& stationId);
+
+    [[nodiscard]] QList<StationCard*> cards() const;
+    [[nodiscard]] StationCard* card(const QString& stationId) const;
+    /// The row at `index` while it is in sight, else null.
+    [[nodiscard]] StationRow* row(int index) const;
+    [[nodiscard]] QToolButton* moreButton() const { return m_more; }
+    [[nodiscard]] bool isEmpty() const;
+    /// The More menu of the head: import, export, sort.
+    QMenu* openMoreMenu();
+
+Q_SIGNALS:
+    void playRequested(const radiobird::ui::model::Station& station);
+    /// A station's menu, opened here: pin, move and folder entries come with it.
+    void stationMenuRequested(const radiobird::ui::model::Station& station, QWidget* anchor, const QPoint& globalPos);
+    void favouriteChangeRequested(const radiobird::ui::model::Station& station, bool favourite);
+    void browseRequested();
+    void importRequested();
+    void exportRequested();
+    void newFolderRequested();
+
+protected:
+    bool eventFilter(QObject* watched, QEvent* event) override;
+    void dragEnterEvent(QDragEnterEvent* event) override;
+    void dragMoveEvent(QDragMoveEvent* event) override;
+    void dropEvent(QDropEvent* event) override;
+
+private:
+    /// Lets the station be dragged by `grip`, to another place in the order or onto a folder.
+    void dragFrom(QWidget* grip, const model::Station& station);
+    void startDrag(const model::Station& station);
+    /// Where a drop at `pos` (in the page's widget) puts the station: a folder's id in `folder`,
+    /// or an index in the order; -1 for neither.
+    [[nodiscard]] int dropIndex(const QPoint& pos, QString* folder) const;
+    void rebuildFolders();
+    void rebuild();
+    void fillCards();
+    QWidget* makeRow(int index);
+    [[nodiscard]] int columns() const;
+
+    model::Library& m_library;
+    QString m_folder;
+    View m_view = View::Cards;
+    QString m_playing;
+    model::Stations m_shown;
+    QHash<QObject*, model::Station> m_grips;
+    QPoint m_pressedAt;
+
+    QToolButton* m_more;
+    QWidget* m_bar;
+    QHBoxLayout* m_barRow;
+    tk::ui::SegmentBox* m_folders = nullptr;
+    QButtonGroup* m_folderGroup = nullptr;
+    QList<QString> m_folderIds;
+    QPushButton* m_newFolder;
+    tk::ui::SegmentBox* m_views;
+    EvenRow* m_cards;
+    QWidget* m_listHolder;
+    tk::ui::LongList* m_list;
+    tk::ui::StatusLine* m_hint;
+    tk::ui::EmptyState* m_empty;
+};
+
+} // namespace radiobird::ui

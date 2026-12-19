@@ -44,6 +44,8 @@ target_compile_definitions(tst_changelog PRIVATE
 radiobird_add_test(tst_ui_smoke radiobird_ui ktechpit::style_testing)
 radiobird_add_test(tst_ui_adapters radiobird_adapters)
 radiobird_add_test(tst_ui_search radiobird_ui ktechpit::style_testing)
+radiobird_add_test(tst_ui_favourites radiobird_ui ktechpit::style_testing)
+radiobird_add_test(tst_ui_library radiobird_adapters)
 
 # The design system's guards over the window's code: spacing and margins from tokens, and no
 # colour or size of its own.

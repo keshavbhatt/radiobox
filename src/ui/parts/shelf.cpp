@@ -109,6 +109,9 @@ int EvenRow::columnWidth(int width) const
 int EvenRow::heightForWidth(int width) const
 {
     const int rows = rowsShown();
+    if (rows <= 0) {
+        return 0;
+    }
     return (rows * rowHeight(columnWidth(width))) + ((rows - 1) * scaled(m_gap));
 }
 

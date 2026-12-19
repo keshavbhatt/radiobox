@@ -2,6 +2,8 @@
 
 #include "ui/model/sources.h"
 
+#include <QHash>
+
 #include <QStringList>
 
 namespace radiobird::ui::model {
@@ -55,15 +57,57 @@ public:
     ~FakeLibrary() override;
 
     [[nodiscard]] Stations favourites() const override;
+    [[nodiscard]] Stations favouritesIn(const QString& folderId) const override;
+    [[nodiscard]] int favouriteCount(const QString& folderId) const override;
     [[nodiscard]] bool isFavourite(const QString& stationId) const override;
     void setFavourite(const Station& station, bool favourite) override;
+    void undoRemove(const Station& station) override;
+    void setPinned(const Station& station, bool pinned) override;
+    void moveFavourite(const Station& station, int index, const QString& folderId) override;
+    void moveToFolder(const Station& station, const QString& folderId) override;
+    void sortFavourites(FavouriteOrder order) override;
+    [[nodiscard]] QList<Folder> folders() const override;
+    QString addFolder(const QString& name) override;
+    void checkAddress(const QString& address) override;
+    void cancelAddressCheck() override;
+    Station addStation(const StationDetails& details) override;
+    void editStation(const Station& station, const StationDetails& details) override;
+    void setLoudness(const Station& station, int percent) override;
+    void removeStation(const Station& station) override;
+    [[nodiscard]] QList<ImportSource> importSources() const override;
+    ImportRead readImport(const QString& path, const QString& app = {}) override;
+    TransferResult importRead(const QString& folderId, const QString& newFolder, bool check) override;
+    TransferResult exportFavourites(const QString& folderId, ExportFormat format, const QString& path) override;
+    TransferResult backUp(const QString& path) override;
     [[nodiscard]] Stations recentlyPlayed(int count) const override;
+
+    /// Address checks wait for answerCheck(), for pictures of a check under way.
+    void setChecksHeld(bool held) { m_checksHeld = held; }
+    void answerCheck();
 
     /// No favourites and no history, as at the first start.
     void clear();
+    /// What the mocks show after importing a file: 27 more favourites in "my-stations".
+    void addImported();
 
 private:
+    struct FakeFolder
+    {
+        QString id;
+        QString name;
+        QStringList keys;
+    };
+    [[nodiscard]] QStringList ordered(const QStringList& keys) const;
+
     QStringList m_favourites;
+    QStringList m_pinned;
+    QList<FakeFolder> m_folders;
+    QHash<QString, int> m_removedAt;
+    bool m_imported = false;
+    bool m_checksHeld = false;
+    QString m_checking;
+    QHash<QString, Station> m_own;
+    QHash<QString, int> m_loudness;
     QStringList m_recent;
 };
 

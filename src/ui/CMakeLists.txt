@@ -11,6 +11,8 @@ qt_add_library(radiobird_ui STATIC
     model/station.h
     pages/browse_page.cpp
     pages/browse_page.h
+    pages/favourites_page.cpp
+    pages/favourites_page.h
     pages/home_page.cpp
     pages/home_page.h
     pages/page.cpp
@@ -43,6 +45,10 @@ qt_add_library(radiobird_ui STATIC
     parts/text_lines.h
     sheets/settings_sheet.cpp
     sheets/settings_sheet.h
+    sheets/station_sheet.cpp
+    sheets/station_sheet.h
+    sheets/transfer_sheets.cpp
+    sheets/transfer_sheets.h
     shell/ground.cpp
     shell/ground.h
     shell/main_window.cpp

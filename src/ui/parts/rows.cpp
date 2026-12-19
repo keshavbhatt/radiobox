@@ -30,6 +30,8 @@ namespace {
 constexpr int kRowPadY = 8;
 constexpr int kArt = 40;
 constexpr int kArtAfter = 2;
+/// How much nearer the drag handle sits to the edge and to the picture.
+constexpr int kGripPull = 4;
 constexpr int kDeadGlyph = 13;
 constexpr int kDeadGap = 5;
 constexpr int kPin = 13;
@@ -300,6 +302,26 @@ void StationRow::setPlaying(bool playing)
 void StationRow::setMeta(const QString& meta)
 {
     m_meta->setText(meta.isEmpty() ? m_station.format() : meta);
+}
+
+void StationRow::setGripShown(bool shown)
+{
+    if (shown == (m_grip != nullptr)) {
+        return;
+    }
+    if (!shown) {
+        delete m_grip;
+        m_grip = nullptr;
+        return;
+    }
+    auto* grip = new Icon(u"grip-vertical"_s, Tone::Faint, size::icon(), this);
+    grip->setToolTip(tr("Drag to reorder"));
+    grip->setCursor(Qt::OpenHandCursor);
+    // The handle's dots sit in the middle of its glyph: it takes less room than the glyph, so it
+    // comes nearer the edge and the picture than the row's gaps.
+    grip->setFixedWidth(size::icon() - (2 * scaled(kGripPull)));
+    row()->insertWidget(0, grip);
+    m_grip = grip;
 }
 
 void StationRow::setPinShown(bool shown)

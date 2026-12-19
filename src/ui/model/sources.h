@@ -72,6 +72,84 @@ Q_SIGNALS:
 };
 
 /// The user's own stations: favourites and what was played.
+/// A folder of favourites.
+struct Folder
+{
+    QString id;
+    QString name;
+    int count = 0;
+};
+
+/// What a stream address turned out to be, once checked.
+struct AddressCheck
+{
+    QString address;
+    bool plays = false;
+    QString codec;
+    int bitrate = 0;
+    /// 1 or 2 when the stream says, else 0.
+    int channels = 0;
+    /// What the stream calls itself and its style, when it says.
+    QString name;
+    QString style;
+};
+
+/// A station as the user describes it in Add a station or Edit station.
+struct StationDetails
+{
+    QString address;
+    QString name;
+    QString folderId;
+    QString style;
+    /// A picture file, or empty for the station's own.
+    QString picture;
+};
+
+/// Another radio app found on this computer, to import from.
+struct ImportSource
+{
+    QString app;
+    QString path;
+    int stations = 0;
+};
+
+/// A file or app read for import, waiting for the user's word.
+struct ImportRead
+{
+    QString path;
+    /// Why nothing could be read; empty when it worked.
+    QString error;
+    int stations = 0;
+    /// Already favourites: they are left out.
+    int alreadyThere = 0;
+    /// The folder the stations would go into, named after the file or the app.
+    QString folderName;
+    /// A Radiobird full backup: importing it replaces what the library holds.
+    bool backup = false;
+};
+
+/// What an import, export or backup did.
+struct TransferResult
+{
+    QString error;
+    int count = 0;
+    QString folderId;
+    [[nodiscard]] bool ok() const { return error.isEmpty(); }
+};
+
+enum class ExportFormat
+{
+    Opml,
+    M3u,
+    Json,
+};
+
+enum class FavouriteOrder
+{
+    Name,
+    MostPlayed,
+};
+
 class Library : public QObject
 {
     Q_OBJECT
@@ -83,13 +161,57 @@ public:
 
     /// Every favourite in the user's order, pinned ones first.
     [[nodiscard]] virtual Stations favourites() const = 0;
+    /// The favourites in a folder, in the same order; an empty id: all of them.
+    [[nodiscard]] virtual Stations favouritesIn(const QString& folderId) const = 0;
+    /// How many favourites a folder holds; an empty id: all of them.
+    [[nodiscard]] virtual int favouriteCount(const QString& folderId) const = 0;
     [[nodiscard]] virtual bool isFavourite(const QString& stationId) const = 0;
+    /// Removing one can be undone with undoRemove().
     virtual void setFavourite(const Station& station, bool favourite) = 0;
+    virtual void undoRemove(const Station& station) = 0;
+    virtual void setPinned(const Station& station, bool pinned) = 0;
+    /// Moves a favourite to `index` among favouritesIn(folderId).
+    virtual void moveFavourite(const Station& station, int index, const QString& folderId) = 0;
+    /// Puts a favourite in a folder (an empty id: in none).
+    virtual void moveToFolder(const Station& station, const QString& folderId) = 0;
+    /// Sorts the favourites once; they can be moved by hand again after.
+    virtual void sortFavourites(FavouriteOrder order) = 0;
+
+    /// The folders, in the user's order, with how many favourites each holds.
+    [[nodiscard]] virtual QList<Folder> folders() const = 0;
+    /// A new folder; its id.
+    virtual QString addFolder(const QString& name) = 0;
+
+    /// Checks whether an address plays; addressChecked() answers.
+    virtual void checkAddress(const QString& address) = 0;
+    virtual void cancelAddressCheck() = 0;
+    /// A station added by its address: it goes into Favourites, at the end.
+    virtual Station addStation(const StationDetails& details) = 0;
+    /// Renames a station, moves it to a folder, gives it another style or picture; the change
+    /// stays on this computer.
+    virtual void editStation(const Station& station, const StationDetails& details) = 0;
+    virtual void setLoudness(const Station& station, int percent) = 0;
+    /// A station added by address is forgotten; another leaves Favourites.
+    virtual void removeStation(const Station& station) = 0;
+
+    /// The other radio apps found on this computer.
+    [[nodiscard]] virtual QList<ImportSource> importSources() const = 0;
+    /// Reads a file, or an app's list when `app` is given, and keeps it until importRead().
+    virtual ImportRead readImport(const QString& path, const QString& app = {}) = 0;
+    /// Imports what readImport() read into a folder (an empty id: `newFolder`, or none when
+    /// that is empty too). With `check`, each station's address is tried after, and those
+    /// that do not play are marked.
+    virtual TransferResult importRead(const QString& folderId, const QString& newFolder, bool check) = 0;
+    virtual TransferResult exportFavourites(const QString& folderId, ExportFormat format, const QString& path) = 0;
+    /// Favourites, folders, histories and pictures in one file.
+    virtual TransferResult backUp(const QString& path) = 0;
     /// The stations played, latest first, each once, at most `count`.
     [[nodiscard]] virtual Stations recentlyPlayed(int count) const = 0;
 
 Q_SIGNALS:
     void favouritesChanged();
+    void foldersChanged();
+    void addressChecked(const radiobird::ui::model::AddressCheck& check);
     void historyChanged();
 };
 
