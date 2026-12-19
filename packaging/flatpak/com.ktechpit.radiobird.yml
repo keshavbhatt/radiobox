@@ -1,0 +1,128 @@
+# Flatpak manifest, the base for the Flathub repository (packaging/README.md). Built by
+# Flathub's CI only, never on a developer machine. The player library is built here for sound
+# only, with an FFmpeg of its own linked into it; packaging/player/check.py keeps the sources and
+# options equal to packaging/player/sources.tsv and build-libmpv.sh, which the snap and Windows
+# builds use.
+app-id: com.ktechpit.radiobird
+runtime: org.kde.Platform
+runtime-version: '6.11'
+sdk: org.kde.Sdk
+command: radiobird
+finish-args:
+  # the streams, the station list and song covers
+  - --share=network
+  - --share=ipc
+  - --socket=fallback-x11
+  - --socket=wayland
+  # the sound, through PulseAudio or PipeWire's PulseAudio service
+  - --socket=pulseaudio
+  # recordings, saved in the Music folder by default; other folders come through the portal
+  - --filesystem=xdg-music
+  # the desktop's media controls
+  - --own-name=org.mpris.MediaPlayer2.radiobird
+
+cleanup:
+  - /include
+  - /lib/pkgconfig
+  - /lib/cmake
+  - /share/man
+  - /share/doc
+  - '*.la'
+  - '*.a'
+
+modules:
+  - name: libass
+    config-opts:
+      - --disable-static
+    sources:
+      - type: archive
+        url: https://github.com/libass/libass/releases/download/0.17.5/libass-0.17.5.tar.gz
+        sha256: caab4b993dd7be6187c55623b789ed75dddefea6e65938af134637c732fe094a
+
+  - name: libplacebo
+    buildsystem: meson
+    config-opts:
+      - -Dvulkan=disabled
+      - -Dopengl=disabled
+      - -Dd3d11=disabled
+      - -Dglslang=disabled
+      - -Dshaderc=disabled
+      - -Dlcms=disabled
+      - -Ddovi=disabled
+      - -Dlibdovi=disabled
+      - -Dunwind=disabled
+      - -Dxxhash=disabled
+      - -Ddemos=false
+      - -Dtests=false
+    sources:
+      - type: git
+        url: https://code.videolan.org/videolan/libplacebo.git
+        tag: v7.387.0
+        commit: 275f7dea27924cdd34ab2e6c20e448b6bc4fab65
+
+  - name: ffmpeg
+    cleanup:
+      - /share/ffmpeg
+    config-opts:
+      - --enable-static
+      - --disable-shared
+      - --enable-pic
+      - --disable-programs
+      - --disable-doc
+      - --disable-debug
+      - --disable-autodetect
+      - --disable-iconv
+      - --disable-avdevice
+      - --disable-everything
+      - --enable-protocol=crypto,data,file,http,httpproxy,https,tcp,tls
+      - --enable-demuxer=aac,flac,hls,matroska,mov,mp3,mpegts,ogg,wav
+      - --enable-decoder=aac,aac_latm,flac,mp3,mp3float,opus,vorbis,pcm_f32le,pcm_s16be,pcm_s16le,pcm_s24le
+      - --enable-parser=aac,aac_latm,flac,mpegaudio,opus,vorbis
+      - --enable-muxer=flac,ipod,matroska,matroska_audio,mp3,mp4,ogg,opus
+      - --enable-bsf=aac_adtstoasc,null
+      - --enable-filter=aformat,anull,aresample,asplit,ebur128,equalizer,format,fps,null,scale,showfreqs,showwaves
+      - --enable-gnutls
+      - --enable-zlib
+    sources:
+      - type: archive
+        url: https://ffmpeg.org/releases/ffmpeg-8.1.4.tar.xz
+        sha256: 8155bdaf6640bfcec206d543a152832d1737a225eb64edf7d9e4f912f0f04bac
+
+  - name: mpv
+    buildsystem: meson
+    config-opts:
+      - -Dlibmpv=true
+      - -Dcplayer=false
+      - -Dgpl=false
+      - -Dtests=false
+      - -Dbuild-date=false
+      - -Dauto_features=disabled
+      - -Dlua=disabled
+      - -Dgl=disabled
+      - -Dpipewire=enabled
+      - -Dpulse=enabled
+      - -Dalsa=enabled
+      - -Diconv=enabled
+      - -Dzlib=enabled
+      - -Dc_link_args=-Wl,-Bsymbolic,--exclude-libs,ALL
+    sources:
+      - type: archive
+        url: https://github.com/mpv-player/mpv/archive/refs/tags/v0.41.0.tar.gz
+        sha256: ee21092a5ee427353392360929dc64645c54479aefdb5babc5cfbb5fad626209
+
+  - name: radiobird
+    buildsystem: cmake-ninja
+    config-opts:
+      - -DCMAKE_BUILD_TYPE=Release
+      - -DRADIOBIRD_BUILD_TESTS=OFF
+    sources:
+      # The Flathub copy replaces this with the release tag:
+      #   - type: git
+      #     url: https://github.com/keshavbhatt/radiobird.git
+      #     tag: v<version>
+      #     commit: <sha>
+      - type: dir
+        path: ../..
+        skip:
+          - build
+          - .cache
