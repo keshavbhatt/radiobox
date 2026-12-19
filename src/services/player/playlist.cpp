@@ -30,8 +30,7 @@ QUrl streamUrl(QString text, const QUrl& base)
     if (url.scheme() == u"icy") {
         url.setScheme(u"http"_s);
     }
-    static const QStringList kSchemes{u"http"_s, u"https"_s, u"mms"_s, u"mmsh"_s, u"rtsp"_s, u"rtmp"_s};
-    return url.isValid() && kSchemes.contains(url.scheme().toLower()) ? url : QUrl();
+    return playlist::isStreamUrl(url) ? url : QUrl();
 }
 
 QList<QUrl> parseM3u(const QString& text, const QUrl& base)
@@ -80,6 +79,12 @@ QList<QUrl> parseByPattern(const QString& text, const QUrl& base, const QRegular
 }
 
 } // namespace
+
+bool playlist::isStreamUrl(const QUrl& url)
+{
+    static const QStringList kSchemes{u"http"_s, u"https"_s, u"mms"_s, u"mmsh"_s, u"rtsp"_s, u"rtmp"_s};
+    return url.isValid() && !url.host().isEmpty() && kSchemes.contains(url.scheme().toLower());
+}
 
 playlist::Kind playlist::kindFromUrl(const QUrl& url)
 {
@@ -198,7 +203,8 @@ QUrl playlist::hlsVariant(const QByteArray& body, const QUrl& base, bool lightes
         const QString line = lines.at(i).trimmed();
         if (line.startsWith(u"#EXT-X-MEDIA:"_s)) {
             const auto a = attributes(line.mid(13));
-            if (a.value(u"TYPE"_s) == u"AUDIO"_s && !a.value(u"URI"_s).isEmpty()) {
+            if (a.value(u"TYPE"_s) == u"AUDIO"_s && !a.value(u"URI"_s).isEmpty() &&
+                isStreamUrl(base.resolved(QUrl(a.value(u"URI"_s))))) {
                 const QUrl url = base.resolved(QUrl(a.value(u"URI"_s)));
                 if (rendition.isEmpty()) {
                     rendition = url;
@@ -216,12 +222,17 @@ QUrl playlist::hlsVariant(const QByteArray& body, const QUrl& base, bool lightes
             if (next >= lines.size()) {
                 break;
             }
+            const QUrl url = base.resolved(QUrl(lines.at(next).trimmed()));
+            if (!isStreamUrl(url)) {
+                i = next;
+                continue;
+            }
             const QString codecs = a.value(u"CODECS"_s).toLower();
             static const QRegularExpression kPicture(u"avc|hvc|hev|vp0?[89]|av01|mp4v"_s);
             const qint64 bandwidth = a.value(u"BANDWIDTH"_s).toLongLong();
             // Without codecs named, a variant this light carries sound only.
             constexpr qint64 kSoundOnlyBandwidth = 400000;
-            variants.append(Variant{.url = base.resolved(QUrl(lines.at(next).trimmed())),
+            variants.append(Variant{.url = url,
                                     .bandwidth = bandwidth,
                                     .soundOnly = codecs.isEmpty() ? bandwidth > 0 && bandwidth <= kSoundOnlyBandwidth
                                                                   : !codecs.contains(kPicture)});

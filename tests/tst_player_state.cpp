@@ -8,6 +8,7 @@
 #include <QElapsedTimer>
 #include <QSignalSpy>
 #include <QStringDecoder>
+#include <QTemporaryDir>
 #include <QTest>
 
 #include "player_fake_station.h"
@@ -354,6 +355,38 @@ private Q_SLOTS:
         m_player->play(stationOf({m_station->url(u"/listen.pls"_s)}));
         QVERIFY(reaches(*m_player, Player::State::Playing));
         QCOMPARE(m_player->streams(), QList<QUrl>{m_station->url()});
+    }
+
+    void addressesThatAreNoStreamAreNeverOpened()
+    {
+        // A file of this computer as a station's address, then a stream: the stream plays.
+        QTemporaryDir dir;
+        QFile tone(dir.filePath(u"tone-1k.mp3"_s));
+        QVERIFY(tone.open(QIODevice::WriteOnly));
+        tone.write(playerTestFile(u"tone-1k.mp3"_s));
+        tone.close();
+        const QUrl local = QUrl::fromLocalFile(tone.fileName());
+        QSignalSpy states(m_player.get(), &Player::stateChanged);
+        m_player->play(stationOf({local, QUrl(u"lavfi://sine"_s), m_station->url()}));
+        QVERIFY(reaches(*m_player, Player::State::Playing));
+        QCOMPARE(m_player->currentUrl(), m_station->url());
+        QCOMPARE(readProperty(*m_player, "path").toString(), m_station->url().toString());
+        m_player->stop();
+
+        // Only such addresses: the station gives up at once, and nothing was opened.
+        m_player->play(stationOf({local}));
+        QVERIFY(reaches(*m_player, Player::State::NotAnswering, nullptr, 3000));
+        QCOMPARE(m_player->failure(), Player::Failure::NotSound);
+        QVERIFY(!readProperty(*m_player, "path").toString().contains(u"tone-1k"_s));
+
+        // An address learnt later is held to the same rule.
+        m_player->play(stationOf({m_station->url(u"/gone"_s)}));
+        m_station->setNotFound(true);
+        QVERIFY(reaches(*m_player, Player::State::NotAnswering));
+        m_player->addStream(local);
+        QTest::qWait(500);
+        QCOMPARE(m_player->state(), Player::State::NotAnswering);
+        m_station->setNotFound(false);
     }
 
     void volumeMuteAndFade()

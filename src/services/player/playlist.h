@@ -24,6 +24,10 @@ enum class Kind
     Hls,
 };
 
+/// Whether the player may open the address: http, https, mms, mmsh, rtsp or rtmp with a host.
+/// Never a file, a descriptor or one of mpv's own kinds (lavfi://, memory://, edl://), from a
+/// station's entry, a playlist, an HLS list or anywhere else.
+[[nodiscard]] bool isStreamUrl(const QUrl& url);
 /// What the address's file name says it is.
 [[nodiscard]] Kind kindFromUrl(const QUrl& url);
 /// What a downloaded file is, from its Content-Type and first bytes; None for audio.

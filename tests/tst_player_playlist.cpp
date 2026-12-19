@@ -119,6 +119,42 @@ private Q_SLOTS:
         QCOMPARE(playlist::hlsVariant(rendition, base), QUrl(u"https://cdn.example/live/audio/en.m3u8"_s));
         // A media playlist is played as it is.
         QVERIFY(playlist::hlsVariant("#EXTM3U\n#EXT-X-TARGETDURATION:6\n#EXTINF:6,\nseg1.aac\n", base).isEmpty());
+        // A variant that is no stream address is never chosen.
+        const QByteArray local = "#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=64000\nfile:///home/someone/a.m3u8\n"
+                                 "#EXT-X-STREAM-INF:BANDWIDTH=96000\nlavfi://sine\n"
+                                 "#EXT-X-STREAM-INF:BANDWIDTH=128000\nb.m3u8\n";
+        QCOMPARE(playlist::hlsVariant(local, base), QUrl(u"https://cdn.example/live/b.m3u8"_s));
+        const QByteArray audio =
+            "#EXTM3U\n#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID=\"aac\",NAME=\"en\",DEFAULT=YES,URI=\"fd://3\"\n"
+            "#EXT-X-STREAM-INF:BANDWIDTH=64000,AUDIO=\"aac\"\nv.m3u8\n";
+        QCOMPARE(playlist::hlsVariant(audio, base), QUrl(u"https://cdn.example/live/v.m3u8"_s));
+    }
+
+    void onlyStreamAddressesArePlayed_data()
+    {
+        QTest::addColumn<QString>("address");
+        QTest::addColumn<bool>("stream");
+        QTest::newRow("http") << u"http://radio.example/live"_s << true;
+        QTest::newRow("https") << u"HTTPS://radio.example/live.aac"_s << true;
+        QTest::newRow("mms") << u"mms://radio.example/live"_s << true;
+        QTest::newRow("rtsp") << u"rtsp://radio.example/live"_s << true;
+        QTest::newRow("rtmp") << u"rtmp://radio.example/live"_s << true;
+        QTest::newRow("file") << u"file:///etc/passwd"_s << false;
+        QTest::newRow("path") << u"/home/someone/music.mp3"_s << false;
+        QTest::newRow("fd") << u"fd://0"_s << false;
+        QTest::newRow("lavfi") << u"lavfi://sine"_s << false;
+        QTest::newRow("memory") << u"memory://hello"_s << false;
+        QTest::newRow("edl") << u"edl://a.mp3,0,10"_s << false;
+        QTest::newRow("av") << u"av://lavfi:sine"_s << false;
+        QTest::newRow("data") << u"data:audio/mpeg;base64,AAAA"_s << false;
+        QTest::newRow("no host") << u"http:///live"_s << false;
+    }
+
+    void onlyStreamAddressesArePlayed()
+    {
+        QFETCH(QString, address);
+        QFETCH(bool, stream);
+        QCOMPARE(playlist::isStreamUrl(QUrl(address)), stream);
     }
 
     void plainListUnderAnyName()

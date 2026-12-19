@@ -294,8 +294,12 @@ void Player::play(const Station& station)
         });
     }
     for (const StationStream& stream : std::as_const(streams)) {
-        if (stream.url.isValid() && !m_candidates.contains(stream.url)) {
+        // A station's address comes from the directory or a list someone shared: a stream
+        // address, never a file of this computer or one of mpv's own kinds.
+        if (playlist::isStreamUrl(stream.url) && !m_candidates.contains(stream.url)) {
             m_candidates.append(stream.url);
+        } else if (!playlist::isStreamUrl(stream.url)) {
+            qCWarning(lcPlayer) << "not a stream address, not opened:" << stream.url.scheme();
         }
     }
     m_streamIndex = 0;
@@ -323,6 +327,17 @@ void Player::play(const Station& station)
 
     // A slow start asked for a station that never sounded ends with it.
     const bool rampLeft = std::exchange(m_rampMs, rampMs) > 0;
+    if (m_candidates.isEmpty()) {
+        m_mpv->command({u"stop"_s});
+        m_failure = Failure::NotSound;
+        const bool rampAsked = std::exchange(m_rampMs, 0) > 0;
+        if (rampLeft || rampAsked || std::exchange(m_fadeInPending, false)) {
+            m_sound->setFade(1.0);
+        }
+        setState(State::NotAnswering);
+        Q_EMIT stationNotAnswering(m_station.id);
+        return;
+    }
     if (wasSounding && m_fadeBetween) {
         // The old station fades out first; the new one starts as the fade ends.
         m_fadeInPending = true;
@@ -406,7 +421,7 @@ void Player::selectStream(int index)
 
 void Player::addStream(const QUrl& url)
 {
-    if (!url.isValid() || url.isEmpty() || m_candidates.contains(url) || m_state == State::Idle ||
+    if (!playlist::isStreamUrl(url) || m_candidates.contains(url) || m_state == State::Idle ||
         m_state == State::Stopped) {
         return;
     }
@@ -515,6 +530,19 @@ void Player::onLog(const QString& prefix, const QString& text)
 
 void Player::load(const QUrl& url)
 {
+    if (!playlist::isStreamUrl(url)) {
+        // Every address reaches mpv through here: an HLS variant or a playlist's entry too.
+        qCWarning(lcPlayer) << "not a stream address, not opened:" << url.scheme();
+        QMetaObject::invokeMethod(
+            this,
+            [this, load = m_loads] {
+                if (load == m_loads) {
+                    attemptFailed(u"not a stream address"_s, Failure::NotSound);
+                }
+            },
+            Qt::QueuedConnection);
+        return;
+    }
     qCDebug(lcPlayer) << "loading" << url;
     m_mpvQueued = 0;
     m_attemptFailure = Failure::NoAnswer;

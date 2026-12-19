@@ -28,6 +28,8 @@ ffmpeg_flags() {
         --disable-autodetect --disable-iconv --disable-avdevice
         --disable-everything
         # Streams: plain and TLS HTTP (ICY metadata is part of http), HLS with AES-128 segments.
+        # file is for writing recordings (mpv's dump-cache opens its output through it); the app
+        # never gives the player an address that is not http, https, mms, rtsp or rtmp.
         --enable-protocol=crypto,data,file,http,httpproxy,https,tcp,tls
         --enable-demuxer=aac,flac,hls,matroska,mov,mp3,mpegts,ogg,wav
         # MP3, AAC (LC, HE-AAC and HE-AACv2 in one decoder; LATM as some HLS streams send it),
