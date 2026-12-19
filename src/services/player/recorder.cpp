@@ -1,0 +1,405 @@
+#include "services/player/recorder.h"
+
+#include "services/player/mpv_handle.h"
+#include "services/player/player_logging.h"
+#include "services/player/song_title.h"
+
+#include <QCoreApplication>
+#include <QDir>
+#include <QFile>
+#include <QFileInfo>
+#include <QPointer>
+#include <QThreadPool>
+
+#include <algorithm>
+
+using namespace Qt::StringLiterals;
+
+namespace radiobird::services {
+
+namespace {
+
+QString timeArg(double seconds)
+{
+    return seconds < 0 ? u"no"_s : QString::number(seconds, 'f', 3);
+}
+
+} // namespace
+
+Recorder::Recorder(QObject* parent)
+    : QObject(parent)
+    , m_filler(std::make_unique<RepeatedTitleFilter>())
+    , m_userAgent(QCoreApplication::applicationName().toUtf8() + '/' +
+                  QCoreApplication::applicationVersion().toUtf8())
+{
+    qRegisterMetaType<RecordingInfo>();
+    qRegisterMetaType<RecordingOptions>();
+    qRegisterMetaType<Recorder::State>();
+    m_tick.setInterval(1000);
+    connect(&m_tick, &QTimer::timeout, this, [this] { Q_EMIT elapsedChanged(elapsedSeconds()); });
+    m_retryTimer.setSingleShot(true);
+    connect(&m_retryTimer, &QTimer::timeout, this, &Recorder::load);
+}
+
+Recorder::~Recorder()
+{
+    // Files still open are left as they are; stop() before quitting closes them properly.
+    if (m_mpv && m_dump != 0) {
+        qCWarning(lcRecorder) << "recorder destroyed while recording" << m_current.tempPath;
+    }
+}
+
+void Recorder::setClientName(const QString& name, const QString& version)
+{
+    m_userAgent = name.toUtf8() + '/' + version.toUtf8();
+}
+
+bool Recorder::ensureHandle()
+{
+    if (m_mpv) {
+        return m_mpv->isValid();
+    }
+    m_mpv = std::make_unique<MpvHandle>();
+    const MpvHandle::Options options{
+        {"config", "no"},
+        {"terminal", "no"},
+        {"idle", "yes"},
+        {"ytdl", "no"},
+        {"load-scripts", "no"},
+        // mpv's own scripts (stats, console, menus) have no use without its window.
+        {"?load-stats-overlay", "no"},
+        {"?load-console", "no"},
+        {"?load-select", "no"},
+        {"?load-positioning", "no"},
+        {"?load-commands", "no"},
+        {"?load-context-menu", "no"},
+        {"?load-auto-profiles", "no"},
+        {"ao", "null"},
+        {"vo", "null"},
+        {"vid", "no"},
+        {"sid", "no"},
+        {"audio-display", "no"},
+        {"cache", "yes"},
+        // The margin before a song is read back from here.
+        {"demuxer-max-back-bytes", "8MiB"},
+        {"demuxer-max-bytes", "16MiB"},
+        {"network-timeout", "10"},
+        {"stream-lavf-o", "reconnect=1,reconnect_streamed=1,reconnect_delay_max=2"},
+        {"metadata-codepage", "utf-8"},
+        {"user-agent", m_userAgent},
+    };
+    if (!m_mpv->create(options)) {
+        qCWarning(lcRecorder) << "no recorder:" << m_mpv->errorText();
+        return false;
+    }
+    connect(m_mpv.get(), &MpvHandle::playbackRestarted, this, &Recorder::onPlaybackRestarted);
+    connect(m_mpv.get(), &MpvHandle::commandFinished, this,
+            [this](quint64 id, int, const QVariant&) { onDumpFinished(id); });
+    connect(m_mpv.get(), &MpvHandle::fileEnded, this, [this](const MpvHandle::EndFile& end) {
+        if (end.reason == MPV_END_FILE_REASON_EOF || end.reason == MPV_END_FILE_REASON_ERROR) {
+            onDropped();
+        }
+    });
+    connect(m_mpv.get(), &MpvHandle::propertyChanged, this, [this](const QString& name, const QVariant& value) {
+        if (name == u"metadata") {
+            onMetadata(value.toMap());
+        } else if (name == u"playback-time") {
+            m_playbackTime = value.toDouble();
+        } else if (name == u"demuxer-cache-time") {
+            onCacheTime(value.toDouble());
+        } else if (name == u"current-tracks/audio") {
+            m_extension = recordingfile::extensionFor(value.toMap().value(u"codec"_s).toString());
+        }
+    });
+    m_mpv->observe("metadata", true);
+    m_mpv->observe("playback-time");
+    m_mpv->observe("demuxer-cache-time");
+    m_mpv->observe("current-tracks/audio");
+    return true;
+}
+
+bool Recorder::start(const Station& station, const RecordingOptions& options)
+{
+    if (isActive()) {
+        QObject* const once = new QObject(this);
+        connect(this, &Recorder::stopped, once, [this, once, station, options] {
+            once->deleteLater();
+            start(station, options);
+        });
+        stop();
+        return true;
+    }
+    if (!station.isValid() || !ensureHandle()) {
+        Q_EMIT failed(station.isValid() ? m_mpv->errorText() : u"the station has no stream"_s);
+        return false;
+    }
+    if (!QDir().mkpath(options.folder)) {
+        Q_EMIT failed(u"cannot make the folder "_s + options.folder);
+        return false;
+    }
+    m_station = station;
+    m_options = options;
+    m_options.marginSeconds = std::clamp(options.marginSeconds, 0, 30);
+    m_retry = 0;
+    m_filler->reset();
+    m_song = {};
+    m_sawTitles = false;
+    m_cutAt = -1.0;
+    m_extension.clear();
+    m_since.start();
+    m_tick.start();
+    setState(State::Connecting);
+    load();
+    return true;
+}
+
+void Recorder::load()
+{
+    m_playbackTime = 0.0;
+    m_cacheTime = 0.0;
+    const QUrl url = m_station.streams.constFirst().url;
+    qCDebug(lcRecorder) << "connecting" << url;
+    m_mpv->command({u"loadfile"_s, url.toString(QUrl::FullyEncoded), u"replace"_s});
+}
+
+int Recorder::elapsedSeconds() const
+{
+    return m_since.isValid() && isActive() ? int(m_since.elapsed() / 1000) : 0;
+}
+
+void Recorder::setState(State state)
+{
+    if (state != m_state) {
+        m_state = state;
+        Q_EMIT stateChanged(state);
+    }
+}
+
+void Recorder::onPlaybackRestarted()
+{
+    if (m_state != State::Connecting && m_state != State::Reconnecting) {
+        return;
+    }
+    m_retry = 0;
+    if (m_extension.isEmpty()) {
+        m_extension = u"mka"_s;
+    }
+    setState(State::Recording);
+    qCInfo(lcRecorder) << "recording" << m_station.name << "as" << m_extension;
+    if (!m_options.perSong) {
+        beginSegment(-1.0, {}, true);
+    } else if (!m_options.skipIncompleteFirst) {
+        // Joined in the middle of a song: kept, and named as incomplete.
+        beginSegment(-1.0, m_song, false);
+    }
+}
+
+void Recorder::onMetadata(const QVariantMap& metadata)
+{
+    SongInfo song = songtitle::fromMetadata(metadata, m_station.name);
+    if (!song.raw.isEmpty() && m_filler->isFiller(song.raw)) {
+        song.artist.clear();
+        song.title.clear();
+    }
+    if (song.raw == m_song.raw && song == m_song) {
+        return;
+    }
+    m_sawTitles = m_sawTitles || !song.isEmpty();
+    m_song = song;
+    Q_EMIT songChanged(m_song);
+    if (m_state != State::Recording || !m_options.perSong) {
+        return;
+    }
+    if (m_cutAt >= 0) {
+        cutNow();
+    }
+    m_changedAt = m_playbackTime;
+    m_nextSong = song;
+    m_cutAt = m_changedAt + m_options.marginSeconds;
+    onCacheTime(m_cacheTime);
+}
+
+void Recorder::onCacheTime(double cacheTime)
+{
+    m_cacheTime = cacheTime;
+    // The new file starts once the cache holds the margin after the change, so the old one
+    // gets it too.
+    if (m_cutAt >= 0 && m_cacheTime >= m_cutAt && m_state == State::Recording) {
+        cutNow();
+    }
+}
+
+void Recorder::cutNow()
+{
+    const double start = std::max(0.0, m_changedAt - m_options.marginSeconds);
+    m_current.end = m_cutAt;
+    m_cutAt = -1.0;
+    beginSegment(start, m_nextSong, true);
+}
+
+void Recorder::beginSegment(double start, const SongInfo& song, bool complete)
+{
+    if (m_dump != 0) {
+        // The running dump ends when the next one starts; its answer finishes its file.
+        if (m_current.end <= m_current.start) {
+            m_current.end = std::max(m_playbackTime, start);
+        }
+        m_running.insert(m_dump, m_current);
+        m_dump = 0;
+    }
+    if (m_options.perSong && song.isEmpty() && m_sawTitles) {
+        // Adverts and station talk between songs are not kept.
+        m_current = {};
+        return;
+    }
+    ++m_counter;
+    m_current = Segment{
+        .tempPath = QDir(m_options.folder)
+                        .filePath(u".radiobird-recording-"_s + QString::number(QCoreApplication::applicationPid()) +
+                                  u'-' + QString::number(m_counter) + u'.' + m_extension),
+        .song = song,
+        .start = std::max(start, 0.0),
+        .end = 0.0,
+        .complete = complete,
+    };
+    m_dump = m_mpv->command({u"dump-cache"_s, timeArg(start), u"no"_s, m_current.tempPath});
+    qCDebug(lcRecorder) << "file from" << timeArg(start) << song.display();
+}
+
+void Recorder::onDumpFinished(quint64 id)
+{
+    if (m_running.contains(id)) {
+        finishSegment(m_running.take(id));
+    } else if (id == m_dump && m_dump != 0) {
+        m_dump = 0;
+        Segment segment = m_current;
+        if (segment.end <= segment.start) {
+            segment.end = std::max(m_cacheTime, m_playbackTime);
+        }
+        m_current = {};
+        finishSegment(segment);
+    } else {
+        return;
+    }
+    if (m_state == State::Stopping && m_dump == 0 && m_running.isEmpty()) {
+        finishStop();
+    }
+}
+
+void Recorder::finishSegment(Segment segment)
+{
+    const QFileInfo temp(segment.tempPath);
+    if (segment.tempPath.isEmpty() || !temp.exists() || temp.size() == 0) {
+        QFile::remove(segment.tempPath);
+        return;
+    }
+    const bool hasSong = !segment.song.isEmpty();
+    const QDateTime now = QDateTime::currentDateTime();
+    const recordingfile::Fields fields{.artist = segment.song.artist,
+                                       .title = segment.song.title,
+                                       .station = m_station.name,
+                                       .when = now};
+    QString relative = recordingfile::expand(m_options.perSong && hasSong ? m_options.songPattern
+                                                                          : m_options.wholePattern,
+                                             fields);
+    if (m_options.perSong && !segment.complete) {
+        relative += u" (incomplete)"_s;
+    }
+    const QString path = recordingfile::uniquePath(m_options.folder, relative, temp.suffix());
+    QDir().mkpath(QFileInfo(path).absolutePath());
+    if (!QFile::rename(segment.tempPath, path)) {
+        qCWarning(lcRecorder) << "cannot name the recording" << path;
+        return;
+    }
+    RecordingInfo info{
+        .path = path,
+        .stationId = m_station.id,
+        .stationName = m_station.name,
+        .artist = segment.song.artist,
+        .title = hasSong ? segment.song.title : QString(),
+        .seconds = std::max(0.0, segment.end - segment.start),
+        .bytes = 0,
+        .finishedAt = now,
+        .complete = segment.complete,
+        .whole = !m_options.perSong,
+    };
+    qCInfo(lcRecorder) << "saved" << path;
+    // Tagging rewrites the file: off the GUI thread.
+    const QPointer<Recorder> self(this);
+    const bool tags = m_options.writeTags;
+    ++m_tagging;
+    QThreadPool::globalInstance()->start([self, info, tags]() mutable {
+        if (tags) {
+            recordingfile::writeTags(info.path, info);
+        }
+        info.bytes = QFileInfo(info.path).size();
+        QMetaObject::invokeMethod(
+            QCoreApplication::instance(),
+            [self, info] {
+                if (Recorder* recorder = self.data(); recorder != nullptr) {
+                    --recorder->m_tagging;
+                    Q_EMIT recorder->recordingFinished(info);
+                    recorder->maybeStopped();
+                }
+            },
+            Qt::QueuedConnection);
+    });
+}
+
+void Recorder::onDropped()
+{
+    if (m_state == State::Stopping || m_state == State::Idle) {
+        return;
+    }
+    m_cutAt = -1.0;
+    m_current.complete = !m_options.perSong;
+    if (m_retry >= m_retryDelays.size()) {
+        qCWarning(lcRecorder) << "the station stopped answering:" << m_station.name;
+        Q_EMIT failed(u"the station stopped answering"_s);
+        stop();
+        return;
+    }
+    setState(State::Reconnecting);
+    m_retryTimer.start(m_retryDelays.at(m_retry++));
+}
+
+void Recorder::stop()
+{
+    if (m_state == State::Idle || m_state == State::Stopping) {
+        return;
+    }
+    const bool wasRecording = m_state == State::Recording;
+    setState(State::Stopping);
+    m_retryTimer.stop();
+    m_cutAt = -1.0;
+    if (m_dump != 0) {
+        if (wasRecording) {
+            m_current.complete = m_current.complete && !m_options.perSong;
+            m_current.end = std::max(m_cacheTime, m_playbackTime);
+        }
+        m_mpv->abortCommand(m_dump);
+    } else if (m_running.isEmpty()) {
+        finishStop();
+    }
+}
+
+void Recorder::finishStop()
+{
+    m_mpv->command({u"stop"_s});
+    m_tick.stop();
+    setState(State::Idle);
+    qCInfo(lcRecorder) << "stopped recording" << m_station.name;
+    m_stopPending = true;
+    maybeStopped();
+}
+
+void Recorder::maybeStopped()
+{
+    // stopped() comes after the last file's recordingFinished(), which waits for its tags.
+    if (m_stopPending && m_tagging == 0) {
+        m_stopPending = false;
+        Q_EMIT stopped();
+    }
+}
+
+} // namespace radiobird::services

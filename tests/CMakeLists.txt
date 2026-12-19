@@ -53,4 +53,6 @@ if(Python3_Interpreter_FOUND)
         "${CMAKE_CURRENT_SOURCE_DIR}/ui_literals.py" "${PROJECT_SOURCE_DIR}/src/ui")
     set_tests_properties(ui_lint ui_literals PROPERTIES LABELS "unit")
 endif()
+
+include("${CMAKE_CURRENT_SOURCE_DIR}/player_tests.cmake")
 include("${CMAKE_CURRENT_SOURCE_DIR}/catalogue_library_tests.cmake")

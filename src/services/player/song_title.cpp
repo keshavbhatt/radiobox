@@ -1,0 +1,290 @@
+#include "services/player/song_title.h"
+
+#include <QDateTime>
+#include <QRegularExpression>
+#include <QStringDecoder>
+
+#include <array>
+
+using namespace Qt::StringLiterals;
+
+namespace radiobird::services {
+
+namespace {
+
+/// Windows-1252 at 0x80 to 0x9F, where it differs from Latin-1. Zero marks the five unused
+/// bytes, which are dropped.
+constexpr std::array<char16_t, 32> kCp1252High{
+    0x20AC, 0,      0x201A, 0x0192, 0x201E, 0x2026, 0x2020, 0x2021, 0x02C6, 0x2030, 0x0160,
+    0x2039, 0x0152, 0,      0x017D, 0,      0,      0x2018, 0x2019, 0x201C, 0x201D, 0x2022,
+    0x2013, 0x2014, 0x02DC, 0x2122, 0x0161, 0x203A, 0x0153, 0,      0x017E, 0x0178,
+};
+
+QString fromCp1252(const QByteArray& bytes)
+{
+    QString out;
+    out.reserve(bytes.size());
+    for (const char c : bytes) {
+        const auto byte = static_cast<unsigned char>(c);
+        if (byte >= 0x80 && byte <= 0x9F) {
+            const char16_t mapped = kCp1252High.at(byte - 0x80U);
+            if (mapped != 0) {
+                out.append(QChar(mapped));
+            }
+        } else {
+            out.append(QChar(static_cast<char16_t>(byte)));
+        }
+    }
+    return out;
+}
+
+/// The bytes this text came from had it been decoded as Windows-1252; false when a character
+/// has no byte there.
+bool toCp1252(const QString& text, QByteArray& out)
+{
+    out.clear();
+    out.reserve(text.size());
+    for (const QChar ch : text) {
+        const char16_t code = ch.unicode();
+        if (code < 0x80 || (code >= 0xA0 && code <= 0xFF)) {
+            out.append(static_cast<char>(code));
+            continue;
+        }
+        const auto* const it = std::ranges::find(kCp1252High, code);
+        if (code == 0 || it == kCp1252High.end()) {
+            return false;
+        }
+        out.append(static_cast<char>(0x80 + (it - kCp1252High.begin())));
+    }
+    return true;
+}
+
+bool decodeUtf8(const QByteArray& bytes, QString& out)
+{
+    QStringDecoder decoder(QStringDecoder::Utf8, QStringDecoder::Flag::Stateless);
+    out = decoder.decode(bytes);
+    return !decoder.hasError();
+}
+
+/// Letters and digits only, lower case: "Jazz Cellar FM!" -> "jazzcellarfm".
+QString letters(const QString& text)
+{
+    QString out;
+    for (const QChar ch : text.toCaseFolded()) {
+        if (ch.isLetterOrNumber()) {
+            out.append(ch);
+        }
+    }
+    return out;
+}
+
+QString tidy(QString text)
+{
+    for (QChar& ch : text) {
+        if (ch.category() == QChar::Other_Control || ch == QChar::Nbsp) {
+            ch = u' ';
+        }
+    }
+    text = text.simplified();
+    // Quotes round the whole text, and a stray "StreamTitle=" a few servers leave in.
+    static const QRegularExpression kWrapper(u"^(?:StreamTitle=)?(['\"])(.*)\\1;?$"_s);
+    const QRegularExpressionMatch wrapped = kWrapper.match(text);
+    if (wrapped.hasMatch()) {
+        text = wrapped.captured(2).trimmed();
+    }
+    return text;
+}
+
+bool isFillerWords(const QString& text)
+{
+    static const QRegularExpression kFiller(
+        u"^(?:"
+        "advert(?:isement|ising)?s?|commercials?(?: break)?|ad ?breaks?|ads?|spots?|jingles?|"
+        "station ?id|sweepers?|promos?|sponsor(?:ed)?|pre-?roll|interstitial|break|"
+        "unknown(?: artist| title| track)?|untitled|no title|not available|n/?a|none|null|undefined|"
+        "track|stream(?:ing)?|live(?: stream)?|on ?air|now playing|nothing playing|please wait|"
+        "loading|auto ?dj|offline|radio|music|title|artist(?: - title)?|-+|\\.+|\\d+"
+        ")$"_s,
+        QRegularExpression::CaseInsensitiveOption);
+    return kFiller.match(text).hasMatch();
+}
+
+bool isAddress(const QString& text)
+{
+    static const QRegularExpression kAddress(
+        u"(?:https?://|www\\.|^[\\w.-]+\\.(?:com|net|org|fm|de|uk|in|io|ru|it|fr|nl|pl|es|br|au|ca|info|radio|"
+        "online|live|music)(?:/\\S*)?$)"_s,
+        QRegularExpression::CaseInsensitiveOption);
+    return kAddress.match(text).hasMatch();
+}
+
+/// The station's name, alone or dressed up ("JAZZ CELLAR FM", "Jazz Cellar Radio").
+bool isStationName(const QString& text, const QString& stationName)
+{
+    const QString name = letters(stationName);
+    const QString said = letters(text);
+    if (name.isEmpty() || said.isEmpty()) {
+        return false;
+    }
+    if (said == name) {
+        return true;
+    }
+    // A few letters round the name, as "FM", "Radio" or "Live".
+    return said.contains(name) && said.size() <= name.size() + 6;
+}
+
+/// iHeart-style titles: Artist - text="Title" song_spot="M" MediaBaseId="..." ...
+bool parseTagged(const QString& text, SongInfo& song)
+{
+    static const QRegularExpression kTagged(u"^(.*?)\\s*-?\\s*text=\"([^\"]*)\"(.*)$"_s);
+    const QRegularExpressionMatch match = kTagged.match(text);
+    if (!match.hasMatch()) {
+        return false;
+    }
+    song.artist = match.captured(1).trimmed();
+    song.title = match.captured(2).trimmed();
+    static const QRegularExpression kSpot(u"song_spot=\"([A-Za-z])\""_s);
+    const QRegularExpressionMatch spot = kSpot.match(match.captured(3));
+    // M is music; T (talk) and F (feature, adverts) are not songs.
+    if (spot.hasMatch() && spot.captured(1).compare(u"M"_s, Qt::CaseInsensitive) != 0) {
+        song.artist.clear();
+        song.title.clear();
+    }
+    return true;
+}
+
+} // namespace
+
+QString songtitle::decode(const QByteArray& bytes)
+{
+    QString text;
+    if (!decodeUtf8(bytes, text)) {
+        return fromCp1252(bytes);
+    }
+    // Valid UTF-8 whose characters, taken back to single bytes, are UTF-8 again with more than
+    // plain ASCII in it: it was encoded twice.
+    QByteArray once;
+    QString repaired;
+    if (toCp1252(text, once) && once != bytes && decodeUtf8(once, repaired) && repaired != text) {
+        return repaired;
+    }
+    return text;
+}
+
+bool songtitle::isFiller(const QString& text, const QString& stationName)
+{
+    const QString clean = tidy(text);
+    return clean.isEmpty() || isFillerWords(clean) || isAddress(clean) || isStationName(clean, stationName);
+}
+
+SongInfo songtitle::parse(const QString& text, const QString& stationName)
+{
+    SongInfo song;
+    song.raw = tidy(text);
+    if (song.raw.isEmpty()) {
+        return song;
+    }
+
+    if (!parseTagged(song.raw, song)) {
+        static const QRegularExpression kSeparator(u"\\s+[-\u2013\u2014~]\\s+"_s);
+        const QRegularExpressionMatch split = kSeparator.match(song.raw);
+        if (split.hasMatch()) {
+            song.artist = song.raw.left(split.capturedStart()).trimmed();
+            song.title = song.raw.mid(split.capturedEnd()).trimmed();
+            // "Artist - Title - Station": the station's name at the end goes.
+            const QRegularExpressionMatch again = kSeparator.match(song.title);
+            if (again.hasMatch() && isStationName(song.title.mid(again.capturedEnd()), stationName)) {
+                song.title = song.title.left(again.capturedStart()).trimmed();
+            }
+        } else {
+            song.title = song.raw;
+        }
+    }
+
+    if (song.title.isEmpty() && !song.artist.isEmpty()) {
+        std::swap(song.title, song.artist);
+    }
+    // "Station - Artist - Title": the station's name in front goes.
+    if (isStationName(song.artist, stationName) && song.title.contains(u" - "_s)) {
+        SongInfo inner = parse(song.title, stationName);
+        inner.raw = song.raw;
+        return inner;
+    }
+    const bool artistFiller = !song.artist.isEmpty() && (isFillerWords(song.artist) || isAddress(song.artist) ||
+                                                         isStationName(song.artist, stationName));
+    const bool titleNoSong =
+        song.title.isEmpty() || isAddress(song.title) || isStationName(song.title, stationName);
+    // A filler word as the title counts only without a real artist: "Prince - 1999" is a song.
+    const bool titleFiller = isFillerWords(song.title) && (song.artist.isEmpty() || artistFiller);
+    if (isFillerWords(song.raw) || titleNoSong || titleFiller) {
+        song.artist.clear();
+        song.title.clear();
+    } else if (artistFiller) {
+        // "Station - Slogan" sent as a title is the station talking, not a song.
+        if (isStationName(song.artist, stationName)) {
+            song.title.clear();
+        }
+        song.artist.clear();
+    }
+    return song;
+}
+
+SongInfo songtitle::fromMetadata(const QVariantMap& metadata, const QString& stationName)
+{
+    QByteArray artist;
+    QByteArray title;
+    QByteArray icy;
+    for (auto it = metadata.cbegin(); it != metadata.cend(); ++it) {
+        const QString key = it.key().toLower();
+        if (key == u"artist") {
+            artist = it.value().toByteArray();
+        } else if (key == u"title") {
+            title = it.value().toByteArray();
+        } else if (key == u"icy-title") {
+            icy = it.value().toByteArray();
+        }
+    }
+    if (!title.isEmpty()) {
+        const QString artistText = tidy(decode(artist));
+        const QString titleText = tidy(decode(title));
+        SongInfo song = artistText.isEmpty() ? parse(titleText, stationName)
+                                             : parse(artistText + u" - "_s + titleText, stationName);
+        return song;
+    }
+    return parse(decode(icy), stationName);
+}
+
+RepeatedTitleFilter::RepeatedTitleFilter(Clock clock)
+    : m_clock(clock ? std::move(clock) : Clock([] { return QDateTime::currentMSecsSinceEpoch(); }))
+{}
+
+bool RepeatedTitleFilter::isFiller(const QString& text)
+{
+    constexpr qint64 kShortMs = 60 * 1000;
+    constexpr qint64 kWindowMs = 60 * 60 * 1000;
+    constexpr int kTimes = 2;
+
+    const qint64 now = m_clock();
+    if (!m_current.isEmpty() && text != m_current) {
+        const qint64 lasted = now - m_currentSince;
+        if (lasted < kShortMs) {
+            m_short[m_current].append(Airing{.at = m_currentSince, .lasted = lasted});
+        }
+    }
+    if (text != m_current) {
+        m_current = text;
+        m_currentSince = now;
+    }
+    QList<Airing>& seen = m_short[text];
+    seen.removeIf([now](const Airing& airing) { return now - airing.at > kWindowMs; });
+    return seen.size() >= kTimes;
+}
+
+void RepeatedTitleFilter::reset()
+{
+    m_current.clear();
+    m_currentSince = 0;
+    m_short.clear();
+}
+
+} // namespace radiobird::services

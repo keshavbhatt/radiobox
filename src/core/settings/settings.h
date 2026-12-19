@@ -25,6 +25,15 @@ public:
     };
     Q_ENUM(Theme)
 
+    /// How much of a stream is held before and while playing (Settings: Buffer).
+    enum class Buffer
+    {
+        Short,
+        Normal,
+        Long,
+    };
+    Q_ENUM(Buffer)
+
     static constexpr int kMinVolume = 0;
     static constexpr int kMaxVolume = 100;
 
@@ -52,14 +61,63 @@ public:
     [[nodiscard]] QString whatsNewSeen() const;
     void setWhatsNewSeen(const QString& version);
 
+    // Playing and sound.
+    [[nodiscard]] bool muted() const;
+    void setMuted(bool muted);
+    [[nodiscard]] Buffer buffer() const;
+    void setBuffer(Buffer buffer);
+    [[nodiscard]] bool fadeBetweenStations() const;
+    void setFadeBetweenStations(bool fade);
+    [[nodiscard]] bool preferLightStream() const;
+    void setPreferLightStream(bool prefer);
+    /// mpv's name of the output device; "auto" follows the desktop.
+    [[nodiscard]] QString audioDevice() const;
+    void setAudioDevice(const QString& name);
+    /// "Same loudness on every station".
+    [[nodiscard]] bool loudnessLevelling() const;
+    void setLoudnessLevelling(bool on);
+    /// The equalizer as one JSON object (services/player/equalizer.h documents it); empty
+    /// before the listener first touches it. A backup can carry it as it is.
+    [[nodiscard]] QByteArray equalizer() const;
+    void setEqualizer(const QByteArray& json);
+
+    // Recording.
+    /// The folder recordings go to; empty means the default (Music/<app name>).
+    [[nodiscard]] QString recordingFolder() const;
+    void setRecordingFolder(const QString& folder);
+    /// One file per song (true) or one file until Stop.
+    [[nodiscard]] bool recordingPerSong() const;
+    void setRecordingPerSong(bool perSong);
+    /// The file name pattern of a song, as {artist} - {title}.
+    [[nodiscard]] QString recordingNamePattern() const;
+    void setRecordingNamePattern(const QString& pattern);
+    /// Keep a few seconds before and after each song.
+    [[nodiscard]] bool recordingKeepMargin() const;
+    void setRecordingKeepMargin(bool keep);
+    /// Leave out songs that did not play from their start.
+    [[nodiscard]] bool recordingSkipIncomplete() const;
+    void setRecordingSkipIncomplete(bool skip);
+
+    /// The wake-up alarm as one JSON object (services/player/alarm_clock.h documents it).
+    [[nodiscard]] QByteArray alarm() const;
+    void setAlarm(const QByteArray& json);
+
 Q_SIGNALS:
     void themeChanged(radiobird::core::Settings::Theme theme);
     void showOtherAppsChanged(bool show);
     void volumeChanged(int volume);
+    void mutedChanged(bool muted);
+    void bufferChanged(radiobird::core::Settings::Buffer buffer);
+    void fadeBetweenStationsChanged(bool fade);
+    void preferLightStreamChanged(bool prefer);
+    void audioDeviceChanged(const QString& name);
+    void loudnessLevellingChanged(bool on);
 
 private:
     [[nodiscard]] QVariant read(QStringView key) const;
     void write(QStringView key, const QVariant& value);
+    /// Writes and answers true when the value changed.
+    bool writeBool(QStringView key, bool value);
 
     QSettings m_store;
 };

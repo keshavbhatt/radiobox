@@ -9,3 +9,6 @@ radiobird_add_test(tst_import_formats radiobird_library)
 target_compile_definitions(tst_import_formats PRIVATE RADIOBIRD_TEST_DATA="${PROJECT_SOURCE_DIR}/tests/data")
 radiobird_add_test(tst_catalogue_directory radiobird_catalogue)
 set_tests_properties(tst_catalogue_directory PROPERTIES TIMEOUT 180)
+# Talks to radio-browser.info only when RADIOBIRD_NETWORK_TESTS=1; skips otherwise.
+radiobird_add_test(tst_catalogue_network radiobird_catalogue)
+set_tests_properties(tst_catalogue_network PROPERTIES TIMEOUT 400 SKIP_REGULAR_EXPRESSION "SKIP   : ")

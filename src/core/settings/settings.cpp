@@ -26,6 +26,19 @@ const std::array<Default, keys::kAll.size()>& defaults()
         Default{.key = keys::kShowOtherApps, .value = true},
         Default{.key = keys::kVolume, .value = 80},
         Default{.key = keys::kWhatsNewSeen, .value = QString()},
+        Default{.key = keys::kMuted, .value = false},
+        Default{.key = keys::kBuffer, .value = u"normal"_s},
+        Default{.key = keys::kFadeBetweenStations, .value = true},
+        Default{.key = keys::kPreferLightStream, .value = false},
+        Default{.key = keys::kAudioDevice, .value = u"auto"_s},
+        Default{.key = keys::kLoudnessLevelling, .value = true},
+        Default{.key = keys::kEqualizer, .value = QByteArray()},
+        Default{.key = keys::kRecordingFolder, .value = QString()},
+        Default{.key = keys::kRecordingPerSong, .value = true},
+        Default{.key = keys::kRecordingNamePattern, .value = u"{artist} - {title}"_s},
+        Default{.key = keys::kRecordingKeepMargin, .value = true},
+        Default{.key = keys::kRecordingSkipIncomplete, .value = true},
+        Default{.key = keys::kAlarm, .value = QByteArray()},
     };
     return kTable;
 }
@@ -34,6 +47,18 @@ struct ThemeName
 {
     Settings::Theme theme;
     QStringView name;
+};
+
+struct BufferName
+{
+    Settings::Buffer buffer;
+    QStringView name;
+};
+
+constexpr std::array kBufferNames{
+    BufferName{.buffer = Settings::Buffer::Short, .name = u"short"},
+    BufferName{.buffer = Settings::Buffer::Normal, .name = u"normal"},
+    BufferName{.buffer = Settings::Buffer::Long, .name = u"long"},
 };
 
 constexpr std::array kThemeNames{
@@ -137,6 +162,167 @@ QString Settings::whatsNewSeen() const
 void Settings::setWhatsNewSeen(const QString& version)
 {
     write(keys::kWhatsNewSeen, version);
+}
+
+bool Settings::writeBool(QStringView key, bool value)
+{
+    if (value == read(key).toBool()) {
+        return false;
+    }
+    write(key, value);
+    return true;
+}
+
+bool Settings::muted() const
+{
+    return read(keys::kMuted).toBool();
+}
+
+void Settings::setMuted(bool muted)
+{
+    if (writeBool(keys::kMuted, muted)) {
+        Q_EMIT mutedChanged(muted);
+    }
+}
+
+Settings::Buffer Settings::buffer() const
+{
+    const QString name = read(keys::kBuffer).toString();
+    const auto* const it = std::ranges::find(kBufferNames, name, &BufferName::name);
+    return it == kBufferNames.end() ? Buffer::Normal : it->buffer;
+}
+
+void Settings::setBuffer(Buffer buffer)
+{
+    if (buffer == this->buffer()) {
+        return;
+    }
+    const auto* const it = std::ranges::find(kBufferNames, buffer, &BufferName::buffer);
+    write(keys::kBuffer, it->name.toString());
+    Q_EMIT bufferChanged(buffer);
+}
+
+bool Settings::fadeBetweenStations() const
+{
+    return read(keys::kFadeBetweenStations).toBool();
+}
+
+void Settings::setFadeBetweenStations(bool fade)
+{
+    if (writeBool(keys::kFadeBetweenStations, fade)) {
+        Q_EMIT fadeBetweenStationsChanged(fade);
+    }
+}
+
+bool Settings::preferLightStream() const
+{
+    return read(keys::kPreferLightStream).toBool();
+}
+
+void Settings::setPreferLightStream(bool prefer)
+{
+    if (writeBool(keys::kPreferLightStream, prefer)) {
+        Q_EMIT preferLightStreamChanged(prefer);
+    }
+}
+
+QString Settings::audioDevice() const
+{
+    const QString name = read(keys::kAudioDevice).toString();
+    return name.isEmpty() ? u"auto"_s : name;
+}
+
+void Settings::setAudioDevice(const QString& name)
+{
+    const QString device = name.isEmpty() ? u"auto"_s : name;
+    if (device == audioDevice()) {
+        return;
+    }
+    write(keys::kAudioDevice, device);
+    Q_EMIT audioDeviceChanged(device);
+}
+
+bool Settings::loudnessLevelling() const
+{
+    return read(keys::kLoudnessLevelling).toBool();
+}
+
+void Settings::setLoudnessLevelling(bool on)
+{
+    if (writeBool(keys::kLoudnessLevelling, on)) {
+        Q_EMIT loudnessLevellingChanged(on);
+    }
+}
+
+QByteArray Settings::equalizer() const
+{
+    return read(keys::kEqualizer).toByteArray();
+}
+
+void Settings::setEqualizer(const QByteArray& json)
+{
+    write(keys::kEqualizer, json);
+}
+
+QString Settings::recordingFolder() const
+{
+    return read(keys::kRecordingFolder).toString();
+}
+
+void Settings::setRecordingFolder(const QString& folder)
+{
+    write(keys::kRecordingFolder, folder);
+}
+
+bool Settings::recordingPerSong() const
+{
+    return read(keys::kRecordingPerSong).toBool();
+}
+
+void Settings::setRecordingPerSong(bool perSong)
+{
+    write(keys::kRecordingPerSong, perSong);
+}
+
+QString Settings::recordingNamePattern() const
+{
+    const QString pattern = read(keys::kRecordingNamePattern).toString().trimmed();
+    return pattern.isEmpty() ? defaultValue(keys::kRecordingNamePattern).toString() : pattern;
+}
+
+void Settings::setRecordingNamePattern(const QString& pattern)
+{
+    write(keys::kRecordingNamePattern, pattern);
+}
+
+bool Settings::recordingKeepMargin() const
+{
+    return read(keys::kRecordingKeepMargin).toBool();
+}
+
+void Settings::setRecordingKeepMargin(bool keep)
+{
+    write(keys::kRecordingKeepMargin, keep);
+}
+
+bool Settings::recordingSkipIncomplete() const
+{
+    return read(keys::kRecordingSkipIncomplete).toBool();
+}
+
+void Settings::setRecordingSkipIncomplete(bool skip)
+{
+    write(keys::kRecordingSkipIncomplete, skip);
+}
+
+QByteArray Settings::alarm() const
+{
+    return read(keys::kAlarm).toByteArray();
+}
+
+void Settings::setAlarm(const QByteArray& json)
+{
+    write(keys::kAlarm, json);
 }
 
 } // namespace radiobird::core

@@ -1,0 +1,609 @@
+#include "services/player/player.h"
+
+#include "services/player/equalizer.h"
+#include "services/player/mpv_handle.h"
+#include "services/player/player_logging.h"
+#include "services/player/playlist.h"
+#include "services/player/song_title.h"
+#include "services/player/sound_chain.h"
+#include "services/player/visualizer.h"
+
+#include <QCoreApplication>
+
+#include <algorithm>
+#include <array>
+
+using namespace Qt::StringLiterals;
+
+namespace radiobird::services {
+
+namespace {
+
+constexpr int kStationFadeMs = 250;
+constexpr int kStationFadeInMs = 400;
+
+/// The nearest usual bitrate, so a measured 127.6 kbps shows as 128.
+int usualBitrate(double kbps)
+{
+    static constexpr std::array kUsual{8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320};
+    if (kbps <= 0) {
+        return 0;
+    }
+    if (kbps > 340) {
+        return int(kbps + 0.5);
+    }
+    return *std::ranges::min_element(kUsual, {}, [kbps](int usual) { return std::abs(usual - kbps); });
+}
+
+QString codecName(const QString& codec, const QString& profile)
+{
+    const QString lower = codec.toLower();
+    if (lower == u"aac" && profile.contains(u"HE", Qt::CaseInsensitive)) {
+        return u"HE-AAC"_s;
+    }
+    if (lower.startsWith(u"mp3")) {
+        return u"MP3"_s;
+    }
+    return codec.toUpper();
+}
+
+} // namespace
+
+Player::Player(QObject* parent)
+    : QObject(parent)
+    , m_mpv(new MpvHandle(this))
+    , m_equalizer(new Equalizer(this))
+    , m_resolver(new StreamResolver(this))
+    , m_filler(std::make_unique<RepeatedTitleFilter>())
+    , m_clientName(QCoreApplication::applicationName().toUtf8())
+{
+    qRegisterMetaType<Station>();
+    qRegisterMetaType<SongInfo>();
+    qRegisterMetaType<StreamFacts>();
+    qRegisterMetaType<Player::State>();
+
+    m_retryTimer.setSingleShot(true);
+    connect(&m_retryTimer, &QTimer::timeout, this, &Player::startCandidate);
+    m_connectTimer.setSingleShot(true);
+    connect(&m_connectTimer, &QTimer::timeout, this, [this] { attemptFailed(u"no sound in time"_s); });
+    m_stallTimer.setSingleShot(true);
+    connect(&m_stallTimer, &QTimer::timeout, this, [this] {
+        if (m_state == State::Playing) {
+            setState(State::Reconnecting);
+            m_connectTimer.start(m_retry.connectTimeoutMs);
+        }
+    });
+
+    connect(m_resolver, &StreamResolver::resolved, this, [this](const QUrl& playlist, const QList<QUrl>& streams) {
+        // The playlist's streams take its place among the candidates.
+        const qsizetype at = m_candidates.indexOf(playlist);
+        if (at < 0) {
+            return;
+        }
+        m_candidates.removeAt(at);
+        for (qsizetype i = 0; i < streams.size(); ++i) {
+            if (!m_candidates.contains(streams.at(i))) {
+                m_candidates.insert(at + i, streams.at(i));
+            }
+        }
+        if (m_streamIndex < m_candidates.size()) {
+            load(m_candidates.at(m_streamIndex));
+        }
+    });
+    connect(m_resolver, &StreamResolver::failed, this,
+            [this](const QUrl&, const QString& reason) { attemptFailed(reason); });
+}
+
+Player::~Player()
+{
+    // The render context must go before the player it belongs to.
+    delete m_visualizer;
+    m_visualizer = nullptr;
+}
+
+void Player::ensureStarted()
+{
+    if (m_started) {
+        return;
+    }
+    m_started = true;
+    QByteArray userAgent = m_userAgent;
+    if (userAgent.isEmpty()) {
+        userAgent = m_clientName + '/' + QCoreApplication::applicationVersion().toUtf8();
+    }
+    MpvHandle::Options options{
+        {"config", "no"},
+        {"terminal", "no"},
+        {"idle", "yes"},
+        {"ytdl", "no"},
+        {"load-scripts", "no"},
+        // mpv's own scripts (stats, console, menus) have no use without its window.
+        {"?load-stats-overlay", "no"},
+        {"?load-console", "no"},
+        {"?load-select", "no"},
+        {"?load-positioning", "no"},
+        {"?load-commands", "no"},
+        {"?load-context-menu", "no"},
+        {"?load-auto-profiles", "no"},
+        {"input-default-bindings", "no"},
+        {"audio-display", "no"},
+        {"vid", "no"},
+        {"sid", "no"},
+        // Pictures exist only for the visualizer, which renders them itself.
+        {"vo", "libmpv"},
+        {"gapless-audio", "no"},
+        {"prefetch-playlist", "no"},
+        {"volume-max", "100"},
+        {"volume-gain-max", "20"},
+        {"network-timeout", "10"},
+        {"stream-lavf-o", "reconnect=1,reconnect_streamed=1,reconnect_delay_max=2"},
+        // Titles are decoded here (UTF-8, else Windows-1252), not guessed by mpv.
+        {"metadata-codepage", "utf-8"},
+        {"user-agent", userAgent},
+        {"audio-client-name", m_clientName},
+        {"cache", "yes"},
+        {"demuxer-max-bytes", "16MiB"},
+        {"demuxer-max-back-bytes", "4MiB"},
+        {"cache-pause-initial", m_buffer == Buffer::Long ? "yes" : "no"},
+        {"cache-pause-wait", m_buffer == Buffer::Short ? "0.5" : m_buffer == Buffer::Long ? "5" : "2"},
+    };
+    if (!m_audioOutput.isEmpty()) {
+        options.append({"ao", m_audioOutput.toUtf8()});
+    }
+    if (!m_mpv->create(options)) {
+        m_error = m_mpv->errorText();
+        qCWarning(lcPlayer) << "player not available:" << m_error;
+        return;
+    }
+    m_resolver->setUserAgent(userAgent);
+    m_sound = new SoundChain(m_mpv, m_equalizer, this);
+    connect(m_sound, &SoundChain::fadeFinished, this, &Player::fadeFinished);
+    connect(m_mpv, &MpvHandle::propertyChanged, this, &Player::onProperty);
+    connect(m_mpv, &MpvHandle::playbackRestarted, this, &Player::onPlaybackRestarted);
+    connect(m_mpv, &MpvHandle::fileEnded, this, [this](const MpvHandle::EndFile& end) {
+        if (end.reason == MPV_END_FILE_REASON_REDIRECT) {
+            // mpv opened a playlist itself and plays its entries next.
+            m_mpvQueued = std::max(0, end.insertedEntries - 1);
+            return;
+        }
+        if (end.reason != MPV_END_FILE_REASON_EOF && end.reason != MPV_END_FILE_REASON_ERROR) {
+            return;
+        }
+        if (m_mpvQueued > 0) {
+            --m_mpvQueued;
+            return;
+        }
+        attemptFailed(end.reason == MPV_END_FILE_REASON_EOF ? u"the stream ended"_s : m_mpv->errorString(end.error));
+    });
+    connect(m_mpv, &MpvHandle::logMessage, this, [](const QString& level, const QString& prefix, const QString& text) {
+        qCDebug(lcPlayer).noquote() << "mpv" << level << prefix << text;
+    });
+    m_mpv->requestLog("warn");
+    for (const char* name : {"metadata", "current-tracks/audio", "audio-params", "audio-bitrate", "paused-for-cache",
+                             "audio-device-list"}) {
+        m_mpv->observe(name, qstrcmp(name, "metadata") == 0);
+    }
+}
+
+bool Player::isAvailable() const
+{
+    const_cast<Player*>(this)->ensureStarted();
+    return m_mpv->isValid();
+}
+
+void Player::setAudioOutput(const QString& name)
+{
+    m_audioOutput = name;
+}
+
+void Player::setClientName(const QString& name, const QString& version)
+{
+    m_clientName = name.toUtf8();
+    m_userAgent = name.toUtf8() + '/' + version.toUtf8();
+}
+
+void Player::setBuffer(Buffer buffer)
+{
+    m_buffer = buffer;
+    if (m_mpv->isValid()) {
+        m_mpv->setProperty("cache-pause-initial", buffer == Buffer::Long);
+        m_mpv->setProperty("cache-pause-wait",
+                           buffer == Buffer::Short ? 0.5 : buffer == Buffer::Long ? 5.0 : 2.0);
+    }
+}
+
+Visualizer* Player::visualizer()
+{
+    if (m_visualizer == nullptr) {
+        ensureStarted();
+        m_visualizer = new Visualizer(m_mpv, this);
+    }
+    return m_visualizer;
+}
+
+QUrl Player::currentUrl() const
+{
+    return m_streamIndex < m_candidates.size() ? m_candidates.at(m_streamIndex) : QUrl();
+}
+
+void Player::setState(State state)
+{
+    if (state == m_state) {
+        return;
+    }
+    qCDebug(lcPlayer) << "state" << m_state << "->" << state;
+    m_state = state;
+    if (m_sound != nullptr) {
+        m_sound->setSounding(state == State::Playing);
+    }
+    Q_EMIT stateChanged(state);
+}
+
+void Player::play(const Station& station)
+{
+    ensureStarted();
+    if (!m_mpv->isValid() || !station.isValid()) {
+        qCWarning(lcPlayer) << "cannot play" << station.name << m_error;
+        return;
+    }
+    const bool wasSounding = m_state == State::Playing;
+    halt();
+    reportLoudness();
+    m_station = station;
+    m_candidates.clear();
+    QList<StationStream> streams = station.streams;
+    if (m_preferLight) {
+        std::ranges::stable_sort(streams, {}, [](const StationStream& s) {
+            return s.bitrateKbps > 0 ? s.bitrateKbps : std::numeric_limits<int>::max();
+        });
+    }
+    for (const StationStream& stream : std::as_const(streams)) {
+        if (stream.url.isValid() && !m_candidates.contains(stream.url)) {
+            m_candidates.append(stream.url);
+        }
+    }
+    m_streamIndex = 0;
+    m_attempt = 0;
+    m_stationReported = false;
+    m_filler->reset();
+    m_streamName.clear();
+    m_statedBitrate = 0;
+    m_measuredBitrate = 0;
+    setSong({});
+    if (m_facts != StreamFacts{}) {
+        m_facts = {};
+        Q_EMIT factsChanged(m_facts);
+    }
+    m_sound->startStation(station.loudnessLufs);
+    m_sound->setStationOffsetDb(station.volumeOffsetDb);
+    m_playClock.start();
+    Q_EMIT stationChanged(m_station);
+    Q_EMIT streamIndexChanged(m_streamIndex);
+    setState(State::Connecting);
+
+    if (wasSounding && m_fadeBetween) {
+        // The old station fades out first; the new one starts as the fade ends.
+        m_fadeInPending = true;
+        m_sound->rampFade(0.0, kStationFadeMs);
+        m_fadeWait = new QObject(this);
+        connect(m_sound, &SoundChain::fadeFinished, m_fadeWait, [this] {
+            m_fadeWait->deleteLater();
+            if (m_state == State::Connecting) {
+                startCandidate();
+            }
+        });
+        return;
+    }
+    startCandidate();
+}
+
+void Player::retry()
+{
+    if (m_station.isValid()) {
+        play(m_station);
+    }
+}
+
+void Player::stop()
+{
+    if (m_state == State::Idle || m_state == State::Stopped) {
+        return;
+    }
+    halt();
+    reportLoudness();
+    m_mpv->command({u"stop"_s});
+    if (std::exchange(m_fadeInPending, false)) {
+        m_sound->setFade(1.0);
+    }
+    setSong({});
+    setState(State::Stopped);
+}
+
+void Player::halt()
+{
+    delete m_fadeWait;
+    m_retryTimer.stop();
+    m_connectTimer.stop();
+    m_stallTimer.stop();
+    m_resolver->cancel();
+    m_mpvQueued = 0;
+}
+
+void Player::reconnect()
+{
+    if (m_state == State::Playing || m_state == State::Reconnecting) {
+        halt();
+        setState(State::Reconnecting);
+        startCandidate();
+    }
+}
+
+void Player::selectStream(int index)
+{
+    if (index < 0 || index >= m_candidates.size()) {
+        return;
+    }
+    halt();
+    m_streamIndex = index;
+    m_attempt = 0;
+    Q_EMIT streamIndexChanged(index);
+    setState(State::Connecting);
+    startCandidate();
+}
+
+void Player::startCandidate()
+{
+    if (m_streamIndex >= m_candidates.size()) {
+        return;
+    }
+    const QUrl url = m_candidates.at(m_streamIndex);
+    m_streamPlayed = false;
+    m_connectTimer.start(m_retry.connectTimeoutMs);
+    if (StreamResolver::needsResolving(url)) {
+        m_resolver->resolve(url);
+        return;
+    }
+    load(url);
+}
+
+void Player::load(const QUrl& url)
+{
+    qCDebug(lcPlayer) << "loading" << url;
+    m_mpvQueued = 0;
+    // Another stream may have another sample rate: the equalizer's top bands wait for it.
+    m_sound->setSampleRate(0);
+    m_mpv->command({u"loadfile"_s, url.toString(QUrl::FullyEncoded), u"replace"_s});
+}
+
+void Player::onPlaybackRestarted()
+{
+    if (m_state != State::Connecting && m_state != State::Reconnecting) {
+        return;
+    }
+    m_connectTimer.stop();
+    m_attempt = 0;
+    m_streamPlayed = true;
+    const bool first = !m_stationReported;
+    if (first) {
+        m_stationReported = true;
+        Q_EMIT firstSound(m_playClock.elapsed());
+        Q_EMIT streamChecked(m_station.id, currentUrl(), true);
+        qCInfo(lcPlayer) << "playing" << m_station.name << "after" << m_playClock.elapsed() << "ms from"
+                         << currentUrl();
+    }
+    if (std::exchange(m_fadeInPending, false)) {
+        m_sound->rampFade(1.0, kStationFadeInMs);
+    }
+    setState(State::Playing);
+}
+
+void Player::attemptFailed(const QString& reason)
+{
+    if (m_state == State::Idle || m_state == State::Stopped || m_state == State::NotAnswering) {
+        return;
+    }
+    halt();
+    const QUrl url = currentUrl();
+    qCInfo(lcPlayer) << "stream failed:" << url << reason;
+    // A stream that played gets every pause; one that never answered gets the first only.
+    const int allowed = m_streamPlayed || m_stationReported ? int(m_retry.delaysMs.size())
+                                                            : std::min<int>(1, int(m_retry.delaysMs.size()));
+    setState(m_stationReported ? State::Reconnecting : State::Connecting);
+    if (m_attempt < allowed) {
+        m_retryTimer.start(m_retry.delaysMs.at(m_attempt));
+        ++m_attempt;
+        return;
+    }
+    Q_EMIT streamChecked(m_station.id, url, false);
+    if (m_streamIndex + 1 < m_candidates.size()) {
+        ++m_streamIndex;
+        m_attempt = 0;
+        Q_EMIT streamIndexChanged(m_streamIndex);
+        startCandidate();
+        return;
+    }
+    m_mpv->command({u"stop"_s});
+    setSong({});
+    setState(State::NotAnswering);
+    Q_EMIT stationNotAnswering(m_station.id);
+}
+
+void Player::onProperty(const QString& name, const QVariant& value)
+{
+    if (name == u"metadata") {
+        onMetadata(value.toMap());
+    } else if (name == u"current-tracks/audio") {
+        onTrack(value.toMap());
+    } else if (name == u"audio-params") {
+        const QVariantMap params = value.toMap();
+        StreamFacts facts = m_facts;
+        facts.sampleRateHz = params.value(u"samplerate"_s).toInt();
+        facts.channels = params.value(u"channel-count"_s).toInt();
+        if (facts.sampleRateHz > 0) {
+            m_sound->setSampleRate(facts.sampleRateHz);
+        }
+        if (facts != m_facts) {
+            m_facts = facts;
+            Q_EMIT factsChanged(m_facts);
+        }
+    } else if (name == u"audio-bitrate") {
+        m_measuredBitrate = usualBitrate(value.toDouble() / 1000.0);
+        const int bitrate = m_statedBitrate > 0 ? m_statedBitrate : m_measuredBitrate;
+        if (bitrate != m_facts.bitrateKbps && bitrate > 0) {
+            m_facts.bitrateKbps = bitrate;
+            Q_EMIT factsChanged(m_facts);
+        }
+    } else if (name == u"paused-for-cache") {
+        if (value.toBool() && m_state == State::Playing) {
+            m_stallTimer.start(m_retry.stallMs);
+        } else if (!value.toBool()) {
+            m_stallTimer.stop();
+            if (m_state == State::Reconnecting && m_streamPlayed) {
+                m_connectTimer.stop();
+                setState(State::Playing);
+            }
+        }
+    } else if (name == u"audio-device-list") {
+        m_devices.clear();
+        for (const QVariant& entry : value.toList()) {
+            const QVariantMap device = entry.toMap();
+            m_devices.append(AudioDevice{.name = device.value(u"name"_s).toString(),
+                                         .description = device.value(u"description"_s).toString()});
+        }
+        Q_EMIT audioDevicesChanged();
+    }
+}
+
+void Player::onMetadata(const QVariantMap& metadata)
+{
+    const QString name = songtitle::decode(metadata.value(u"icy-name"_s).toByteArray()).trimmed();
+    if (name != m_streamName) {
+        m_streamName = name;
+        Q_EMIT streamNameChanged(name);
+    }
+    m_statedBitrate = metadata.value(u"icy-br"_s).toByteArray().split(',').value(0).trimmed().toInt();
+    SongInfo song = songtitle::fromMetadata(metadata, m_station.name.isEmpty() ? m_streamName : m_station.name);
+    if (!song.raw.isEmpty() && m_filler->isFiller(song.raw)) {
+        song.artist.clear();
+        song.title.clear();
+    }
+    setSong(song);
+}
+
+void Player::onTrack(const QVariantMap& track)
+{
+    StreamFacts facts = m_facts;
+    facts.codec = codecName(track.value(u"codec"_s).toString(), track.value(u"codec-profile"_s).toString());
+    if (facts != m_facts) {
+        m_facts = facts;
+        Q_EMIT factsChanged(m_facts);
+    }
+}
+
+void Player::setSong(const SongInfo& song)
+{
+    if (song == m_song) {
+        m_song.raw = song.raw;
+        return;
+    }
+    m_song = song;
+    if (!song.isEmpty()) {
+        qCInfo(lcPlayer).noquote() << "song:" << song.display();
+    }
+    Q_EMIT songChanged(m_song);
+}
+
+void Player::reportLoudness()
+{
+    if (m_sound != nullptr && m_station.isValid() && std::isfinite(m_sound->measuredLufs())) {
+        Q_EMIT loudnessMeasured(m_station.id, m_sound->measuredLufs());
+    }
+}
+
+int Player::volume() const
+{
+    return m_sound != nullptr ? m_sound->volume() : 80;
+}
+
+void Player::setVolume(int volume)
+{
+    ensureStarted();
+    if (m_sound == nullptr || std::clamp(volume, 0, 100) == m_sound->volume()) {
+        return;
+    }
+    m_sound->setVolume(volume);
+    Q_EMIT volumeChanged(m_sound->volume());
+}
+
+bool Player::isMuted() const
+{
+    return m_sound != nullptr && m_sound->isMuted();
+}
+
+void Player::setMuted(bool muted)
+{
+    ensureStarted();
+    if (m_sound == nullptr || muted == m_sound->isMuted()) {
+        return;
+    }
+    m_sound->setMuted(muted);
+    Q_EMIT mutedChanged(muted);
+}
+
+bool Player::isLoudnessLevelling() const
+{
+    return m_sound == nullptr || m_sound->isLevelling();
+}
+
+void Player::setLoudnessLevelling(bool on)
+{
+    ensureStarted();
+    if (m_sound == nullptr || on == m_sound->isLevelling()) {
+        return;
+    }
+    m_sound->setLevelling(on);
+    Q_EMIT loudnessLevellingChanged(on);
+}
+
+void Player::setStationVolumeOffset(double db)
+{
+    m_station.volumeOffsetDb = db;
+    if (m_sound != nullptr) {
+        m_sound->setStationOffsetDb(db);
+    }
+}
+
+void Player::setAudioDevice(const QString& name)
+{
+    ensureStarted();
+    const QString device = name.isEmpty() ? u"auto"_s : name;
+    if (device == m_device) {
+        return;
+    }
+    m_device = device;
+    m_mpv->setProperty("audio-device", device);
+    Q_EMIT audioDeviceChanged(device);
+}
+
+double Player::fade() const
+{
+    return m_sound != nullptr ? m_sound->fade() : 1.0;
+}
+
+void Player::setFade(double factor)
+{
+    ensureStarted();
+    if (m_sound != nullptr) {
+        m_sound->setFade(factor);
+    }
+}
+
+void Player::fadeTo(double factor, int milliseconds)
+{
+    ensureStarted();
+    if (m_sound != nullptr) {
+        m_sound->rampFade(factor, milliseconds);
+    }
+}
+
+} // namespace radiobird::services

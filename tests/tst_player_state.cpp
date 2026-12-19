@@ -1,0 +1,280 @@
+#include "services/player/equalizer.h"
+#include "services/player/mpv_handle.h"
+#include "services/player/mpv_library.h"
+#include "services/player/player.h"
+
+#include <QSignalSpy>
+#include <QTest>
+
+#include "player_fake_station.h"
+
+using namespace Qt::StringLiterals;
+using namespace radiobird::services;
+
+namespace {
+
+constexpr int kWait = 15000;
+
+Station stationOf(const QList<QUrl>& urls, const QString& name = u"Jazz Cellar"_s)
+{
+    Station station;
+    station.id = u"st-1"_s;
+    station.name = name;
+    for (const QUrl& url : urls) {
+        station.streams.append(StationStream{.url = url, .codec = {}, .bitrateKbps = 0});
+    }
+    return station;
+}
+
+/// Waits for the player to reach a state; the states it passed through are in `seen`.
+bool reaches(Player& player, Player::State state, QList<Player::State>* seen = nullptr, int timeout = kWait)
+{
+    QList<Player::State> states;
+    const QMetaObject::Connection connection =
+        QObject::connect(&player, &Player::stateChanged, [&states](Player::State s) { states.append(s); });
+    const bool ok = QTest::qWaitFor([&] { return player.state() == state; }, timeout);
+    QObject::disconnect(connection);
+    if (seen != nullptr) {
+        *seen = states;
+    }
+    return ok;
+}
+
+QVariant readProperty(Player& player, const char* name)
+{
+    QVariant result;
+    bool done = false;
+    MpvHandle* mpv = player.mpv();
+    quint64 id = 0;
+    const QMetaObject::Connection connection =
+        QObject::connect(mpv, &MpvHandle::propertyRead, [&](quint64 reply, int, const QVariant& value) {
+            if (reply == id) {
+                result = value;
+                done = true;
+            }
+        });
+    id = mpv->readProperty(name);
+    (void)QTest::qWaitFor([&done] { return done; }, 5000);
+    QObject::disconnect(connection);
+    return result;
+}
+
+} // namespace
+
+/// The player against a station on this computer: states, titles, facts, dropped streams,
+/// the next stream, playlists, volume and the equalizer. Skipped without libmpv.
+class TestPlayerState : public QObject
+{
+    Q_OBJECT
+
+private:
+    std::unique_ptr<FakeStation> m_station;
+    std::unique_ptr<Player> m_player;
+
+    void makePlayer()
+    {
+        m_player = std::make_unique<Player>();
+        m_player->setAudioOutput(u"null"_s);
+        Player::Retry retry;
+        retry.delaysMs = {300, 600};
+        retry.connectTimeoutMs = 6000;
+        retry.stallMs = 800;
+        m_player->setRetry(retry);
+        QVERIFY(m_player->isAvailable());
+    }
+
+private Q_SLOTS:
+    void initTestCase()
+    {
+        if (MpvLibrary::instance() == nullptr) {
+            QSKIP(qPrintable(u"libmpv not found: "_s + MpvLibrary::lastError()));
+        }
+    }
+
+    void init()
+    {
+        m_station = std::make_unique<FakeStation>();
+        m_station->setAudio(playerTestFile(u"tone-1k.mp3"_s), "audio/mpeg", 4000);
+        QVERIFY(m_station->listen());
+        makePlayer();
+    }
+
+    void cleanup()
+    {
+        m_player.reset();
+        m_station.reset();
+    }
+
+    void playsWithTitlesAndFacts()
+    {
+        m_station->setTitle("Camille Darcy Trio - Blue Hour in Lyon");
+        QCOMPARE(m_player->state(), Player::State::Idle);
+        QSignalSpy first(m_player.get(), &Player::firstSound);
+        QSignalSpy checked(m_player.get(), &Player::streamChecked);
+        m_player->play(stationOf({m_station->url()}));
+        QCOMPARE(m_player->state(), Player::State::Connecting);
+        QVERIFY(reaches(*m_player, Player::State::Playing));
+        QCOMPARE(first.count(), 1);
+        qInfo() << "time to first sound, local station:" << first.first().first().toLongLong() << "ms";
+        QCOMPARE(checked.count(), 1);
+        QCOMPARE(checked.first().at(2).toBool(), true);
+
+        QTRY_COMPARE_WITH_TIMEOUT(m_player->song().title, u"Blue Hour in Lyon"_s, kWait);
+        QCOMPARE(m_player->song().artist, u"Camille Darcy Trio"_s);
+        QTRY_COMPARE_WITH_TIMEOUT(m_player->facts().codec, u"MP3"_s, kWait);
+        QTRY_COMPARE_WITH_TIMEOUT(m_player->facts().sampleRateHz, 22050, kWait);
+        QCOMPARE(m_player->facts().channels, 1);
+        QTRY_COMPARE_WITH_TIMEOUT(m_player->facts().bitrateKbps, 32, kWait);
+        QCOMPARE(m_player->streamName(), u"Test FM"_s);
+
+        // A title in Latin-1 and the next song.
+        QSignalSpy songs(m_player.get(), &Player::songChanged);
+        m_station->setTitle("Beyonc\xE9 - D\xE9j\xE0 Vu");
+        QTRY_COMPARE_WITH_TIMEOUT(m_player->song().artist, u"Beyonc\u00E9"_s, kWait);
+        QCOMPARE(m_player->song().title, u"D\u00E9j\u00E0 Vu"_s);
+
+        // The station's own name is no song: the bar shows "no title".
+        m_station->setTitle("Jazz Cellar");
+        QTRY_VERIFY_WITH_TIMEOUT(m_player->song().isEmpty(), kWait);
+        QCOMPARE(m_player->state(), Player::State::Playing);
+
+        m_player->stop();
+        QCOMPARE(m_player->state(), Player::State::Stopped);
+        QVERIFY(m_player->song().isEmpty());
+        QTRY_COMPARE_WITH_TIMEOUT(m_station->listeners(), 0, kWait);
+    }
+
+    void reconnectsWhenTheStreamDrops()
+    {
+        m_player->play(stationOf({m_station->url()}));
+        QVERIFY(reaches(*m_player, Player::State::Playing));
+        m_station->setRefusing(true);
+        m_station->dropAll();
+        QList<Player::State> seen;
+        QVERIFY(reaches(*m_player, Player::State::Reconnecting, &seen));
+        m_station->setRefusing(false);
+        QVERIFY(reaches(*m_player, Player::State::Playing, &seen, 30000));
+        QVERIFY(m_station->connections() >= 2);
+        QCOMPARE(m_player->streamIndex(), 0);
+    }
+
+    void movesToTheNextStream()
+    {
+        FakeStation dead;
+        dead.setRefusing(true);
+        QVERIFY(dead.listen());
+        QSignalSpy checked(m_player.get(), &Player::streamChecked);
+        QSignalSpy index(m_player.get(), &Player::streamIndexChanged);
+        m_player->play(stationOf({dead.url(), m_station->url()}));
+        QVERIFY(reaches(*m_player, Player::State::Playing, nullptr, 30000));
+        QCOMPARE(m_player->streamIndex(), 1);
+        QCOMPARE(m_player->currentUrl(), m_station->url());
+        QCOMPARE(checked.count(), 2);
+        QCOMPARE(checked.at(0).at(1).toUrl(), dead.url());
+        QCOMPARE(checked.at(0).at(2).toBool(), false);
+        QCOMPARE(checked.at(1).at(2).toBool(), true);
+        QVERIFY(!index.isEmpty());
+    }
+
+    void notAnsweringThenRetry()
+    {
+        FakeStation missing;
+        missing.setNotFound(true);
+        QVERIFY(missing.listen());
+        m_station->setRefusing(true);
+        QSignalSpy notAnswering(m_player.get(), &Player::stationNotAnswering);
+        m_player->play(stationOf({m_station->url(), missing.url()}));
+        QVERIFY(reaches(*m_player, Player::State::NotAnswering, nullptr, 30000));
+        QCOMPARE(notAnswering.count(), 1);
+        QCOMPARE(notAnswering.first().first().toString(), u"st-1"_s);
+
+        m_station->setRefusing(false);
+        m_player->retry();
+        QCOMPARE(m_player->state(), Player::State::Connecting);
+        QVERIFY(reaches(*m_player, Player::State::Playing));
+        QCOMPARE(m_player->streamIndex(), 0);
+    }
+
+    void silentStationTimesOut()
+    {
+        m_station->setSilent(true);
+        Player::Retry retry;
+        retry.delaysMs = {200};
+        retry.connectTimeoutMs = 2000;
+        m_player->setRetry(retry);
+        m_player->play(stationOf({m_station->url()}));
+        QVERIFY(reaches(*m_player, Player::State::NotAnswering, nullptr, 20000));
+    }
+
+    void opensPlaylists()
+    {
+        const QByteArray stream = m_station->url().toEncoded();
+        m_station->servePlaylist(u"/listen.pls"_s, "[playlist]\nFile1=" + stream + "\n", "audio/x-scpls");
+        m_station->servePlaylist(u"/listen.asx"_s, "<asx version=\"3.0\"><entry><ref href=\"" + stream + "\"/></entry></asx>",
+                                 "video/x-ms-asf");
+        m_station->servePlaylist(u"/listen"_s, "#EXTM3U\n" + stream + "\n", "audio/x-mpegurl");
+        for (const QString& path : {u"/listen.pls"_s, u"/listen.asx"_s, u"/listen"_s}) {
+            m_player->play(stationOf({m_station->url(path)}));
+            QVERIFY2(reaches(*m_player, Player::State::Playing), qPrintable(path));
+            m_player->stop();
+        }
+        // Playlists named as such are opened by the player; their streams replace them.
+        m_player->play(stationOf({m_station->url(u"/listen.pls"_s)}));
+        QVERIFY(reaches(*m_player, Player::State::Playing));
+        QCOMPARE(m_player->streams(), QList<QUrl>{m_station->url()});
+    }
+
+    void volumeMuteAndFade()
+    {
+        QSignalSpy volume(m_player.get(), &Player::volumeChanged);
+        QSignalSpy muted(m_player.get(), &Player::mutedChanged);
+        m_player->setVolume(40);
+        m_player->setVolume(40);
+        m_player->setVolume(400);
+        QCOMPARE(volume.count(), 2);
+        QCOMPARE(m_player->volume(), 100);
+        m_player->setVolume(40);
+        m_player->setMuted(true);
+        QCOMPARE(muted.count(), 1);
+        m_player->play(stationOf({m_station->url()}));
+        QVERIFY(reaches(*m_player, Player::State::Playing));
+        QTRY_COMPARE_WITH_TIMEOUT(readProperty(*m_player, "volume").toDouble(), 40.0, 5000);
+        QCOMPARE(readProperty(*m_player, "mute").toBool(), true);
+        m_player->setFade(0.5);
+        QTRY_COMPARE_WITH_TIMEOUT(readProperty(*m_player, "volume").toDouble(), 20.0, 5000);
+        QCOMPARE(m_player->volume(), 40);
+        m_player->setStationVolumeOffset(-6.0);
+        QTRY_VERIFY_WITH_TIMEOUT(readProperty(*m_player, "volume-gain").toDouble() < -5.0, 5000);
+    }
+
+    void equalizerChangesWhilePlaying()
+    {
+        m_player->setLoudnessLevelling(false);
+        m_player->play(stationOf({m_station->url()}));
+        QVERIFY(reaches(*m_player, Player::State::Playing));
+        QCOMPARE(readProperty(*m_player, "af").toList().size(), 0);
+
+        Equalizer* eq = m_player->equalizer();
+        eq->applyPreset(u"Rock"_s);
+        eq->setEnabled(true);
+        QTRY_COMPARE_WITH_TIMEOUT(readProperty(*m_player, "af").toList().size(), 1, 5000);
+        QSignalSpy states(m_player.get(), &Player::stateChanged);
+        QSignalSpy finished(m_player->mpv(), &MpvHandle::commandFinished);
+        eq->setGain(5, 6.0);
+        QVERIFY(finished.wait(5000));
+        QCOMPARE(finished.last().at(1).toInt(), 0);
+        eq->applyPreset(u"Jazz"_s);
+        QTest::qWait(500);
+        QVERIFY(states.isEmpty());
+
+        // Levelling adds its meter in front of the equalizer.
+        m_player->setLoudnessLevelling(true);
+        QTRY_COMPARE_WITH_TIMEOUT(readProperty(*m_player, "af").toList().size(), 2, 5000);
+        eq->setEnabled(false);
+        QTRY_COMPARE_WITH_TIMEOUT(readProperty(*m_player, "af").toList().size(), 1, 5000);
+        QCOMPARE(m_player->state(), Player::State::Playing);
+    }
+};
+
+QTEST_GUILESS_MAIN(TestPlayerState)
+#include "tst_player_state.moc"

@@ -11,7 +11,36 @@ inline constexpr QStringView kTheme = u"appearance/theme";
 inline constexpr QStringView kShowOtherApps = u"appearance/showOtherApps";
 inline constexpr QStringView kVolume = u"player/volume";
 inline constexpr QStringView kWhatsNewSeen = u"app/whatsNewSeen";
+inline constexpr QStringView kMuted = u"player/muted";
+inline constexpr QStringView kBuffer = u"player/buffer";
+inline constexpr QStringView kFadeBetweenStations = u"player/fadeBetweenStations";
+inline constexpr QStringView kPreferLightStream = u"player/preferLightStream";
+inline constexpr QStringView kAudioDevice = u"player/audioDevice";
+inline constexpr QStringView kLoudnessLevelling = u"sound/loudnessLevelling";
+inline constexpr QStringView kEqualizer = u"sound/equalizer";
+inline constexpr QStringView kRecordingFolder = u"recording/folder";
+inline constexpr QStringView kRecordingPerSong = u"recording/perSong";
+inline constexpr QStringView kRecordingNamePattern = u"recording/namePattern";
+inline constexpr QStringView kRecordingKeepMargin = u"recording/keepMargin";
+inline constexpr QStringView kRecordingSkipIncomplete = u"recording/skipIncomplete";
+inline constexpr QStringView kAlarm = u"desk/alarm";
 
-inline constexpr std::array kAll{kTheme, kShowOtherApps, kVolume, kWhatsNewSeen};
+inline constexpr std::array kAll{kTheme,
+                                 kShowOtherApps,
+                                 kVolume,
+                                 kWhatsNewSeen,
+                                 kMuted,
+                                 kBuffer,
+                                 kFadeBetweenStations,
+                                 kPreferLightStream,
+                                 kAudioDevice,
+                                 kLoudnessLevelling,
+                                 kEqualizer,
+                                 kRecordingFolder,
+                                 kRecordingPerSong,
+                                 kRecordingNamePattern,
+                                 kRecordingKeepMargin,
+                                 kRecordingSkipIncomplete,
+                                 kAlarm};
 
 } // namespace radiobird::core::keys
