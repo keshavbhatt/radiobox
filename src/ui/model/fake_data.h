@@ -97,7 +97,7 @@ public:
     [[nodiscard]] int stationHistoryCount() const override;
     void clearSongHistory() override;
     void clearStationHistory() override;
-    TransferResult exportSongs(const QString& path, bool csv) override;
+    TransferResult exportSongs(const QString& path, bool csv, const QString& search) override;
     quint64 requestHistoryDays(bool songs, const QString& search) override;
     quint64 requestHistoryPage(bool songs, const QString& search, int offset, int count) override;
 

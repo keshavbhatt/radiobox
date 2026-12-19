@@ -858,12 +858,12 @@ QByteArray LibraryAdapter::songsText(const QList<ui::model::SongPlay>& songs, bo
     return text.toUtf8();
 }
 
-ui::model::TransferResult LibraryAdapter::exportSongs(const QString& path, bool csv)
+ui::model::TransferResult LibraryAdapter::exportSongs(const QString& path, bool csv, const QString& search)
 {
-    // Every song of the history, not only those read ahead.
+    // Every song the search finds, not only those read ahead.
     const QList<ui::model::SongPlay> songs =
         m_library.isOpen()
-            ? songPlays(m_library, m_library.history().songs({}, historyStart(), std::numeric_limits<int>::max()))
+            ? songPlays(m_library, m_library.history().songs(search, historyStart(), std::numeric_limits<int>::max()))
             : QList<ui::model::SongPlay>();
     ui::model::TransferResult result;
     result.error = save(path, songsText(songs, csv));

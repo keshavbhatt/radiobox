@@ -108,9 +108,16 @@ private Q_SLOTS:
         QTRY_COMPARE(page->songRows().size(), w.data.library()->songHistory().size());
         w.faultless();
 
+        // Export saves what is shown, and its window says so.
+        QCOMPARE(page->exportSearch(), QString());
+        QCOMPARE(page->exportTitle(), u"Export the song history"_s);
         page->searchBox()->setText(u"marea"_s);
         QTRY_COMPARE(page->songRows().size(), 2);
+        QCOMPARE(page->exportSearch(), u"marea"_s);
+        QCOMPARE(page->exportTitle(), u"Save the 2 songs shown"_s);
+        QCOMPARE(w.data.library()->exportSongs(QString(), false, page->exportSearch()).count, 2);
         page->searchBox()->clear();
+        QTRY_COMPARE(page->exportTitle(), u"Export the song history"_s);
 
         page->setView(HistoryPage::View::Stations);
         QTRY_COMPARE(page->stationRows().size(), w.data.library()->stationHistory().size());

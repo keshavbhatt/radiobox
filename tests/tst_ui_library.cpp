@@ -292,7 +292,16 @@ private Q_SLOTS:
         QVERIFY(csv.startsWith("Played,Artist,Title,Station\n"));
         QVERIFY(csv.contains(",\"Kaito, Umi\",\"Paper \"\"Lanterns\"\"\",Hotel"));
         QVERIFY(app::LibraryAdapter::songsText(songs, false).contains("Ines Morel - Night Tram  (Hotel)"));
-        QVERIFY(adapter.exportSongs(m_dir.filePath(u"songs.txt"_s), false).ok());
+        QVERIFY(adapter.exportSongs(m_dir.filePath(u"songs.txt"_s), false, {}).ok());
+        // With a search, the songs it finds: what History shows.
+        const model::TransferResult found = adapter.exportSongs(m_dir.filePath(u"tram.txt"_s), false, u"tram"_s);
+        QVERIFY(found.ok());
+        QCOMPARE(found.count, 1);
+        QFile tram(m_dir.filePath(u"tram.txt"_s));
+        QVERIFY(tram.open(QIODevice::ReadOnly));
+        const QByteArray tramText = tram.readAll();
+        QVERIFY(tramText.contains("Night Tram"));
+        QVERIFY(!tramText.contains("Lanterns"));
 
         QSignalSpy changed(&adapter, &model::Library::historyChanged);
         adapter.clearSongHistory();

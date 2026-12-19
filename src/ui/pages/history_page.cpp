@@ -311,6 +311,12 @@ void HistoryPage::swapIn()
     fitSearch();
 }
 
+QString HistoryPage::exportTitle() const
+{
+    return exportSearch().isEmpty() ? tr("Export the song history")
+                                    : tr("Save the %Ln song(s) shown", nullptr, m_shown.count);
+}
+
 void HistoryPage::showCount()
 {
     if (m_shown.songs) {

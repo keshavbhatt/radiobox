@@ -955,9 +955,9 @@ void FakeLibrary::clearStationHistory()
     Q_EMIT historyChanged();
 }
 
-TransferResult FakeLibrary::exportSongs(const QString& /*path*/, bool /*csv*/)
+TransferResult FakeLibrary::exportSongs(const QString& /*path*/, bool /*csv*/, const QString& search)
 {
-    return TransferResult{{}, songHistoryCount(), {}};
+    return TransferResult{{}, static_cast<int>(songHistory(search).size()), {}};
 }
 
 // ---- Recordings ----

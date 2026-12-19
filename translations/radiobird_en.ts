@@ -14,6 +14,13 @@
 <context>
     <name>radiobird::ui::HistoryPage</name>
     <message numerus="yes">
+        <source>Save the %Ln song(s) shown</source>
+        <translation>
+            <numerusform>Save the %Ln song shown</numerusform>
+            <numerusform>Save the %Ln songs shown</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
         <source>%Ln song(s) in the last %1 days</source>
         <translation>
             <numerusform>%Ln song in the last %1 days</numerusform>

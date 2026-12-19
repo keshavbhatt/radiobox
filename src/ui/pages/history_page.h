@@ -50,6 +50,10 @@ public:
     [[nodiscard]] QList<StationRow*> stationRows() const;
     [[nodiscard]] bool isEmpty() const;
     void openMoreMenu();
+    /// What Export saves: the songs the search shown finds, all of them without one.
+    [[nodiscard]] QString exportSearch() const { return m_shown.songs ? m_shown.search : QString(); }
+    /// The save window's title: the whole history, or "Save the 2 songs shown".
+    [[nodiscard]] QString exportTitle() const;
 
     /// How many songs or station plays are read at a time.
     static constexpr int kPage = 200;

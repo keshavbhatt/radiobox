@@ -127,7 +127,7 @@ public:
     [[nodiscard]] FavouritesPage* favouritesPage() const { return m_favourites; }
     [[nodiscard]] HistoryPage* historyPage() const { return m_history; }
     [[nodiscard]] RecordingsPage* recordingsPage() const { return m_recordingsPage; }
-    /// Saves the song history where the listener says.
+    /// Saves the song history, or the songs History's search shows, where the listener says.
     void exportSongs();
     /// Moves a recording to the bin, with a way back.
     void removeRecording(const QString& path);

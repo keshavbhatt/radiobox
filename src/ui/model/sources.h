@@ -285,8 +285,9 @@ public:
     virtual void clearSongHistory() = 0;
     /// Forgets the stations played; favourites stay.
     virtual void clearStationHistory() = 0;
-    /// The songs as text ("21:42  Artist - Title  (Station)") or CSV.
-    virtual TransferResult exportSongs(const QString& path, bool csv) = 0;
+    /// The songs `search` finds (every song when it is empty) as text
+    /// ("21:42  Artist - Title  (Station)") or CSV.
+    virtual TransferResult exportSongs(const QString& path, bool csv, const QString& search) = 0;
 
     /// Asks how many of the songs (`songs`), or of the station plays, of the last kHistoryDays that
     /// `search` finds fall on each day, newest first, without waiting: historyDaysAnswered() brings

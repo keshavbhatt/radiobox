@@ -617,6 +617,16 @@
         <source>%1 · %2</source>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <source>Export the song history</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <source>Save the %Ln song(s) shown</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+        </translation>
+    </message>
     <message numerus="yes">
         <source>%Ln song(s) in the last %1 days</source>
         <translation type="unfinished">
@@ -833,10 +843,6 @@
     </message>
     <message>
         <source>The stations played are forgotten. Favourites stay.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Export the song history</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

@@ -309,13 +309,14 @@ void MainWindow::exportSongs()
     const QString start = QDir(QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation))
                               .filePath(u"radiobird-songs.txt"_s);
     QString kind;
-    const QString path = QFileDialog::getSaveFileName(this, titleWithApp(tr("Export the song history")), start,
+    const QString search = m_history->exportSearch();
+    const QString path = QFileDialog::getSaveFileName(this, titleWithApp(m_history->exportTitle()), start,
                                                       tr("Text (*.txt);;CSV (*.csv)"), &kind);
     if (path.isEmpty()) {
         return;
     }
     const bool csv = path.endsWith(u".csv"_s, Qt::CaseInsensitive) || kind.startsWith(u"CSV"_s);
-    const model::TransferResult result = m_library.exportSongs(path, csv);
+    const model::TransferResult result = m_library.exportSongs(path, csv, search);
     if (!result.ok()) {
         toast(tr("Could not save the file: %1").arg(result.error));
         return;
