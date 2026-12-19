@@ -39,10 +39,15 @@ constexpr int kAllocationMb = 64;
 /// The largest picture in the bytes (an icon file holds several), or none.
 QImage largestPicture(const QByteArray& bytes)
 {
+    const QByteArray format = logoFormat(bytes);
+    if (format.isEmpty()) {
+        return {};
+    }
     QBuffer buffer;
     buffer.setData(bytes);
     buffer.open(QIODevice::ReadOnly);
-    QImageReader reader(&buffer);
+    QImageReader reader(&buffer, format);
+    reader.setAutoDetectImageFormat(false);
     reader.setAllocationLimit(kAllocationMb);
     reader.setAutoTransform(true);
     QImage best;
@@ -82,6 +87,37 @@ void trim(const QString& folder)
 }
 
 } // namespace
+
+/// The picture format the bytes start with, of those a logo comes in; empty for anything else.
+/// The reader is told it, so it neither loads every image plugin to guess (PDF, TIFF and JPEG
+/// 2000 among them) nor hands a file from the network to one of those.
+QByteArray logoFormat(const QByteArray& bytes)
+{
+    const auto starts = [&bytes](QByteArrayView magic, qsizetype at = 0) { return bytes.mid(at).startsWith(magic); };
+    if (starts("\x89PNG")) {
+        return "png";
+    }
+    if (starts("\xFF\xD8\xFF")) {
+        return "jpeg";
+    }
+    if (starts("GIF8")) {
+        return "gif";
+    }
+    if (starts("RIFF") && starts("WEBP", 8)) {
+        return "webp";
+    }
+    if (starts(QByteArrayView("\0\0\1\0", 4))) {
+        return "ico";
+    }
+    if (starts("BM")) {
+        return "bmp";
+    }
+    const QByteArray head = bytes.left(512).trimmed().toLower();
+    if (head.startsWith("<svg") || (head.startsWith("<?xml") && head.contains("<svg"))) {
+        return "svg";
+    }
+    return {};
+}
 
 LogoFetcher::LogoFetcher(QString folder, QObject* parent)
     : Logos(parent)

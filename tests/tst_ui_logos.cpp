@@ -250,6 +250,25 @@ private Q_SLOTS:
         QTRY_COMPARE_WITH_TIMEOUT(fetched.size(), 2, 5000);
         QCOMPARE(asked.size(), 1);
         QCOMPARE(asked.first().acceptLanguage, QByteArray("en"));
+
+        // The formats logos come in are read whatever the address says; anything else from the
+        // network is no picture, and no reader is tried on it.
+        QByteArray jpeg;
+        QBuffer jpegBuffer(&jpeg);
+        QVERIFY(jpegBuffer.open(QIODevice::WriteOnly) && red.save(&jpegBuffer, "JPEG"));
+        png = jpeg;
+        fetcher.fetch(server.url().toString() + u"/logo-jpeg.png"_s);
+        QTRY_COMPARE_WITH_TIMEOUT(fetched.size(), 3, 5000);
+        png = QByteArray("%PDF-1.7\n") + QByteArray(4096, 'x');
+        const QString pdf = server.url().toString() + u"/logo.pdf"_s;
+        fetcher.fetch(pdf);
+        QTRY_COMPARE_WITH_TIMEOUT(failed.size(), 3, 5000);
+        QCOMPARE(fetched.size(), 3);
+        QVERIFY(QFile::exists(QString(fetcher.fileOf(pdf)).replace(u".png"_s, u".none"_s)));
+        QCOMPARE(app::logoFormat(jpeg), QByteArray("jpeg"));
+        QCOMPARE(app::logoFormat(QByteArray("  <?xml version=\"1.0\"?>\n<svg xmlns=\"http://www.w3.org/2000/svg\"/>")),
+                 QByteArray("svg"));
+        QCOMPARE(app::logoFormat(QByteArray("<html><body>Not found</body></html>")), QByteArray());
     }
 };
 

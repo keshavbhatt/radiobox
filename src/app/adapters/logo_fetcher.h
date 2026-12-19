@@ -17,6 +17,10 @@ namespace radiobird::app {
 /// remembered for a week, so it is not asked for at every start; one the network did not bring
 /// is asked again next time. Reading and writing the folder, and making pictures of the bytes,
 /// happen away from the window's thread.
+/// The picture format `bytes` start with, of those a station's logo comes in (PNG, JPEG, GIF,
+/// WebP, ICO, BMP, SVG); empty for anything else.
+[[nodiscard]] QByteArray logoFormat(const QByteArray& bytes);
+
 class LogoFetcher : public ui::model::Logos
 {
     Q_OBJECT
