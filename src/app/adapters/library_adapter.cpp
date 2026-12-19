@@ -636,6 +636,9 @@ ui::model::TransferResult LibraryAdapter::importRead(const QString& folderId, co
     options.lookup = [this](const QString& uuid) -> std::optional<services::catalogue::Station> {
         return m_catalogue.isReady() ? m_catalogue.reader().station(uuid) : std::nullopt;
     };
+    options.lookupAddress = [this](const QString& url) -> std::optional<services::catalogue::Station> {
+        return m_catalogue.isReady() ? m_catalogue.reader().stationAt(url) : std::nullopt;
+    };
     const lib::importer::Summary summary = lib::importer::importStations(m_library, m_pending, options);
     m_pending.clear();
     result.count = summary.added;

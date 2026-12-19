@@ -97,6 +97,9 @@ public:
     bool editStation(qint64 id, const Edit& edit);
     /// -100 to 100: percent louder or quieter than the other stations (0: the same).
     bool setLoudness(qint64 id, int percent);
+    /// The name the user gave a listed station elsewhere (a playlist from another app), kept as
+    /// their own edit. Runs inside the caller's transaction and tells nobody: for an import.
+    bool keepNameGiven(qint64 id, const QString& name);
     /// A station added by address, removed with a way back; also leaves Favourites.
     bool removeOwnStation(qint64 id);
 

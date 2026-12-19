@@ -476,13 +476,44 @@ private Q_SLOTS:
         Library target;
         QVERIFY(target.open(newPath()));
         const importer::Summary summary =
-            importer::importStations(target, in.stations, importer::Options{.folderId = 0, .keepSourceFolders = true, .lookup = {}});
+            importer::importStations(target, in.stations, importer::Options{.folderId = 0, .keepSourceFolders = true, .lookup = {}, .lookupAddress = {}});
         QCOMPARE(summary.added, 3);
         QCOMPARE(summary.alreadyThere, 1);
         QCOMPARE(names(target.favourites()), names(source.favourites()));
         QVERIFY(target.favourites().at(0).pinned);
         QCOMPARE(target.folders().value(0).name, u"Jazz"_s);
         QCOMPARE(target.favouriteCount(target.folders().value(0).id), 2);
+    }
+
+    // A playlist from another app names its stations by address alone: one the list knows
+    // comes in as that station (its picture, place and styles, and the marks a listed station
+    // gets), not as one of the user's own, under the name the file gives it. One already a
+    // favourite comes in once.
+    void anImportedAddressTheListKnowsIsThatStation()
+    {
+        const radiobox::services::catalogue::Station listed = station(u"soma"_s, u"SomaFM Drone Zone"_s, u"United States"_s, u"US"_s);
+        const ImportResult in = formats::readM3u("#EXTM3U\n#EXTINF:-1,Drone zone (from my old app)\n" +
+                                                 listed.url.toUtf8() + "\n#EXTINF:-1,My Own\nhttp://own.example/live\n");
+        QCOMPARE(in.stations.size(), 2);
+        Library lib;
+        QVERIFY(lib.open(newPath()));
+        importer::Options options;
+        options.lookupAddress = [&listed](const QString& url) -> std::optional<radiobox::services::catalogue::Station> {
+            return url == listed.url ? std::optional(listed) : std::nullopt;
+        };
+        const importer::Summary summary = importer::importStations(lib, in.stations, options);
+        QCOMPARE(summary.added, 2);
+        const QList<LibraryStation> kept = lib.favourites();
+        QCOMPARE(kept.size(), 2);
+        QCOMPARE(kept.at(0).uuid, u"soma"_s);
+        // The name in the file is the one the user knows it by.
+        QCOMPARE(kept.at(0).name, u"Drone zone (from my old app)"_s);
+        QVERIFY(!kept.at(0).own);
+        QVERIFY(kept.at(1).own);
+        // Again: both are there already.
+        const importer::Summary again = importer::importStations(lib, in.stations, options);
+        QCOMPARE(again.added, 0);
+        QCOMPARE(again.alreadyThere, 2);
     }
 
     // Ten thousand stations come in whole, in one go, in order.

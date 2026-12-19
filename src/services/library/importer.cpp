@@ -103,10 +103,23 @@ Summary importStations(Library& library, const QList<formats::ImportedStation>& 
         std::optional<catalogue::Station> fromDirectory;
         if (!imported.uuid.isEmpty() && options.lookup) {
             fromDirectory = options.lookup(imported.uuid);
+        } else if (imported.uuid.isEmpty() && !imported.url.isEmpty() && options.lookupAddress) {
+            // An address the list knows is that station: its picture, place and styles come with it.
+            fromDirectory = options.lookupAddress(imported.url);
+            if (fromDirectory && known.uuids.contains(fromDirectory->uuid)) {
+                ++summary.alreadyThere;
+                continue;
+            }
         }
         qint64 id = 0;
         if (fromDirectory) {
             id = library.addFavourite(*fromDirectory, folder);
+            // Found by its address: the name in the file is the one the user knows it by (the
+            // list's own may be anything, even a code), so it stays, as the user's edit.
+            if (id != 0 && imported.uuid.isEmpty() && !imported.name.trimmed().isEmpty() &&
+                imported.name.trimmed() != fromDirectory->name.trimmed()) {
+                library.keepNameGiven(id, imported.name);
+            }
         } else if (!imported.uuid.isEmpty() && !imported.url.isEmpty()) {
             id = library.addFavourite(asStation(imported), folder);
         } else if (!imported.url.isEmpty()) {
@@ -123,7 +136,8 @@ Summary importStations(Library& library, const QList<formats::ImportedStation>& 
         if (imported.pinned) {
             library.setPinned(id, true);
         }
-        known.add(imported.uuid, fromDirectory ? fromDirectory->playUrl() : imported.url);
+        known.add(fromDirectory ? fromDirectory->uuid : imported.uuid,
+                  fromDirectory ? fromDirectory->playUrl() : imported.url);
         summary.addedIds.append(id);
         ++summary.added;
     }

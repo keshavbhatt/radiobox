@@ -20,12 +20,16 @@ namespace importer {
 /// Finds a station of the directory by its radio-browser id (the catalogue's reader), to fill in
 /// a station a source keeps as its id alone.
 using Lookup = std::function<std::optional<catalogue::Station>(const QString& uuid)>;
+/// Finds the station of the directory that plays from an address, for a station a source keeps
+/// as its address alone (a playlist from another app).
+using LookupAddress = std::function<std::optional<catalogue::Station>(const QString& url)>;
 
 struct Options
 {
     qint64 folderId = 0;            ///< where they go (0: no folder), unless keepFolders
     bool keepSourceFolders = false; ///< into folders named as in the source, made when missing
     Lookup lookup;
+    LookupAddress lookupAddress;
 };
 
 struct Summary

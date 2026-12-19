@@ -293,6 +293,20 @@ bool Library::editStation(qint64 id, const Edit& edit)
     return true;
 }
 
+bool Library::keepNameGiven(qint64 id, const QString& name)
+{
+    RADIOBOX_DB_GUARD();
+    if (name.trimmed().isEmpty()) {
+        return false;
+    }
+    QSqlQuery q = m_connection->query();
+    q.prepare(u"UPDATE stations SET name = ?, edited = edited | ? WHERE id = ?"_s);
+    q.addBindValue(name.trimmed());
+    q.addBindValue(static_cast<int>(EditedName));
+    q.addBindValue(id);
+    return run(q);
+}
+
 bool Library::setLoudness(qint64 id, int percent)
 {
     RADIOBOX_DB_GUARD();
