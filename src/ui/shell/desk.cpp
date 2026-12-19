@@ -226,6 +226,8 @@ SettingsSheet* Desk::openSettings(int page)
     sheet->setCurrentPage(page);
     sheet->setAttribute(Qt::WA_DeleteOnClose);
     sheet->open(m_window.sheetHost());
+    // Typing finds a setting; the first page's first control is not taken by an arrow key.
+    sheet->searchField()->setFocus(Qt::OtherFocusReason);
     return sheet;
 }
 

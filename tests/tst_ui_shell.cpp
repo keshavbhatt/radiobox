@@ -495,6 +495,16 @@ private Q_SLOTS:
         folders->close();
     }
 
+    // Settings opens with its search field taken, not the first page's first control.
+    void settingsOpensOnItsSearch()
+    {
+        Window w;
+        tk::ui::SettingsSheet* sheet = w.desk().openSettings(0);
+        QVERIFY(sheet != nullptr);
+        QVERIFY(sheet->searchField()->hasFocus());
+        sheet->close();
+    }
+
     void trayMenuFollowsThePlayer()
     {
         Window w;
