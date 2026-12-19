@@ -107,7 +107,6 @@ private:
     QList<float> m_smooth;
     QList<float> m_smear;
     bool m_settled = true;
-    QImage m_layer;
     QList<QImage> m_sprites;
     QList<QImage> m_trails;
     QList<QColor> m_hues;

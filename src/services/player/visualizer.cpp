@@ -74,14 +74,21 @@ QString Visualizer::graph()
     // in RGB: the bars fade from their foot to their tip in a straight line, which is how their
     // heights are read finer than a row.
     // The wave: from a mono mix at 8 kHz (showwaves draws every sample it gets, and its 64
-    // columns show no more), on a square-root scale so that quiet passages still move, at the same rate as the spectrum, which is the main input of the
-    // overlay: its frames start with the sound, so mpv, which starts the sound with the first
+    // columns show no more), on a square-root scale so that quiet passages still move, at the
+    // same rate as the spectrum, which is the main input of the overlay: its frames start with the sound, so mpv, which starts the sound with the first
     // picture, cuts none of it. No fps filter: it keeps making pictures after the sound ends,
     // and then a stream that ends is never seen to end. eof_action=endall ends the pictures
     // with the sound. Two inputs at different rates made the overlay give about 5 pictures a
     // second. The pictures stay in the RGBA FFmpeg draws them in: a conversion between filters
     // wakes a thread for each core of the computer for every picture, which cost more than the
     // drawing itself; the one conversion is mpv's, when a picture is read.
+    // Both kinds of picture are stamped one picture early (setpts=PTS-1). At the end of its
+    // input showcqt makes one more picture, a picture's time after the sound's end. When a
+    // stream changes its rate or channels mid-play, mpv ends the graph's inputs and waits for
+    // every picture to be shown before it builds the graph again; that last picture's time never
+    // came, so the sound stopped for good while the player still said Playing. One picture
+    // early, it falls on the sound's end. The view shows the sound one picture behind as it
+    // moves between pictures, which this early stamp makes up for.
     return u"[aid1]asplit[ao][rbv];[rbv]aformat=channel_layouts=stereo,asplit[rbc][rbw];"
            "[rbc]firequalizer=gain='1.4884e8*f*f*f/(f*f+424.36)/(f*f+1.4884e8)/sqrt(f*f+25122.25)'"
            ":scale=linlin:wfunc=tukey:zero_phase=on:fft2=on,"
@@ -90,12 +97,12 @@ QString Visualizer::graph()
            u":bar_h="_s + QString::number(kBarRows) + u":axis_h="_s + QString::number(kColourRows) +
            u":sono_h=0:axis=0:count=1:fcount=1:bar_g=2:bar_v=9:sono_g=4:sono_v=17:tc=0.33:attack=0.033"
            ":tlength='st(0,0.17);384*tc/(384/ld(0)+tc*f/(1-ld(0)))+384*tc/(tc*f/ld(0)+384/(1-ld(0)))',"
-           "pad="_s +
+           "setpts=PTS-1,pad="_s +
            QString::number(kWide) + u':' + QString::number(kTall) +
            u"[rbcv];[rbw]aformat=channel_layouts=mono:sample_rates=8000,showwaves=s="_s +
            QString::number(kWaveColumns) + u'x' + QString::number(kWaveRows) +
            u":mode=line:scale=sqrt:colors=white:rate="_s + rate +
-           u"[rbwv];[rbcv][rbwv]overlay=x=0:y="_s + QString::number(kSpectrumRows) +
+           u",setpts=PTS-1[rbwv];[rbcv][rbwv]overlay=x=0:y="_s + QString::number(kSpectrumRows) +
            u":format=rgb:eof_action=endall[vo]"_s;
 }
 

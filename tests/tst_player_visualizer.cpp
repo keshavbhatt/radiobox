@@ -185,6 +185,25 @@ private Q_SLOTS:
         QVERIFY2(red > 100 && blue < red / 3, qPrintable(QString::number(colour, 16)));
     }
 
+    void aChangeOfFormatDoesNotStopTheSound()
+    {
+        // A station that changes rate and channels mid-play (an advert at another rate): mpv
+        // builds the graph again, after every picture of the old one has been shown. A picture
+        // stamped after the sound's end was never shown, and the sound stopped for good.
+        playTone(u"tone-1k.mp3"_s);
+        QTRY_COMPARE_WITH_TIMEOUT(m_player->facts().sampleRateHz, 22050, kWait);
+        m_player->visualizer()->setMode(Visualizer::Mode::Bars);
+        QSignalSpy states(m_player.get(), &Player::stateChanged);
+        m_station->setAudio(playerTestFile(u"tone-2k-44k-stereo.mp3"_s), "audio/mpeg", 16000);
+        QTRY_COMPARE_WITH_TIMEOUT(m_player->facts().sampleRateHz, 44100, kWait);
+        QCOMPARE(m_player->facts().channels, 2);
+        QCOMPARE(states.count(), 0);
+        QCOMPARE(m_station->connections(), 1);
+        // And the pictures go on.
+        QSignalSpy frames(m_player->visualizer(), &Visualizer::levelsChanged);
+        QTRY_VERIFY_WITH_TIMEOUT(frames.count() > 10, kWait);
+    }
+
     void waveAndOff()
     {
         playTone(u"tone-1k.mp3"_s);

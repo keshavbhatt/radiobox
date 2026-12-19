@@ -449,41 +449,28 @@ void GlowLook::paint(QPainter& painter, const QRect& box, const VisualizerFrame&
     const double cell = static_cast<double>(box.width()) / count;
     const double reach = box.height() * kReach;
     const double bottom = box.top() + box.height();
-    // The soft light is laid on at half the size and stretched: it is soft anyway, and that
-    // is a quarter of the pixels.
-    const QSize layerSize((box.width() + 1) / 2, (box.height() + 1) / 2);
-    if (m_layer.size() != layerSize) {
-        m_layer = QImage(layerSize, QImage::Format_ARGB32_Premultiplied);
-    }
-    m_layer.fill(Qt::transparent);
-    {
-        QPainter layer(&m_layer);
-        layer.setRenderHint(QPainter::SmoothPixmapTransform);
-        layer.setCompositionMode(QPainter::CompositionMode_Plus);
-        layer.translate(-box.left() / 2.0, -box.top() / 2.0);
-        layer.scale(0.5, 0.5);
-        for (int i = 0; i < count; ++i) {
-            const double x = box.left() + ((i + 0.5) * cell);
-            const double tip = bottom - (reach * static_cast<double>(m_smooth.at(i)));
-            const double tail = bottom - (reach * static_cast<double>(m_smear.at(i)));
-            const double strength = std::sqrt(static_cast<double>(m_smooth.at(i)));
-            const double across = cell * kTrailWidth * strength;
-            if (std::abs(tail - tip) > 1 && across > 1) {
-                layer.drawImage(QRectF(x - (across / 2), std::min(tip, tail), across, std::abs(tail - tip)),
-                                m_trails.at(i));
-            }
-            const double radius = cell * kTipGlow * strength;
-            if (radius > 1) {
-                layer.drawImage(QRectF(x - radius, tip - radius, 2 * radius, 2 * radius), m_sprites.at(i));
-            }
-        }
-    }
+    // The soft light, straight onto the picture: in the dark theme added to what is under it,
+    // so lights that overlap grow brighter. Laid on a half-size layer and stretched instead,
+    // the stretching of the whole box cost more than the lights.
     painter.save();
     painter.setRenderHint(QPainter::SmoothPixmapTransform);
     if (dark) {
         painter.setCompositionMode(QPainter::CompositionMode_Plus);
     }
-    painter.drawImage(QRectF(box), m_layer);
+    for (int i = 0; i < count; ++i) {
+        const double x = box.left() + ((i + 0.5) * cell);
+        const double tip = bottom - (reach * static_cast<double>(m_smooth.at(i)));
+        const double tail = bottom - (reach * static_cast<double>(m_smear.at(i)));
+        const double strength = std::sqrt(static_cast<double>(m_smooth.at(i)));
+        const double across = cell * kTrailWidth * strength;
+        if (std::abs(tail - tip) > 1 && across > 1) {
+            painter.drawImage(QRectF(x - (across / 2), std::min(tip, tail), across, std::abs(tail - tip)), m_trails.at(i));
+        }
+        const double radius = cell * kTipGlow * strength;
+        if (radius > 1) {
+            painter.drawImage(QRectF(x - radius, tip - radius, 2 * radius, 2 * radius), m_sprites.at(i));
+        }
+    }
     painter.restore();
 
     // The bars themselves, crisp, and a bright dot at each tip.
@@ -496,7 +483,7 @@ void GlowLook::paint(QPainter& painter, const QRect& box, const VisualizerFrame&
         const double thick = std::max(1.0, cell / 3 * strength);
         painter.fillRect(QRectF(x - (thick / 2), tip, thick, bottom - tip), m_hues.at(i));
         if (strength > 0.05) {
-            painter.setBrush(dark ? mix(m_hues.at(i), Qt::white, 0.5) : m_hues.at(i));
+            painter.setBrush(dark ? mix(m_hues.at(i), tokens().text, 0.5) : m_hues.at(i));
             painter.drawEllipse(QPointF(x, tip), thick * 0.9, thick * 0.9);
         }
     }
