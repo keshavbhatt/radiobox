@@ -366,12 +366,13 @@ void Recorder::finishSegment(Segment segment)
     };
     qCInfo(lcRecorder) << "saved" << path;
     ++m_tagging;
-    if (!m_options.writeTags || !hasSong || m_artwork == nullptr) {
-        tagInBackground(info, {});
+    const bool tags = m_options.writeTags;
+    if (!tags || !hasSong || m_artwork == nullptr) {
+        tagInBackground(info, tags, {});
         return;
     }
     if (const SongArtwork::Art* art = m_artwork->known(segment.song); art != nullptr) {
-        tagInBackground(info, art->image);
+        tagInBackground(info, tags, art->image);
         return;
     }
     // The cover is looked up (the player has usually done it already); the file waits for it
@@ -385,22 +386,21 @@ void Recorder::finishSegment(Segment segment)
         }
         *done = true;
         wait->deleteLater();
-        tagInBackground(info, art.image);
+        tagInBackground(info, true, art.image);
     });
     QTimer::singleShot(kCoverWaitMs, wait, [this, wait, done, info] {
         if (!std::exchange(*done, true)) {
             wait->deleteLater();
-            tagInBackground(info, {});
+            tagInBackground(info, true, {});
         }
     });
     m_artwork->lookUp(segment.song);
 }
 
-void Recorder::tagInBackground(RecordingInfo info, const QByteArray& cover)
+void Recorder::tagInBackground(RecordingInfo info, bool tags, const QByteArray& cover)
 {
     // Tagging rewrites the file: off the GUI thread.
     const QPointer<Recorder> self(this);
-    const bool tags = m_options.writeTags;
     QThreadPool::globalInstance()->start([self, info, tags, cover]() mutable {
         if (tags) {
             recordingfile::writeTags(info.path, info, cover);

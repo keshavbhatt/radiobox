@@ -115,7 +115,7 @@ private:
     void cutNow();
     void onDumpFinished(quint64 id);
     void finishSegment(Segment segment);
-    void tagInBackground(RecordingInfo info, const QByteArray& cover);
+    void tagInBackground(RecordingInfo info, bool tags, const QByteArray& cover);
     void onDropped();
     void finishStop();
     void maybeStopped();
