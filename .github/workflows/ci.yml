@@ -42,7 +42,7 @@ jobs:
         run: scripts/dev-build.sh --tests
 
   lint:
-    name: Scripts, licences, store data
+    name: Scripts, licences, store data, packaging
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -50,9 +50,11 @@ jobs:
       - name: Tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends shellcheck appstream desktop-file-utils
+          sudo apt-get install -y --no-install-recommends shellcheck appstream desktop-file-utils python3-yaml
       - name: Shell scripts
-        run: shellcheck -x scripts/*.sh
+        run: shellcheck -x scripts/*.sh packaging/player/*.sh packaging/windows/*.sh
+      - name: The Flatpak builds the same player library as the snap and Windows
+        run: python3 packaging/player/check.py
       - name: Desktop file and store data
         run: |
           desktop-file-validate dist/linux/com.ktechpit.radiobird.desktop
