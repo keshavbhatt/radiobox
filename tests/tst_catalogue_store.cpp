@@ -241,8 +241,18 @@ private Q_SLOTS:
         Store s = open(u"merge.sqlite"_s);
         QVERIFY(fill(*s.writer, small()));
         Station changed = small().at(2);
+        const QString rankedFirst = [&s] {
+            StationQuery all;
+            all.sort = Sort::Popular;
+            return s.reader->search(all).value(0).uuid;
+        }();
         changed.name = u"Jazz Cellar Paris"_s;
         changed.urlResolved = u"https://new.example/cellar"_s;
+        // Another server of the directory counts it differently: the list's ranking stays
+        // (an audit saw search results reorder a moment after they were shown).
+        QVERIFY(changed.uuid != rankedFirst);
+        changed.votes = changed.votes + 100000;
+        changed.clickCount = changed.clickCount + 100000;
         const StationList live{
             changed,
             station(u"new1"_s, u"Blue Note Lisboa"_s, u"Portugal"_s, u"PT"_s, u"jazz"_s, 70),
@@ -258,6 +268,12 @@ private Q_SLOTS:
         QCOMPARE(names(s.reader->search(q)), QStringList{u"Blue Note Lisboa"_s});
         q.text = u"paris"_s;
         QCOMPARE(s.reader->search(q).value(0).playUrl(), u"https://new.example/cellar"_s);
+        QCOMPARE(s.reader->search(q).value(0).votes, small().at(2).votes);
+        {
+            StationQuery all;
+            all.sort = Sort::Popular;
+            QCOMPARE(s.reader->search(all).value(0).uuid, rankedFirst);
+        }
         q.text = u"jazz"_s;
         q.countryCode = u"FR"_s;
         QCOMPARE(s.reader->count(q), 2);

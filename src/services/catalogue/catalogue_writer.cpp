@@ -24,16 +24,19 @@ using core::db::Transaction;
 
 constexpr qint64 kSecondsPerDay = 86400;
 
-// Every column a live answer may change; the local ones (id, grouping) stay.
+// Every column a live answer may change; the local ones (id, grouping) stay, and so do the
+// counts the list is ranked by (votes, clicks, popularity). The directory's servers disagree on
+// those (a station with 7,800 votes on one had none on another), so a live answer taken from
+// whichever server replied moved stations up and down the list a moment after it was shown, and
+// back at the next start. They change with the daily list, from one server at a time.
 constexpr QStringView kUpsert =
     u"ON CONFLICT(uuid) DO UPDATE SET name = excluded.name, url = excluded.url, "
     u"url_resolved = excluded.url_resolved, homepage = excluded.homepage, favicon = excluded.favicon, "
     u"tags = excluded.tags, country = excluded.country, countrycode = excluded.countrycode, "
     u"state = excluded.state, language = excluded.language, languagecodes = excluded.languagecodes, "
-    u"codec = excluded.codec, bitrate = excluded.bitrate, hls = excluded.hls, votes = excluded.votes, "
-    u"clickcount = excluded.clickcount, clicktrend = excluded.clicktrend, lastchange = excluded.lastchange, "
+    u"codec = excluded.codec, bitrate = excluded.bitrate, hls = excluded.hls, lastchange = excluded.lastchange, "
     u"geo_lat = excluded.geo_lat, geo_long = excluded.geo_long, name_key = excluded.name_key, "
-    u"url_key = excluded.url_key, popularity = excluded.popularity, search_key = excluded.search_key";
+    u"url_key = excluded.url_key, search_key = excluded.search_key";
 
 qint64 dayOf(const QDateTime& when)
 {
