@@ -55,10 +55,11 @@ radiobird_add_test(tst_ui_logos radiobird_adapters)
 radiobird_add_test(tst_choice_lists radiobird_adapters)
 radiobird_add_test(tst_ui_choice_box radiobird_ui)
 radiobird_add_test(tst_ui_player radiobird_adapters ktechpit::style_testing)
-
-# The design system's guards over the window's code: spacing and margins from tokens, and no
 radiobird_add_test(tst_ui_settings radiobird_adapters ktechpit::style_testing)
 radiobird_add_test(tst_ui_shell radiobird_adapters ktechpit::style_testing)
+radiobird_add_test(tst_ui_contrast radiobird_ui)
+
+# The design system's guards over the window's code: spacing and margins from tokens, and no
 # colour or size of its own.
 find_package(Python3 COMPONENTS Interpreter)
 if(Python3_Interpreter_FOUND)
@@ -71,3 +72,4 @@ endif()
 
 include("${CMAKE_CURRENT_SOURCE_DIR}/player_tests.cmake")
 include("${CMAKE_CURRENT_SOURCE_DIR}/catalogue_library_tests.cmake")
+include("${CMAKE_CURRENT_SOURCE_DIR}/journey/journey_tests.cmake")
