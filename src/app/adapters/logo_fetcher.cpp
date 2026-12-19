@@ -13,6 +13,7 @@
 #include <QNetworkAccessManager>
 #include <QNetworkReply>
 #include <QNetworkRequest>
+#include <QSaveFile>
 #include <QThreadPool>
 #include <QUrl>
 
@@ -218,13 +219,18 @@ void LogoFetcher::finished(const QString& address, QNetworkReply* reply)
     QThreadPool::globalInstance()->start([self, address, file, bytes] {
         QImage picture = bytes.isEmpty() ? QImage() : largestPicture(bytes);
         bool kept = false;
+        bool usable = false;
         if (!picture.isNull() && std::max(picture.width(), picture.height()) >= kSmallest) {
+            usable = true;
             if (std::max(picture.width(), picture.height()) > kSide) {
                 picture = picture.scaled(kSide, kSide, Qt::KeepAspectRatio, Qt::SmoothTransformation);
             }
-            kept = picture.save(file, "PNG");
+            // Whole or not at all: a full disk or a quit half way leaves no broken picture.
+            QSaveFile out(file);
+            kept = out.open(QIODevice::WriteOnly) && picture.save(&out, "PNG") && out.commit();
         }
-        if (!kept) {
+        // "No logo" is remembered for a picture that is not one, not for a disk that is full.
+        if (!usable) {
             QFile none(QString(file).replace(u".png"_s, u".none"_s));
             if (none.open(QIODevice::WriteOnly)) {
                 none.close();

@@ -2,6 +2,7 @@
 
 #include "core/app_paths.h"
 #include "core/db/connection.h"
+#include "core/db/trouble.h"
 #include "services/catalogue/catalogue_schema.h"
 #include "services/catalogue/catalogue_worker.h"
 #include "services/catalogue/logging.h"
@@ -9,6 +10,7 @@
 
 #include <QDir>
 #include <QFileInfo>
+#include <QStorageInfo>
 #include <QThread>
 #include <QTimeZone>
 
@@ -23,6 +25,8 @@ namespace {
 constexpr int kRefreshCheckMs = 60 * 60 * 1000;
 constexpr int kFirstRefreshCheckMs = 60 * 1000;
 constexpr int kRefreshTimeoutMs = 60 * 1000;
+// The whole list with its search index takes about 70 MB, and as much again while it is written.
+constexpr qint64 kRoomForTheList = qint64{150} * 1024 * 1024;
 
 } // namespace
 
@@ -79,6 +83,10 @@ void Catalogue::start(const QString& databasePath, const QString& seedPath)
         if (ok) {
             qCInfo(lcCatalogue) << "the bundled list of" << stations << "stations is in, after" << ms << "ms";
             Q_EMIT stationsChanged();
+        } else if (ms > 0 && QStorageInfo(QFileInfo(m_databasePath).absolutePath()).bytesAvailable() < kRoomForTheList) {
+            // Tried and stopped by a full disk: the few stations of the first part stay.
+            qCWarning(lcCatalogue) << "the disk has no room for the station list";
+            Q_EMIT trouble(static_cast<int>(core::db::Trouble::Unwritable));
         }
         m_refreshCheck.start();
         QTimer::singleShot(kFirstRefreshCheckMs, this, &Catalogue::refreshIfDue);

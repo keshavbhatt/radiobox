@@ -172,8 +172,8 @@ RealData::RealData(core::Settings& settings)
                          const auto kind = static_cast<core::db::Trouble>(trouble);
                          QString text = catalogueProblem(kind);
                          if (kind == core::db::Trouble::Unwritable && !libraryUnwritable) {
-                             text = tr("Radiobird cannot save the station list in %1, so it is made again at each "
-                                       "start. Check that the folder is yours and that the disk has room.")
+                             text = tr("Radiobird cannot save the station list in %1. Check that the folder is yours "
+                                       "and that the disk has room, then start Radiobird again.")
                                         .arg(QDir::toNativeSeparators(core::paths::dataDir()));
                          }
                          if (!text.isEmpty()) {
