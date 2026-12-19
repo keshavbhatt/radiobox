@@ -46,9 +46,10 @@ constexpr double kWaveLift = 1.8;
 constexpr double kFollow = 8;
 constexpr double kTrail = 3;
 constexpr double kReach = 2.0 / 3.0;
-constexpr double kTipGlow = 4;
+constexpr double kTipGlow = 3;
 /// The glow at a tip is also kept to this share of the height: in the short view of Now playing
-/// glows four bars wide ran into each other in one band; full screen they stand apart.
+/// glows four bars wide ran into each other in one band. Three bars wide (owner, 2026-12-20:
+/// a little less glow full screen too), neighbours at different heights stand apart.
 constexpr double kTipGlowOfHeight = 0.07;
 constexpr double kTrailWidth = 2.5;
 constexpr int kSprite = 64;
