@@ -24,3 +24,10 @@ foreach(test IN LISTS RADIOBIRD_PLAYER_TESTS)
 endforeach()
 set_tests_properties(tst_player_state tst_player_recorder tst_player_visualizer tst_player_network
     PROPERTIES TIMEOUT 240)
+
+# The desktop's media controls (MPRIS) and wake watching, from radiobird_platform. With
+# dbus-daemon installed they also run against a private bus of their own.
+get_property(radiobird_have_mpris GLOBAL PROPERTY RADIOBIRD_HAVE_MPRIS)
+if(radiobird_have_mpris)
+    radiobird_add_test(tst_player_mpris radiobird_platform)
+endif()

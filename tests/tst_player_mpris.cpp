@@ -1,0 +1,319 @@
+#include "platform/media_controls.h"
+#include "platform/mpris/mpris_adaptors.h"
+#include "platform/mpris/mpris_service.h"
+#include "platform/wake_watcher.h"
+
+#include <QDBusArgument>
+#include <QDBusConnection>
+#include <QDBusConnectionInterface>
+#include <QDBusMessage>
+#include <QDBusPendingCall>
+#include <QDBusVariant>
+#include <QProcess>
+#include <QSignalSpy>
+#include <QStandardPaths>
+#include <QTest>
+
+using namespace Qt::StringLiterals;
+using namespace radiobird::platform;
+
+namespace {
+
+constexpr int kWait = 5000;
+
+MediaControls::Identity identity()
+{
+    return MediaControls::Identity{.name = u"radiobirdtest"_s,
+                                   .displayName = u"Radiobird"_s,
+                                   .desktopEntry = u"com.ktechpit.radiobird"_s};
+}
+
+const NowPlaying kSong{.title = u"Saawan Aaya"_s,
+                       .artist = u"Shreya Nair"_s,
+                       .station = u"Bollywood Gold"_s,
+                       .artUrl = QUrl::fromLocalFile(u"/tmp/covers/a.jpg"_s)};
+
+/// D-Bus maps arrive as QDBusArgument inside a QVariant.
+QVariantMap mapOf(const QVariant& value)
+{
+    if (value.canConvert<QDBusArgument>()) {
+        QVariantMap map;
+        value.value<QDBusArgument>() >> map;
+        return map;
+    }
+    return value.toMap();
+}
+
+} // namespace
+
+/// Catches PropertiesChanged on a bus; D-Bus signals reach only slots named by signature.
+class PropertiesWatcher : public QObject
+{
+    Q_OBJECT
+
+public:
+    QList<QVariantMap> changes;
+
+public Q_SLOTS:
+    void onChanged(const QString& interface, const QVariantMap& changed, const QStringList& invalidated)
+    {
+        Q_UNUSED(invalidated)
+        if (interface == QLatin1StringView(mpris::kPlayerInterface)) {
+            changes.append(changed);
+        }
+    }
+};
+
+/// The desktop's media controls: what MPRIS shows of the controls, what its calls ask of the
+/// app, and the whole service on a private bus; logind's sleep signal for the wake watcher.
+class TestPlayerMpris : public QObject
+{
+    Q_OBJECT
+
+private:
+    QProcess m_daemon;
+    QString m_address;
+
+    QDBusConnection bus(const QString& name) { return QDBusConnection::connectToBus(m_address, name); }
+
+private Q_SLOTS:
+    void initTestCase()
+    {
+        if (QStandardPaths::findExecutable(u"dbus-daemon"_s).isEmpty()) {
+            return;
+        }
+        // A program of the host: not run on the libraries the tests may be pointed at.
+        QProcessEnvironment environment = QProcessEnvironment::systemEnvironment();
+        environment.remove(u"LD_LIBRARY_PATH"_s);
+        m_daemon.setProcessEnvironment(environment);
+        m_daemon.start(u"dbus-daemon"_s, {u"--session"_s, u"--nofork"_s, u"--print-address=1"_s});
+        if (m_daemon.waitForStarted(kWait) && m_daemon.waitForReadyRead(kWait)) {
+            m_address = QString::fromUtf8(m_daemon.readLine()).trimmed();
+        }
+    }
+
+    void cleanupTestCase()
+    {
+        for (const QString& name : {u"a"_s, u"b"_s, u"c"_s, u"d"_s}) {
+            QDBusConnection::disconnectFromBus(name);
+        }
+        if (m_daemon.state() != QProcess::NotRunning) {
+            m_daemon.terminate();
+            m_daemon.waitForFinished(kWait);
+        }
+    }
+
+    void metadata()
+    {
+        MediaControls controls(identity());
+        QVariantMap map = mpris::metadata(controls);
+        QCOMPARE(map.value(u"mpris:trackid"_s).value<QDBusObjectPath>().path(),
+                 u"/com/ktechpit/radiobird/track/0"_s);
+        QVERIFY(!map.contains(u"xesam:title"_s));
+
+        // A station without titles: its name is the title.
+        controls.setNowPlaying(
+            NowPlaying{.title = {}, .artist = {}, .station = u"Jazz Cellar"_s, .artUrl = {}});
+        map = mpris::metadata(controls);
+        QCOMPARE(map.value(u"xesam:title"_s).toString(), u"Jazz Cellar"_s);
+        QCOMPARE(map.value(u"xesam:album"_s).toString(), u"Jazz Cellar"_s);
+        QVERIFY(!map.contains(u"xesam:artist"_s));
+        QVERIFY(!map.contains(u"mpris:artUrl"_s));
+
+        controls.setNowPlaying(kSong);
+        map = mpris::metadata(controls);
+        QCOMPARE(map.value(u"xesam:title"_s).toString(), u"Saawan Aaya"_s);
+        QCOMPARE(map.value(u"xesam:artist"_s).toStringList(), QStringList{u"Shreya Nair"_s});
+        QCOMPARE(map.value(u"xesam:album"_s).toString(), u"Bollywood Gold"_s);
+        QCOMPARE(map.value(u"mpris:artUrl"_s).toString(), u"file:///tmp/covers/a.jpg"_s);
+        const QString track = map.value(u"mpris:trackid"_s).value<QDBusObjectPath>().path();
+        QCOMPARE(track, u"/com/ktechpit/radiobird/track/2"_s);
+
+        // The cover arriving later is the same track.
+        NowPlaying withOtherArt = kSong;
+        withOtherArt.artUrl = QUrl(u"https://example.org/b.jpg"_s);
+        controls.setNowPlaying(withOtherArt);
+        QCOMPARE(mpris::metadata(controls).value(u"mpris:trackid"_s).value<QDBusObjectPath>().path(), track);
+    }
+
+    void changes()
+    {
+        const QVariantMap before{{u"A"_s, 1}, {u"B"_s, u"x"_s}};
+        QCOMPARE(mpris::changes(before, before), QVariantMap());
+        QCOMPARE(mpris::changes(before, QVariantMap{{u"A"_s, 2}, {u"B"_s, u"x"_s}, {u"C"_s, true}}),
+                 (QVariantMap{{u"A"_s, 2}, {u"C"_s, true}}));
+
+        MediaControls controls(identity());
+        QVariantMap state = mpris::playerState(controls);
+        QCOMPARE(state.value(u"PlaybackStatus"_s).toString(), u"Stopped"_s);
+        QCOMPARE(state.value(u"CanPlay"_s).toBool(), false);
+        controls.setNowPlaying(kSong);
+        controls.setStatus(MediaControls::Status::Playing);
+        const QVariantMap changed = mpris::changes(state, mpris::playerState(controls));
+        QCOMPARE(changed.value(u"PlaybackStatus"_s).toString(), u"Playing"_s);
+        QVERIFY(changed.contains(u"Metadata"_s));
+        QCOMPARE(changed.value(u"CanPause"_s).toBool(), true);
+        QVERIFY(!changed.contains(u"Volume"_s));
+    }
+
+    void callsAskTheApp()
+    {
+        MediaControls controls(identity());
+        MprisService service(&controls);
+        auto* root = service.object()->findChild<MprisRootAdaptor*>();
+        auto* player = service.object()->findChild<MprisPlayerAdaptor*>();
+        QVERIFY(root != nullptr && player != nullptr);
+        QSignalSpy raise(&controls, &MediaControls::raiseRequested);
+        QSignalSpy quit(&controls, &MediaControls::quitRequested);
+        QSignalSpy playPause(&controls, &MediaControls::playPauseRequested);
+        QSignalSpy play(&controls, &MediaControls::playRequested);
+        QSignalSpy pause(&controls, &MediaControls::pauseRequested);
+        QSignalSpy stop(&controls, &MediaControls::stopRequested);
+        QSignalSpy next(&controls, &MediaControls::nextRequested);
+        QSignalSpy previous(&controls, &MediaControls::previousRequested);
+        QSignalSpy volume(&controls, &MediaControls::volumeRequested);
+
+        root->Raise();
+        root->Quit();
+        QCOMPARE(raise.count(), 1);
+        QCOMPARE(quit.count(), 1);
+        QCOMPARE(root->property("Identity").toString(), u"Radiobird"_s);
+        QCOMPARE(root->property("DesktopEntry").toString(), u"com.ktechpit.radiobird"_s);
+
+        // Nothing chosen yet: nothing to play or pause, and no next station.
+        player->PlayPause();
+        player->Play();
+        player->Pause();
+        player->Next();
+        player->Previous();
+        QCOMPARE(playPause.count() + play.count() + pause.count() + next.count() + previous.count(), 0);
+
+        controls.setNowPlaying(kSong);
+        controls.setCanGoNext(true);
+        controls.setCanGoPrevious(true);
+        player->PlayPause();
+        player->Play();
+        player->Next();
+        player->Previous();
+        player->Stop();
+        QCOMPARE(playPause.count(), 1);
+        QCOMPARE(play.count(), 1);
+        QCOMPARE(next.count(), 1);
+        QCOMPARE(previous.count(), 1);
+        QCOMPARE(stop.count(), 1);
+        player->Pause();
+        QCOMPARE(pause.count(), 0);
+        controls.setStatus(MediaControls::Status::Playing);
+        player->Pause();
+        QCOMPARE(pause.count(), 1);
+        QCOMPARE(player->property("PlaybackStatus").toString(), u"Playing"_s);
+
+        // The volume is asked for, clamped; it shows once the app has set it.
+        QVERIFY(player->setProperty("Volume", 1.7));
+        QCOMPARE(volume.count(), 1);
+        QCOMPARE(volume.first().first().toDouble(), 1.0);
+        QCOMPARE(player->property("Volume").toDouble(), 1.0);
+        controls.setVolume(0.25);
+        QCOMPARE(player->property("Volume").toDouble(), 0.25);
+        QCOMPARE(player->property("Position").toLongLong(), 0);
+        QCOMPARE(player->property("CanSeek").toBool(), false);
+    }
+
+    void publishedOnABus()
+    {
+        if (m_address.isEmpty()) {
+            QSKIP("no dbus-daemon for a private bus");
+        }
+        const QDBusConnection appBus = bus(u"a"_s);
+        QDBusConnection desktop = bus(u"b"_s);
+        QVERIFY(appBus.isConnected() && desktop.isConnected());
+
+        MediaControls controls(identity());
+        controls.setNowPlaying(kSong);
+        MprisService service(&controls);
+        QVERIFY(service.registerOn(appBus));
+        QCOMPARE(service.serviceName(), u"org.mpris.MediaPlayer2.radiobirdtest"_s);
+        QVERIFY(desktop.interface()->isServiceRegistered(service.serviceName()));
+
+        // The desktop reads what is shown. Both ends live on this thread, so a call waits
+        // with the event loop running (BlockWithGui), or the app could not answer.
+        QDBusMessage get =
+            QDBusMessage::createMethodCall(service.serviceName(), QString::fromLatin1(mpris::kObjectPath),
+                                           u"org.freedesktop.DBus.Properties"_s, u"GetAll"_s);
+        get << QString::fromLatin1(mpris::kPlayerInterface);
+        QDBusMessage all = desktop.call(get, QDBus::BlockWithGui, kWait);
+        QCOMPARE(all.type(), QDBusMessage::ReplyMessage);
+        const QVariantMap properties = mapOf(all.arguments().value(0));
+        QCOMPARE(properties.value(u"PlaybackStatus"_s).toString(), u"Stopped"_s);
+        QCOMPARE(properties.value(u"CanPlay"_s).toBool(), true);
+        const QVariantMap metadata = mapOf(properties.value(u"Metadata"_s));
+        QCOMPARE(metadata.value(u"xesam:title"_s).toString(), u"Saawan Aaya"_s);
+        QCOMPARE(metadata.value(u"xesam:album"_s).toString(), u"Bollywood Gold"_s);
+
+        QDBusMessage getIdentity =
+            QDBusMessage::createMethodCall(service.serviceName(), QString::fromLatin1(mpris::kObjectPath),
+                                           u"org.freedesktop.DBus.Properties"_s, u"Get"_s);
+        getIdentity << QString::fromLatin1(mpris::kRootInterface) << u"Identity"_s;
+        const QDBusMessage identityReply = desktop.call(getIdentity, QDBus::BlockWithGui, kWait);
+        QCOMPARE(identityReply.type(), QDBusMessage::ReplyMessage);
+        QCOMPARE(identityReply.arguments().value(0).value<QDBusVariant>().variant().toString(),
+                 u"Radiobird"_s);
+
+        // A media key: the call reaches the app.
+        QSignalSpy playPause(&controls, &MediaControls::playPauseRequested);
+        desktop.asyncCall(
+            QDBusMessage::createMethodCall(service.serviceName(), QString::fromLatin1(mpris::kObjectPath),
+                                           QString::fromLatin1(mpris::kPlayerInterface), u"PlayPause"_s));
+        QVERIFY(playPause.wait(kWait));
+
+        // The app's changes go out as one PropertiesChanged with what changed.
+        PropertiesWatcher watcher;
+        QVERIFY(desktop.connect(service.serviceName(), QString::fromLatin1(mpris::kObjectPath),
+                                u"org.freedesktop.DBus.Properties"_s, u"PropertiesChanged"_s, &watcher,
+                                SLOT(onChanged(QString, QVariantMap, QStringList))));
+        controls.setStatus(MediaControls::Status::Playing);
+        QTRY_COMPARE_WITH_TIMEOUT(watcher.changes.size(), 1, kWait);
+        QCOMPARE(watcher.changes.first().value(u"PlaybackStatus"_s).toString(), u"Playing"_s);
+        QCOMPARE(watcher.changes.first().value(u"CanPause"_s).toBool(), true);
+        QVERIFY(!watcher.changes.first().contains(u"Metadata"_s));
+
+        controls.setNowPlaying(NowPlaying{.title = u"Blue Hour in Lyon"_s,
+                                          .artist = u"Camille Darcy Trio"_s,
+                                          .station = u"Jazz Cellar"_s,
+                                          .artUrl = {}});
+        QTRY_COMPARE_WITH_TIMEOUT(watcher.changes.size(), 2, kWait);
+        QCOMPARE(mapOf(watcher.changes.at(1).value(u"Metadata"_s)).value(u"xesam:title"_s).toString(),
+                 u"Blue Hour in Lyon"_s);
+
+        // A second copy of the app takes the instance name the spec gives.
+        MediaControls other(identity());
+        MprisService second(&other);
+        QVERIFY(second.registerOn(bus(u"c"_s)));
+        QVERIFY(second.serviceName().startsWith(u"org.mpris.MediaPlayer2.radiobirdtest.instance"_s));
+    }
+
+    void wakeFromLogind()
+    {
+        if (m_address.isEmpty()) {
+            QSKIP("no dbus-daemon for a private bus");
+        }
+        QDBusConnection logind = bus(u"d"_s);
+        QVERIFY(logind.registerService(u"org.freedesktop.login1"_s));
+        WakeWatcher watcher;
+        QVERIFY(watcher.watchSleep(bus(u"a"_s)));
+        QSignalSpy sleeping(&watcher, &WakeWatcher::aboutToSleep);
+        QSignalSpy woke(&watcher, &WakeWatcher::woke);
+
+        for (const bool going : {true, false}) {
+            QDBusMessage signal = QDBusMessage::createSignal(
+                u"/org/freedesktop/login1"_s, u"org.freedesktop.login1.Manager"_s, u"PrepareForSleep"_s);
+            signal << going;
+            QVERIFY(logind.send(signal));
+        }
+        QTRY_COMPARE_WITH_TIMEOUT(woke.count(), 1, kWait);
+        QCOMPARE(sleeping.count(), 1);
+    }
+};
+
+QTEST_GUILESS_MAIN(TestPlayerMpris)
+#include "tst_player_mpris.moc"
