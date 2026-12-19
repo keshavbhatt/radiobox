@@ -8,6 +8,7 @@
 #include <QSet>
 
 class QLabel;
+class QPushButton;
 
 namespace tk::ui {
 class BusyRing;
@@ -103,12 +104,20 @@ private:
     void keepPagesNear(int number);
     void showHearts();
     void showNothing();
-    /// "Did you mean" under nothing found, once the list has answered.
+    /// "Did you mean" under nothing found, once the list has answered; without filters, the
+    /// first spelling's stations at once, with the words as typed a click away.
     void showSuggestions(const QString& text, const QStringList& offers);
+    QWidget* buildCorrection();
+    /// The words as typed, after the stations of their closest spelling.
+    void searchAsTyped();
 
     model::Catalogue& m_catalogue;
     model::Library& m_library;
     model::SearchQuery m_query;
+    /// The words typed, while the rows are those of a spelling close to them that finds stations.
+    QString m_typed;
+    /// The listener asked for the words as typed: no spelling replaces them.
+    bool m_asTyped = false;
     QString m_playing;
     /// How many stations the saved list finds, and how many of them are rows.
     int m_localCount = 0;
@@ -123,6 +132,9 @@ private:
     bool m_settling = false;
     Online m_online = Online::Quiet;
 
+    QWidget* m_correction;
+    QLabel* m_correctionWords;
+    QPushButton* m_typedButton;
     QWidget* m_filters;
     ChoiceBox* m_country;
     ChoiceBox* m_language;

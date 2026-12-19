@@ -24,6 +24,7 @@
 #include <QVBoxLayout>
 
 #include <array>
+#include <utility>
 
 using namespace Qt::StringLiterals;
 using namespace tk::ui;
@@ -94,6 +95,7 @@ ResultsPage::ResultsPage(model::Catalogue& catalogue, model::Library& library, Q
     m_quality->setChoices(qualityNames, qualityKeys);
 
     setHeadLine(buildHeadLine());
+    m_correction = buildCorrection();
     m_filters = buildFilters();
     auto* listHolder = new QWidget(widget());
     auto* listColumn = new QVBoxLayout(listHolder);
@@ -103,6 +105,7 @@ ResultsPage::ResultsPage(model::Catalogue& catalogue, model::Library& library, Q
     m_nothingHolder->layout()->setContentsMargins(0, 0, 0, 0);
     m_list->setParent(listHolder);
     m_nothingHolder->hide();
+    body()->addWidget(m_correction);
     body()->addWidget(m_filters);
     body()->addWidget(listHolder);
     body()->addWidget(m_nothingHolder, kEmptyStretch);
@@ -187,6 +190,34 @@ QWidget* ResultsPage::buildHeadLine()
     return line;
 }
 
+QWidget* ResultsPage::buildCorrection()
+{
+    // "Showing results for bollywood. Search for bollywod instead", over the filters.
+    auto* line = new QWidget(widget());
+    line->setObjectName(u"correction"_s);
+    auto* holder = new QHBoxLayout(line);
+    holder->setContentsMargins(Shelf::bleed(), 0, Shelf::bleed(), 0);
+    auto* row = new FlowRow(line);
+    holder->addWidget(row);
+    m_correctionWords = label({}, Role::Body, Tone::Text, row);
+    m_typedButton = button({}, tk::ui::Kind::Link, Size::Default, {}, row);
+    connect(m_typedButton, &QPushButton::clicked, this, &ResultsPage::searchAsTyped);
+    row->addPart(m_correctionWords);
+    row->addPart(m_typedButton);
+    line->hide();
+    return line;
+}
+
+void ResultsPage::searchAsTyped()
+{
+    if (m_typed.isEmpty()) {
+        return;
+    }
+    m_query.text = std::exchange(m_typed, {});
+    m_asTyped = true;
+    run();
+}
+
 QWidget* ResultsPage::buildFilters()
 {
     auto* filters = new QWidget(widget());
@@ -253,6 +284,8 @@ void ResultsPage::adoptChosen()
 void ResultsPage::setQuery(const model::SearchQuery& query)
 {
     m_query = query;
+    m_typed.clear();
+    m_asTyped = false;
     m_country->setCurrentKey(query.country);
     m_language->setCurrentKey(query.language);
     m_style->setCurrentKey(query.style);
@@ -265,10 +298,12 @@ void ResultsPage::setQuery(const model::SearchQuery& query)
 
 void ResultsPage::setText(const QString& text)
 {
-    if (text == m_query.text) {
+    if (text == m_query.text && m_typed.isEmpty()) {
         return;
     }
     m_query.text = text;
+    m_typed.clear();
+    m_asTyped = false;
     run();
 }
 
@@ -317,6 +352,11 @@ void ResultsPage::run()
     setOnline(Online::Quiet);
     head()->setTitle(titleText());
     setAccessibleName(titleText());
+    m_correction->setVisible(!m_typed.isEmpty());
+    if (!m_typed.isEmpty()) {
+        m_correctionWords->setText(tr("Showing results for %1.").arg(m_query.text.trimmed()));
+        m_typedButton->setText(tr("Search for %1 instead").arg(m_typed.trimmed()));
+    }
     m_reading = true;
     m_first = m_catalogue.requestSearch(m_query, 0, kPage, true);
     m_asked.insert(m_first, 0);
@@ -336,6 +376,11 @@ void ResultsPage::showFirst(int total, const model::Stations& stations)
     }
     showCount();
     const bool nothing = m_localRows == 0 && !m_query.text.trimmed().isEmpty();
+    if (nothing && !m_typed.isEmpty()) {
+        // The spelling found nothing after all: the words as typed, with "Did you mean".
+        searchAsTyped();
+        return;
+    }
     m_count->parentWidget()->setVisible(!nothing);
     if (nothing) {
         showNothing();
@@ -600,6 +645,12 @@ void ResultsPage::showSuggestions(const QString& text, const QStringList& offers
                           m_query.minBitrate > 0 || !m_query.format.isEmpty();
     if (filtered || m_nothing == nullptr || m_nothingHolder->isHidden() || text != m_query.text.trimmed() ||
         offers.isEmpty()) {
+        return;
+    }
+    if (!m_asTyped) {
+        m_typed = m_query.text;
+        m_query.text = offers.first();
+        run();
         return;
     }
     auto* row = new FlowRow(m_nothing);

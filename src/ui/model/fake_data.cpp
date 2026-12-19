@@ -385,6 +385,9 @@ QStringList FakeCatalogue::suggestions(const QString& text) const
     if (text.contains(u"zindgi", Qt::CaseInsensitive)) {
         return {u"radio zindagi"_s, u"lucknow"_s};
     }
+    if (text.compare(u"bollywod", Qt::CaseInsensitive) == 0) {
+        return {u"bollywood"_s};
+    }
     return {};
 }
 

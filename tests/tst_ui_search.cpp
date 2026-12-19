@@ -153,13 +153,69 @@ private Q_SLOTS:
         QCOMPARE(w.results()->online(), ResultsPage::Online::Quiet);
     }
 
+    // A search that finds nothing, when a spelling close to it finds stations, shows those at
+    // once and says so, with the words as typed one click away (leftovers after round 12).
+    void aMisspellingShowsTheCorrectedResults()
+    {
+        Window w;
+        w.type(u"bollywod"_s);
+        QTRY_COMPARE(w.results()->query().text, u"bollywood"_s);
+        QTRY_VERIFY(w.results()->rowCount() > 0);
+        QVERIFY(!w.results()->showsNothingFound());
+        QCOMPARE(w.window.topBar()->search()->text(), u"bollywod"_s);
+        auto* correction = w.results()->findChild<QWidget*>(u"correction"_s);
+        QVERIFY(correction != nullptr && correction->isVisible());
+        bool said = false;
+        QPushButton* instead = nullptr;
+        for (QLabel* l : correction->findChildren<QLabel*>()) {
+            said = said || (l->isVisible() && l->text() == u"Showing results for bollywood."_s);
+        }
+        for (QPushButton* b : correction->findChildren<QPushButton*>()) {
+            if (b->isVisible() && b->text() == u"Search for bollywod instead"_s) {
+                instead = b;
+            }
+        }
+        QVERIFY(said);
+        QVERIFY(instead != nullptr);
+        w.faultless();
+
+        // As typed: nothing found, and the spellings offered as before.
+        instead->click();
+        QTRY_VERIFY(w.results()->showsNothingFound());
+        QCOMPARE(w.results()->query().text, u"bollywod"_s);
+        QVERIFY(!correction->isVisible());
+        QTRY_VERIFY(w.results()->findChild<QWidget*>(u"suggestions"_s) != nullptr);
+        QTest::qWait(50);
+        QCOMPARE(w.results()->query().text, u"bollywod"_s);
+        w.faultless();
+
+        // Other words typed: corrected again only when they need it.
+        w.type(u"jazz"_s);
+        QTRY_VERIFY(w.results()->rowCount() > 0);
+        QCOMPARE(w.results()->query().text, u"jazz"_s);
+        QVERIFY(!correction->isVisible());
+        w.type(u"bollywod"_s);
+        QTRY_COMPARE(w.results()->query().text, u"bollywood"_s);
+        QVERIFY(correction->isVisible());
+    }
+
     void nothingFoundOffersSuggestions()
     {
         Window w;
         int added = 0;
         connect(w.results(), &ResultsPage::addStationRequested, w.results(), [&added] { ++added; });
         w.type(u"radio zindgi lucknow"_s);
-        QVERIFY(w.results()->showsNothingFound());
+        // The closest spelling's stations first; the words as typed find nothing.
+        QTRY_COMPARE(w.results()->query().text, u"radio zindagi"_s);
+        QPushButton* instead = nullptr;
+        for (QPushButton* b : w.results()->findChildren<QPushButton*>()) {
+            if (b->isVisible() && b->text() == u"Search for radio zindgi lucknow instead"_s) {
+                instead = b;
+            }
+        }
+        QVERIFY(instead != nullptr);
+        instead->click();
+        QTRY_VERIFY(w.results()->showsNothingFound());
         QCOMPARE(w.results()->titleText(), u"\u201cradio zindgi lucknow\u201d"_s);
         QPushButton* suggestion = nullptr;
         QPushButton* add = nullptr;
@@ -232,9 +288,11 @@ private Q_SLOTS:
             named = named || (l->isVisible() && l->text().contains(chosen));
         }
         QVERIFY2(named, qPrintable(chosen));
-        // Spellings are not offered while the filters are why.
+        // Spellings are not offered, nor used, while the filters are why.
         QTest::qWait(200);
         QVERIFY(w.results()->findChild<QWidget*>(u"suggestions"_s) == nullptr);
+        QCOMPARE(w.results()->query().text, u"radio zindgi lucknow"_s);
+        QVERIFY(w.results()->showsNothingFound());
         w.faultless();
         clear->click();
         QCoreApplication::processEvents();

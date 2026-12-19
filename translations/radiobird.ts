@@ -1287,6 +1287,14 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Showing results for %1.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Search for %1 instead</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>All stations</source>
         <translation type="unfinished"></translation>
     </message>
