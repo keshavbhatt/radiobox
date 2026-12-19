@@ -8,6 +8,7 @@
 #include <QList>
 #include <QObject>
 #include <QPointer>
+#include <QSet>
 #include <QTimer>
 #include <QUrl>
 
@@ -269,6 +270,10 @@ private:
     /// From a halt until the next file starts: mpv's news is of a stream given up on.
     bool m_halted = false;
     QList<QUrl> m_hlsUrls;
+    /// HLS addresses whose playlist FFmpeg must fetch itself, and whether the one loading is
+    /// read once.
+    QSet<QUrl> m_hlsTwoFetches;
+    bool m_hlsOneFetch = false;
     bool m_stationReported = false;
     int m_mpvQueued = 0;
     QTimer m_retryTimer;

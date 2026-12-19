@@ -87,6 +87,16 @@ void FakeStation::onRequest(QTcpSocket* socket)
     const QString path = QString::fromLatin1(words.value(1));
     if (m_playlists.contains(path)) {
         const auto& [body, type] = m_playlists.value(path);
+        if (type == "gone") {
+            socket->write("HTTP/1.0 404 Not Found\r\nContent-Length: 0\r\n\r\n");
+            socket->disconnectFromHost();
+            return;
+        }
+        if (type == "redirect") {
+            socket->write("HTTP/1.0 302 Found\r\nLocation: " + body + "\r\nContent-Length: 0\r\n\r\n");
+            socket->disconnectFromHost();
+            return;
+        }
         socket->write("HTTP/1.0 200 OK\r\nContent-Type: " + type + "\r\nContent-Length: " +
                       QByteArray::number(body.size()) + "\r\n\r\n" + body);
         socket->disconnectFromHost();

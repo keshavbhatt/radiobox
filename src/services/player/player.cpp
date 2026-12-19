@@ -516,6 +516,23 @@ void Player::onLog(const QString& prefix, const QString& text)
     if (!prefix.startsWith(u"ffmpeg"_s)) {
         return;
     }
+    // An HLS playlist read once that names its pieces against an address it was moved from:
+    // they are not found. Read again as FFmpeg does on its own, at once.
+    if (m_hlsOneFetch && !m_streamPlayed && text.startsWith(u"hls: Failed to open segment"_s)) {
+        m_hlsOneFetch = false;
+        const QUrl url = currentUrl();
+        m_hlsTwoFetches.insert(url);
+        qCInfo(lcPlayer) << "HLS pieces not found from the playlist read once; reading it again" << url;
+        QMetaObject::invokeMethod(
+            this,
+            [this, url, load = m_loads] {
+                if (load == m_loads && currentUrl() == url) {
+                    this->load(url);
+                }
+            },
+            Qt::QueuedConnection);
+        return;
+    }
     static const QRegularExpression kHttp(u"HTTP error (\\d{3})"_s);
     const QRegularExpressionMatch http = kHttp.match(text);
     if (!http.hasMatch()) {
@@ -559,11 +576,17 @@ void Player::load(const QUrl& url)
         m_graph = graph;
         m_mpv->setProperty("lavfi-complex", m_graph);
     }
-    // HLS reads its pieces through mpv's references, which are off for every other stream.
+    // HLS reads its pieces through mpv's references, which are off for every other stream. mpv
+    // reads an HLS playlist to see what it is and then, by its own rule for HLS, lets FFmpeg
+    // fetch it again on a new connection; without that rule FFmpeg reads the copy mpv has: a
+    // playlist fetch and a connection fewer before the first sound. A playlist that was moved
+    // elsewhere and names its pieces from there needs FFmpeg's own fetch (onLog()).
     const bool hls = playlist::kindFromUrl(url) == playlist::Kind::Hls || m_hlsUrls.contains(url);
+    m_hlsOneFetch = hls && !m_hlsTwoFetches.contains(url);
     QVariantList command{u"loadfile"_s, url.toString(QUrl::FullyEncoded), u"replace"_s};
     if (hls) {
-        command << u"-1"_s << u"access-references=yes"_s;
+        command << u"-1"_s
+                << (m_hlsOneFetch ? u"access-references=yes,demuxer-lavf-hacks=no"_s : u"access-references=yes"_s);
     }
     m_mpv->command(command);
 }

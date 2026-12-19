@@ -277,6 +277,8 @@ private Q_SLOTS:
         QTest::newRow("a master by its name") << u"/hls/master.m3u8"_s;
         QTest::newRow("a media list by its name") << u"/hls/a.m3u8"_s;
         QTest::newRow("a master under another name") << u"/live"_s;
+        // Its pieces named from where it moved to: read once, they are not found; read again.
+        QTest::newRow("a media list that moved") << u"/moved/a.m3u8"_s;
     }
 
     void hlsPlays()
@@ -296,6 +298,10 @@ private Q_SLOTS:
         m_station->servePlaylist(u"/live"_s,
                                  "#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=64000\n" + m_station->url(u"/hls/a.m3u8"_s).toString().toUtf8() + "\n",
                                  "application/vnd.apple.mpegurl");
+        m_station->servePlaylist(u"/moved/a.m3u8"_s, "/hls/a.m3u8", "redirect");
+        for (int i = 0; i < 4; ++i) {
+            m_station->servePlaylist(u"/moved/seg%1.aac"_s.arg(i), {}, "gone");
+        }
         m_player->play(stationOf({m_station->url(path)}));
         QVERIFY(reaches(*m_player, Player::State::Playing));
         QCOMPARE(m_player->failure(), Player::Failure::None);

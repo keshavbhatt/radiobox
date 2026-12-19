@@ -42,6 +42,8 @@ public:
     void setStatus(int status) { m_status = status; }
     /// Listeners are accepted but get no sound at all.
     void setSilent(bool silent) { m_silent = silent; }
+    /// Serves `body` at `path`; with the type "redirect", `body` is where `path` moved to, and
+    /// with "gone" it answers 404.
     void servePlaylist(const QString& path, const QByteArray& body, const QByteArray& contentType);
 
     /// Cuts every listener now.
