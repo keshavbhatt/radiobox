@@ -7,6 +7,7 @@
 #include "tk/ui/surfaces.h"
 #include "tk/ui/text.h"
 #include "ui/model/sources.h"
+#include "ui/parts/controls.h"
 #include "ui/parts/recycle_grid.h"
 #include "ui/parts/recycle_list.h"
 #include "ui/parts/rows.h"
@@ -71,6 +72,8 @@ public:
         setWidget(segments);
         segments->adjustSize();
         fit();
+        // A folder renamed or deleted makes the strip narrower: the bar closes up.
+        updateGeometry();
     }
 
     [[nodiscard]] QSize sizeHint() const override
@@ -115,6 +118,8 @@ FavouritesPage::FavouritesPage(model::Library& library, QWidget* parent)
     , m_bar(new QWidget(widget()))
     , m_barRow(new QHBoxLayout(m_bar))
     , m_newFolder(button(tr("New folder"), tk::ui::Kind::Flat, Size::Default, u"folder-plus"_s, m_bar))
+    , m_folderMore(iconButton(u"ellipsis"_s, tr("Folder: rename or delete"), {}, tk::ui::Kind::Flat, Size::Default,
+                              m_bar))
     , m_views(new SegmentBox({tr("Cards"), tr("List")}, 0, nullptr, m_bar, SegmentFit::Content,
                              {u"layout-grid"_s, u"list"_s}))
     , m_cards(new RecycleGrid([this](QWidget* holder) { return makeCard(holder); },
@@ -138,8 +143,12 @@ FavouritesPage::FavouritesPage(model::Library& library, QWidget* parent)
 
     m_barRow->setContentsMargins(Shelf::bleed(), 0, Shelf::bleed(), 0);
     m_barRow->setSpacing(gap::related());
+    m_barRow->addWidget(m_folderMore);
     m_barRow->addWidget(m_newFolder);
     m_barRow->addStretch(1);
+    m_folderMore->setObjectName(u"folderMore"_s);
+    m_folderMore->hide();
+    connect(m_folderMore, &QToolButton::clicked, this, [this] { openFolderMenu(m_folder, m_folderMore); });
     m_barRow->addWidget(m_views);
     m_views->setAccessibleName(tr("Show as"));
     connect(m_newFolder, &QPushButton::clicked, this, &FavouritesPage::newFolderRequested);
@@ -215,6 +224,12 @@ void FavouritesPage::rebuildFolders()
     if (!m_folderIds.contains(m_folder)) {
         m_folder.clear();
     }
+    // The folders are made anew: the keyboard on one of them, or on "...", stays at the folders.
+    const QWidget* focus = QApplication::focusWidget();
+    const bool hadKeyboard =
+        focus != nullptr && (focus == m_folderMore || (m_folders != nullptr && m_folders->isAncestorOf(focus)));
+    const Qt::FocusReason reason = focus != nullptr && showsFocusRing(focus) ? Qt::ShortcutFocusReason
+                                                                            : Qt::OtherFocusReason;
     delete m_folders;
     delete m_folderGroup;
     m_folderGroup = new QButtonGroup(this);
@@ -224,14 +239,29 @@ void FavouritesPage::rebuildFolders()
     }
     m_folders = new SegmentBox(names, static_cast<int>(m_folderIds.indexOf(m_folder)), m_folderGroup, nullptr);
     m_folders->setAccessibleName(tr("Folders"));
+    // A folder's own menu comes with a right click, the Menu key or Shift+F10 on its name.
+    for (int i = 1; i < m_folderIds.size(); ++i) {
+        if (QAbstractButton* segment = m_folders->segment(i)) {
+            segment->setProperty("folderId", m_folderIds.at(i));
+            segment->setContextMenuPolicy(Qt::PreventContextMenu);
+            segment->installEventFilter(this);
+        }
+    }
+    m_folderMore->setVisible(!m_folder.isEmpty());
     static_cast<FolderStrip*>(m_folderStrip)->hold(m_folders);
     connect(m_folders, &SegmentBox::currentChanged, this, [this](int index) {
         if (index >= 0 && index < m_folderIds.size()) {
             m_folder = m_folderIds.at(index);
+            m_folderMore->setVisible(!m_folder.isEmpty());
             rebuild();
         }
     });
     setSubtitle(isEmpty() ? QString() : countText(m_library.favouriteCount({})));
+    if (hadKeyboard) {
+        if (QAbstractButton* chosen = m_folders->segment(static_cast<int>(m_folderIds.indexOf(m_folder)))) {
+            chosen->setFocus(reason);
+        }
+    }
 }
 
 void FavouritesPage::openFolder(const QString& folderId)
@@ -242,6 +272,7 @@ void FavouritesPage::openFolder(const QString& folderId)
     }
     m_folder = folderId;
     m_folders->setCurrent(static_cast<int>(index));
+    m_folderMore->setVisible(!m_folder.isEmpty());
     rebuild();
 }
 
@@ -433,6 +464,19 @@ void FavouritesPage::dragFrom(QWidget* grip)
 
 bool FavouritesPage::eventFilter(QObject* watched, QEvent* event)
 {
+    if (const QString folderId = watched->property("folderId").toString(); !folderId.isEmpty()) {
+        auto* segment = static_cast<QWidget*>(watched);
+        if (event->type() == QEvent::MouseButtonPress &&
+            static_cast<QMouseEvent*>(event)->button() == Qt::RightButton) {
+            openFolderMenu(folderId, segment, static_cast<QMouseEvent*>(event)->globalPosition().toPoint());
+            return true;
+        }
+        if (isMenuKey(event)) {
+            openFolderMenu(folderId, segment);
+            return true;
+        }
+        return false;
+    }
     if (watched->property(kGrip).toBool()) {
         if (event->type() == QEvent::MouseButtonPress) {
             m_pressedAt = static_cast<QMouseEvent*>(event)->position().toPoint();
@@ -533,6 +577,42 @@ void FavouritesPage::dropEvent(QDropEvent* event)
         m_library.moveFavourite(station, index, m_folder);
     }
     event->acceptProposedAction();
+}
+
+void FavouritesPage::takeKeyboardAtFolders()
+{
+    // The keyboard is nowhere, or on a toast's Undo, which goes with the toast.
+    const QWidget* now = QApplication::focusWidget();
+    while (now != nullptr && qobject_cast<const Toast*>(now) == nullptr) {
+        now = now->parentWidget();
+    }
+    if ((QApplication::focusWidget() != nullptr && now == nullptr) || !isVisible() || m_folders == nullptr) {
+        return;
+    }
+    if (QAbstractButton* chosen = m_folders->segment(static_cast<int>(m_folderIds.indexOf(m_folder)))) {
+        chosen->setFocus(focusReasonNow());
+    }
+}
+
+QMenu* FavouritesPage::openFolderMenu(const QString& folderId, QWidget* anchor, const QPoint& globalPos)
+{
+    auto* menu = new QMenu(this);
+    menu->setObjectName(u"folderMenu"_s);
+    menu->setAttribute(Qt::WA_DeleteOnClose);
+    connect(addMenuItem(menu, u"pencil"_s, tr("Rename...")), &QAction::triggered, this,
+            [this, folderId] { Q_EMIT renameFolderRequested(folderId); });
+    connect(addDangerItem(menu, u"trash"_s, tr("Delete folder...")), &QAction::triggered, this,
+            [this, folderId] { Q_EMIT deleteFolderRequested(folderId); });
+    if (auto* button = qobject_cast<QAbstractButton*>(anchor); button == m_folderMore) {
+        m_folderMore->setDown(true);
+        connect(menu, &QMenu::aboutToHide, m_folderMore, [this] { m_folderMore->setDown(false); });
+    }
+    if (globalPos.isNull()) {
+        popUnder(menu, anchor);
+    } else {
+        menu->popup(globalPos);
+    }
+    return menu;
 }
 
 QMenu* FavouritesPage::openMoreMenu()

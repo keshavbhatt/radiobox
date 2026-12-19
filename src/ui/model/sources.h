@@ -241,6 +241,12 @@ public:
     [[nodiscard]] virtual QList<Folder> folders() const = 0;
     /// A new folder; its id.
     virtual QString addFolder(const QString& name) = 0;
+    /// A folder's new name; false when the name is empty or the folder is gone.
+    virtual bool renameFolder(const QString& folderId, const QString& name) = 0;
+    /// Deletes a folder; its stations stay in Favourites, in no folder. undoRemoveFolder() makes
+    /// the last one deleted again, in its place and with its stations.
+    virtual bool removeFolder(const QString& folderId) = 0;
+    virtual void undoRemoveFolder() = 0;
 
     /// Checks whether an address plays; addressChecked() answers.
     virtual void checkAddress(const QString& address) = 0;

@@ -22,12 +22,16 @@
 #include <QCheckBox>
 #include <QComboBox>
 #include <QDir>
+#include <QMenu>
+#include <QLabel>
+#include <QAction>
 #include <QLineEdit>
 #include <QPushButton>
 #include <QRadioButton>
 #include <QSignalSpy>
 #include <QTemporaryDir>
 #include <QTest>
+#include <QToolButton>
 
 using namespace Qt::StringLiterals;
 using namespace radiobird::ui;
@@ -68,6 +72,15 @@ struct Window
         QVERIFY2(faults.isEmpty(), qPrintable(faults.join(u'\n')));
     }
 };
+
+bool says(const QWidget* sheet, const QString& words)
+{
+    const auto labels = sheet->findChildren<QLabel*>();
+    // A paragraph's words come in its markup.
+    return std::any_of(labels.begin(), labels.end(), [&words](const QLabel* l) {
+        return l->text() == words || (l->textFormat() != Qt::PlainText && l->text().contains(u'>' + words + u'<'));
+    });
+}
 
 QString folderId(model::Library& library, const QString& name)
 {
@@ -247,6 +260,121 @@ private Q_SLOTS:
         QVERIFY(sheet->saveTo(dir.filePath(sheet->suggestedName())).ok());
         QCoreApplication::processEvents();
         QCOMPARE(w.toasts(), QStringList{u"Saved 12 favourites as radiobird-favourites.opml."_s});
+    }
+
+    // A folder's menu comes from "..." beside the folders (only with a folder open), from a
+    // right click and from the Menu key on its name.
+    void aFolderHasItsMenu()
+    {
+        Window w;
+        FavouritesPage* page = w.page();
+        model::Library& library = *w.data.library();
+        QVERIFY(!page->folderMoreButton()->isVisible());
+        const QString work = folderId(library, u"Work"_s);
+        page->openFolder(work);
+        QCoreApplication::processEvents();
+        QVERIFY(page->folderMoreButton()->isVisible());
+        const auto menuNow = [] {
+            for (QWidget* top : QApplication::topLevelWidgets()) {
+                if (auto* menu = qobject_cast<QMenu*>(top); menu != nullptr && menu->isVisible() &&
+                                                           menu->objectName() == u"folderMenu") {
+                    return menu;
+                }
+            }
+            return static_cast<QMenu*>(nullptr);
+        };
+        QTest::mouseClick(page->folderMoreButton(), Qt::LeftButton);
+        QTRY_VERIFY(menuNow() != nullptr);
+        QStringList items;
+        for (const QAction* a : menuNow()->actions()) {
+            if (!a->isSeparator() && !a->text().isEmpty()) {
+                items << a->text();
+            }
+        }
+        QCOMPARE(items, (QStringList{u"Rename..."_s, u"Delete folder..."_s}));
+        menuNow()->close();
+        QTRY_VERIFY(menuNow() == nullptr);
+        // From the keyboard, on Hindi's name.
+        QAbstractButton* hindi = page->folderChoices()->segment(3);
+        QVERIFY(hindi != nullptr);
+        hindi->setFocus(Qt::TabFocusReason);
+        QSignalSpy deleting(page, &FavouritesPage::deleteFolderRequested);
+        QTest::keyClick(hindi, Qt::Key_Menu);
+        QTRY_VERIFY(menuNow() != nullptr);
+        QTest::keyClick(menuNow(), Qt::Key_Down);
+        QTest::keyClick(menuNow(), Qt::Key_Down);
+        QTest::keyClick(menuNow(), Qt::Key_Return);
+        QTRY_COMPARE(deleting.size(), 1);
+        QCOMPARE(deleting.constFirst().constFirst().toString(), folderId(library, u"Hindi"_s));
+        // All has no menu.
+        QAbstractButton* all = page->folderChoices()->segment(0);
+        all->setFocus(Qt::TabFocusReason);
+        QTest::keyClick(all, Qt::Key_Menu);
+        QCoreApplication::processEvents();
+        QVERIFY(menuNow() == nullptr);
+    }
+
+    // Rename: the New folder sheet with the name to change.
+    void aFolderCanBeRenamed()
+    {
+        Window w;
+        model::Library& library = *w.data.library();
+        const QString work = folderId(library, u"Work"_s);
+        Q_EMIT w.page()->renameFolderRequested(work);
+        QCoreApplication::processEvents();
+        tk::ui::Sheet* sheet = nullptr;
+        for (tk::ui::Sheet* s : w.window.sheetHost()->findChildren<tk::ui::Sheet*>()) {
+            sheet = s->isOpen() ? s : sheet;
+        }
+        QVERIFY(sheet != nullptr);
+        QVERIFY(says(sheet, u"Rename folder"_s));
+        QCOMPARE(sheet->primaryButton()->text(), u"Rename"_s);
+        auto* name = sheet->findChild<QLineEdit*>();
+        QCOMPARE(name->text(), u"Work"_s);
+        QVERIFY(name->hasFocus());
+        QTest::keyClicks(name, u"Office"_s);
+        sheet->primaryButton()->click();
+        QTRY_COMPARE(folderId(library, u"Office"_s), work);
+        QVERIFY(folderId(library, u"Work"_s).isEmpty());
+        w.faultless();
+    }
+
+    // Delete asks, says what happens to the stations, does it, and Undo puts it all back.
+    void aFolderCanBeDeletedAndBroughtBack()
+    {
+        Window w;
+        model::Library& library = *w.data.library();
+        const QString work = folderId(library, u"Work"_s);
+        const int favourites = library.favouriteCount({});
+        const int held = library.favouriteCount(work);
+        QVERIFY(held > 0);
+        const QList<model::Folder> before = library.folders();
+        w.page()->openFolder(work);
+        Q_EMIT w.page()->deleteFolderRequested(work);
+        QCoreApplication::processEvents();
+        tk::ui::Sheet* sheet = nullptr;
+        for (tk::ui::Sheet* s : w.window.sheetHost()->findChildren<tk::ui::Sheet*>()) {
+            sheet = s->isOpen() ? s : sheet;
+        }
+        QVERIFY(sheet != nullptr);
+        QVERIFY(says(sheet, u"Delete the folder Work?"_s));
+        QVERIFY(says(sheet, u"Its %1 stations stay in Favourites, in no folder."_s.arg(held)));
+        sheet->primaryButton()->click();
+        QTRY_VERIFY(folderId(library, u"Work"_s).isEmpty());
+        // What the sheet said: the stations stay, in no folder.
+        QCOMPARE(library.favouriteCount({}), favourites);
+        QTRY_VERIFY(w.page()->folder().isEmpty());
+        QVERIFY(!w.page()->folderMoreButton()->isVisible());
+        QTRY_VERIFY(w.toasts().contains(u"Deleted the folder Work. Its stations stay in Favourites."_s));
+        library.undoRemoveFolder();
+        const QString back = folderId(library, u"Work"_s);
+        QVERIFY(!back.isEmpty());
+        QCOMPARE(library.favouriteCount(back), held);
+        QCOMPARE(library.folders().size(), before.size());
+        for (int i = 0; i < before.size(); ++i) {
+            QCOMPARE(library.folders().at(i).name, before.at(i).name);
+        }
+        w.faultless();
     }
 
     void emptyOffersAWayIn()

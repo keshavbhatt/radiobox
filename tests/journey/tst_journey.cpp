@@ -482,17 +482,33 @@ private Q_SLOTS:
         STEP(j.pick(u"Evening"_s), u"the folder can be chosen"_s);
         STEP(j.use(u"Evening"_s, Match::StartsWith), u"the folder opens"_s);
         STEP(j.waitFor(fromCard), u"the folder holds the station moved"_s);
-        // Rename and delete the folder: what a person would look for.
-        QWidget* folder = j.find(u"Evening"_s, Match::StartsWith);
-        if (folder != nullptr) {
-            j.menuOf(folder);
-        }
-        const bool renames = j.sees(u"Rename"_s);
-        if (j.menu() != nullptr) {
-            j.key(Qt::Key_Escape);
-        }
-        QEXPECT_FAIL("", "a folder cannot be renamed or deleted: no control in the app or the mocks yet", Continue);
-        QVERIFY(renames);
+        // Rename the folder, from "..." beside the folders or the Menu key on its name.
+        const auto folderMenu = [&j](const QString& name) {
+            if (j.keysOnly()) {
+                return j.menuOf(j.find(name, Match::StartsWith));
+            }
+            return j.click(u"Folder: rename or delete"_s);
+        };
+        STEP(folderMenu(u"Evening"_s), u"the open folder has a menu"_s);
+        STEP(j.pick(u"Rename..."_s), u"the folder's menu offers Rename"_s);
+        STEP(j.waitFor(u"Rename folder"_s), u"the Rename folder sheet opens"_s);
+        STEP(j.focusFault().isEmpty(), u"the sheet has the keyboard: "_s + j.focusFault());
+        j.type(u"Night"_s);
+        STEP(j.use(u"Rename"_s), u"the new name can be kept"_s);
+        STEP(j.waitFor(u"Night 1"_s, 3000, Match::Exact), u"the folder shows its new name"_s);
+        STEP(j.focusFault().isEmpty(), u"the keyboard is somewhere after Rename: "_s + j.focusFault());
+        // Delete it: asked first, said what happens to its station, and Undo.
+        STEP(folderMenu(u"Night"_s), u"the renamed folder has a menu"_s);
+        STEP(j.pick(u"Delete folder..."_s), u"the folder's menu offers Delete folder"_s);
+        STEP(j.waitFor(u"Delete the folder Night?"_s), u"deleting asks first"_s);
+        STEP(j.sees(u"Its station stays in Favourites, in no folder."_s), u"it says what happens to the station"_s);
+        STEP(j.use(u"Delete folder"_s), u"the folder can be deleted"_s);
+        STEP(j.waitFor(u"Deleted the folder Night. Its station stays in Favourites."_s), u"a toast says so"_s);
+        STEP(j.waitGone(u"Night 1"_s, 3000, Match::Exact), u"the folder goes"_s);
+        STEP(j.sees(fromCard), u"its station is still in Favourites"_s);
+        STEP(j.use(u"Undo"_s), u"the toast offers Undo"_s);
+        STEP(j.waitFor(u"Night 1"_s, 3000, Match::Exact), u"Undo brings the folder back with its station"_s);
+        STEP(j.focusFault().isEmpty(), u"the keyboard is somewhere after Undo: "_s + j.focusFault());
         // Pin and order.
         STEP(j.use(u"All"_s, Match::StartsWith), u"all favourites show again"_s);
         STEP(j.use(u"List"_s), u"Favourites shows as a list"_s);

@@ -346,6 +346,8 @@ void MainWindow::wireFavourites()
     connect(m_favourites, &FavouritesPage::favouriteChangeRequested, this, &MainWindow::changeFavourite);
     connect(m_favourites, &FavouritesPage::browseRequested, this, [this] { openPlace(Browse); });
     connect(m_favourites, &FavouritesPage::newFolderRequested, this, [this] { askNewFolder(); });
+    connect(m_favourites, &FavouritesPage::renameFolderRequested, this, &MainWindow::askRenameFolder);
+    connect(m_favourites, &FavouritesPage::deleteFolderRequested, this, &MainWindow::askDeleteFolder);
     connect(m_top, &TopBar::addStationRequested, this, &MainWindow::openAddStation);
     connect(m_favourites, &FavouritesPage::importRequested, this, &MainWindow::openImport);
     connect(m_favourites, &FavouritesPage::exportRequested, this, &MainWindow::openExport);
@@ -470,6 +472,75 @@ void MainWindow::askNewFolder(const model::Station& station)
     });
     sheet->open(sheetHost());
     name->lineEdit()->setFocus(Qt::OtherFocusReason);
+}
+
+void MainWindow::askRenameFolder(const QString& folderId)
+{
+    QString was;
+    const QList<model::Folder> folders = m_library.folders();
+    for (const model::Folder& f : folders) {
+        if (f.id == folderId) {
+            was = f.name;
+        }
+    }
+    if (was.isEmpty()) {
+        return;
+    }
+    auto* sheet = new Sheet(tr("Rename folder"), this);
+    auto* field = new QLineEdit(was, sheet);
+    auto* name = new Field(tr("Name"), field, sheet);
+    sheet->body()->addWidget(name);
+    const FootButtons foot = sheet->setFoot(tr("Rename"));
+    const auto fit = [sheet, primary = foot.primary](const QString& text) {
+        const bool named = !text.trimmed().isEmpty();
+        primary->setEnabled(named);
+        sheet->setFootLine(State::Note, named ? QString() : tr("Type a name first."));
+    };
+    fit(was);
+    connect(field, &QLineEdit::textChanged, foot.primary, fit);
+    connect(foot.primary, &QPushButton::clicked, sheet, [this, sheet, field, folderId] {
+        m_library.renameFolder(folderId, field->text().trimmed());
+        sheet->finish(true);
+        // The folder's name is made anew: the keyboard goes back to it.
+        QTimer::singleShot(0, m_favourites, &FavouritesPage::takeKeyboardAtFolders);
+    });
+    sheet->open(sheetHost());
+    field->selectAll();
+    field->setFocus(Qt::OtherFocusReason);
+}
+
+void MainWindow::askDeleteFolder(const QString& folderId)
+{
+    model::Folder folder;
+    const QList<model::Folder> folders = m_library.folders();
+    for (const model::Folder& f : folders) {
+        if (f.id == folderId) {
+            folder = f;
+        }
+    }
+    if (folder.id.isEmpty()) {
+        return;
+    }
+    //: What deleting a folder does: the library keeps its stations, in no folder.
+    const QString detail = folder.count == 0
+                               ? tr("It holds no station.")
+                               : tr("Its %Ln station(s) stay in Favourites, in no folder.", nullptr, folder.count);
+    confirmDestructive(sheetHost(), tr("Delete the folder %1?").arg(folder.name), detail, tr("Delete folder"),
+                       [this, folder] {
+                           if (!m_library.removeFolder(folder.id)) {
+                               return;
+                           }
+                           toast(folder.count == 0
+                                     ? tr("Deleted the folder %1.").arg(folder.name)
+                                     : tr("Deleted the folder %1. Its station(s) stay in Favourites.", nullptr,
+                                          folder.count)
+                                           .arg(folder.name),
+                                 tr("Undo"), [this] {
+                                     m_library.undoRemoveFolder();
+                                     QTimer::singleShot(0, m_favourites, &FavouritesPage::takeKeyboardAtFolders);
+                                 });
+                           QTimer::singleShot(0, m_favourites, &FavouritesPage::takeKeyboardAtFolders);
+                       });
 }
 
 void MainWindow::search(const QString& text)

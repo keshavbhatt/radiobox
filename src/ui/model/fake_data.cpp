@@ -618,10 +618,64 @@ QList<Folder> FakeLibrary::folders() const
 
 QString FakeLibrary::addFolder(const QString& name)
 {
-    const QString id = QString::number(m_folders.size() + 1);
+    // An id never given before, though folders may have been deleted.
+    int last = 0;
+    for (const FakeFolder& f : std::as_const(m_folders)) {
+        last = std::max(last, f.id.toInt());
+    }
+    if (m_removedFolder) {
+        last = std::max(last, m_removedFolder->first.id.toInt());
+    }
+    const QString id = QString::number(last + 1);
     m_folders << FakeFolder{id, name, {}};
     Q_EMIT foldersChanged();
     return id;
+}
+
+bool FakeLibrary::renameFolder(const QString& folderId, const QString& name)
+{
+    for (FakeFolder& f : m_folders) {
+        if (f.id == folderId && !name.trimmed().isEmpty()) {
+            f.name = name.trimmed();
+            Q_EMIT foldersChanged();
+            return true;
+        }
+    }
+    return false;
+}
+
+bool FakeLibrary::removeFolder(const QString& folderId)
+{
+    for (int i = 0; i < m_folders.size(); ++i) {
+        if (m_folders.at(i).id == folderId) {
+            m_removedFolder = std::pair{m_folders.takeAt(i), i};
+            Q_EMIT foldersChanged();
+            Q_EMIT favouritesChanged();
+            return true;
+        }
+    }
+    return false;
+}
+
+void FakeLibrary::undoRemoveFolder()
+{
+    if (!m_removedFolder) {
+        return;
+    }
+    auto [folder, at] = *m_removedFolder;
+    m_removedFolder.reset();
+    // Its stations, as long as they are still favourites.
+    folder.keys.erase(std::remove_if(folder.keys.begin(), folder.keys.end(),
+                                     [this](const QString& key) { return !m_favourites.contains(key); }),
+                      folder.keys.end());
+    for (FakeFolder& other : m_folders) {
+        for (const QString& key : std::as_const(folder.keys)) {
+            other.keys.removeAll(key);
+        }
+    }
+    m_folders.insert(std::clamp(at, 0, static_cast<int>(m_folders.size())), folder);
+    Q_EMIT foldersChanged();
+    Q_EMIT favouritesChanged();
 }
 
 void FakeLibrary::checkAddress(const QString& address)

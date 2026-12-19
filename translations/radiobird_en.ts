@@ -124,6 +124,20 @@
             <numerusform>Saved %Ln favourites as %1.</numerusform>
         </translation>
     </message>
+    <message numerus="yes">
+        <source>Its %Ln station(s) stay in Favourites, in no folder.</source>
+        <translation>
+            <numerusform>Its station stays in Favourites, in no folder.</numerusform>
+            <numerusform>Its %Ln stations stay in Favourites, in no folder.</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Deleted the folder %1. Its station(s) stay in Favourites.</source>
+        <translation>
+            <numerusform>Deleted the folder %1. Its station stays in Favourites.</numerusform>
+            <numerusform>Deleted the folder %1. Its stations stay in Favourites.</numerusform>
+        </translation>
+    </message>
 </context>
 <context>
     <name>radiobird::ui::RecordingsPage</name>

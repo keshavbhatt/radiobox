@@ -309,6 +309,55 @@ QString LibraryAdapter::addFolder(const QString& name)
     return id != 0 ? QString::number(id) : QString();
 }
 
+bool LibraryAdapter::renameFolder(const QString& folderId, const QString& name)
+{
+    return m_library.isOpen() && m_library.renameFolder(folderOf(folderId), name);
+}
+
+bool LibraryAdapter::removeFolder(const QString& folderId)
+{
+    if (!m_library.isOpen()) {
+        return false;
+    }
+    const QList<ui::model::Folder> all = folders();
+    RemovedFolder removed;
+    for (int i = 0; i < all.size(); ++i) {
+        if (all.at(i).id == folderId) {
+            removed.name = all.at(i).name;
+            removed.index = i;
+        }
+    }
+    const Stations held = favouritesIn(folderId);
+    for (const ui::model::Station& station : held) {
+        if (const qint64 id = libraryId(station.id); id != 0) {
+            removed.stations << id;
+        }
+    }
+    // The database sets its stations' folder to none: they stay in Favourites.
+    if (removed.name.isEmpty() || !m_library.removeFolder(folderOf(folderId))) {
+        return false;
+    }
+    m_removedFolder = removed;
+    return true;
+}
+
+void LibraryAdapter::undoRemoveFolder()
+{
+    if (!m_removedFolder || !m_library.isOpen()) {
+        return;
+    }
+    const RemovedFolder removed = *m_removedFolder;
+    m_removedFolder.reset();
+    const qint64 folder = m_library.addFolder(removed.name);
+    if (folder == 0) {
+        return;
+    }
+    m_library.moveFolder(folder, removed.index);
+    for (const qint64 station : removed.stations) {
+        m_library.setFolder(station, folder);
+    }
+}
+
 bool LibraryAdapter::isFavourite(const QString& stationId) const
 {
     return m_favouriteIds.contains(stationId);

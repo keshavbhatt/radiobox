@@ -6,6 +6,9 @@
 
 #include <QStringList>
 
+#include <optional>
+#include <utility>
+
 namespace radiobird::ui::model {
 
 /// Invented stations, the same ones the approved mocks draw, so a grab of the window can be laid
@@ -73,6 +76,9 @@ public:
     void sortFavourites(FavouriteOrder order) override;
     [[nodiscard]] QList<Folder> folders() const override;
     QString addFolder(const QString& name) override;
+    bool renameFolder(const QString& folderId, const QString& name) override;
+    bool removeFolder(const QString& folderId) override;
+    void undoRemoveFolder() override;
     void checkAddress(const QString& address) override;
     void cancelAddressCheck() override;
     Station addStation(const StationDetails& details) override;
@@ -116,6 +122,8 @@ private:
     QStringList m_favourites;
     QStringList m_pinned;
     QList<FakeFolder> m_folders;
+    /// The folder deleted last and where it stood, for Undo.
+    std::optional<std::pair<FakeFolder, int>> m_removedFolder;
     QHash<QString, int> m_removedAt;
     bool m_imported = false;
     bool m_checksHeld = false;

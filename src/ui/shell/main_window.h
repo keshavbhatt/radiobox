@@ -157,6 +157,10 @@ private:
     void openFolderMenu(const model::Station& station, bool move);
     /// Asks a new folder's name; the station, if one is given, goes into it.
     void askNewFolder(const model::Station& station = {});
+    /// The New folder sheet, to change a folder's name.
+    void askRenameFolder(const QString& folderId);
+    /// Asks, saying what happens to its stations; deleted, a toast offers Undo.
+    void askDeleteFolder(const QString& folderId);
     void search(const QString& text);
     void showState();
     void fitWidth();

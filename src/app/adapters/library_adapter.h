@@ -63,6 +63,9 @@ public:
     void sortFavourites(ui::model::FavouriteOrder order) override;
     [[nodiscard]] QList<ui::model::Folder> folders() const override;
     QString addFolder(const QString& name) override;
+    bool renameFolder(const QString& folderId, const QString& name) override;
+    bool removeFolder(const QString& folderId) override;
+    void undoRemoveFolder() override;
     void checkAddress(const QString& address) override;
     void cancelAddressCheck() override;
     ui::model::Station addStation(const ui::model::StationDetails& details) override;
@@ -157,6 +160,14 @@ private:
     QList<services::library::formats::ImportedStation> m_pending;
     QByteArray m_pendingBackup;
     QString m_pictureFolder;
+    /// The folder deleted last, for Undo: its name, its place and its stations.
+    struct RemovedFolder
+    {
+        QString name;
+        int index = 0;
+        QList<qint64> stations;
+    };
+    std::optional<RemovedFolder> m_removedFolder;
     /// Imported stations whose addresses are still to be tried, and the checker that tries them.
     QStringList m_toTry;
     QHash<QString, QString> m_tryUuid;

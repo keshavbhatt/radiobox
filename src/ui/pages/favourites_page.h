@@ -71,6 +71,15 @@ public:
     [[nodiscard]] bool isEmpty() const;
     /// The More menu of the head: import, export, sort.
     QMenu* openMoreMenu();
+    /// A folder's menu, Rename... and Delete folder..., under `anchor` or at `globalPos`.
+    QMenu* openFolderMenu(const QString& folderId, QWidget* anchor, const QPoint& globalPos = {});
+    /// The "..." beside the folders, shown while a folder (not All) is open.
+    [[nodiscard]] QToolButton* folderMoreButton() const { return m_folderMore; }
+    /// Gives the keyboard to the open folder's name, when the part that had it is gone (a folder
+    /// renamed or deleted is made anew).
+    void takeKeyboardAtFolders();
+    /// The folders' choices: All first, then each folder.
+    [[nodiscard]] tk::ui::SegmentBox* folderChoices() const { return m_folders; }
 
 Q_SIGNALS:
     /// The user chose cards or a list.
@@ -83,6 +92,8 @@ Q_SIGNALS:
     void importRequested();
     void exportRequested();
     void newFolderRequested();
+    void renameFolderRequested(const QString& folderId);
+    void deleteFolderRequested(const QString& folderId);
 
 protected:
     bool eventFilter(QObject* watched, QEvent* event) override;
@@ -124,6 +135,8 @@ private:
     QButtonGroup* m_folderGroup = nullptr;
     QList<QString> m_folderIds;
     QPushButton* m_newFolder;
+    /// The open folder's menu: rename, delete.
+    QToolButton* m_folderMore;
     tk::ui::SegmentBox* m_views;
     RecycleGrid* m_cards;
     QWidget* m_listHolder;
