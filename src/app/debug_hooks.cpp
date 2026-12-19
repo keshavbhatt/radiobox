@@ -1,5 +1,6 @@
 #include "app/debug_hooks.h"
 
+#include "app/perf_debug.h"
 #include "app/player_debug.h"
 #include "app/shell_debug.h"
 #include "tk/ui/overlays.h"
@@ -375,6 +376,10 @@ void open(MainWindow& window, ui::model::FakeData* data, const QString& step)
         if (!openPlayerStep(window, rest)) {
             qWarning("RADIOBIRD_DEBUG_OPEN: no player step \"%s\"", qPrintable(rest));
         }
+    } else if (what == u"perf"_s) {
+        if (!openPerfStep(window, rest)) {
+            qWarning("RADIOBIRD_DEBUG_OPEN: no perf step \"%s\"", qPrintable(rest));
+        }
     } else if (what == u"shell"_s) {
         if (!openShellStep(window, data, rest)) {
             qWarning("RADIOBIRD_DEBUG_OPEN: no shell step \"%s\"", qPrintable(rest));
@@ -518,6 +523,7 @@ void installDebugHooks(MainWindow& window, ui::model::FakeData* data)
     if (size.size() == 2) {
         window.resize(size.first().toInt(), size.last().toInt());
     }
+    installTimerCensus();
     const QStringList steps = qEnvironmentVariable("RADIOBIRD_DEBUG_OPEN").split(u';', Qt::SkipEmptyParts);
     if (!steps.isEmpty() || qEnvironmentVariableIsSet("RADIOBIRD_DEBUG_GRAB")) {
         QTimer::singleShot(kStepMs, &window, [w = &window, data, steps] { run(w, data, steps); });

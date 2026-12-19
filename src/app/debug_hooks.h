@@ -22,7 +22,9 @@ void applyDebugLook();
 ///       favourites, history, recordings, now-playing, settings, back, home:first-start,
 ///       home:hover, bar:<state> (see FakeData::barStates), menu:main, menu:station, wait:<ms>,
 ///       search:<text>, focus:search, filter:<country|language|style|quality|format>=<key>,
-///       sort:open, row:hover=<i>, row:menu=<i>, online:<checking|found|offline>
+///       sort:open, row:hover=<i>, row:menu=<i>, online:<checking|found|offline>,
+///       perf:<what> (timed steps, perf_debug.h)
+///   RADIOBIRD_DEBUG_TIMERS=<seconds>       a count of the timers that fire (perf_debug.h)
 ///   RADIOBIRD_DEBUG_GRAB=<file.png>        saves the window once it settles, then quits
 ///   RADIOBIRD_DEBUG_GRAB_MS=<ms>           how long it settles (1500)
 ///   With real data (`data` null) the steps that set invented states do nothing.

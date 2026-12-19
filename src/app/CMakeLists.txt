@@ -36,6 +36,8 @@ qt_add_executable(radiobird
     debug_hooks.cpp
     debug_hooks.h
     main.cpp
+    perf_debug.cpp
+    perf_debug.h
     player_debug.cpp
     player_debug.h
     quit_signals.cpp
