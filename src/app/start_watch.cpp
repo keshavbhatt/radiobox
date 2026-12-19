@@ -48,7 +48,9 @@ bool homeUsable(const ui::MainWindow& window)
             return false;
         }
     }
-    return stationShelves > 0 && window.homePage()->isVisible();
+    // Every shelf of stations shows them; the styles' shelf of a first start has none.
+    const auto wanted = shelves.size() - (window.homePage()->isFirstStart() ? 1 : 0);
+    return stationShelves > 0 && stationShelves == wanted && window.homePage()->isVisible();
 }
 
 class FirstPaint : public QObject
