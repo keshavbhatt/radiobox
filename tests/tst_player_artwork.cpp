@@ -1,0 +1,233 @@
+#include "services/player/recording_file.h"
+#include "services/player/song_artwork.h"
+
+#include <QDir>
+#include <QElapsedTimer>
+#include <QFile>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QProcess>
+#include <QSignalSpy>
+#include <QStandardPaths>
+#include <QTemporaryDir>
+#include <QTest>
+
+#include "catalogue_fake_directory.h"
+#include "player_fake_station.h"
+
+using namespace Qt::StringLiterals;
+using namespace radiobird::services;
+using testdata::FakeDirectory;
+using testdata::FakeReply;
+using testdata::FakeRequest;
+
+namespace {
+
+constexpr int kWait = 10000;
+
+QJsonObject release(const QString& group, const QString& type, const QStringList& secondary = {},
+                    const QString& status = u"Official"_s)
+{
+    return QJsonObject{
+        {u"id"_s, QString(u"release-of-"_s + group)},
+        {u"status"_s, status},
+        {u"release-group"_s, QJsonObject{{u"id"_s, group},
+                                         {u"primary-type"_s, type},
+                                         {u"secondary-types"_s, QJsonArray::fromStringList(secondary)}}},
+    };
+}
+
+QByteArray answer(const QList<std::pair<int, QJsonArray>>& recordings)
+{
+    QJsonArray list;
+    for (const auto& [score, releases] : recordings) {
+        list.append(QJsonObject{{u"score"_s, score}, {u"releases"_s, releases}});
+    }
+    return QJsonDocument(QJsonObject{{u"recordings"_s, list}}).toJson();
+}
+
+const SongInfo kSong{.artist = u"Shreya Nair"_s, .title = u"Saawan Aaya"_s, .raw = {}};
+
+} // namespace
+
+/// Song covers: what is asked of MusicBrainz, which release group is tried first, the Cover
+/// Art Archive answers, memory, and the cover embedded into recordings.
+class TestPlayerArtwork : public QObject
+{
+    Q_OBJECT
+
+private Q_SLOTS:
+    void query()
+    {
+        QCOMPARE(SongArtwork::queryFor(SongInfo{.artist = u" AC/DC "_s, .title = u"Back \"in\" Black"_s, .raw = {}}),
+                 u"recording:\"Back \\\"in\\\" Black\" AND artist:\"AC/DC\""_s);
+        QCOMPARE(SongArtwork::keyOf(SongInfo{.artist = u"ABBA"_s, .title = u"Waterloo  "_s, .raw = {}}),
+                 SongArtwork::keyOf(SongInfo{.artist = u"abba"_s, .title = u"waterloo"_s, .raw = {}}));
+    }
+
+    void releaseGroupsBestFirst()
+    {
+        // A weak match is passed over; of the good one, the plain official album comes before
+        // the compilation and the bootleg.
+        const QByteArray json = answer({
+            {60, QJsonArray{release(u"weak"_s, u"Album"_s)}},
+            {100, QJsonArray{release(u"hits"_s, u"Album"_s, {u"Compilation"_s}),
+                             release(u"boot"_s, u"Album"_s, {}, u"Bootleg"_s),
+                             release(u"album"_s, u"Album"_s), release(u"album"_s, u"Album"_s),
+                             release(u"other"_s, u"Other"_s)}},
+        });
+        QCOMPARE(SongArtwork::releaseGroups(json), (QStringList{u"album"_s, u"boot"_s, u"hits"_s}));
+        QCOMPARE(SongArtwork::releaseGroups(json, 5).size(), 4);
+        QVERIFY(SongArtwork::releaseGroups(answer({{80, QJsonArray{release(u"x"_s, u"Album"_s)}}})).isEmpty());
+        QVERIFY(SongArtwork::releaseGroups("not json").isEmpty());
+    }
+
+    void findsTheCoverAndRemembersIt()
+    {
+        const QByteArray jpeg = playerTestFile(u"cover.jpg"_s);
+        QVERIFY(!jpeg.isEmpty());
+        FakeDirectory server([&jpeg](const FakeRequest& request) {
+            if (request.path == u"/ws/2/recording") {
+                return FakeReply{.status = 200,
+                                 .body = answer({{100, QJsonArray{release(u"nocover"_s, u"Album"_s),
+                                                                  release(u"single"_s, u"Single"_s)}}}),
+                                 .delayMs = 0,
+                                 .cutShort = false,
+                                 .neverAnswer = false};
+            }
+            if (request.path == u"/release-group/single/front-250") {
+                return FakeReply{.status = 200, .body = jpeg, .delayMs = 0, .cutShort = false, .neverAnswer = false};
+            }
+            return FakeReply{.status = 404, .body = {}, .delayMs = 0, .cutShort = false, .neverAnswer = false};
+        });
+        QTemporaryDir folder;
+        SongArtwork artwork;
+        artwork.setUserAgent("Radiobird/test ( test@example.invalid )");
+        artwork.setServers(server.url(), server.url());
+        artwork.setCacheFolder(folder.filePath(u"covers"_s));
+        QSignalSpy found(&artwork, &SongArtwork::found);
+
+        artwork.lookUp(kSong);
+        QVERIFY(found.wait(kWait));
+        const auto art = found.first().first().value<SongArtwork::Art>();
+        QCOMPARE(art.song, kSong);
+        QCOMPARE(art.image, jpeg);
+        QCOMPARE(art.mimeType, QByteArray("image/jpeg"));
+        QVERIFY(art.url.isLocalFile());
+        QVERIFY(art.url.toLocalFile().startsWith(folder.filePath(u"covers/"_s)));
+        QFile saved(art.url.toLocalFile());
+        QVERIFY(saved.open(QIODevice::ReadOnly));
+        QCOMPARE(saved.readAll(), jpeg);
+
+        const QList<FakeRequest> asked = server.requests();
+        QCOMPARE(asked.size(), 3);
+        QCOMPARE(asked.at(0).query.queryItemValue(u"query"_s, QUrl::FullyDecoded),
+                 u"recording:\"Saawan Aaya\" AND artist:\"Shreya Nair\""_s);
+        QCOMPARE(asked.at(0).userAgent, QByteArray("Radiobird/test ( test@example.invalid )"));
+        // The album has no cover (404): the single is tried next.
+        QCOMPARE(asked.at(1).path, u"/release-group/nocover/front-250"_s);
+        QCOMPARE(asked.at(2).path, u"/release-group/single/front-250"_s);
+
+        // Asked again, in other case: from memory, after lookUp() returns.
+        found.clear();
+        artwork.lookUp(SongInfo{.artist = u"shreya nair"_s, .title = u"SAAWAN AAYA"_s, .raw = {}});
+        QCOMPARE(found.count(), 0);
+        QVERIFY(found.wait(kWait));
+        QCOMPARE(found.first().first().value<SongArtwork::Art>().image, jpeg);
+        QCOMPARE(server.requests().size(), 3);
+        QVERIFY(artwork.known(kSong) != nullptr);
+    }
+
+    void noCoverAndNoArtist()
+    {
+        int searches = 0;
+        FakeDirectory server([&searches](const FakeRequest& request) {
+            if (request.path == u"/ws/2/recording") {
+                ++searches;
+                return FakeReply{.status = 200,
+                                 .body = answer({{95, QJsonArray{release(u"a"_s, u"Album"_s)}}}),
+                                 .delayMs = 0,
+                                 .cutShort = false,
+                                 .neverAnswer = false};
+            }
+            return FakeReply{.status = 404, .body = {}, .delayMs = 0, .cutShort = false, .neverAnswer = false};
+        });
+        SongArtwork artwork;
+        artwork.setServers(server.url(), server.url());
+        QSignalSpy found(&artwork, &SongArtwork::found);
+
+        // A title alone is not looked up.
+        artwork.lookUp(SongInfo{.artist = {}, .title = u"Morning Show"_s, .raw = {}});
+        QVERIFY(found.wait(kWait));
+        QVERIFY(found.takeFirst().first().value<SongArtwork::Art>().isNull());
+        QCOMPARE(searches, 0);
+
+        // Every group 404: no cover, remembered as such.
+        artwork.lookUp(kSong);
+        QVERIFY(found.wait(kWait));
+        QVERIFY(found.takeFirst().first().value<SongArtwork::Art>().isNull());
+        artwork.lookUp(kSong);
+        QVERIFY(found.wait(kWait));
+        QCOMPARE(searches, 1);
+    }
+
+    void busyServerIsAskedAgain()
+    {
+        int searches = 0;
+        FakeDirectory server([&searches](const FakeRequest&) {
+            ++searches;
+            return FakeReply{.status = 503, .body = {}, .delayMs = 0, .cutShort = false, .neverAnswer = false};
+        });
+        SongArtwork artwork;
+        artwork.setServers(server.url(), server.url());
+        QSignalSpy found(&artwork, &SongArtwork::found);
+        artwork.lookUp(kSong);
+        QVERIFY(found.wait(kWait));
+        QVERIFY(found.takeFirst().first().value<SongArtwork::Art>().isNull());
+        QVERIFY(artwork.known(kSong) == nullptr);
+        // Not remembered, and asked no sooner than a second after the last search.
+        QElapsedTimer clock;
+        clock.start();
+        artwork.lookUp(kSong);
+        QVERIFY(found.wait(kWait));
+        QCOMPARE(searches, 2);
+        QVERIFY2(clock.elapsed() >= 900, qPrintable(QString::number(clock.elapsed())));
+    }
+
+    void coverInMp3Tags()
+    {
+        if (QStandardPaths::findExecutable(u"ffprobe"_s).isEmpty()) {
+            QSKIP("ffprobe not found");
+        }
+        QTemporaryDir folder;
+        const QString path = folder.filePath(u"song.mp3"_s);
+        QFile out(path);
+        QVERIFY(out.open(QIODevice::WriteOnly));
+        out.write(playerTestFile(u"tone-1k.mp3"_s));
+        out.close();
+        RecordingInfo info;
+        info.title = u"Saawan Aaya"_s;
+        info.artist = u"Shreya Nair"_s;
+        info.stationName = u"Bollywood Gold"_s;
+        QVERIFY(recordingfile::writeTags(path, info, playerTestFile(u"cover.jpg"_s)));
+
+        QProcess ffprobe;
+        ffprobe.start(u"ffprobe"_s, {u"-v"_s, u"error"_s, u"-show_entries"_s,
+                                     u"stream=codec_name,codec_type:stream_disposition=attached_pic:format_tags"_s,
+                                     u"-of"_s, u"json"_s, path});
+        QVERIFY(ffprobe.waitForFinished(20000));
+        const QJsonObject root = QJsonDocument::fromJson(ffprobe.readAllStandardOutput()).object();
+        const QJsonArray streams = root.value(u"streams").toArray();
+        QCOMPARE(streams.size(), 2);
+        QCOMPARE(streams.at(0).toObject().value(u"codec_name").toString(), u"mp3"_s);
+        const QJsonObject picture = streams.at(1).toObject();
+        QCOMPARE(picture.value(u"codec_name").toString(), u"mjpeg"_s);
+        QCOMPARE(picture.value(u"disposition").toObject().value(u"attached_pic").toInt(), 1);
+        QCOMPARE(root.value(u"format").toObject().value(u"tags").toObject().value(u"title").toString(),
+                 u"Saawan Aaya"_s);
+    }
+};
+
+QTEST_GUILESS_MAIN(TestPlayerArtwork)
+#include "tst_player_artwork.moc"

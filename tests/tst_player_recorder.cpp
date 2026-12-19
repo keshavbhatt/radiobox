@@ -2,6 +2,7 @@
 #include "services/player/player.h"
 #include "services/player/recorder.h"
 #include "services/player/recordings_index.h"
+#include "services/player/song_artwork.h"
 
 #include <QDir>
 #include <QJsonArray>
@@ -13,6 +14,7 @@
 #include <QTemporaryDir>
 #include <QTest>
 
+#include "catalogue_fake_directory.h"
 #include "player_fake_station.h"
 
 using namespace Qt::StringLiterals;
@@ -178,6 +180,77 @@ private Q_SLOTS:
             QCOMPARE(tag(probed, u"album"_s), u"Test FM"_s);
             QVERIFY(probe(last.path).ok);
         }
+    }
+
+    void songFilesCarryTheCover_data()
+    {
+        QTest::addColumn<QString>("file");
+        QTest::addColumn<QByteArray>("type");
+        QTest::newRow("mp3") << u"tone-1k.mp3"_s << QByteArray("audio/mpeg");
+        QTest::newRow("aac") << u"tone-1k.aac"_s << QByteArray("audio/aac");
+    }
+
+    void songFilesCarryTheCover()
+    {
+        QFETCH(QString, file);
+        QFETCH(QByteArray, type);
+        if (!m_probe) {
+            QSKIP("ffprobe not found");
+        }
+        const QByteArray jpeg = playerTestFile(u"cover.jpg"_s);
+        testdata::FakeDirectory covers([&jpeg](const testdata::FakeRequest& request) {
+            testdata::FakeReply reply;
+            if (request.path == u"/ws/2/recording") {
+                reply.body = R"({"recordings": [{"score": 100, "releases": [{"status": "Official",
+                                 "release-group": {"id": "b", "primary-type": "Album"}}]}]})";
+            } else if (request.path == u"/release-group/b/front-250") {
+                reply.body = jpeg;
+            } else {
+                reply.status = 404;
+            }
+            return reply;
+        });
+        SongArtwork artwork;
+        artwork.setServers(covers.url(), covers.url());
+
+        FakeStation station;
+        station.setAudio(playerTestFile(file), type, 4000);
+        station.setTitle("Artist A - Song A");
+        QVERIFY(station.listen());
+        QTemporaryDir folder;
+        Recorder recorder;
+        recorder.setArtwork(&artwork);
+        QSignalSpy finished(&recorder, &Recorder::recordingFinished);
+        QSignalSpy stopped(&recorder, &Recorder::stopped);
+        QVERIFY(recorder.start(stationOf(station.url(), u"Test FM"_s), options(folder.path())));
+        QTRY_COMPARE_WITH_TIMEOUT(recorder.state(), Recorder::State::Recording, kWait);
+        station.setTitle("Artist B - Song B");
+        QTRY_COMPARE_WITH_TIMEOUT(recorder.song().artist, u"Artist B"_s, kWait);
+        QTest::qWait(3000);
+        station.setTitle("Artist C - Song C");
+        QTRY_COMPARE_WITH_TIMEOUT(finished.count(), 1, kWait);
+        recorder.stop();
+        QVERIFY(stopped.wait(kWait));
+
+        const auto song = finished.at(0).first().value<RecordingInfo>();
+        QCOMPARE(song.title, u"Song B"_s);
+        QProcess ffprobe;
+        ffprobe.start(u"ffprobe"_s, {u"-v"_s, u"error"_s, u"-show_entries"_s,
+                                     u"stream=codec_type:stream_disposition=attached_pic"_s, u"-of"_s, u"json"_s,
+                                     song.path});
+        QVERIFY(ffprobe.waitForFinished(20000));
+        const QJsonArray streams =
+            QJsonDocument::fromJson(ffprobe.readAllStandardOutput()).object().value(u"streams").toArray();
+        QVERIFY2(std::ranges::any_of(streams,
+                                     [](const QJsonValue& stream) {
+                                         return stream.toObject()
+                                                    .value(u"disposition")
+                                                    .toObject()
+                                                    .value(u"attached_pic")
+                                                    .toInt() == 1;
+                                     }),
+                 qPrintable(song.path));
+        QVERIFY(probe(song.path).ok);
     }
 
     void keepsTheFirstSongWhenAsked()

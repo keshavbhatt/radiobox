@@ -1,6 +1,7 @@
 # The player's tests: logic on its own, and libmpv against a fake station on 127.0.0.1. Those
 # that need libmpv skip when it is missing. Real stations only with RADIOBIRD_NETWORK_TESTS=1.
 set(RADIOBIRD_PLAYER_TESTS
+    tst_player_artwork
     tst_player_metadata
     tst_player_playlist
     tst_player_sound

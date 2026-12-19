@@ -57,10 +57,14 @@ struct Fields
 /// folder/relative.extension, or with " (2)", " (3)" ... added when that file exists.
 [[nodiscard]] QString uniquePath(const QString& folder, const QString& relative, const QString& extension);
 
+/// image/jpeg or image/png from a picture's first bytes; empty for anything else.
+[[nodiscard]] QByteArray imageType(const QByteArray& data);
+
 /// Title, artist, album (the station) and year written into the file. MP3 gets an ID3v2.3
 /// tag in place of the muxer's; M4A gets iTunes-style tags when its index is at the end, as
 /// mpv writes it. Other kinds are left as they are. False when nothing was written.
-bool writeTags(const QString& path, const RecordingInfo& info);
+/// A cover (JPEG or PNG bytes) is embedded as the front cover when given.
+bool writeTags(const QString& path, const RecordingInfo& info, const QByteArray& cover = {});
 
 } // namespace recordingfile
 

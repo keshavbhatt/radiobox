@@ -25,6 +25,8 @@ qt_add_library(radiobird_player STATIC
     recordings_index.h
     sleep_timer.cpp
     sleep_timer.h
+    song_artwork.cpp
+    song_artwork.h
     song_title.cpp
     song_title.h
     sound_chain.cpp

@@ -65,7 +65,7 @@ qsizetype id3Length(const QByteArray& data)
     return 10 + qsizetype(size) + (footer ? 10 : 0);
 }
 
-bool tagMp3(QByteArray& data, const RecordingInfo& info)
+bool tagMp3(QByteArray& data, const RecordingInfo& info, const QByteArray& cover)
 {
     QByteArray frames;
     if (!info.title.isEmpty()) {
@@ -84,6 +84,14 @@ bool tagMp3(QByteArray& data, const RecordingInfo& info)
         appendBe32(frame, quint32(year.size()));
         frame.append("\0\0", 2);
         frames += frame + year;
+    }
+    if (const QByteArray type = recordingfile::imageType(cover); !type.isEmpty()) {
+        // Latin-1 text, the MIME type, picture type 3 (front cover), an empty description.
+        const QByteArray body = QByteArray("\x00", 1) + type + QByteArray("\x00\x03\x00", 3) + cover;
+        QByteArray frame("APIC", 4);
+        appendBe32(frame, quint32(body.size()));
+        frame.append("\0\0", 2);
+        frames += frame + body;
     }
     const QByteArray tag = QByteArray("ID3\x03\x00\x00", 6) + syncsafe(quint32(frames.size())) + frames;
     data = tag + data.mid(id3Length(data));
@@ -108,7 +116,7 @@ QByteArray mp4Text(const char* type, const QString& text)
 }
 
 /// Replaces the udta box of the moov at the end of the file with one carrying the tags.
-bool tagM4a(QByteArray& data, const RecordingInfo& info)
+bool tagM4a(QByteArray& data, const RecordingInfo& info, const QByteArray& cover)
 {
     qsizetype at = 0;
     qsizetype moov = -1;
@@ -148,6 +156,13 @@ bool tagM4a(QByteArray& data, const RecordingInfo& info)
     add("\xA9" "alb", info.stationName);
     if (info.finishedAt.isValid()) {
         add("\xA9" "day", QString::number(info.finishedAt.date().year()));
+    }
+    if (const QByteArray type = recordingfile::imageType(cover); !type.isEmpty()) {
+        // Data type 13 is JPEG, 14 PNG.
+        QByteArray body;
+        appendBe32(body, type == "image/png" ? 14 : 13);
+        appendBe32(body, 0);
+        items += mp4Box("covr", mp4Box("data", body + cover));
     }
     QByteArray handler(8, '\0');
     handler += "mdir";
@@ -190,6 +205,17 @@ RecordingInfo RecordingInfo::fromJson(const QJsonObject& object)
         .complete = object.value(u"complete").toBool(true),
         .whole = object.value(u"whole").toBool(false),
     };
+}
+
+QByteArray recordingfile::imageType(const QByteArray& data)
+{
+    if (data.startsWith("\xFF\xD8\xFF")) {
+        return "image/jpeg";
+    }
+    if (data.startsWith("\x89PNG\r\n\x1A\n")) {
+        return "image/png";
+    }
+    return {};
 }
 
 QString recordingfile::extensionFor(const QString& codec)
@@ -282,7 +308,7 @@ QString recordingfile::uniquePath(const QString& folder, const QString& relative
     return path;
 }
 
-bool recordingfile::writeTags(const QString& path, const RecordingInfo& info)
+bool recordingfile::writeTags(const QString& path, const RecordingInfo& info, const QByteArray& cover)
 {
     const QString suffix = QFileInfo(path).suffix().toLower();
     if (suffix != u"mp3" && suffix != u"m4a") {
@@ -294,7 +320,7 @@ bool recordingfile::writeTags(const QString& path, const RecordingInfo& info)
     }
     QByteArray data = in.readAll();
     in.close();
-    const bool tagged = suffix == u"mp3" ? tagMp3(data, info) : tagM4a(data, info);
+    const bool tagged = suffix == u"mp3" ? tagMp3(data, info, cover) : tagM4a(data, info, cover);
     if (!tagged) {
         qCDebug(lcRecorder) << "no tags written to" << path;
         return false;

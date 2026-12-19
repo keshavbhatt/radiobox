@@ -2,6 +2,7 @@
 
 #include "services/player/mpv_handle.h"
 #include "services/player/player_logging.h"
+#include "services/player/song_artwork.h"
 #include "services/player/song_title.h"
 
 #include <QCoreApplication>
@@ -12,12 +13,17 @@
 #include <QThreadPool>
 
 #include <algorithm>
+#include <memory>
+#include <utility>
 
 using namespace Qt::StringLiterals;
 
 namespace radiobird::services {
 
 namespace {
+
+/// How long a finished song waits for its cover before it is tagged without one.
+constexpr int kCoverWaitMs = 20000;
 
 /// dump-cache's start: a time, or the start of what is cached for a negative one. mpv takes
 /// "no" there but then dumps nothing and ends the command at once; a start before the cache is
@@ -359,13 +365,45 @@ void Recorder::finishSegment(Segment segment)
         .whole = !m_options.perSong,
     };
     qCInfo(lcRecorder) << "saved" << path;
+    ++m_tagging;
+    if (!m_options.writeTags || !hasSong || m_artwork == nullptr) {
+        tagInBackground(info, {});
+        return;
+    }
+    if (const SongArtwork::Art* art = m_artwork->known(segment.song); art != nullptr) {
+        tagInBackground(info, art->image);
+        return;
+    }
+    // The cover is looked up (the player has usually done it already); the file waits for it
+    // a little, then is tagged without one.
+    auto* wait = new QObject(this);
+    auto done = std::make_shared<bool>(false);
+    const QString key = SongArtwork::keyOf(segment.song);
+    connect(m_artwork, &SongArtwork::found, wait, [this, wait, done, key, info](const SongArtwork::Art& art) {
+        if (*done || SongArtwork::keyOf(art.song) != key) {
+            return;
+        }
+        *done = true;
+        wait->deleteLater();
+        tagInBackground(info, art.image);
+    });
+    QTimer::singleShot(kCoverWaitMs, wait, [this, wait, done, info] {
+        if (!std::exchange(*done, true)) {
+            wait->deleteLater();
+            tagInBackground(info, {});
+        }
+    });
+    m_artwork->lookUp(segment.song);
+}
+
+void Recorder::tagInBackground(RecordingInfo info, const QByteArray& cover)
+{
     // Tagging rewrites the file: off the GUI thread.
     const QPointer<Recorder> self(this);
     const bool tags = m_options.writeTags;
-    ++m_tagging;
-    QThreadPool::globalInstance()->start([self, info, tags]() mutable {
+    QThreadPool::globalInstance()->start([self, info, tags, cover]() mutable {
         if (tags) {
-            recordingfile::writeTags(info.path, info);
+            recordingfile::writeTags(info.path, info, cover);
         }
         info.bytes = QFileInfo(info.path).size();
         QMetaObject::invokeMethod(

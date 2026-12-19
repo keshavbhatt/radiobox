@@ -1,12 +1,14 @@
 #pragma once
 
 #include "services/player/recording_file.h"
+#include "services/player/song_artwork.h"
 #include "services/player/station.h"
 
 #include <QElapsedTimer>
 #include <QHash>
 #include <QList>
 #include <QObject>
+#include <QPointer>
 #include <QTimer>
 
 #include <memory>
@@ -64,6 +66,8 @@ public:
     /// Pauses before each new connection after the stream dropped; when they run out the
     /// recording ends with failed().
     void setRetryDelays(const QList<int>& delaysMs) { m_retryDelays = delaysMs; }
+    /// Where song files get the cover embedded in their tags from (R2); none without it.
+    void setArtwork(SongArtwork* artwork) { m_artwork = artwork; }
 
     /// Starts recording; false (and failed()) when the player library is missing or the
     /// station has no stream. A recording already running is stopped first.
@@ -111,12 +115,14 @@ private:
     void cutNow();
     void onDumpFinished(quint64 id);
     void finishSegment(Segment segment);
+    void tagInBackground(RecordingInfo info, const QByteArray& cover);
     void onDropped();
     void finishStop();
     void maybeStopped();
 
     std::unique_ptr<MpvHandle> m_mpv;
     std::unique_ptr<RepeatedTitleFilter> m_filler;
+    QPointer<SongArtwork> m_artwork;
     QByteArray m_userAgent;
     QList<int> m_retryDelays{2000, 4000, 8000};
     State m_state = State::Idle;
