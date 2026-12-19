@@ -70,6 +70,12 @@ private Q_SLOTS:
         QTest::newRow("en dash") << u"Ines Morel \u2013 Night Tram"_s << QString() << u"Ines Morel"_s
                                  << u"Night Tram"_s;
         QTest::newRow("tilde") << u"Kaito ~ Paper Lanterns"_s << QString() << u"Kaito"_s << u"Paper Lanterns"_s;
+        // Names written as a file's name, as real stations send them: read with spaces.
+        QTest::newRow("underscores") << u"FA-12-17_FULL_HOUR_TWO_broadcast - Folk Alley"_s << QString()
+                                     << u"FA-12-17 FULL HOUR TWO broadcast"_s << u"Folk Alley"_s;
+        QTest::newRow("underscores alone") << u"Mix_Ronisch_2024_Los_Mejores_Exitos"_s << QString() << QString()
+                                           << u"Mix Ronisch 2024 Los Mejores Exitos"_s;
+        QTest::newRow("one underscore stays") << u"SALEM_x - Night"_s << QString() << u"SALEM_x"_s << u"Night"_s;
         // Film or album - song, as Indian stations send it: the playlist's numbers and codes go.
         QTest::newRow("track number before a film") << u"003 SANAM TERI KASAM - SHEESHE KE GHARON MEIN"_s
                                                     << QString() << u"SANAM TERI KASAM"_s

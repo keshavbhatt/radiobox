@@ -313,6 +313,17 @@ bool isIdentifier(const QString& text)
     return split && digits >= 4 && digits >= letters;
 }
 
+/// A name written as a file's name, "Mix_Los_Mejores_Exitos", read with spaces; one underscore
+/// may be part of a name ("SALEM_x") and stays.
+QString spacedName(QString part)
+{
+    if (part.count(u'_') >= 2 && part.count(u'_') >= part.count(u' ')) {
+        part.replace(u'_', u' ');
+        part = part.simplified();
+    }
+    return part;
+}
+
 /// "Title song" or "Theme song" names no song by itself: the film's name beside it is the title.
 bool isTitleSong(const QString& part)
 {
@@ -428,6 +439,8 @@ SongInfo songtitle::parse(const QString& text, const QString& stationName)
         }
         song.artist.clear();
     }
+    song.artist = spacedName(song.artist);
+    song.title = spacedName(song.title);
     return song;
 }
 
