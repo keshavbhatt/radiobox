@@ -865,14 +865,30 @@ void MainWindow::openFolderMenu(const model::Station& station, bool move)
     popMenu(menu, m_menuAnchor, QCursor::pos());
 }
 
+namespace {
+
+/// A toast's buttons are reached by Tab and F6, not by a press: pressed with the mouse they took
+/// the keyboard, and the toast, going with it, handed it back as a shortcut does, lighting a
+/// focus ring on the card acted on.
+Toast* pressedWithoutFocus(Toast* toast)
+{
+    if (toast->actionButton() != nullptr) {
+        toast->actionButton()->setFocusPolicy(Qt::TabFocus);
+    }
+    toast->dismissButton()->setFocusPolicy(Qt::TabFocus);
+    return toast;
+}
+
+} // namespace
+
 Toast* MainWindow::toast(const QString& text, const QString& action, std::function<void()> onAction)
 {
-    return showToast(m_pages, text, action, std::move(onAction));
+    return pressedWithoutFocus(showToast(m_pages, text, action, std::move(onAction)));
 }
 
 void MainWindow::showProblem(const QString& text, const QString& action, std::function<void()> onAction)
 {
-    Toast* shown = showToast(m_pages, text, action, std::move(onAction), tk::ui::State::Error);
+    Toast* shown = pressedWithoutFocus(showToast(m_pages, text, action, std::move(onAction), tk::ui::State::Error));
     // Read at the listener's pace: it stays until put away, not the usual few seconds. One held
     // while a sheet is open gets its place when the sheet closes.
     shown->installEventFilter(new ToastStays(shown));

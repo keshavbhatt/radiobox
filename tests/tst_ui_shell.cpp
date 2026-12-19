@@ -508,6 +508,29 @@ private Q_SLOTS:
         QVERIFY2(focus == w.window.page(MainWindow::Home), focus->metaObject()->className());
     }
 
+    // A press on a toast's Undo leaves the keyboard where it was: the toast going away with it
+    // passed it on as Tab does, and a focus ring lit up on a card nobody chose.
+    void aToastPressLeavesTheKeyboardWhereItWas()
+    {
+        Window w;
+        w.window.activateWindow();
+        QVERIFY(QTest::qWaitForWindowActive(&w.window));
+        QWidget* place = w.window.page(MainWindow::Home);
+        place->setFocus(Qt::MouseFocusReason);
+        bool undone = false;
+        tk::ui::Toast* shown = w.window.toast(u"Removed Jazz from Favourites."_s, u"Undo"_s, [&undone] { undone = true; });
+        QVERIFY(shown != nullptr);
+        QPushButton* undo = shown->actionButton();
+        QVERIFY(undo != nullptr);
+        const QPointer<tk::ui::Toast> alive(shown);
+        QVERIFY(QTest::qWaitFor([undo] { return undo->isVisible(); }, 2000));
+        QTest::mouseClick(undo, Qt::LeftButton);
+        QVERIFY(undone);
+        QTRY_VERIFY(alive.isNull());
+        QCOMPARE(w.window.focusWidget(), place);
+        QVERIFY(!w.window.testAttribute(Qt::WA_KeyboardFocusChange));
+    }
+
     // Ctrl+R before a station plays says why nothing is recorded.
     void recordKeyBeforeTheStationPlaysSaysWhy()
     {

@@ -57,6 +57,7 @@ protected:
     void resizeEvent(QResizeEvent* event) override;
     void moveEvent(QMoveEvent* event) override;
     void changeEvent(QEvent* event) override;
+    void hideEvent(QHideEvent* event) override;
     bool eventFilter(QObject* watched, QEvent* event) override;
 
 private:
@@ -69,6 +70,9 @@ private:
     [[nodiscard]] int columnWidth() const;
     [[nodiscard]] int rows() const { return (m_count + m_columns - 1) / m_columns; }
     [[nodiscard]] bool holdsFocus(const QWidget* card) const;
+    /// Before the cards from `from` on go: if one has the keyboard, gives it to the card before,
+    /// or to `fallback`.
+    void handOverFocus(int from, QWidget* fallback);
 
     Make m_make;
     Fill m_fill;

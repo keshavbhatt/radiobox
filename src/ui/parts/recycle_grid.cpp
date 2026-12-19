@@ -50,6 +50,7 @@ int RecycleGrid::columnWidth() const
 void RecycleGrid::setCount(int count)
 {
     m_count = std::max(0, count);
+    handOverFocus(m_count, this);
     for (auto it = m_cards.begin(); it != m_cards.end();) {
         if (it.key() >= m_count) {
             it.value()->hide();
@@ -188,6 +189,23 @@ bool RecycleGrid::holdsFocus(const QWidget* card) const
     return card->hasFocus() || card->isAncestorOf(focusWidget());
 }
 
+void RecycleGrid::handOverFocus(int from, QWidget* fallback)
+{
+    // Hidden with the keyboard in it, a card would pass it on to the next control in the window
+    // as Tab does, and light that control's focus ring (unfavouriting the last card lit the
+    // rail's Settings).
+    for (auto it = m_cards.cbegin(); it != m_cards.cend(); ++it) {
+        if (it.key() >= from && holdsFocus(it.value())) {
+            QWidget* before = from > 0 ? m_cards.value(std::min(from, it.key()) - 1) : nullptr;
+            QWidget* to = before != nullptr ? before : fallback;
+            if (to != nullptr) {
+                to->setFocus(Qt::OtherFocusReason);
+            }
+            return;
+        }
+    }
+}
+
 void RecycleGrid::place()
 {
     if (m_placing || !isVisible()) {
@@ -284,6 +302,12 @@ void RecycleGrid::moveEvent(QMoveEvent* event)
 {
     QWidget::moveEvent(event);
     place();
+}
+
+void RecycleGrid::hideEvent(QHideEvent* event)
+{
+    handOverFocus(0, parentWidget());
+    QWidget::hideEvent(event);
 }
 
 void RecycleGrid::changeEvent(QEvent* event)

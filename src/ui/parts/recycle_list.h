@@ -62,6 +62,7 @@ protected:
     void resizeEvent(QResizeEvent* event) override;
     void moveEvent(QMoveEvent* event) override;
     void changeEvent(QEvent* event) override;
+    void hideEvent(QHideEvent* event) override;
     bool eventFilter(QObject* watched, QEvent* event) override;
 
 private:
@@ -75,6 +76,8 @@ private:
     [[nodiscard]] int indexAt(int y) const;
     [[nodiscard]] int heightOf(int kind) const { return m_heights.value(kind, 1); }
     [[nodiscard]] bool holdsFocus(const QWidget* row) const;
+    /// Before `row` goes: if it has the keyboard, gives it to the row before, or to `fallback`.
+    void handOverFocus(int index, QWidget* fallback);
 
     Make m_make;
     Fill m_fill;

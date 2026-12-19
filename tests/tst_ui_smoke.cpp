@@ -10,6 +10,8 @@
 #include "ui/pages/home_page.h"
 #include "ui/parts/controls.h"
 #include "ui/parts/menus.h"
+#include "ui/parts/recycle_grid.h"
+#include "ui/parts/recycle_list.h"
 #include "ui/parts/rows.h"
 #include "ui/parts/station_art.h"
 #include "ui/parts/shelf.h"
@@ -301,6 +303,55 @@ private Q_SLOTS:
 
     // A name is marked where the search matched it, case and accents aside, as the search
     // finds it ("cafe del mar" in "Café del Mar Radio" was found but not marked).
+    // A card or row taken away while it has the keyboard hands it to the one before it, not to
+    // the next control in the window: unfavouriting the last card left a focus ring on the
+    // rail's Settings.
+    void aRemovedCardHandsTheKeyboardBack()
+    {
+        QWidget holder;
+        auto* layout = new QVBoxLayout(&holder);
+        const auto make = [](QWidget* parent) {
+            auto* b = new QPushButton(u"card"_s, parent);
+            b->setFocusPolicy(Qt::StrongFocus);
+            b->setMinimumHeight(30);
+            return b;
+        };
+        const auto fill = [](QWidget*, int) {};
+        auto* grid = new RecycleGrid(make, fill, 4, &holder);
+        auto* list = new RecycleList([make](int, QWidget* parent) { return make(parent); }, fill, &holder);
+        auto* after = new QPushButton(u"after"_s, &holder);
+        layout->addWidget(grid);
+        layout->addWidget(list);
+        layout->addWidget(after);
+        grid->setColumns(3);
+        grid->setCount(3);
+        list->setCount(3);
+        holder.resize(600, 400);
+        holder.show();
+        holder.activateWindow();
+        QVERIFY(QTest::qWaitForWindowActive(&holder));
+        QVERIFY(grid->card(2) != nullptr && list->row(2) != nullptr);
+
+        grid->card(2)->setFocus(Qt::MouseFocusReason);
+        grid->setCount(2);
+        QCOMPARE(QApplication::focusWidget(), grid->card(1));
+        QVERIFY(!holder.testAttribute(Qt::WA_KeyboardFocusChange));
+
+        list->row(2)->setFocus(Qt::MouseFocusReason);
+        list->setCount(2);
+        QCOMPARE(QApplication::focusWidget(), list->row(1));
+
+        // The last one gone: the keyboard stays in the place, not on the next control.
+        grid->card(0)->setFocus(Qt::MouseFocusReason);
+        grid->setCount(0);
+        QVERIFY(QApplication::focusWidget() != after);
+        // A place hides its grid when it is left empty.
+        list->row(1)->setFocus(Qt::MouseFocusReason);
+        list->hide();
+        QVERIFY(QApplication::focusWidget() != after);
+        QVERIFY(!holder.testAttribute(Qt::WA_KeyboardFocusChange));
+    }
+
     void matchesAreMarkedAsTheyAreFound()
     {
         QCOMPARE(matchIn(u"Café del Mar Radio"_s, u"cafe del mar"_s), (std::pair<qsizetype, qsizetype>{0, 12}));

@@ -43,6 +43,7 @@ void RecycleList::setCount(int count)
     m_count = std::max(0, count);
     for (auto it = m_rows.begin(); it != m_rows.end();) {
         if (it.key() >= m_count || m_kinds.value(it.value()) != kindOf(it.key())) {
+            handOverFocus(it.key(), this);
             release(it.value());
             it = m_rows.erase(it);
         } else {
@@ -219,6 +220,21 @@ bool RecycleList::holdsFocus(const QWidget* row) const
     return row->hasFocus() || row->isAncestorOf(focusWidget());
 }
 
+void RecycleList::handOverFocus(int index, QWidget* fallback)
+{
+    // Hidden with the keyboard in it, a row would pass it on to the next control in the window as
+    // Tab does, and light that control's focus ring.
+    QWidget* row = m_rows.value(index);
+    if (row == nullptr || !holdsFocus(row)) {
+        return;
+    }
+    QWidget* before = m_rows.value(std::min(index, m_count) - 1);
+    QWidget* to = before != nullptr && before != row ? before : fallback;
+    if (to != nullptr) {
+        to->setFocus(Qt::OtherFocusReason);
+    }
+}
+
 void RecycleList::place()
 {
     if (m_placing || !isVisible()) {
@@ -315,6 +331,15 @@ void RecycleList::moveEvent(QMoveEvent* event)
 {
     QWidget::moveEvent(event);
     place();
+}
+
+void RecycleList::hideEvent(QHideEvent* event)
+{
+    // Every row goes with the list, so the keyboard goes to what holds it.
+    if (parentWidget() != nullptr && isAncestorOf(focusWidget())) {
+        parentWidget()->setFocus(Qt::OtherFocusReason);
+    }
+    QWidget::hideEvent(event);
 }
 
 void RecycleList::changeEvent(QEvent* event)
