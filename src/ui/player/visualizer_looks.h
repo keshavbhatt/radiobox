@@ -70,12 +70,6 @@ class WaveLook : public VisualizerLook
 {
 public:
     void paint(QPainter& painter, const QRect& box, const VisualizerFrame& frame, double dt) override;
-
-private:
-    /// The soft light round the line, drawn at a quarter of the size and stretched: a wide
-    /// smooth stroke at full size cost 5 ms a paint, and the stretching blurs it as a glow
-    /// should be.
-    QImage m_glow;
 };
 
 /// One thin column a pixel across the width, low notes on the left, each as

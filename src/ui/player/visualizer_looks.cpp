@@ -37,8 +37,8 @@ constexpr float kNear = 0.002F;
 // Wave, px at the base text size.
 constexpr int kWaveLine = 2;
 constexpr int kWaveGlow = 7;
-constexpr double kWaveGlowAlpha = 0.22;
-constexpr double kWaveGlowScale = 4.0;
+constexpr double kWaveGlowAlpha = 0.3;
+constexpr double kWaveLift = 1.8;
 
 // Glow: how quickly a bar follows the sound and its trail follows the bar (shares a second),
 // how high the bars reach, the glow at each tip and the trail behind it (in bar widths), and
@@ -204,8 +204,11 @@ void WaveLook::paint(QPainter& painter, const QRect& box, const VisualizerFrame&
     points.reserve(count);
     for (int i = 0; i < count; ++i) {
         const qreal x = box.left() + (static_cast<qreal>(i) * box.width() / (count - 1));
-        const float level = levels.size() == count ? clamped(levels.at(i)) : 0.5F;
-        points << QPointF(x, box.top() + ((1.0 - static_cast<qreal>(level)) * box.height()));
+        // Lifted, and rounded off as it nears the edges: a radio station's sound seldom swings
+        // past a third of the way out, and a wave that small looked flat.
+        const qreal swing = levels.size() == count ? (static_cast<qreal>(clamped(levels.at(i))) - 0.5) * 2.0 : 0.0;
+        const qreal level = 0.5 + (0.5 * std::tanh(swing * kWaveLift));
+        points << QPointF(x, box.top() + ((1.0 - level) * box.height()));
     }
     // Through the middle of each step, curving at each point: smooth, and still on the sound.
     // Flattened once into a line of short steps, which the painter strokes far quicker than
@@ -224,32 +227,35 @@ void WaveLook::paint(QPainter& painter, const QRect& box, const VisualizerFrame&
     if (wave.size() > 2 && wave.constFirst() == wave.constLast()) {
         wave.removeLast();
     }
+    // Drawn with hairlines only, a few times over with small offsets: the painter draws a
+    // hairline about twenty times quicker than a wider line, which on a tall zigzag took
+    // several milliseconds a paint. Four faint ones round it give the soft light; two strong
+    // ones close together, the line itself. The cost grows with the line's length: about 4 ms
+    // a paint full screen on busy music.
     const QColor accent = tokens().accent;
-
-    const qreal ratio = painter.device() != nullptr ? painter.device()->devicePixelRatioF() : 1.0;
-    const QSize small(std::max(1, static_cast<int>(std::lround(box.width() * ratio / kWaveGlowScale))),
-                      std::max(1, static_cast<int>(std::lround(box.height() * ratio / kWaveGlowScale))));
-    if (m_glow.size() != small) {
-        m_glow = QImage(small, QImage::Format_ARGB32_Premultiplied);
-    }
-    m_glow.fill(Qt::transparent);
-    {
-        QPainter glow(&m_glow);
-        glow.setRenderHint(QPainter::Antialiasing);
-        glow.scale(small.width() / static_cast<qreal>(box.width()), small.height() / static_cast<qreal>(box.height()));
-        glow.translate(-box.topLeft());
-        QColor soft = accent;
-        soft.setAlphaF(static_cast<float>(kWaveGlowAlpha));
-        glow.setPen(QPen(soft, scaled(kWaveGlow), Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
-        glow.drawPolyline(wave);
-    }
-    painter.save();
-    painter.setRenderHint(QPainter::SmoothPixmapTransform);
-    painter.drawImage(QRectF(box), m_glow);
-    painter.restore();
+    const qreal px = 1.0 / (painter.device() != nullptr ? painter.device()->devicePixelRatioF() : 1.0);
+    const qreal reach = scaled(kWaveGlow) * 0.2;
+    QColor soft = accent;
+    soft.setAlphaF(static_cast<float>(kWaveGlowAlpha));
+    QPen pen(soft, 0);
+    pen.setCosmetic(true);
     painter.setRenderHint(QPainter::Antialiasing);
-    painter.setPen(QPen(accent, scaled(kWaveLine), Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
-    painter.drawPolyline(wave);
+    painter.setBrush(Qt::NoBrush);
+    const auto at = [&painter, &wave](qreal dx, qreal dy) {
+        painter.translate(dx, dy);
+        painter.drawPolyline(wave);
+        painter.translate(-dx, -dy);
+    };
+    painter.setPen(pen);
+    at(-reach, 0);
+    at(reach, 0);
+    at(0, -reach);
+    at(0, reach);
+    pen.setColor(accent);
+    painter.setPen(pen);
+    const qreal line = std::max(px, static_cast<qreal>(scaled(kWaveLine)) - px);
+    at(0, 0);
+    at(line / 2, line / 2);
 }
 
 // ---- Mirror ----

@@ -5,6 +5,7 @@
 #include "services/player/player_logging.h"
 
 #include <algorithm>
+#include <cmath>
 
 using namespace Qt::StringLiterals;
 
@@ -73,7 +74,7 @@ QString Visualizer::graph()
     // in RGB: the bars fade from their foot to their tip in a straight line, which is how their
     // heights are read finer than a row.
     // The wave: from a mono mix at 8 kHz (showwaves draws every sample it gets, and its 64
-    // columns show no more), at the same rate as the spectrum, which is the main input of the
+    // columns show no more), on a square-root scale so that quiet passages still move, at the same rate as the spectrum, which is the main input of the
     // overlay: its frames start with the sound, so mpv, which starts the sound with the first
     // picture, cuts none of it. No fps filter: it keeps making pictures after the sound ends,
     // and then a stream that ends is never seen to end. eof_action=endall ends the pictures
@@ -93,7 +94,7 @@ QString Visualizer::graph()
            QString::number(kWide) + u':' + QString::number(kTall) +
            u"[rbcv];[rbw]aformat=channel_layouts=mono:sample_rates=8000,showwaves=s="_s +
            QString::number(kWaveColumns) + u'x' + QString::number(kWaveRows) +
-           u":mode=line:colors=white:rate="_s + rate +
+           u":mode=line:scale=sqrt:colors=white:rate="_s + rate +
            u"[rbwv];[rbcv][rbwv]overlay=x=0:y="_s + QString::number(kSpectrumRows) +
            u":format=rgb:eof_action=endall[vo]"_s;
 }
@@ -258,19 +259,20 @@ void Visualizer::readBars()
 
 void Visualizer::readWave()
 {
+    // showwaves draws a line from the middle to each sample: the sample is the lit row farthest
+    // from the middle.
+    constexpr float kMiddle = (kWaveRows - 1) / 2.0F;
     const uint32_t* pixels = surface();
     m_levels.resize(kWaveColumns);
     m_colours.clear();
     for (int x = 0; x < kWaveColumns; ++x) {
-        int sum = 0;
-        int count = 0;
+        float farthest = kMiddle;
         for (int y = 0; y < kWaveRows; ++y) {
-            if (lit(pixels[((kSpectrumRows + y) * kWide) + x])) {
-                sum += y;
-                ++count;
+            if (lit(pixels[((kSpectrumRows + y) * kWide) + x]) && std::abs(float(y) - kMiddle) > std::abs(farthest - kMiddle)) {
+                farthest = float(y);
             }
         }
-        m_levels[x] = count == 0 ? 0.5F : 1.0F - (float(sum) / float(count)) / float(kWaveRows - 1);
+        m_levels[x] = 1.0F - (farthest / float(kWaveRows - 1));
     }
 }
 
