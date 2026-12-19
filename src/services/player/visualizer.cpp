@@ -52,8 +52,10 @@ QString Visualizer::graph(Mode mode, int fps)
     switch (mode) {
     case Mode::Bars:
         return u"[aid1]asplit[ao][rbv];[rbv]showfreqs=s="_s + size +
+               // minamp is left at FFmpeg's default (1e-6, also its largest allowed value): a
+               // larger one makes FFmpeg refuse the whole graph and no picture comes.
                u":mode=bar:ascale=log:fscale=log:cmode=combined:win_size=2048:averaging=2:"
-               "minamp=0.0001:colors=white,fps="_s +
+               "colors=white,fps="_s +
                rate + u"[vo]"_s;
     case Mode::Wave:
         return u"[aid1]asplit[ao][rbv];[rbv]aformat=channel_layouts=mono,showwaves=s="_s + size +
@@ -66,7 +68,14 @@ QString Visualizer::graph(Mode mode, int fps)
 
 void Visualizer::setFrameRate(int fps)
 {
-    m_fps = std::clamp(fps, 1, 60);
+    fps = std::clamp(fps, 1, 60);
+    if (fps == m_fps) {
+        return;
+    }
+    m_fps = fps;
+    if (m_mode != Mode::Off && m_mpv != nullptr) {
+        m_mpv->setProperty("lavfi-complex", graph(m_mode, m_fps));
+    }
 }
 
 void Visualizer::setMode(Mode mode)
@@ -111,6 +120,18 @@ bool Visualizer::ensureContext()
         return false;
     }
     api.renderSetUpdateCallback(m_context, &Visualizer::renderWakeup, this);
+    // mpv takes any graph and reports one FFmpeg refuses only in its log, then plays on
+    // without it: no picture would ever come.
+    connect(m_mpv, &MpvHandle::logMessage, this,
+            [this](const QString& level, const QString& prefix, const QString& text) {
+                if (m_mode != Mode::Off && prefix == u"lavfi" && (level == u"error" || level == u"fatal")) {
+                    qCWarning(lcVisualizer) << "the player refused the graph:" << text;
+                    m_mode = Mode::Off;
+                    m_mpv->setProperty("lavfi-complex", QString());
+                    Q_EMIT modeChanged(m_mode);
+                    Q_EMIT failed(u"the player refused the visualizer: "_s + text);
+                }
+            });
     return true;
 }
 

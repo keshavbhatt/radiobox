@@ -50,7 +50,7 @@ public:
     [[nodiscard]] bool isAvailable() const;
     [[nodiscard]] Mode mode() const { return m_mode; }
     void setMode(Mode mode);
-    /// Frames a second, 1 to 60 (default 30). Takes effect when the mode is next set.
+    /// Frames a second, 1 to 60 (default 30); a running graph is replaced at once.
     void setFrameRate(int fps);
     [[nodiscard]] int frameRate() const { return m_fps; }
 
