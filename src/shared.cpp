@@ -357,6 +357,7 @@ SettingsSheet::~SettingsSheet() = default;
 SettingsPage* SettingsSheet::addPage(const QString& icon, const QString& name)
 {
     auto* page = new SettingsPage;
+    page->setAccessibleName(name);
     auto* row = new ListRow(name);
     row->setLeadingIcon(icon);
     row->setClickable(true);
@@ -379,6 +380,8 @@ void SettingsSheet::showPane(QWidget* pane)
         QWidget* each = m_panes->itemAt(i)->widget();
         each->setVisible(each == pane);
     }
+    // The pane scrolls from the keyboard too: it is a Tab stop, so it says which page it holds.
+    m_scroll->setAccessibleName(pane != nullptr ? pane->accessibleName() : QString());
 }
 
 SettingsPage* SettingsSheet::addAppearancePage(const QString& themeNote)

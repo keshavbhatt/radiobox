@@ -18,7 +18,11 @@
   its ring, to where it was before (or, when that part is gone, to the part that had it when the
   toast came), instead of leaving it nowhere.
 - A sheet closed from the keyboard gives it back with the focus ring showing, so the user sees where it
-  went; closed with the pointer, no ring is drawn.
+  went; closed with the pointer, no ring is drawn. Opened from the keyboard, its first control shows
+  the ring the same way.
+- Tab lands on a segment box's chosen segment, not its first: before, the theme's "Same as the
+  desktop" took the keyboard while "Dark" was chosen, and Space changed the theme.
+- The Settings sheet's scrolling pane, a Tab stop, is named after the page it shows.
 - The rail's status can be taken away (Rail::clearStatus), for a job that was turned off.
 - A window can hold its toasts back (holdToasts), for a film in full screen: one already showing waits
   too, and let go, the last three come one after another.

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT
+#include "tk/ui/choices.h"
 #include "tk/ui/testing.h"
 #include "tk/ui/ui.h"
 
@@ -478,6 +479,15 @@ private Q_SLOTS:
         QVERIFY(line != nullptr);
         QCOMPARE(line->text(), u"Changes are saved as you make them."_s);
         QCOMPARE(testing::allFaults(m_window), QStringList());
+        // The pane is a Tab stop for scrolling: it says which page it holds.
+        sheet->addAppearancePage();
+        sheet->setCurrentPage(sheet->pageCount() - 1);
+        QScrollArea* pane = nullptr;
+        for (QScrollArea* each : sheet->findChildren<QScrollArea*>()) {
+            pane = (each->focusPolicy() & Qt::TabFocus) != 0 ? each : pane;
+        }
+        QVERIFY(pane != nullptr);
+        QCOMPARE(pane->accessibleName(), u"Appearance"_s);
         sheet->finish(false);
     }
 
@@ -1174,6 +1184,36 @@ private Q_SLOTS:
 
     // Closed with Esc, the sheet gives the keyboard back where the ring shows it; closed with the
     // pointer, no ring is drawn.
+    // Tab lands on the chosen segment, not the first, and the arrows choose from there.
+    void tabLandsOnTheChosenSegment()
+    {
+        QWidget window;
+        auto* layout = new QVBoxLayout(&window);
+        auto* before = new QPushButton(u"Before"_s, &window);
+        auto* box = new SegmentBox({u"Same as the desktop"_s, u"Light"_s, u"Dark"_s}, 2, nullptr, &window);
+        auto* after = new QPushButton(u"After"_s, &window);
+        layout->addWidget(before);
+        layout->addWidget(box);
+        layout->addWidget(after);
+        window.show();
+        window.activateWindow();
+        QVERIFY(QTest::qWaitForWindowActive(&window));
+        before->setFocus(Qt::TabFocusReason);
+        QTest::keyClick(before, Qt::Key_Tab);
+        QCOMPARE(QApplication::focusWidget(), box->segment(2));
+        QTest::keyClick(box->segment(2), Qt::Key_Left);
+        QCOMPARE(box->current(), 1);
+        QTest::keyClick(QApplication::focusWidget(), Qt::Key_Tab);
+        QCOMPARE(QApplication::focusWidget(), after);
+        QTest::keyClick(after, Qt::Key_Backtab, Qt::ShiftModifier);
+        QCOMPARE(QApplication::focusWidget(), box->segment(1));
+        // Chosen from outside, the stop follows.
+        box->setCurrent(0);
+        after->setFocus(Qt::TabFocusReason);
+        QTest::keyClick(after, Qt::Key_Backtab, Qt::ShiftModifier);
+        QCOMPARE(QApplication::focusWidget(), box->segment(0));
+    }
+
     void theKeyboardComesBackInSight()
     {
         QWidget window;
@@ -1204,6 +1244,18 @@ private Q_SLOTS:
         QTest::mouseClick(close, Qt::LeftButton);
         QTRY_VERIFY(opener->hasFocus());
         QVERIFY2(!showsFocusRing(opener), "closed by the pointer, no ring");
+        delete sheet;
+
+        // Opened from the keyboard, the sheet's first part shows its ring; from the pointer, not.
+        QTest::keyClick(opener, Qt::Key_Shift);
+        sheet = open();
+        QTRY_VERIFY(sheet->isAncestorOf(QApplication::focusWidget()));
+        QVERIFY2(showsFocusRing(QApplication::focusWidget()), "opened by a key, the sheet shows where the keyboard is");
+        delete sheet;
+        QTest::mouseClick(opener, Qt::LeftButton);
+        sheet = open();
+        QTRY_VERIFY(sheet->isAncestorOf(QApplication::focusWidget()));
+        QVERIFY2(!showsFocusRing(QApplication::focusWidget()), "opened by the pointer, no ring");
         delete sheet;
     }
 };
