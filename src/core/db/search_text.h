@@ -32,8 +32,12 @@ struct Range
 /// colouring the typed word in results.
 [[nodiscard]] QList<Range> matches(QStringView text, QStringView query);
 
-/// The number of single-character edits from a to b (Levenshtein), or limit + 1 when it is more
-/// than limit.
+/// The number of single-character edits from a to b, two neighbours swapped counting as one
+/// ("radoi" is one from "radio"), or limit + 1 when it is more than limit.
 [[nodiscard]] int editDistance(QStringView a, QStringView b, int limit);
+
+/// A word where letters and digits meet split there: "radio1" -> "radio", "1"; "4u" -> "4", "u".
+/// A word that does not mix them comes back alone.
+[[nodiscard]] QStringList gluedParts(const QString& word);
 
 } // namespace radiobird::core::db::text

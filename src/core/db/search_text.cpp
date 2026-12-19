@@ -157,6 +157,8 @@ int editDistance(QStringView a, QStringView b, int limit)
     if (std::abs(n - m) > limit) {
         return limit + 1;
     }
+    // Three rows: a swap of neighbours looks two rows back (optimal string alignment).
+    std::vector<int> before(static_cast<std::size_t>(m) + 1);
     std::vector<int> previous(static_cast<std::size_t>(m) + 1);
     std::vector<int> current(static_cast<std::size_t>(m) + 1);
     std::iota(previous.begin(), previous.end(), 0);
@@ -167,15 +169,34 @@ int editDistance(QStringView a, QStringView b, int limit)
             const auto uj = static_cast<std::size_t>(j);
             const int cost = a[i - 1] == b[j - 1] ? 0 : 1;
             current[uj] = std::min({previous[uj] + 1, current[uj - 1] + 1, previous[uj - 1] + cost});
+            if (i > 1 && j > 1 && a[i - 1] == b[j - 2] && a[i - 2] == b[j - 1]) {
+                current[uj] = std::min(current[uj], before[uj - 2] + 1);
+            }
             rowBest = std::min(rowBest, current[uj]);
         }
-        if (rowBest > limit) {
+        // A swap can still bring the next row one lower than this row's best: allow for it.
+        if (rowBest > limit + 1) {
             return limit + 1;
         }
+        std::swap(before, previous);
         std::swap(previous, current);
     }
     const int distance = previous[static_cast<std::size_t>(m)];
     return distance > limit ? limit + 1 : distance;
+}
+
+QStringList gluedParts(const QString& word)
+{
+    QStringList parts;
+    qsizetype start = 0;
+    for (qsizetype i = 1; i < word.size(); ++i) {
+        if (word[i].isDigit() != word[i - 1].isDigit()) {
+            parts << word.mid(start, i - start);
+            start = i;
+        }
+    }
+    parts << word.mid(start);
+    return parts;
 }
 
 } // namespace radiobird::core::db::text

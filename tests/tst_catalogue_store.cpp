@@ -103,6 +103,12 @@ private Q_SLOTS:
         QVERIFY(text::matches(u"Nojazz", u"jazz").isEmpty());
         QCOMPARE(text::editDistance(u"zindgi", u"zindagi", 2), 1);
         QCOMPARE(text::editDistance(u"abc", u"xyzw", 2), 3);
+        // Two neighbours swapped are one slip, not two.
+        QCOMPARE(text::editDistance(u"radoi", u"radio", 1), 1);
+        QCOMPARE(text::editDistance(u"kxep", u"kexp", 1), 1);
+        QCOMPARE(text::editDistance(u"ab", u"ba", 2), 1);
+        QCOMPARE(text::gluedParts(u"radio1"_s), (QStringList{u"radio"_s, u"1"_s}));
+        QCOMPARE(text::gluedParts(u"jazz"_s), QStringList{u"jazz"_s});
     }
 
     void logoTiles()
@@ -276,6 +282,27 @@ private Q_SLOTS:
         QCOMPARE(s.reader->suggestions(q.text), QStringList());
         q.text = u"rqqqx"_s;
         QCOMPARE(s.reader->suggestions(q.text), QStringList());
+        // Two letters swapped: the word with the same letters, not one a letter off.
+        q.text = u"radoi zindagi"_s;
+        QCOMPARE(s.reader->suggestions(q.text).value(0), u"radio zindagi"_s);
+        q.text = u"rock dipot"_s;
+        QCOMPARE(s.reader->suggestions(q.text).value(0), u"rock depot"_s);
+    }
+
+    void gluedWordsFindTheirParts()
+    {
+        Store s = open(u"glued.sqlite"_s);
+        StationList list = small();
+        list << station(u"r1"_s, u"BBC Radio 1"_s, u"United Kingdom"_s, u"GB"_s, u"pop"_s, 900)
+             << station(u"r2"_s, u"BCC Gospel"_s, u"Nigeria"_s, u"NG"_s, u"gospel"_s, 3);
+        QVERIFY(fill(*s.writer, list));
+        StationQuery q;
+        q.text = u"bbc radio1"_s;
+        QCOMPARE(names(s.reader->search(q)), QStringList{u"BBC Radio 1"_s});
+        // "bcc" finds a station alone, but not with the other words: it is the typo.
+        q.text = u"bcc radio 1"_s;
+        QCOMPARE(s.reader->count(q), 0);
+        QCOMPARE(s.reader->suggestions(q.text).value(0), u"bbc radio 1"_s);
     }
 
     void replaceKeepsLocalMarks()

@@ -95,12 +95,23 @@ CatalogueReader::Sql CatalogueReader::build(const StationQuery& query, bool coun
     auto bind = [&sql](const QString& name, const QVariant& value) { sql.values.append({name, value}); };
 
     if (useFullText) {
+        const auto term = [](const QString& w) { return u'"' + w + u"\"*"_s; };
         QStringList terms;
         for (const QString& w : words) {
-            terms << u'"' + w + u"\"*"_s;
+            // "radio1" also finds "Radio 1", as people type it.
+            const QStringList parts = text::gluedParts(w);
+            if (parts.size() > 1) {
+                QStringList each;
+                for (const QString& part : parts) {
+                    each << term(part);
+                }
+                terms << u"(%1 OR (%2))"_s.arg(term(w), each.join(u" AND "_s));
+            } else {
+                terms << term(w);
+            }
         }
         where << u"stations_fts MATCH :match"_s;
-        bind(u":match"_s, terms.join(u' '));
+        bind(u":match"_s, terms.join(u" AND "_s));
     } else {
         for (qsizetype i = 0; i < words.size(); ++i) {
             const QString name = u":w%1"_s.arg(i);
@@ -312,7 +323,7 @@ StationList CatalogueReader::alternatives(const QString& uuid) const
     return result;
 }
 
-QString CatalogueReader::correctedWord(const QString& word) const
+QString CatalogueReader::correctedWord(const QString& word, bool other) const
 {
     if (!m_fullText || word.size() < 3) {
         return word;
@@ -327,12 +338,20 @@ QString CatalogueReader::correctedWord(const QString& word) const
         Connection::logError(q);
         return word;
     }
+    // Two letters swapped ("kxep" for "kexp") is the commonest slip: among equally near words,
+    // the one with the same letters wins over a more used one ("keep").
+    const auto letters = [](QString w) {
+        std::ranges::sort(w);
+        return w;
+    };
+    const QString sameLetters = letters(word);
     QString best = word;
     int bestDistance = limit + 1;
+    bool bestSwapped = false;
     int bestDocs = 0;
     while (q.next()) {
         const QString term = q.value(0).toString();
-        if (std::abs(term.size() - word.size()) > limit) {
+        if (std::abs(term.size() - word.size()) > limit || (other && term == word)) {
             continue;
         }
         const int distance = text::editDistance(word, term, limit);
@@ -342,9 +361,12 @@ QString CatalogueReader::correctedWord(const QString& word) const
             continue;
         }
         const int docs = q.value(1).toInt();
-        if (distance < bestDistance || (distance == bestDistance && docs > bestDocs)) {
+        const bool swapped = term.size() == word.size() && letters(term) == sameLetters;
+        if (distance < bestDistance ||
+            (distance == bestDistance && (swapped != bestSwapped ? swapped : docs > bestDocs))) {
             best = term;
             bestDistance = distance;
+            bestSwapped = swapped;
             bestDocs = docs;
         }
     }
@@ -355,15 +377,29 @@ QStringList CatalogueReader::suggestions(const QString& searched, int max) const
 {
     RADIOBIRD_DB_GUARD();
     const QStringList words = text::words(searched);
+    const auto finds = [this](const QString& candidate) {
+        StationQuery q;
+        q.text = candidate;
+        return count(q) > 0;
+    };
     QStringList corrected;
     for (const QString& w : words) {
-        StationQuery one;
-        one.text = w;
-        corrected << (count(one) > 0 ? w : correctedWord(w));
+        corrected << (finds(w) ? w : correctedWord(w));
     }
     QStringList candidates;
     if (corrected != words) {
         candidates << corrected.join(u' ');
+    }
+    // Each word that finds stations alone but not with the others may be the typo: "bcc radio 1"
+    // offers "bbc radio 1" before dropping words.
+    if (corrected.size() > 1 && !finds(corrected.join(u' '))) {
+        for (qsizetype i = 0; i < corrected.size(); ++i) {
+            QStringList changed = corrected;
+            changed[i] = correctedWord(corrected.at(i), true);
+            if (changed[i] != corrected.at(i)) {
+                candidates << changed.join(u' ');
+            }
+        }
     }
     // Then the longest runs of words that find something on their own.
     for (qsizetype length = corrected.size() - 1; length > 0; --length) {
@@ -376,12 +412,10 @@ QStringList CatalogueReader::suggestions(const QString& searched, int max) const
         if (result.size() >= max) {
             break;
         }
-        StationQuery q;
-        q.text = candidate;
         const bool coveredByEarlier =
             std::any_of(result.cbegin(), result.cend(),
                         [&candidate](const QString& r) { return r.split(u' ').contains(candidate); });
-        if (!result.contains(candidate) && !coveredByEarlier && count(q) > 0) {
+        if (!result.contains(candidate) && !coveredByEarlier && finds(candidate)) {
             result << candidate;
         }
     }

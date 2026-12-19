@@ -100,7 +100,10 @@ public:
 private:
     struct Sql;
     [[nodiscard]] Sql build(const StationQuery& query, bool counting) const;
-    [[nodiscard]] QString correctedWord(const QString& word) const;
+    /// The listed word nearest `word` (a typo or two away, the most used of equals, a swap of
+    /// neighbours first); `word` itself when none is near. With `other`, never `word` itself:
+    /// for a word that finds stations alone but not with the others ("bcc" for "bbc").
+    [[nodiscard]] QString correctedWord(const QString& word, bool other = false) const;
     [[nodiscard]] QDateTime now() const;
 
     const core::db::Connection& m_connection;
