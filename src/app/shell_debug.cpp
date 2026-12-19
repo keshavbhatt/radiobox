@@ -124,8 +124,13 @@ bool openShellStep(ui::MainWindow& window, ui::model::FakeData* data, const QStr
             row->setForcedHover(true);
             QMenu* menu = window.openFavouriteMenu(row->station(), row->moreButton(), {});
             if (QAction* folder = ui::menuAction(menu, u"folder"_s)) {
+                // Once the menu's window is gone: offscreen it takes every popup with it.
+                folder->setParent(&window);
                 menu->close();
-                folder->trigger();
+                QTimer::singleShot(100, folder, [folder] {
+                    folder->trigger();
+                    folder->deleteLater();
+                });
             }
         }
     } else if (what == u"new-folder"_s) {

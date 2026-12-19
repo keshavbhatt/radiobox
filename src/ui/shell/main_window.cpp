@@ -582,8 +582,11 @@ QMenu* MainWindow::buildStationMenu(const model::Station& station, bool inFavour
     connect(menuAction(menu, u"play"_s), &QAction::triggered, this, [this, station] { m_player.play(station); });
     connect(menuAction(menu, u"favourite"_s), &QAction::triggered, this,
             [this, station, favourite] { changeFavourite(station, !favourite); });
-    connect(menuAction(menu, u"folder"_s), &QAction::triggered, this,
-            [this, station, inFavourites] { openFolderMenu(station, inFavourites); });
+    // Queued: the station menu is still closing when its item fires, and a menu opened then
+    // closes with it.
+    connect(
+        menuAction(menu, u"folder"_s), &QAction::triggered, this,
+        [this, station, inFavourites] { openFolderMenu(station, inFavourites); }, Qt::QueuedConnection);
     connect(menuAction(menu, u"edit"_s), &QAction::triggered, this, [this, station] { openEditStation(station); });
     connect(menuAction(menu, u"copyAddress"_s), &QAction::triggered, this,
             [station] { QGuiApplication::clipboard()->setText(station.address); });

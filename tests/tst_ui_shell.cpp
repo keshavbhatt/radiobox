@@ -17,6 +17,7 @@
 #include "ui/pages/history_page.h"
 #include "ui/shell/playing_bar.h"
 #include "ui/parts/menus.h"
+#include "ui/parts/rows.h"
 #include "ui/shell/desk.h"
 #include "ui/shell/info_sheets.h"
 #include "ui/shell/main_window.h"
@@ -34,6 +35,7 @@
 #include <QMenu>
 #include <QPushButton>
 #include <QShortcut>
+#include <QToolButton>
 #include <QSignalSpy>
 #include <QTest>
 
@@ -462,6 +464,35 @@ private Q_SLOTS:
         QVERIFY(record != nullptr);
         QCOMPARE(record->text(), u"Stop recording"_s);
         menu->close();
+    }
+
+    // Move to a folder in a favourite's menu opens the list of folders.
+    void moveToAFolderOpensTheFolders()
+    {
+        Window w;
+        w.window.openPlace(MainWindow::Favourites);
+        w.window.favouritesPage()->setView(FavouritesPage::View::List);
+        QCoreApplication::processEvents();
+        StationRow* row = w.window.favouritesPage()->row(1);
+        QVERIFY(row != nullptr);
+        QMenu* menu = w.window.openFavouriteMenu(row->station(), row->moreButton(), {});
+        QAction* folder = menuAction(menu, u"folder"_s);
+        QVERIFY(folder != nullptr);
+        // Offscreen, the closing menu's window takes the focus with it and closes every popup;
+        // a desktop does not. The item is kept past its menu to fire once that is over.
+        folder->setParent(&w.window);
+        menu->close();
+        QCoreApplication::processEvents();
+        folder->trigger();
+        QCoreApplication::processEvents();
+        QMenu* folders = nullptr;
+        for (QWidget* top : QApplication::topLevelWidgets()) {
+            if (top->objectName() == u"folderMenu" && top->isVisible()) {
+                folders = qobject_cast<QMenu*>(top);
+            }
+        }
+        QVERIFY(folders != nullptr);
+        folders->close();
     }
 
     void trayMenuFollowsThePlayer()
