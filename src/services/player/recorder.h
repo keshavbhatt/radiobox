@@ -87,7 +87,7 @@ Q_SIGNALS:
     /// A file is complete and named (and tagged when it could be).
     void recordingFinished(const radiobird::services::RecordingInfo& info);
     void failed(const QString& reason);
-    /// Stop() is done: every file is closed.
+    /// Stop() is done: every file is closed. Always comes after stop() has returned.
     void stopped();
 
 private:
@@ -104,6 +104,7 @@ private:
     void setState(State state);
     void load();
     void onPlaybackRestarted();
+    void onCodec(quint64 id, int error, const QVariant& codec);
     void onMetadata(const QVariantMap& metadata);
     void onCacheTime(double cacheTime);
     void beginSegment(double start, const SongInfo& song, bool complete);
@@ -139,6 +140,7 @@ private:
     double m_changedAt = 0.0;
     SongInfo m_nextSong;
 
+    quint64 m_codecRead = 0;
     quint64 m_dump = 0;
     Segment m_current;
     QHash<quint64, Segment> m_running;

@@ -170,7 +170,7 @@ QJsonObject RecordingInfo::toJson() const
         {u"title"_s, title},
         {u"seconds"_s, seconds},
         {u"bytes"_s, bytes},
-        {u"finished"_s, finishedAt.toString(Qt::ISODate)},
+        {u"finished"_s, finishedAt.toString(Qt::ISODateWithMs)},
         {u"complete"_s, complete},
         {u"whole"_s, whole},
     };

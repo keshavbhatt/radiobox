@@ -19,9 +19,12 @@ namespace radiobird::services {
 
 namespace {
 
-QString timeArg(double seconds)
+/// dump-cache's start: a time, or the start of what is cached for a negative one. mpv takes
+/// "no" there but then dumps nothing and ends the command at once; a start before the cache is
+/// moved up to the cache's first packet.
+QString startArg(double seconds)
 {
-    return seconds < 0 ? u"no"_s : QString::number(seconds, 'f', 3);
+    return seconds < 0 ? u"-1000000"_s : QString::number(seconds, 'f', 3);
 }
 
 } // namespace
@@ -93,8 +96,18 @@ bool Recorder::ensureHandle()
         return false;
     }
     connect(m_mpv.get(), &MpvHandle::playbackRestarted, this, &Recorder::onPlaybackRestarted);
+    connect(m_mpv.get(), &MpvHandle::propertyRead, this, &Recorder::onCodec);
     connect(m_mpv.get(), &MpvHandle::commandFinished, this,
-            [this](quint64 id, int, const QVariant&) { onDumpFinished(id); });
+            [this](quint64 id, int error, const QVariant&) {
+                if (error < 0) {
+                    qCDebug(lcRecorder) << "command" << id << "ended:" << m_mpv->errorString(error);
+                }
+                onDumpFinished(id);
+            });
+    connect(m_mpv.get(), &MpvHandle::logMessage, this, [](const QString& level, const QString& prefix, const QString& text) {
+        qCDebug(lcRecorder).noquote() << "mpv" << level << prefix << text;
+    });
+    m_mpv->requestLog("warn");
     connect(m_mpv.get(), &MpvHandle::fileEnded, this, [this](const MpvHandle::EndFile& end) {
         if (end.reason == MPV_END_FILE_REASON_EOF || end.reason == MPV_END_FILE_REASON_ERROR) {
             onDropped();
@@ -181,6 +194,23 @@ void Recorder::onPlaybackRestarted()
         return;
     }
     m_retry = 0;
+    // The file's name needs the codec, and the track's change may come only after this event:
+    // ask for it, and begin when the answer comes.
+    m_codecRead = m_mpv->readProperty("current-tracks/audio/codec");
+}
+
+void Recorder::onCodec(quint64 id, int error, const QVariant& codec)
+{
+    if (id == 0 || id != m_codecRead) {
+        return;
+    }
+    m_codecRead = 0;
+    if (m_state != State::Connecting && m_state != State::Reconnecting) {
+        return;
+    }
+    if (error >= 0 && !codec.toString().isEmpty()) {
+        m_extension = recordingfile::extensionFor(codec.toString());
+    }
     if (m_extension.isEmpty()) {
         m_extension = u"mka"_s;
     }
@@ -248,7 +278,12 @@ void Recorder::beginSegment(double start, const SongInfo& song, bool complete)
         m_dump = 0;
     }
     if (m_options.perSong && song.isEmpty() && m_sawTitles) {
-        // Adverts and station talk between songs are not kept.
+        // Adverts and station talk between songs are not kept. A continuous dump ends only
+        // when another starts or it is aborted: with no next file, the last one is aborted
+        // here, or it would run on through the advert.
+        for (auto it = m_running.cbegin(); it != m_running.cend(); ++it) {
+            m_mpv->abortCommand(it.key());
+        }
         m_current = {};
         return;
     }
@@ -262,8 +297,8 @@ void Recorder::beginSegment(double start, const SongInfo& song, bool complete)
         .end = 0.0,
         .complete = complete,
     };
-    m_dump = m_mpv->command({u"dump-cache"_s, timeArg(start), u"no"_s, m_current.tempPath});
-    qCDebug(lcRecorder) << "file from" << timeArg(start) << song.display();
+    m_dump = m_mpv->command({u"dump-cache"_s, startArg(start), u"no"_s, m_current.tempPath});
+    qCDebug(lcRecorder) << "file from" << startArg(start) << song.display();
 }
 
 void Recorder::onDumpFinished(quint64 id)
@@ -390,7 +425,8 @@ void Recorder::finishStop()
     setState(State::Idle);
     qCInfo(lcRecorder) << "stopped recording" << m_station.name;
     m_stopPending = true;
-    maybeStopped();
+    // Never from inside stop(): whoever called it may connect to stopped() just after.
+    QMetaObject::invokeMethod(this, &Recorder::maybeStopped, Qt::QueuedConnection);
 }
 
 void Recorder::maybeStopped()
