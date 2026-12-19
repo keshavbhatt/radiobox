@@ -1,0 +1,116 @@
+# Builds Radiobird on Windows (MSVC, the official Qt) and packs it as an MSIX for the Microsoft
+# Store. A workflow of its own, so that a Windows failure never holds back the snap, which waits
+# for CI. Runs for pushes to main and for version tags: the package of a tagged commit is the one
+# uploaded in Partner Center, by hand (the draft release ci-windows-<tag>).
+#
+# The player library (libmpv-2.dll) is cross-built on Linux with MinGW-w64 from the pinned
+# sources in packaging/player, kept in the Actions cache while those files stay the same, and
+# handed to the Windows job for one day.
+name: Windows
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+    paths-ignore: ['README.md', 'packaging/flatpak/**', 'packaging/aur/**', 'snap/**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+
+jobs:
+  libmpv:
+    name: libmpv for Windows (MinGW-w64, cross-built)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/cache@v4
+        id: cache
+        with:
+          path: libmpv-win
+          key: libmpv-win-${{ hashFiles('packaging/player/build-libmpv.sh', 'packaging/player/sources.tsv') }}
+      - name: Cross compiler and build tools
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends gcc-mingw-w64-x86-64-posix \
+            g++-mingw-w64-x86-64-posix binutils-mingw-w64-x86-64 meson nasm ninja-build pkg-config python3
+      - name: Build
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: packaging/player/build-libmpv.sh mingw64 "$RUNNER_TEMP/libmpv-work" libmpv-win
+      - uses: actions/upload-artifact@v4
+        with:
+          name: libmpv-win
+          path: libmpv-win
+          retention-days: 1
+
+  msix:
+    name: Windows (MSVC, MSIX for the Microsoft Store)
+    needs: libmpv
+    permissions:
+      contents: write # the CI draft release
+    runs-on: windows-2022
+    timeout-minutes: 60
+    env:
+      QT_VERSION: "6.11.2"
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: libmpv-win
+          path: libmpv-win
+
+      # aqtinstall cannot read Qt 6.11's per-compiler Windows repository yet; fetch-qt.py
+      # reads it and checks every archive's SHA-1.
+      - name: Qt
+        shell: pwsh
+        run: |
+          $prefix = python packaging/windows/fetch-qt.py --host windows_x86 --version $env:QT_VERSION `
+            --compiler msvc2022_64 --modules qtbase qtsvg qtimageformats --dest C:/Qt
+          "CMAKE_PREFIX_PATH=$prefix" | Out-File -FilePath $env:GITHUB_ENV -Append
+          "$prefix/bin" | Out-File -FilePath $env:GITHUB_PATH -Append
+
+      - uses: ilammy/msvc-dev-cmd@v1
+
+      # The station list the app starts with. Without it the app still works and fetches the
+      # list at its first start.
+      - name: Station list
+        continue-on-error: true
+        run: python scripts/fetch-stations.py
+
+      - name: Configure
+        shell: pwsh
+        run: >
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DRADIOBIRD_BUILD_TESTS=ON
+          -DRADIOBIRD_TEST_LIBMPV="$PWD/libmpv-win/bin/libmpv-2.dll"
+
+      - name: Build
+        run: cmake --build build
+
+      - name: Test
+        env:
+          QT_QPA_PLATFORM: offscreen
+          # The offscreen platform reads fonts from a folder; the system's fonts give the text
+          # the sizes it has on Windows.
+          QT_QPA_FONTDIR: C:/Windows/Fonts
+        run: ctest --test-dir build --output-on-failure
+
+      - name: Package (MSIX)
+        shell: pwsh
+        run: packaging/windows/package-windows.ps1 -Build build -Mpv libmpv-win -Out dist-windows
+
+      # The packages go to this branch's draft release (packaging/windows/ci-draft.sh), which only
+      # people with write access see; release files do not use the Actions artifact storage
+      # allowance. Allowed to fail: keeping a copy must not turn the run red.
+      - name: Keep the packages in the CI draft release
+        continue-on-error: true
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: packaging/windows/ci-draft.sh windows dist-windows
