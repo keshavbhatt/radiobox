@@ -288,6 +288,25 @@ private Q_SLOTS:
         w.faultless();
     }
 
+    void aVeryLongTitleKeepsTheLayout()
+    {
+        Window w;
+        w.openNowPlaying();
+        const int wide = w.page().width();
+        model::PlayingState state = w.data.player()->state();
+        state.song.artist = u"Long Artist"_s;
+        state.song.title = QString(4000, u'a');
+        w.data.player()->setState(state);
+        QCoreApplication::processEvents();
+        QCOMPARE(w.window.width(), 1280);
+        QCOMPARE(w.page().width(), wide);
+        w.screens().openFullScreen(false);
+        QCoreApplication::processEvents();
+        QCOMPARE(w.screens().fullScreen()->width(), w.window.width());
+        w.screens().closeFullScreen();
+        w.faultless();
+    }
+
     void streamsMenu()
     {
         Window w;
