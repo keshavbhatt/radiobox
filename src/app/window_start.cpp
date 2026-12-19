@@ -14,6 +14,7 @@
 #include "ui/look.h"
 #include "ui/model/fake_data.h"
 #include "ui/model/fake_player_tools.h"
+#include "ui/pages/favourites_page.h"
 #include "ui/shell/main_window.h"
 
 #include <QApplication>
@@ -83,6 +84,12 @@ int runWindow(QApplication& app, bool demo)
         window = std::make_unique<ui::MainWindow>(ui::Sources{*real->catalogue(), *real->library(), *real->player(), real->recordings()});
     }
     window->resize(kStartWidth, kStartHeight);
+    // Favourites open as they were last shown, as cards or as a list.
+    ui::FavouritesPage* favourites = window->favouritesPage();
+    favourites->setView(settings.favouritesAsList() ? ui::FavouritesPage::View::List : ui::FavouritesPage::View::Cards);
+    QObject::connect(favourites, &ui::FavouritesPage::viewChosen, &settings, [&settings](ui::FavouritesPage::View view) {
+        settings.setFavouritesAsList(view == ui::FavouritesPage::View::List);
+    });
 
     // The desktop's media controls, on the real player only: pictures and tests stay off the bus.
     std::unique_ptr<platform::MediaControls> controls;

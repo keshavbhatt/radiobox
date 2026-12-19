@@ -26,6 +26,7 @@
 #include <QPushButton>
 #include <QScrollBar>
 #include <QToolButton>
+#include <QSignalBlocker>
 #include <QVBoxLayout>
 
 using namespace Qt::StringLiterals;
@@ -84,7 +85,10 @@ FavouritesPage::FavouritesPage(model::Library& library, QWidget* parent)
     m_views->setAccessibleName(tr("Show as"));
     connect(m_newFolder, &QPushButton::clicked, this, &FavouritesPage::newFolderRequested);
     connect(m_views, &SegmentBox::currentChanged, this,
-            [this](int index) { setView(index == 0 ? View::Cards : View::List); });
+            [this](int index) {
+                setView(index == 0 ? View::Cards : View::List);
+                Q_EMIT viewChosen(m_view);
+            });
 
     auto* listColumn = new QVBoxLayout(m_listHolder);
     listColumn->setContentsMargins(0, 0, 0, 0);
@@ -173,7 +177,10 @@ void FavouritesPage::setView(View view)
         return;
     }
     m_view = view;
-    m_views->setCurrent(view == View::Cards ? 0 : 1);
+    {
+        const QSignalBlocker quiet(m_views);
+        m_views->setCurrent(view == View::Cards ? 0 : 1);
+    }
     rebuild();
 }
 

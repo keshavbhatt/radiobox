@@ -22,7 +22,7 @@ namespace {
 constexpr int kHeight = 64;
 constexpr int kSearchWide = 460;
 constexpr int kSearchNarrow = 300;
-/// The catalogue rounded down to the thousand, as "69,000".
+/// The catalogue rounded down to the thousand, as "64,000".
 constexpr int kRoundTo = 1000;
 
 QString placeholderFor(int count, bool narrow)

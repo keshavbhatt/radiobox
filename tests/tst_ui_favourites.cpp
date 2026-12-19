@@ -17,6 +17,7 @@
 #include "ui/sheets/station_sheet.h"
 #include "ui/sheets/transfer_sheets.h"
 
+#include <QAbstractButton>
 #include <QApplication>
 #include <QCheckBox>
 #include <QComboBox>
@@ -105,6 +106,25 @@ private Q_SLOTS:
         QCoreApplication::processEvents();
         QVERIFY(w.page()->row(0) != nullptr);
         w.faultless();
+    }
+
+    void theViewChoiceIsTold()
+    {
+        Window w;
+        QSignalSpy chosen(w.page(), &FavouritesPage::viewChosen);
+        QAbstractButton* list = nullptr;
+        for (QAbstractButton* b : w.page()->findChildren<QAbstractButton*>()) {
+            if (b->text() == u"List"_s && qobject_cast<tk::ui::SegmentBox*>(b->parentWidget()) != nullptr) {
+                list = b;
+            }
+        }
+        QVERIFY(list != nullptr);
+        list->click();
+        QCOMPARE(chosen.size(), 1);
+        QCOMPARE(w.page()->view(), FavouritesPage::View::List);
+        // Set from the saved choice: nothing to tell.
+        w.page()->setView(FavouritesPage::View::Cards);
+        QCOMPARE(chosen.size(), 1);
     }
 
     void removingSaysSoAndUndoes()

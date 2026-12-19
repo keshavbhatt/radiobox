@@ -74,7 +74,7 @@ constexpr std::array kStyles{
     StyleRow{u"Devotional", 44}, StyleRow{u"Talk", 100},     StyleRow{u"Hip hop", 286},    StyleRow{u"Oldies", 20},
 };
 
-constexpr int kStationCount = 69330;
+constexpr int kStationCount = 64330;
 constexpr int kVolume = 72;
 constexpr int kRecorded = (4 * 60) + 12;
 constexpr int kSleepLeft = (24 * 60) + 10;

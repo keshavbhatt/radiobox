@@ -41,6 +41,7 @@ const std::array<Default, keys::kAll.size()>& defaults()
         Default{.key = keys::kAlarm, .value = QByteArray()},
         Default{.key = keys::kPlayLastStation, .value = false},
         Default{.key = keys::kSongCovers, .value = true},
+        Default{.key = keys::kFavouritesView, .value = u"cards"_s},
     };
     return kTable;
 }
@@ -347,6 +348,16 @@ void Settings::setSongCovers(bool get)
     if (writeBool(keys::kSongCovers, get)) {
         Q_EMIT songCoversChanged(get);
     }
+}
+
+bool Settings::favouritesAsList() const
+{
+    return read(keys::kFavouritesView).toString() == u"list";
+}
+
+void Settings::setFavouritesAsList(bool list)
+{
+    write(keys::kFavouritesView, list ? u"list"_s : u"cards"_s);
 }
 
 } // namespace radiobird::core

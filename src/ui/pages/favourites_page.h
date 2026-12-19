@@ -69,6 +69,8 @@ public:
     QMenu* openMoreMenu();
 
 Q_SIGNALS:
+    /// The user chose cards or a list.
+    void viewChosen(radiobird::ui::FavouritesPage::View view);
     void playRequested(const radiobird::ui::model::Station& station);
     /// A station's menu, opened here: pin, move and folder entries come with it.
     void stationMenuRequested(const radiobird::ui::model::Station& station, QWidget* anchor, const QPoint& globalPos);

@@ -108,6 +108,9 @@ public:
     /// "Get covers for songs": the artist and title go to MusicBrainz (P5).
     [[nodiscard]] bool songCovers() const;
     void setSongCovers(bool get);
+    /// Favourites as a list rather than cards, as last chosen.
+    [[nodiscard]] bool favouritesAsList() const;
+    void setFavouritesAsList(bool list);
 
 Q_SIGNALS:
     void themeChanged(radiobird::core::Settings::Theme theme);

@@ -107,6 +107,18 @@ private Q_SLOTS:
         m_catalogue->setReportPlays(false);
     }
 
+    void favouritesViewIsKept()
+    {
+        const QString file = m_dir.filePath(u"view.conf"_s);
+        {
+            core::Settings settings(file);
+            QVERIFY(!settings.favouritesAsList());
+            settings.setFavouritesAsList(true);
+        }
+        core::Settings again(file);
+        QVERIFY(again.favouritesAsList());
+    }
+
     void foldersPinsAndOrder()
     {
         services::library::Library library;

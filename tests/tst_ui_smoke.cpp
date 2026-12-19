@@ -147,7 +147,7 @@ private Q_SLOTS:
         Window w(QSize(900, 600));
         w.data.apply(u"bar:rec-other"_s);
         QVERIFY(!w.window.playingBar()->volume()->isVisible());
-        QCOMPARE(w.window.topBar()->search()->placeholderText(), u"Search 69,000 stations"_s);
+        QCOMPARE(w.window.topBar()->search()->placeholderText(), u"Search 64,000 stations"_s);
     }
 
     void firstStart()
