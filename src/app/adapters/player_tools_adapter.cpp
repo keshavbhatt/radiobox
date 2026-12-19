@@ -327,8 +327,10 @@ ui::model::StationFacts PlayerToolsAdapter::facts() const
             said.bitrateKbps = listed.at(i).bitrateKbps;
             label = streamText(said, false);
         }
+        // Before the first sound of a station listed without its format, the stream heard says
+        // nothing yet: it is named by its place too, never left a blank row.
         if (label.isEmpty()) {
-            label = current ? facts.stream : tr("Choice %1").arg(i + 1);
+            label = current && !facts.stream.isEmpty() ? facts.stream : tr("Choice %1").arg(i + 1);
         }
         facts.streams << ui::model::StreamChoice{.label = label, .current = current};
     }

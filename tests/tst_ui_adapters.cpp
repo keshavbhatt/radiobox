@@ -493,6 +493,11 @@ private Q_SLOTS:
         played.name = u"Looks FM"_s;
         played.streams.append(services::StationStream{.url = station.url(), .codec = {}, .bitrateKbps = 0});
         player.play(played);
+        // Before its first sound a station listed without its format still names its stream
+        // (an audit found a ticked blank row in Sound quality).
+        for (const model::StreamChoice& choice : tools.facts().streams) {
+            QVERIFY(!choice.label.isEmpty());
+        }
         QTRY_COMPARE_WITH_TIMEOUT(player.state(), services::Player::State::Playing, 15000);
         QSignalSpy states(&player, &services::Player::stateChanged);
         // Off when the station started; a look chosen now shows at once, the sound untouched.
