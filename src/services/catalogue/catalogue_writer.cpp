@@ -45,7 +45,10 @@ qint64 dayOf(const QDateTime& when)
 CatalogueWriter::CatalogueWriter(const Connection& connection)
     : m_connection(connection)
     , m_fullText(schema::hasFullText(connection))
-{}
+{
+    // A list half written when the app was killed or the power went: tens of megabytes of nothing.
+    QFile::remove(stagePath());
+}
 
 bool CatalogueWriter::beginStage()
 {
