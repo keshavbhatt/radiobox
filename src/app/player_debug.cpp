@@ -8,9 +8,14 @@
 #include "ui/player/now_playing_page.h"
 #include "ui/player/player_screens.h"
 #include "ui/player/small_player.h"
+#include "ui/player/visualizer_view.h"
 #include "ui/shell/main_window.h"
 
 #include <QPushButton>
+#include <QTimer>
+
+#include <array>
+#include <memory>
 
 using namespace Qt::StringLiterals;
 
@@ -33,6 +38,32 @@ ui::model::AlarmState mockAlarm(ui::model::PlayerTools& tools)
     alarm.time = QTime(6, 30);
     alarm.days = 0x1F;
     return alarm;
+}
+
+/// Every second, the frames the player sent and the paints of each view, on standard error.
+void watchVisualizer(ui::player::PlayerScreens& screens)
+{
+    auto* timer = new QTimer(&screens);
+    auto frames = std::make_shared<int>(0);
+    QObject::connect(&screens.tools(), &ui::model::PlayerTools::levelsChanged, timer, [frames] { ++*frames; });
+    auto last = std::make_shared<std::array<qint64, 4>>(std::array<qint64, 4>{});
+    timer->setTimerType(Qt::PreciseTimer);
+    QObject::connect(timer, &QTimer::timeout, timer, [&screens, frames, last] {
+        const ui::player::VisualizerView* page = screens.nowPlayingPage()->visualizer();
+        const ui::player::VisualizerView* whole = screens.fullScreen()->view();
+        const std::array<qint64, 4> now{page->paints(), whole->paints(), page->paintTime(), whole->paintTime()};
+        const auto each = [&now, &last](size_t paints, size_t time) {
+            const qint64 count = now.at(paints) - last->at(paints);
+            return u"%1/s (%2 ms each)"_s.arg(count).arg(
+                count > 0 ? static_cast<double>(now.at(time) - last->at(time)) / 1e6 / static_cast<double>(count) : 0.0, 0,
+                'f', 2);
+        };
+        qInfo().noquote() << u"viz: frames %1/s, paints now playing %2, full screen %3"_s.arg(*frames).arg(each(0, 2),
+                                                                                                        each(1, 3));
+        *frames = 0;
+        *last = now;
+    });
+    timer->start(1000);
 }
 
 } // namespace
@@ -59,8 +90,12 @@ bool openPlayerStep(ui::MainWindow& window, const QString& what)
         tools.setVisualizerMode(ui::model::VisualizerMode::Wave);
     } else if (what == u"viz-mirror"_s) {
         tools.setVisualizerMode(ui::model::VisualizerMode::Mirror);
+    } else if (what == u"viz-glow"_s) {
+        tools.setVisualizerMode(ui::model::VisualizerMode::Glow);
     } else if (what == u"viz-off"_s) {
         tools.setVisualizerMode(ui::model::VisualizerMode::Off);
+    } else if (what == u"viz-stats"_s) {
+        watchVisualizer(*screens);
     } else if (what == u"nosong"_s && fake != nullptr) {
         ui::model::PlayingState state = fake->player().state();
         state.song = {};

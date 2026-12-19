@@ -12,8 +12,9 @@ namespace radiobird::services {
 
 namespace {
 
-/// Both halves side by side.
-constexpr int kWide = Visualizer::kColumns * 2;
+constexpr int kSpectrumRows = Visualizer::kBarRows + Visualizer::kColourRows;
+constexpr int kWide = Visualizer::kColumns;
+constexpr int kTall = kSpectrumRows + Visualizer::kWaveRows;
 constexpr int kStride = kWide * 4;
 // mpv wants the surface and its lines on 64-byte boundaries.
 constexpr size_t kAlign = 64;
@@ -26,6 +27,20 @@ bool lit(uint32_t pixel)
            ((pixel >> 16U) & 0xFFU) > kThreshold;
 }
 
+/// rgb0 in memory is R, G, B, then a byte not used.
+int red(uint32_t pixel)
+{
+    return int(pixel & 0xFFU);
+}
+int green(uint32_t pixel)
+{
+    return int((pixel >> 8U) & 0xFFU);
+}
+int blue(uint32_t pixel)
+{
+    return int((pixel >> 16U) & 0xFFU);
+}
+
 } // namespace
 
 Visualizer::Visualizer(MpvHandle* mpv, QObject* parent)
@@ -34,7 +49,7 @@ Visualizer::Visualizer(MpvHandle* mpv, QObject* parent)
     , m_levels(kColumns, 0.0F)
 {
     // Room to start the surface on an aligned address.
-    m_pixels.resize(size_t(kWide) * kRows + kAlign / sizeof(uint32_t));
+    m_pixels.resize(size_t(kWide) * kTall + kAlign / sizeof(uint32_t));
 }
 
 Visualizer::~Visualizer()
@@ -49,30 +64,38 @@ bool Visualizer::isAvailable() const
 
 QString Visualizer::graph()
 {
-    const QString size = QString::number(kColumns) + u'x' + QString::number(kRows);
-    // Each look is drawn by its own filter and the two are laid side by side. The spectrum is
-    // the main input of the overlay: its frames start with the sound, so mpv, which starts the
-    // sound with the first picture, cuts none of it (with the wave as main it cut 66 ms). No
-    // fps filter: it keeps making pictures after the sound ends, and then a stream that ends
-    // is never seen to end. eof_action=endall ends the pictures with the sound.
-    // overlap=0.25 moves the window 1536 samples a picture: about 29 a second at 44.1 kHz and
-    // 31 at 48 kHz (14 at the rare 22 kHz), never more than the stream's packets.
-    // minamp is left at FFmpeg's default (1e-6, also its largest allowed value): a larger one
-    // makes FFmpeg refuse the whole graph and no picture comes.
-    // What keeps it cheap while nobody looks (it runs all the time): both looks are drawn from
-    // one mono mix (the spectrum of two channels cost four times as much), the wave from that
-    // mix at 8 kHz (showwaves draws every sample it gets, and 64 columns show no more), and the
-    // pictures stay in FFmpeg's own RGBA until the one conversion at the end.
-    return u"[aid1]asplit[ao][rbv];[rbv]aformat=channel_layouts=mono,asplit[rbf][rbw];"
-           "[rbf]showfreqs=s="_s +
-           size +
-           u":mode=bar:ascale=log:fscale=log:win_size=2048:overlap=0.25:averaging=2:colors=white,"
+    const QString rate = QString::number(kRate);
+    // The spectrum: FFmpeg's constant-Q transform. A-weighted first (the
+    // ear's own curve: the lowest bass and the highest treble count for less), then bars at a
+    // musical scale whose time window is long for the bass and short for the treble (tlength),
+    // with a quick attack. Under the bars FFmpeg draws each column's full colour in rows of
+    // their own (the axis, without its labels), which is where the colour is read. It is drawn
+    // in RGB: the bars fade from their foot to their tip in a straight line, which is how their
+    // heights are read finer than a row.
+    // The wave: from a mono mix at 8 kHz (showwaves draws every sample it gets, and its 64
+    // columns show no more), at the same rate as the spectrum, which is the main input of the
+    // overlay: its frames start with the sound, so mpv, which starts the sound with the first
+    // picture, cuts none of it. No fps filter: it keeps making pictures after the sound ends,
+    // and then a stream that ends is never seen to end. eof_action=endall ends the pictures
+    // with the sound. Two inputs at different rates made the overlay give about 5 pictures a
+    // second. The pictures stay in the RGBA FFmpeg draws them in: a conversion between filters
+    // wakes a thread for each core of the computer for every picture, which cost more than the
+    // drawing itself; the one conversion is mpv's, when a picture is read.
+    return u"[aid1]asplit[ao][rbv];[rbv]aformat=channel_layouts=stereo,asplit[rbc][rbw];"
+           "[rbc]firequalizer=gain='1.4884e8*f*f*f/(f*f+424.36)/(f*f+1.4884e8)/sqrt(f*f+25122.25)'"
+           ":scale=linlin:wfunc=tukey:zero_phase=on:fft2=on,"
+           "showcqt=fps="_s +
+           rate + u":size="_s + QString::number(kWide) + u'x' + QString::number(kSpectrumRows) +
+           u":bar_h="_s + QString::number(kBarRows) + u":axis_h="_s + QString::number(kColourRows) +
+           u":sono_h=0:axis=0:count=1:fcount=1:bar_g=2:bar_v=9:sono_g=4:sono_v=17:tc=0.33:attack=0.033"
+           ":tlength='st(0,0.17);384*tc/(384/ld(0)+tc*f/(1-ld(0)))+384*tc/(tc*f/ld(0)+384/(1-ld(0)))',"
            "pad="_s +
-           QString::number(kWide) + u':' + QString::number(kRows) +
-           u"[rbfv];[rbw]aformat=sample_rates=8000,showwaves=s="_s + size +
-           u":mode=line:colors=white:rate="_s + QString::number(kWaveRate) +
-           u"[rbwv];[rbfv][rbwv]overlay=x="_s + QString::number(kColumns) +
-           u":y=0:format=auto:eof_action=endall,format=rgb0[vo]"_s;
+           QString::number(kWide) + u':' + QString::number(kTall) +
+           u"[rbcv];[rbw]aformat=channel_layouts=mono:sample_rates=8000,showwaves=s="_s +
+           QString::number(kWaveColumns) + u'x' + QString::number(kWaveRows) +
+           u":mode=line:colors=white:rate="_s + rate +
+           u"[rbwv];[rbcv][rbwv]overlay=x=0:y="_s + QString::number(kSpectrumRows) +
+           u":format=rgb:eof_action=endall[vo]"_s;
 }
 
 void Visualizer::setMode(Mode mode)
@@ -84,7 +107,8 @@ void Visualizer::setMode(Mode mode)
     qCDebug(lcVisualizer) << "mode" << mode;
     if (mode == Mode::Off) {
         std::ranges::fill(m_levels, 0.0F);
-        Q_EMIT levelsChanged(m_levels);
+        m_colours.clear();
+        Q_EMIT levelsChanged(m_levels, m_colours);
     }
     Q_EMIT modeChanged(mode);
 }
@@ -161,7 +185,7 @@ void Visualizer::renderFrame()
     if ((api.renderUpdate(m_context) & MPV_RENDER_UPDATE_FRAME) == 0) {
         return;
     }
-    std::array<int, 2> size{kWide, kRows};
+    std::array<int, 2> size{kWide, kTall};
     char format[] = "rgb0";
     size_t stride = kStride;
     int noBlock = 0;
@@ -186,7 +210,7 @@ void Visualizer::renderFrame()
     } else {
         readWave();
     }
-    Q_EMIT levelsChanged(m_levels);
+    Q_EMIT levelsChanged(m_levels, m_colours);
 }
 
 const uint32_t* Visualizer::surface() const
@@ -197,32 +221,56 @@ const uint32_t* Visualizer::surface() const
 
 void Visualizer::readBars()
 {
+    // Each bar is its column's colour at its foot, fading in a straight line to nothing at its
+    // tip; a row at height t (0 at the foot, 1 at the top) holds colour * (1 - t / h). So the
+    // sum of a column over its rows, against its full colour, gives h finer than a row: about
+    // h * rows / 2 while the bar is shorter than the picture, rows - (rows + 1) / (2 * h) once
+    // it reaches the top row.
+    constexpr float kRows = Visualizer::kBarRows;
+    // Found against the same sound drawn eight times as tall: the sum of a short bar's rows
+    // comes out about three quarters of a row short.
+    constexpr float kShortBy = 0.75F;
     const uint32_t* pixels = surface();
+    m_levels.resize(kColumns);
+    m_colours.resize(kColumns);
     for (int x = 0; x < kColumns; ++x) {
-        int top = kRows;
-        for (int y = 0; y < kRows; ++y) {
-            if (lit(pixels[(y * kWide) + x])) {
-                top = y;
-                break;
-            }
+        const uint32_t foot = pixels[(kBarRows * kWide) + x];
+        const int r = red(foot);
+        const int g = green(foot);
+        const int b = blue(foot);
+        m_colours[x] = 0xFF000000U | (uint(r) << 16U) | (uint(g) << 8U) | uint(b);
+        // The brightest of the three carries the fade with the least rounding.
+        const int strongest = std::max({r, g, b});
+        if (strongest == 0) {
+            m_levels[x] = 0;
+            continue;
         }
-        m_levels[x] = float(kRows - top) / float(kRows);
+        const int shift = strongest == r ? 0 : strongest == g ? 8 : 16;
+        int sum = 0;
+        for (int y = 0; y < kBarRows; ++y) {
+            sum += int((pixels[(y * kWide) + x] >> unsigned(shift)) & 0xFFU);
+        }
+        const float share = float(sum) / float(strongest);
+        const bool full = ((pixels[x] >> unsigned(shift)) & 0xFFU) != 0;
+        m_levels[x] = full ? (kRows + 1) / (2 * std::max(kRows - share, 0.5F)) : ((2 * share) + kShortBy) / kRows;
     }
 }
 
 void Visualizer::readWave()
 {
     const uint32_t* pixels = surface();
-    for (int x = 0; x < kColumns; ++x) {
+    m_levels.resize(kWaveColumns);
+    m_colours.clear();
+    for (int x = 0; x < kWaveColumns; ++x) {
         int sum = 0;
         int count = 0;
-        for (int y = 0; y < kRows; ++y) {
-            if (lit(pixels[(y * kWide) + kColumns + x])) {
+        for (int y = 0; y < kWaveRows; ++y) {
+            if (lit(pixels[((kSpectrumRows + y) * kWide) + x])) {
                 sum += y;
                 ++count;
             }
         }
-        m_levels[x] = count == 0 ? 0.5F : 1.0F - (float(sum) / float(count)) / float(kRows - 1);
+        m_levels[x] = count == 0 ? 0.5F : 1.0F - (float(sum) / float(count)) / float(kWaveRows - 1);
     }
 }
 

@@ -47,6 +47,10 @@ qt_add_library(radiobird_ui STATIC
     player/sleep_menu.h
     player/small_player.cpp
     player/small_player.h
+    player/visualizer_looks.cpp
+    player/visualizer_looks.h
+    player/visualizer_motion.cpp
+    player/visualizer_motion.h
     player/visualizer_view.cpp
     player/visualizer_view.h
     look.cpp

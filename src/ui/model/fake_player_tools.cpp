@@ -8,6 +8,7 @@
 #include <QMap>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <numbers>
 
@@ -20,6 +21,8 @@ namespace {
 constexpr int kSecondsInMinute = 60;
 constexpr int kFrameMs = 33;
 constexpr int kColumns = 64;
+/// As many as the real spectrum has.
+constexpr int kSpectrumColumns = 512;
 constexpr int kSlowKbps = 64;
 
 const QMap<QString, std::array<int, kBandCount>>& presetGains()
@@ -236,19 +239,65 @@ void FakePlayerTools::frame()
 {
     ++m_frames;
     const quint32 seed = m_frameTick.isActive() ? static_cast<quint32>(m_frames) : 0U;
-    Q_EMIT levelsChanged(m_mode == VisualizerMode::Mirror ? mirrorLevels(kColumns, seed) : mockLevels(kColumns, seed));
+    if (m_mode == VisualizerMode::Mirror || m_mode == VisualizerMode::Glow) {
+        Q_EMIT levelsChanged(mirrorLevels(kSpectrumColumns, seed), mirrorColours(kSpectrumColumns, seed));
+    } else {
+        Q_EMIT levelsChanged(mockLevels(kColumns, seed), {});
+    }
 }
 
 QList<float> FakePlayerTools::mirrorLevels(int count, quint32 seed)
 {
-    // As music looks in the spectrum: strong low down, thinning out to the top, in lumps.
-    QList<float> out = mockLevels(count, seed);
-    constexpr double kTop = 0.95;
-    constexpr double kSlope = 2.2;
-    constexpr double kLump = 0.35;
+    // As music looks in the constant-Q spectrum: a few notes and their overtones, each a narrow
+    // peak, under a slope that falls from the low notes to the high ones, with a floor of
+    // small ones between.
+    quint32 h = 2166136261U ^ (seed * 2654435761U);
+    const auto next = [&h] {
+        h = (h ^ (h >> 15U)) * 2246822507U;
+        h ^= h >> 13U;
+        return static_cast<double>(h % 1000U) / 1000.0;
+    };
+    QList<float> out(count, 0.0F);
+    // Columns per octave, as the real spectrum's ten octaves over its width.
+    const double octave = count / 10.0;
+    constexpr std::array<double, 4> kNotes{1.4, 2.3, 3.1, 3.75};
+    constexpr int kOvertones = 9;
+    constexpr double kWidth = 0.018;
+    for (const double note : kNotes) {
+        const double strength = 0.55 + (0.3 * next());
+        for (int k = 1; k <= kOvertones; ++k) {
+            const double at = (note + std::log2(k)) * octave;
+            const double peak = strength * std::pow(0.82, k - 1) * (0.75 + (0.25 * next()));
+            // Wider in the bass, as the transform's window is.
+            const double width = kWidth * count * (1.6 - (at / count));
+            for (int i = std::max(0, static_cast<int>(at - (4 * width)));
+                 i < std::min(count, static_cast<int>(at + (4 * width)) + 1); ++i) {
+                const double d = (i - at) / width;
+                out[i] = std::max(out.at(i), static_cast<float>(peak * std::exp(-0.5 * d * d)));
+            }
+        }
+    }
     for (int i = 0; i < count; ++i) {
-        const double fall = kTop * std::exp(-kSlope * i / count);
-        out[i] = static_cast<float>(fall * ((1 - kLump) + (kLump * static_cast<double>(out.at(i)))));
+        const double slope = std::exp(-1.6 * i / count);
+        out[i] = static_cast<float>((static_cast<double>(out.at(i)) * slope) + (0.06 * slope * next()));
+    }
+    return out;
+}
+
+QList<QRgb> FakePlayerTools::mirrorColours(int count, quint32 seed)
+{
+    // Mostly both channels alike (white), here and there leaning to the left (gold) or the
+    // right (blue), as bright as the column is loud.
+    const QList<float> levels = mirrorLevels(count, seed);
+    QList<QRgb> out;
+    out.reserve(count);
+    for (int i = 0; i < count; ++i) {
+        const double lean = std::sin(i * 0.045 + seed * 0.3);
+        const double loud = std::min(1.0, 0.25 + (1.4 * static_cast<double>(levels.at(i))));
+        const double left = loud * std::min(1.0, 1 + (0.45 * lean));
+        const double right = loud * std::min(1.0, 1 - (0.45 * lean));
+        out << qRgb(static_cast<int>(255 * left), static_cast<int>(255 * (left + right) / 2),
+                    static_cast<int>(255 * right));
     }
     return out;
 }

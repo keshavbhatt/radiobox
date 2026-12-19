@@ -1,17 +1,19 @@
 #pragma once
 
 #include "ui/model/player_tools.h"
+#include "ui/player/visualizer_motion.h"
 
-#include <QColor>
-#include <QImage>
+#include <QElapsedTimer>
 #include <QList>
 #include <QPointer>
+#include <QTimer>
 #include <QWidget>
 
-#include <array>
+#include <memory>
 
 namespace radiobird::ui::player {
 
+class VisualizerLook;
 class VisualizerView;
 
 /// Asks the player for frames only while a visualizer is on screen: shown, in a window that is
@@ -30,23 +32,25 @@ public:
     void refresh();
     [[nodiscard]] model::PlayerTools& tools() const { return m_tools; }
     /// The last frame, for a view that comes on screen between two.
-    [[nodiscard]] const QList<float>& last() const { return m_last; }
+    [[nodiscard]] const VisualizerFrame& last() const { return m_last; }
 
 private:
     model::PlayerTools& m_tools;
     QList<QPointer<VisualizerView>> m_views;
-    QList<float> m_last;
+    VisualizerFrame m_last;
 };
 
-/// The visualizer: bars in the app's colour, rising from the bottom, or the wave across the
-/// middle, drawn from the player's levels as they come.
+/// The visualizer, in the look the listener chose (Bars, Wave, Mirror or Glow). The player's
+/// frames come at their own rate; the view paints at the screen's rate while it is on screen
+/// and something moves, moving smoothly from one frame to the next (VisualizerMotion), and
+/// stops painting when it is hidden, covered, switched off or nothing moves any more.
 class VisualizerView : public QWidget
 {
     Q_OBJECT
     Q_DISABLE_COPY_MOVE(VisualizerView)
 
 public:
-    /// `bars` across the width (72 in Now playing, 120 full screen).
+    /// `bars` across the width (72 in Now playing, 120 full screen), for the looks with bars.
     VisualizerView(VisualizerFeed& feed, int bars, QWidget* parent = nullptr);
     ~VisualizerView() override;
 
@@ -56,9 +60,18 @@ public:
     [[nodiscard]] bool wantsFrames() const;
     /// Covered by another view (the full screen over Now playing): it asks for no frames.
     void setCovered(bool covered);
+    /// The newest frame's numbers.
     [[nodiscard]] const QList<float>& levels() const { return m_levels; }
     /// Takes a frame whether shown or not, for tests and timing.
-    void showLevels(const QList<float>& levels);
+    void showLevels(const QList<float>& levels, const QList<QRgb>& colours = {});
+    /// How many times it has painted, for checks of its rate, and the time its looks took to
+    /// draw in all, in nanoseconds.
+    [[nodiscard]] int paints() const { return m_paints; }
+    [[nodiscard]] qint64 paintTime() const { return m_paintTime; }
+    /// Painting at the screen's rate now.
+    [[nodiscard]] bool isMoving() const { return m_tick.isActive(); }
+    /// Paints a second while something moves.
+    [[nodiscard]] int paintRate() const;
 
 protected:
     void paintEvent(QPaintEvent* event) override;
@@ -67,27 +80,25 @@ protected:
     bool eventFilter(QObject* watched, QEvent* event) override;
 
 private:
-    void setLevels(const QList<float>& levels);
-    [[nodiscard]] float levelAt(int bar) const;
-    /// The Mirror look: thin lines mirrored about the middle, one every two pixels, their
-    /// heights from the spectrum smoothed in time (quick to rise, slower to fall).
-    void paintMirror(QPainter& painter);
+    void setLevels(const QList<float>& levels, const QList<QRgb>& colours);
+    void lookChanged();
+    void startMoving();
+    void tick();
     void watchWindow();
 
     VisualizerFeed& m_feed;
     int m_bars;
     QList<float> m_levels;
+    VisualizerMotion m_motion;
+    std::unique_ptr<VisualizerLook> m_look;
+    model::VisualizerMode m_lookMode = model::VisualizerMode::Off;
     QPointer<QWidget> m_window;
     bool m_covered = false;
-    QImage m_strip;
-    QColor m_stripColour;
-    QList<float> m_smooth;
-    /// The Mirror's line at each of 16 strengths.
-    std::array<QImage, 16> m_inks;
-    QColor m_inkColour;
-    QImage m_band;
-    QList<int> m_halves;
-    QList<int> m_strengths;
+    int m_paints = 0;
+    qint64 m_paintTime = 0;
+    QTimer m_tick;
+    QElapsedTimer m_clock;
+    qint64 m_lastPaint = -1;
 };
 
 } // namespace radiobird::ui::player

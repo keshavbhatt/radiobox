@@ -1,3 +1,4 @@
+#include "services/player/mpv_handle.h"
 #include "services/player/mpv_library.h"
 #include "services/player/player.h"
 #include "services/player/visualizer.h"
@@ -32,9 +33,9 @@ int peakColumn(const QList<float>& levels)
 }
 
 /// The mean of many frames, so one late frame does not decide.
-QList<float> averageLevels(Visualizer* visualizer, int frames)
+QList<float> averageLevels(Visualizer* visualizer, int frames, int columns = Visualizer::kColumns)
 {
-    QList<float> sum(Visualizer::kColumns, 0.0F);
+    QList<float> sum(columns, 0.0F);
     int seen = 0;
     const QMetaObject::Connection connection =
         QObject::connect(visualizer, &Visualizer::levelsChanged, [&](const QList<float>& levels) {
@@ -96,12 +97,13 @@ private Q_SLOTS:
     {
         const QString graph = Visualizer::graph();
         QVERIFY(graph.startsWith(u"[aid1]asplit[ao][rbv];"_s));
-        QVERIFY(graph.contains(u"showfreqs=s=64x64"_s));
+        QVERIFY(graph.contains(u"showcqt=fps=30:size=512x66:bar_h=64:axis_h=2"_s));
+        QVERIFY(graph.contains(u"firequalizer="_s));
         QVERIFY(graph.contains(u"showwaves=s=64x64"_s));
+        QVERIFY(graph.contains(u"rate=30"_s));
+        // A conversion between filters wakes a thread per core for every picture.
+        QVERIFY(!graph.contains(u"format=rgb0"_s));
         QVERIFY(graph.endsWith(u"[vo]"_s));
-        // An fps filter keeps making pictures after the sound ends: an ended stream would never
-        // be seen to end.
-        QVERIFY(!graph.contains(u"fps="_s));
         QVERIFY(graph.contains(u"eof_action=endall"_s));
 
         // Every filter the graph names is in the packages' own FFmpeg, which has no others: a
@@ -119,6 +121,9 @@ private Q_SLOTS:
         }
         used.removeDuplicates();
         QVERIFY(used.contains(u"overlay"_s));
+        // An fps filter keeps making pictures after the sound ends: an ended stream would never
+        // be seen to end.
+        QVERIFY(!used.contains(u"fps"_s));
         for (const QString& filter : std::as_const(used)) {
             QVERIFY2(packaged.contains(filter), qPrintable(filter + u" is not in the packages' FFmpeg"_s));
         }
@@ -142,12 +147,17 @@ private Q_SLOTS:
         QVERIFY(low.first() < 0.5F * low.at(lowPeak));
         QVERIFY(low.last() < 0.5F * low.at(lowPeak));
 
-        // Frames come at about the asked rate.
+        // Frames come at the asked rate, also from a 22 kHz stream.
         frames.clear();
         QTest::qWait(2000);
-        // The spectrum follows the stream's packets: 22 kHz MP3 sends about 19 a second.
         qInfo() << "frames in 2 s:" << frames.count();
-        QVERIFY(frames.count() > 25);
+        QVERIFY2(frames.count() >= 2 * Visualizer::kRate * 8 / 10, qPrintable(QString::number(frames.count())));
+        // Both channels alike: about as much red (left) as blue (right).
+        const QList<uint> colours = visualizer->colours();
+        QCOMPARE(colours.size(), Visualizer::kColumns);
+        const uint centre = colours.at(lowPeak);
+        qInfo() << "colour at the 1 kHz peak" << Qt::hex << centre;
+        QVERIFY(std::abs(int((centre >> 16U) & 0xFFU) - int(centre & 0xFFU)) < 24);
 
         cleanup();
         playTone(u"tone-3k.mp3"_s);
@@ -160,13 +170,29 @@ private Q_SLOTS:
         QVERIFY(failed.isEmpty());
     }
 
+    void stereoColours()
+    {
+        // A tone in the left channel only: its column is FFmpeg's left colour, red and no blue.
+        playTone(u"tone-left.mp3"_s);
+        Visualizer* visualizer = m_player->visualizer();
+        visualizer->setMode(Visualizer::Mode::Bars);
+        const QList<float> levels = averageLevels(visualizer, 20);
+        const int peak = peakColumn(levels);
+        const uint colour = visualizer->colours().at(peak);
+        const int red = int((colour >> 16U) & 0xFFU);
+        const int blue = int(colour & 0xFFU);
+        qInfo() << "left-only tone at column" << peak << "colour" << Qt::hex << colour;
+        QVERIFY2(red > 100 && blue < red / 3, qPrintable(QString::number(colour, 16)));
+    }
+
     void waveAndOff()
     {
         playTone(u"tone-1k.mp3"_s);
         Visualizer* visualizer = m_player->visualizer();
         visualizer->setMode(Visualizer::Mode::Wave);
-        const QList<float> wave = averageLevels(visualizer, 10);
-        QCOMPARE(wave.size(), Visualizer::kColumns);
+        const QList<float> wave = averageLevels(visualizer, 10, Visualizer::kWaveColumns);
+        QCOMPARE(wave.size(), Visualizer::kWaveColumns);
+        QCOMPARE(visualizer->levels().size(), Visualizer::kWaveColumns);
         QVERIFY(std::ranges::any_of(wave, [](float v) { return v > 0.0F; }));
 
         visualizer->setMode(Visualizer::Mode::Off);
@@ -212,6 +238,43 @@ private Q_SLOTS:
         qInfo().nospace() << "CPU of one core, 22 kHz mono test stream: no graph " << none << "%, graph unread "
                           << unread << "%, bars " << bars << "%, wave " << wave << "%, off again " << off << "%";
         QCOMPARE(m_player->state(), Player::State::Playing);
+    }
+
+    void pictureKeepsTimeWithTheSound()
+    {
+        // 1.5 s of silence, then a tone: the first frame that shows the tone, against where the
+        // sound is at that moment (mpv's audio-pts, the sound being heard). Positive: the
+        // picture is late.
+        playTone(u"tone-onset.mp3"_s);
+        Visualizer* visualizer = m_player->visualizer();
+        visualizer->setMode(Visualizer::Mode::Bars);
+        MpvHandle* mpv = m_player->mpv();
+        quint64 asked = 0;
+        double seenAt = -1;
+        bool quiet = false;
+        const QMetaObject::Connection reply =
+            connect(mpv, &MpvHandle::propertyRead, this, [&](quint64 id, int error, const QVariant& value) {
+                if (id == asked && error >= 0) {
+                    seenAt = value.toDouble();
+                }
+            });
+        const QMetaObject::Connection frames =
+            connect(visualizer, &Visualizer::levelsChanged, this, [&](const QList<float>& levels) {
+                const float most = levels.isEmpty() ? 0.0F : *std::ranges::max_element(levels);
+                // The tone at half strength stands at about 0.27 once it has started.
+                if (most < 0.05F) {
+                    quiet = true;
+                } else if (quiet && most > 0.13F && asked == 0) {
+                    asked = mpv->readProperty("audio-pts");
+                }
+            });
+        QTRY_VERIFY_WITH_TIMEOUT(seenAt >= 0, kWait);
+        disconnect(reply);
+        disconnect(frames);
+        const double late = seenAt - 1.5;
+        qInfo().nospace() << "the tone starts at 1.500 s; the picture shows it as the sound is at " << seenAt
+                          << " s: " << qRound(late * 1000) << " ms late";
+        QVERIFY2(std::abs(late) < 0.1, qPrintable(QString::number(late)));
     }
 
     void endedStreamIsSeenWithTheGraph()

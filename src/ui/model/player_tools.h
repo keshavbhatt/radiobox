@@ -5,6 +5,7 @@
 #include <QDateTime>
 #include <QList>
 #include <QObject>
+#include <QRgb>
 #include <QStringList>
 #include <QTime>
 
@@ -83,8 +84,10 @@ enum class VisualizerMode
 {
     Bars,
     Wave,
-    /// Thin lines mirrored about the middle, from the spectrum (the owner's Olivia look).
+    /// Thin lines mirrored about the middle, from the spectrum, coloured by the stereo.
     Mirror,
+    /// Bars in the colours of the rainbow from low to high, with glowing tips and trails.
+    Glow,
     Off,
 };
 
@@ -122,7 +125,7 @@ public:
     /// Plays the station's stream at `index` of facts().streams.
     virtual void chooseStream(int index) = 0;
 
-    /// The listener's choice of Bars, Wave or Off; it is kept.
+    /// The listener's choice of look, or Off; it is kept.
     [[nodiscard]] virtual VisualizerMode visualizerMode() const = 0;
     virtual void setVisualizerMode(VisualizerMode mode) = 0;
     /// Whether frames are wanted: only while a visualizer is on screen. Off, the player does no
@@ -138,9 +141,11 @@ Q_SIGNALS:
     void alarmMissed(const QDateTime& when);
     void factsChanged();
     void visualizerModeChanged();
-    /// A new frame: Bars, the level of each band low to high; Wave, the wave's height in each
-    /// column with silence at 0.5. Values 0 to 1.
-    void levelsChanged(const QList<float>& levels);
+    /// A new frame: for the looks drawn from the spectrum, the height of each column low to
+    /// high, 0 to 1 (a loud one may pass 1), with `colours` the colour of each column (the left
+    /// channel's share in red, the right's in blue, both in green, as bright as it is loud;
+    /// may be empty); for Wave, the wave's height in each column with silence at 0.5.
+    void levelsChanged(const QList<float>& levels, const QList<QRgb>& colours);
 };
 
 } // namespace radiobird::ui::model

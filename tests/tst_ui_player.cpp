@@ -25,6 +25,8 @@
 #include "ui/player/player_text.h"
 #include "ui/player/sleep_menu.h"
 #include "ui/player/small_player.h"
+#include "ui/player/visualizer_looks.h"
+#include "ui/player/visualizer_motion.h"
 #include "ui/player/visualizer_view.h"
 #include "ui/shell/main_window.h"
 #include "ui/shell/playing_bar.h"
@@ -43,6 +45,7 @@
 #include <QSignalSpy>
 #include <QTemporaryDir>
 #include <QTest>
+#include <QTimer>
 #include <QToolButton>
 
 #include <array>
@@ -437,10 +440,11 @@ private Q_SLOTS:
         w.openNowPlaying();
         QVERIFY(w.page().visualizer()->isVisible());
         QVERIFY(w.page().fullScreenButton()->isVisible());
-        // Bars, Wave, Mirror, Off.
-        QCOMPARE(w.page().visualizerChoice()->group()->buttons().size(), 4);
+        // Bars, Wave, Mirror, Glow, Off.
+        QCOMPARE(w.page().visualizerChoice()->group()->buttons().size(), 5);
         QCOMPARE(w.page().visualizerChoice()->segment(2)->text(), u"Mirror"_s);
-        w.page().visualizerChoice()->setCurrent(3);
+        QCOMPARE(w.page().visualizerChoice()->segment(3)->text(), u"Glow"_s);
+        w.page().visualizerChoice()->setCurrent(4);
         QCoreApplication::processEvents();
         QCOMPARE(w.tools.visualizerMode(), VisualizerMode::Off);
         QVERIFY(!w.page().visualizer()->isVisible());
@@ -819,8 +823,8 @@ private Q_SLOTS:
             view.render(target);
         };
 
-        // The painter's work: the Mirror lays its lines on in a few pictures, never a painter
-        // call a line (640 lines at this width; that slip cost 1.0 ms a frame against 0.65).
+        // The painter's work: the Mirror lays its columns on in one picture, never a painter
+        // call a column (1280 at this width; such a slip cost 1.0 ms a frame against 0.65).
         const auto countOf = [&](VisualizerMode mode) {
             tools.setVisualizerMode(mode);
             CountingDevice device(view.size());
@@ -868,46 +872,200 @@ private Q_SLOTS:
         }
     }
 
-    void mirrorDrawsThinMirroredLines()
+    void mirrorHasMirroredColumnsAboutABand()
     {
         Window w;
         w.openNowPlaying();
         w.page().visualizerChoice()->setCurrent(2);
         QCoreApplication::processEvents();
         QCOMPARE(w.tools.visualizerMode(), VisualizerMode::Mirror);
-        QVERIFY(w.page().visualizer()->isVisible());
+        player::VisualizerView* view = w.page().visualizer();
+        QVERIFY(view->isVisible());
         QVERIFY(w.tools.isVisualizerRunning());
-        const QImage picture = w.page().visualizer()->grab().toImage();
-        const int middle = picture.height() / 2;
-        // Drawn in the text colour, so the ground shows between the lines.
-        int lit = 0;
-        for (int x = 0; x + 1 < picture.width() / 4; x += 2) {
-            lit += picture.pixelColor(x, middle) != picture.pixelColor(x + 1, middle) ? 1 : 0;
-        }
-        QVERIFY2(lit > 20, qPrintable(QString::number(lit)));
-        // The same above and below the middle, taller at the low notes than the high ones.
-        const auto reach = [&picture, middle](int x) {
+        // As the player sends it: the spectrum's 512 columns with their colours.
+        QCOMPARE(view->levels().size(), 512);
+        const QImage picture = view->grab().toImage();
+        const int half = static_cast<int>(std::lround(picture.height() * player::MirrorLook::kHalfShare));
+        const int band = picture.height() - (2 * half);
+        const QColor ground = picture.pixelColor(picture.width() - 1, 0);
+        const auto lit = [&](int x, int y) { return picture.pixelColor(x, y) != ground; };
+        const auto reachUp = [&](int x) {
             int d = 0;
-            while (middle - d - 1 >= 0 && picture.pixelColor(x, middle - d - 1) != picture.pixelColor(x + 1, 0)) {
+            while (d < half && lit(x, half - 1 - d)) {
                 ++d;
             }
             return d;
         };
-        for (const int x : {10, picture.width() / 2}) {
-            const int up = reach(x);
-            int down = 0;
-            while (middle + down + 1 < picture.height() && picture.pixelColor(x, middle + down + 1) != picture.pixelColor(x + 1, 0)) {
-                ++down;
+        const auto reachDown = [&](int x) {
+            int d = 0;
+            while (d < half && lit(x, half + band + d)) {
+                ++d;
             }
-            QVERIFY2(std::abs(up - down) <= 1, qPrintable(u"%1 vs %2 at %3"_s.arg(up).arg(down).arg(x)));
+            return d;
+        };
+        // A band of full colour across the middle, the same in each of its rows.
+        QVERIFY(band >= 2);
+        int columns = 0;
+        int tallest = 0;
+        int tallestAt = 0;
+        for (int x = 0; x < picture.width(); ++x) {
+            QCOMPARE(picture.pixelColor(x, half + band - 1), picture.pixelColor(x, half));
+            // Mirrored: as far down as up.
+            const int up = reachUp(x);
+            QVERIFY2(std::abs(up - reachDown(x)) <= 1, qPrintable(u"%1 vs %2 at %3"_s.arg(up).arg(reachDown(x)).arg(x)));
+            columns += up > 0 ? 1 : 0;
+            if (up > tallest) {
+                tallest = up;
+                tallestAt = x;
+            }
         }
-        QVERIFY(reach(10) > reach(picture.width() - 12));
+        // One column a pixel, each its own height: the outline is not a few lumps.
+        QVERIFY2(columns > picture.width() / 2, qPrintable(QString::number(columns)));
+        // Brightest at the band, fading to its tip.
+        const auto strength = [&](int x, int y) {
+            const QColor c = picture.pixelColor(x, y);
+            return std::abs(c.lightness() - ground.lightness());
+        };
+        QVERIFY2(tallest > 6, qPrintable(QString::number(tallest)));
+        QVERIFY(strength(tallestAt, half - 1) > strength(tallestAt, half - tallest + 1));
+        // Taller at the low notes than the high ones.
+        const auto tallestIn = [&](int from, int to) {
+            int most = 0;
+            for (int x = from; x < to; ++x) {
+                most = std::max(most, reachUp(x));
+            }
+            return most;
+        };
+        QVERIFY(tallestIn(0, picture.width() / 3) > tallestIn(picture.width() * 2 / 3, picture.width()));
+        // The stereo shows as colour: somewhere gold (more red than blue), somewhere blue.
+        bool gold = false;
+        bool blue = false;
+        for (int x = 0; x < picture.width(); ++x) {
+            const QColor c = picture.pixelColor(x, half);
+            gold = gold || c.red() > c.blue() + 30;
+            blue = blue || c.blue() > c.red() + 30;
+        }
+        QVERIFY(gold && blue);
         w.faultless(&w.window);
 
         // Kept like the other looks, in the full screen too.
         w.screens().openFullScreen(false);
         QCoreApplication::processEvents();
         QCOMPARE(w.screens().fullScreen()->choice()->current(), 2);
+    }
+
+    void glowHasColouredBarsAndGlowingTips()
+    {
+        Window w;
+        w.openNowPlaying();
+        w.page().visualizerChoice()->setCurrent(3);
+        QCoreApplication::processEvents();
+        QCOMPARE(w.tools.visualizerMode(), VisualizerMode::Glow);
+        player::VisualizerView* view = w.page().visualizer();
+        // The bars follow the sound smoothly: give them time to get there.
+        QElapsedTimer settling;
+        settling.start();
+        while (settling.elapsed() < 1500) {
+            view->repaint();
+            QTest::qWait(16);
+        }
+        const QImage picture = view->grab().toImage();
+        const QColor ground = picture.pixelColor(picture.width() - 1, 0);
+        // Colours of the rainbow from left to right: the low notes' hue is not the high ones'.
+        const auto hueNear = [&](int from, int to) {
+            for (int x = from; x < to; ++x) {
+                for (int y = picture.height() - 1; y >= 0; --y) {
+                    const QColor c = picture.pixelColor(x, y);
+                    if (c.hsvSaturation() > 80 && c.value() > 60) {
+                        return c.hsvHue();
+                    }
+                }
+            }
+            return -1;
+        };
+        const int low = hueNear(0, picture.width() / 6);
+        const int middle = hueNear(picture.width() * 2 / 5, picture.width() * 3 / 5);
+        qInfo() << "hues: low notes" << low << "middle" << middle;
+        QVERIFY(low >= 0 && middle >= 0);
+        QVERIFY(std::abs(low - middle) > 40);
+        // The bars are thin lines a third of their cell wide; the light round their tips fills
+        // the gaps between them, so across the low and middle notes most pixels of a row just
+        // under the tips are lit.
+        const int row = picture.height() * 3 / 4;
+        int glowing = 0;
+        for (int x = 0; x < picture.width() / 2; ++x) {
+            glowing += picture.pixelColor(x, row) != ground ? 1 : 0;
+        }
+        QVERIFY2(glowing > picture.width() / 4, qPrintable(u"%1 of %2"_s.arg(glowing).arg(picture.width() / 2)));
+        w.faultless(&w.window);
+    }
+
+    void motionMovesBetweenFrames()
+    {
+        // Frames come 33 ms apart; between them the numbers move in a straight line, and a
+        // new frame starts from where they stood.
+        player::VisualizerMotion motion;
+        constexpr qint64 kMs = 1'000'000;
+        motion.push({0.0F, 1.0F}, {}, 0);
+        motion.push({1.0F, 0.0F}, {}, 33 * kMs);
+        motion.push({0.0F, 1.0F}, {}, 66 * kMs);
+        QVERIFY(motion.interval() > 17 * kMs && motion.interval() < 33 * kMs);
+        const qint64 step = motion.interval();
+        const QList<float> start = motion.at(66 * kMs).levels;
+        const QList<float> halfway = motion.at((66 * kMs) + (step / 2)).levels;
+        const QList<float> there = motion.at((66 * kMs) + step).levels;
+        QCOMPARE(there, (QList<float>{0.0F, 1.0F}));
+        QVERIFY(std::abs(halfway.at(0) - ((start.at(0) + 0.0F) / 2)) < 0.02F);
+        QVERIFY(std::abs(halfway.at(1) - ((start.at(1) + 1.0F) / 2)) < 0.02F);
+        QVERIFY(motion.isMoving((66 * kMs) + (step / 2)));
+        QVERIFY(!motion.isMoving((66 * kMs) + step));
+    }
+
+    void paintsAtTheScreensRateBetweenFrames()
+    {
+        // The player sends 30 frames a second; the view paints about twice as often, moving
+        // between them, and stops when they stop or it is hidden. Counted, not timed to the
+        // millisecond, so a loaded computer does not decide.
+        Window w;
+        w.openNowPlaying();
+        player::VisualizerView* view = w.page().visualizer();
+        QVERIFY(view->isVisible());
+        QVERIFY(view->paintRate() >= 60);
+        int frames = 0;
+        QTimer feed;
+        feed.setTimerType(Qt::PreciseTimer);
+        connect(&feed, &QTimer::timeout, this, [&] {
+            ++frames;
+            view->showLevels(model::FakePlayerTools::mockLevels(64, static_cast<quint32>(frames)));
+        });
+        feed.start(33);
+        QTest::qWait(200);
+        const int framesBefore = frames;
+        const int paintsBefore = view->paints();
+        QTest::qWait(1000);
+        const int sent = frames - framesBefore;
+        const int painted = view->paints() - paintsBefore;
+        qInfo() << "in a second:" << sent << "frames," << painted << "paints";
+        QVERIFY(view->isMoving());
+        QVERIFY2(painted >= sent * 3 / 2, qPrintable(u"%1 paints for %2 frames"_s.arg(painted).arg(sent)));
+        QVERIFY2(painted >= 45, qPrintable(QString::number(painted)));
+
+        // No new frames: it settles and stops painting.
+        feed.stop();
+        QTRY_VERIFY_WITH_TIMEOUT(!view->isMoving(), 3000);
+        int still = view->paints();
+        QTest::qWait(300);
+        QVERIFY2(view->paints() - still <= 1, qPrintable(QString::number(view->paints() - still)));
+
+        // Hidden: frames that come start nothing.
+        w.window.openPlace(MainWindow::Home);
+        QCoreApplication::processEvents();
+        still = view->paints();
+        feed.start(33);
+        QTest::qWait(300);
+        feed.stop();
+        QCOMPARE(view->paints(), still);
+        QVERIFY(!view->isMoving());
     }
 };
 

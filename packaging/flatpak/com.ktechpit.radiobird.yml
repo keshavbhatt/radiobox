@@ -83,7 +83,7 @@ modules:
       - --enable-parser=aac,aac_latm,flac,mpegaudio,opus,vorbis
       - --enable-muxer=flac,ipod,matroska,matroska_audio,mp3,mp4,ogg,opus
       - --enable-bsf=aac_adtstoasc,null
-      - --enable-filter=aformat,anull,aresample,asplit,ebur128,equalizer,format,fps,null,overlay,pad,scale,showfreqs,showwaves
+      - --enable-filter=aformat,anull,aresample,asplit,ebur128,equalizer,firequalizer,format,fps,null,overlay,pad,scale,showcqt,showwaves
       - --enable-gnutls
       - --enable-zlib
     sources:

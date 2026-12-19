@@ -50,8 +50,11 @@ public:
     [[nodiscard]] int framesSent() const { return m_frames; }
     /// One frame shaped like the mock's bars; `seed` 0 is the mock's own.
     [[nodiscard]] static QList<float> mockLevels(int count, quint32 seed = 0);
-    /// The Mirror look's: falling from the low notes to the high ones, in lumps.
+    /// The spectrum's, for Mirror and Glow: notes and their overtones as narrow peaks, falling
+    /// from the low notes to the high ones.
     [[nodiscard]] static QList<float> mirrorLevels(int count, quint32 seed = 0);
+    /// Each column's colour to go with mirrorLevels().
+    [[nodiscard]] static QList<QRgb> mirrorColours(int count, quint32 seed = 0);
 
 private:
     void showInBar();

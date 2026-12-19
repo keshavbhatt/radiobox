@@ -17,14 +17,15 @@ namespace radiobird::services {
 class MpvHandle;
 
 /// Sound levels for the visualizer, from the player itself: an FFmpeg graph splits the sound,
-/// one branch plays, the other is drawn by FFmpeg as a tiny picture that mpv times to the sound.
-/// The picture holds both looks side by side, the spectrum (showfreqs) on the left and the wave
-/// (showwaves) on the right; it is read through mpv's software render call and turned into
-/// numbers, and the app draws its own picture from them.
+/// one branch plays, the other is drawn by FFmpeg as a small picture that mpv times to the sound.
+/// The picture holds both kinds of data: on top a constant-Q spectrum (showcqt: a musical
+/// frequency scale, A-weighted, each column coloured by how much of it is in the left and the
+/// right channel), under it the wave (showwaves). It is read through mpv's software render
+/// call and turned into numbers, and the app draws its own picture from them.
 ///
 /// The graph never changes while a station plays: mpv rebuilds the whole sound path when
 /// lavfi-complex changes, and the sound stops when it is cleared. So the player sets it once,
-/// before anything is loaded (Player::ensureStarted), and the mode here only says which half
+/// before anything is loaded (Player::ensureStarted), and the mode here only says which part
 /// is read and whether numbers are sent at all. Off sends none: no work in the app's thread
 /// beyond handing the frame back to mpv. ADR-008.
 class Visualizer : public QObject
@@ -37,17 +38,23 @@ public:
     enum class Mode
     {
         Off,
+        /// The spectrum, for every look drawn from it (bars, mirror, glow).
         Bars,
         Wave,
     };
     Q_ENUM(Mode)
 
-    /// Columns in each half of the picture, and so values per frame.
-    static constexpr int kColumns = 64;
-    static constexpr int kRows = 64;
-    /// The wave's frames a second; the spectrum's depend on the sample rate (about 30 a second
-    /// at 44.1 and 48 kHz).
-    static constexpr int kWaveRate = 30;
+    /// The spectrum's columns, low to high, 20 Hz to 20 kHz on a musical scale: one value each.
+    static constexpr int kColumns = 512;
+    /// The rows its bars are drawn in, and under them the rows that hold each column's colour.
+    static constexpr int kBarRows = 64;
+    static constexpr int kColourRows = 2;
+    /// The wave's columns and rows, under the spectrum.
+    static constexpr int kWaveColumns = 64;
+    static constexpr int kWaveRows = 64;
+    /// Pictures a second, both kinds. The view moves smoothly between them at the screen's rate;
+    /// twice as many cost twice as much while a station plays, looked at or not.
+    static constexpr int kRate = 30;
 
     explicit Visualizer(MpvHandle* mpv, QObject* parent = nullptr);
     /// Frees the render context; must happen before the player's handle goes.
@@ -64,16 +71,21 @@ public:
     /// Which numbers are sent, if any. Never touches the sound.
     void setMode(Mode mode);
 
-    /// The latest frame. Bars: the level of each band, low to high frequency, 0 to 1. Wave:
-    /// the height of the wave in each column, 0 to 1 with silence at 0.5.
+    /// The latest frame. Bars: the height of each column of the spectrum, low to high frequency,
+    /// 0 to 1 (a loud one can pass 1). Wave: the height of the wave in each column, 0 to 1 with
+    /// silence at 0.5.
     [[nodiscard]] const QList<float>& levels() const { return m_levels; }
+    /// Bars only: each column's colour as FFmpeg mixes it, the left channel's share in red and
+    /// the right's in blue, both in green, as bright as the column is loud; 0xffRRGGBB, as
+    /// Qt's QRgb.
+    [[nodiscard]] const QList<uint>& colours() const { return m_colours; }
     /// The one graph mpv is given, for every mode.
     [[nodiscard]] static QString graph();
 
 Q_SIGNALS:
     void modeChanged(radiobird::services::Visualizer::Mode mode);
-    /// A new frame, up to frameRate() times a second.
-    void levelsChanged(const QList<float>& levels);
+    /// A new frame, kRate times a second while a station plays; `colours` is empty for the wave.
+    void levelsChanged(const QList<float>& levels, const QList<uint>& colours);
     void failed(const QString& reason);
 
 private:
@@ -92,6 +104,7 @@ private:
     bool m_refused = false;
     std::vector<uint32_t> m_pixels;
     QList<float> m_levels;
+    QList<uint> m_colours;
 };
 
 } // namespace radiobird::services

@@ -1,0 +1,499 @@
+#include "ui/player/visualizer_looks.h"
+
+#include "tk/ui/style.h"
+#include "tk/ui/tokens.h"
+
+#include <QPainter>
+#include <QPainterPath>
+
+#include <algorithm>
+#include <cmath>
+#include <cstring>
+#include <numbers>
+
+using namespace tk::ui;
+
+namespace radiobird::ui::player {
+
+namespace {
+
+// Bars, in px at the base text size where it says so.
+constexpr int kGap = 3;
+/// The bars' foot: the app colour at this strength.
+constexpr float kFoot = 0.22F;
+/// A bar never quite vanishes, so silence still shows where the bars stand.
+constexpr float kLeast = 0.03F;
+/// Rows of the bars' colour run, stretched over each bar.
+constexpr int kStripRows = 128;
+/// Seconds for a bar to fall most of the way back (it rises at once).
+constexpr double kFall = 0.09;
+/// Seconds a peak waits at the top before it drops, and how fast it drops, heights a second.
+constexpr double kPeakWait = 0.35;
+constexpr double kPeakDrop = 0.8;
+constexpr int kPeakLine = 2;
+/// How near counts as there, for stopping when nothing moves.
+constexpr float kNear = 0.002F;
+
+// Wave, px at the base text size.
+constexpr int kWaveLine = 2;
+constexpr int kWaveGlow = 7;
+constexpr double kWaveGlowAlpha = 0.22;
+constexpr double kWaveGlowScale = 4.0;
+
+// Glow: how quickly a bar follows the sound and its trail follows the bar (shares a second),
+// how high the bars reach, the glow at each tip and the trail behind it (in bar widths), and
+// the round sprite's size and how fast its light falls off.
+constexpr double kFollow = 8;
+constexpr double kTrail = 3;
+constexpr double kReach = 2.0 / 3.0;
+constexpr double kTipGlow = 4;
+constexpr double kTrailWidth = 2.5;
+constexpr int kSprite = 48;
+constexpr double kSpriteCore = 0.12;
+constexpr double kSpriteFall = 3;
+constexpr int kTrailSprite = 16;
+/// The rainbow stops short of coming back to red.
+constexpr double kHueSpan = 300.0 / 360.0;
+
+float clamped(float level)
+{
+    return std::isfinite(level) ? std::clamp(level, 0.0F, 1.0F) : 0.0F;
+}
+
+/// Premultiplied ARGB from colour parts 0 to 255 and a strength 0 to 1.
+QRgb premultiplied(float alpha, float red, float green, float blue, float strength)
+{
+    const auto part = [strength](float x) { return static_cast<uint32_t>((x * strength) + 0.5F); };
+    return (part(alpha) << 24U) | (part(red) << 16U) | (part(green) << 8U) | part(blue);
+}
+
+} // namespace
+
+float VisualizerLook::levelOf(const QList<float>& levels, int bar, int bars)
+{
+    if (levels.isEmpty()) {
+        return 0;
+    }
+    const auto count = static_cast<int>(levels.size());
+    if (count == 1 || bars <= 1) {
+        return levels.constFirst();
+    }
+    if (count >= bars) {
+        const int from = static_cast<int>(static_cast<qint64>(bar) * count / bars);
+        const int to = std::max(from + 1, static_cast<int>(static_cast<qint64>(bar + 1) * count / bars));
+        return *std::max_element(levels.cbegin() + from, levels.cbegin() + std::min(to, count));
+    }
+    const double at = static_cast<double>(bar) * (count - 1) / (bars - 1);
+    const auto low = static_cast<qsizetype>(std::floor(at));
+    const qsizetype high = std::min<qsizetype>(low + 1, count - 1);
+    const auto t = static_cast<float>(at - static_cast<double>(low));
+    return (levels.at(low) * (1 - t)) + (levels.at(high) * t);
+}
+
+// ---- Bars ----
+
+void BarsLook::reset()
+{
+    m_shown.clear();
+    m_peaks.clear();
+    m_holds.clear();
+    m_settled = true;
+}
+
+const QImage& BarsLook::capFor(int width, const QColor& colour)
+{
+    if (colour != m_capColour) {
+        m_caps.clear();
+        m_capColour = colour;
+    }
+    auto found = m_caps.find(width);
+    if (found == m_caps.end()) {
+        // The top half of a circle as wide as the bar.
+        QImage cap(width, (width + 1) / 2, QImage::Format_ARGB32_Premultiplied);
+        cap.fill(Qt::transparent);
+        QPainter p(&cap);
+        p.setRenderHint(QPainter::Antialiasing);
+        p.setPen(Qt::NoPen);
+        p.setBrush(colour);
+        p.drawEllipse(QRectF(0, 0, width, width));
+        p.end();
+        found = m_caps.insert(width, cap);
+    }
+    return found.value();
+}
+
+void BarsLook::paint(QPainter& painter, const QRect& box, const VisualizerFrame& frame, double dt)
+{
+    const int count = bars();
+    if (m_shown.size() != static_cast<qsizetype>(count)) {
+        m_shown.assign(count, kLeast);
+        m_peaks.assign(count, kLeast);
+        m_holds.assign(count, 0.0F);
+    }
+    const int gap = scaled(kGap);
+    const double step = static_cast<double>(box.width() + gap) / count;
+    if (step - gap < 1) {
+        return;
+    }
+    const QColor accent = tokens().accent;
+    // Each bar runs from the faint foot to the full colour at its own top, as the mocks draw it:
+    // one strip of that run, made once, is stretched over each bar.
+    if (m_strip.isNull() || m_stripColour != accent) {
+        QColor foot = accent;
+        foot.setAlphaF(static_cast<double>(kFoot));
+        m_strip = QImage(1, kStripRows, QImage::Format_ARGB32_Premultiplied);
+        QPainter strip(&m_strip);
+        strip.setCompositionMode(QPainter::CompositionMode_Source);
+        QLinearGradient run(0, kStripRows, 0, 0);
+        run.setColorAt(0, foot);
+        run.setColorAt(1, accent);
+        strip.fillRect(m_strip.rect(), run);
+        m_stripColour = accent;
+    }
+    const float fall = static_cast<float>(1 - std::exp(-dt / kFall));
+    bool settled = true;
+    for (int i = 0; i < count; ++i) {
+        const float target = std::max(kLeast, clamped(levelOf(frame.levels, i, count)));
+        float& shown = m_shown[i];
+        shown = target >= shown ? target : shown + ((target - shown) * fall);
+        float& peak = m_peaks[i];
+        float& wait = m_holds[i];
+        if (shown >= peak) {
+            peak = shown;
+            wait = static_cast<float>(kPeakWait);
+        } else if (wait > 0) {
+            wait -= static_cast<float>(dt);
+        } else {
+            peak = std::max(shown, peak - static_cast<float>(kPeakDrop * dt));
+        }
+        settled = settled && std::abs(shown - target) < kNear && peak - shown < kNear;
+    }
+    m_settled = settled;
+
+    QColor peakColour = mix(accent, tokens().text, 0.3);
+    painter.setRenderHint(QPainter::Antialiasing, false);
+    const int line = scaled(kPeakLine);
+    const int bottom = box.top() + box.height();
+    for (int i = 0; i < count; ++i) {
+        const int left = box.left() + static_cast<int>(std::lround(i * step));
+        const int width = std::max(1, box.left() + static_cast<int>(std::lround((i * step) + step - gap)) - left);
+        const int high = std::max(1, static_cast<int>(std::lround(static_cast<double>(m_shown.at(i)) * box.height())));
+        const QImage& cap = capFor(width, accent);
+        if (high > cap.height()) {
+            const double from = static_cast<double>(kStripRows) * cap.height() / high;
+            painter.drawImage(QRectF(left, bottom - high + cap.height(), width, high - cap.height()), m_strip,
+                              QRectF(0, from, 1, kStripRows - from));
+            painter.drawImage(QPoint(left, bottom - high), cap);
+        } else {
+            painter.drawImage(QRect(left, bottom - high, width, high), m_strip);
+        }
+        if (m_peaks.at(i) > m_shown.at(i) + 0.01F) {
+            const int y = bottom - static_cast<int>(std::lround(static_cast<double>(m_peaks.at(i)) * box.height()));
+            painter.fillRect(QRect(left, y - line, width, line), peakColour);
+        }
+    }
+}
+
+// ---- Wave ----
+
+void WaveLook::paint(QPainter& painter, const QRect& box, const VisualizerFrame& frame, double /*dt*/)
+{
+    const QList<float>& levels = frame.levels;
+    const int count = std::max<int>(2, static_cast<int>(levels.size()));
+    QList<QPointF> points;
+    points.reserve(count);
+    for (int i = 0; i < count; ++i) {
+        const qreal x = box.left() + (static_cast<qreal>(i) * box.width() / (count - 1));
+        const float level = levels.size() == count ? clamped(levels.at(i)) : 0.5F;
+        points << QPointF(x, box.top() + ((1.0 - static_cast<qreal>(level)) * box.height()));
+    }
+    // Through the middle of each step, curving at each point: smooth, and still on the sound.
+    // Flattened once into a line of short steps, which the painter strokes far quicker than
+    // curves.
+    QPainterPath curve(points.constFirst());
+    for (int i = 1; i + 1 < count; ++i) {
+        curve.quadTo(points.at(i), (points.at(i) + points.at(i + 1)) / 2);
+    }
+    curve.lineTo(points.constLast());
+    const QList<QPolygonF> parts = curve.toSubpathPolygons();
+    if (parts.isEmpty()) {
+        return;
+    }
+    QPolygonF wave = parts.constFirst();
+    // The polygon may come closed; the line is not.
+    if (wave.size() > 2 && wave.constFirst() == wave.constLast()) {
+        wave.removeLast();
+    }
+    const QColor accent = tokens().accent;
+
+    const qreal ratio = painter.device() != nullptr ? painter.device()->devicePixelRatioF() : 1.0;
+    const QSize small(std::max(1, static_cast<int>(std::lround(box.width() * ratio / kWaveGlowScale))),
+                      std::max(1, static_cast<int>(std::lround(box.height() * ratio / kWaveGlowScale))));
+    if (m_glow.size() != small) {
+        m_glow = QImage(small, QImage::Format_ARGB32_Premultiplied);
+    }
+    m_glow.fill(Qt::transparent);
+    {
+        QPainter glow(&m_glow);
+        glow.setRenderHint(QPainter::Antialiasing);
+        glow.scale(small.width() / static_cast<qreal>(box.width()), small.height() / static_cast<qreal>(box.height()));
+        glow.translate(-box.topLeft());
+        QColor soft = accent;
+        soft.setAlphaF(static_cast<float>(kWaveGlowAlpha));
+        glow.setPen(QPen(soft, scaled(kWaveGlow), Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+        glow.drawPolyline(wave);
+    }
+    painter.save();
+    painter.setRenderHint(QPainter::SmoothPixmapTransform);
+    painter.drawImage(QRectF(box), m_glow);
+    painter.restore();
+    painter.setRenderHint(QPainter::Antialiasing);
+    painter.setPen(QPen(accent, scaled(kWaveLine), Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+    painter.drawPolyline(wave);
+}
+
+// ---- Mirror ----
+
+void MirrorLook::paint(QPainter& painter, const QRect& box, const VisualizerFrame& frame, double /*dt*/)
+{
+    const qreal ratio = painter.device() != nullptr ? painter.device()->devicePixelRatioF() : 1.0;
+    const auto width = static_cast<int>(std::lround(box.width() * ratio));
+    const auto height = static_cast<int>(std::lround(box.height() * ratio));
+    if (width < 2 || height < 4) {
+        return;
+    }
+    if (m_picture.width() != width || m_picture.height() != height) {
+        m_picture = QImage(width, height, QImage::Format_ARGB32_Premultiplied);
+    }
+    m_picture.setDevicePixelRatio(ratio);
+    // Each half 184 of 400 rows, the band the rest.
+    const int half = std::max(1, static_cast<int>(std::lround(height * kHalfShare)));
+    const int band = height - (2 * half);
+
+    // Each pixel column's height and colour, read between the spectrum's columns.
+    const QList<float>& levels = frame.levels;
+    const QList<QRgb>& colours = frame.colours;
+    const auto count = static_cast<int>(levels.size());
+    const bool coloured = colours.size() == levels.size();
+    const bool dark = tokens().dark;
+    const QColor text = tokens().text;
+    // The light theme's inks for both channels alike, the left louder, the right louder.
+    const std::array<float, 3> both{static_cast<float>(text.redF()), static_cast<float>(text.greenF()),
+                                    static_cast<float>(text.blueF())};
+    constexpr std::array<float, 3> kLeftInk{0.71F, 0.35F, 0.03F};
+    constexpr std::array<float, 3> kRightInk{0.11F, 0.37F, 0.79F};
+    m_heights.assign(width, 0.0F);
+    m_inks.assign(qsizetype(width) * 4, 0.0F);
+    for (int x = 0; x < width && count > 0; ++x) {
+        const double at = count == 1 ? 0 : static_cast<double>(x) * (count - 1) / std::max(1, width - 1);
+        const auto low = static_cast<int>(at);
+        const int high = std::min(low + 1, count - 1);
+        const auto t = static_cast<float>(at - low);
+        const float level = (levels.at(low) * (1 - t)) + (levels.at(high) * t);
+        m_heights[x] = std::isfinite(level) ? std::max(0.0F, level) : 0.0F;
+        float r = 0;
+        float g = 0;
+        float b = 0;
+        if (coloured) {
+            const QRgb one = colours.at(low);
+            const QRgb two = colours.at(high);
+            const auto between = [t](int a, int z) {
+                return ((static_cast<float>(a) * (1 - t)) + (static_cast<float>(z) * t)) / 255.0F;
+            };
+            r = between(qRed(one), qRed(two));
+            g = between(qGreen(one), qGreen(two));
+            b = between(qBlue(one), qBlue(two));
+        } else {
+            r = g = b = std::min(1.0F, 0.3F + level);
+        }
+        const float strength = std::max({r, g, b});
+        float* ink = &m_inks[qsizetype(x) * 4];
+        ink[0] = strength * 255;
+        if (dark) {
+            ink[1] = r * 255;
+            ink[2] = g * 255;
+            ink[3] = b * 255;
+        } else if (strength > 0) {
+            // How much is in both channels, and how much more in one of them.
+            const float alike = std::min(r, b);
+            const float left = r - alike;
+            const float right = b - alike;
+            const float total = std::max(alike + left + right, 1e-3F);
+            for (size_t c = 0; c < 3; ++c) {
+                const float mixed = ((alike * both.at(c)) + (left * kLeftInk.at(c)) + (right * kRightInk.at(c))) / total;
+                ink[c + 1] = mixed * strength * 255;
+            }
+        }
+    }
+
+    // The upper half, column by column: a column is as bright as its note at the band and
+    // fades in a straight line to nothing at its tip, as FFmpeg draws its bars.
+    m_picture.fill(Qt::transparent);
+    const auto stride = static_cast<qsizetype>(m_picture.bytesPerLine() / static_cast<int>(sizeof(QRgb)));
+    auto* pixels = reinterpret_cast<QRgb*>(m_picture.bits());
+    for (int x = 0; x < width; ++x) {
+        const float level = m_heights.at(x);
+        const float* ink = &m_inks.at(qsizetype(x) * 4);
+        if (level <= 0 || ink[0] <= 0) {
+            continue;
+        }
+        const int rows = std::min(half, static_cast<int>(std::ceil((level * static_cast<float>(half)) - 0.5F)));
+        QRgb* at = pixels + (stride * (half - 1)) + x;
+        for (int d = 0; d < rows; ++d, at -= stride) {
+            const float reached = (static_cast<float>(d) + 0.5F) / static_cast<float>(half);
+            *at = premultiplied(ink[0], ink[1], ink[2], ink[3], 1 - (reached / level));
+        }
+    }
+    // The band, then the lower half as the upper one turned over.
+    QRgb* bandRow = pixels + (stride * half);
+    for (int x = 0; x < width; ++x) {
+        const float* ink = &m_inks.at(qsizetype(x) * 4);
+        bandRow[x] = m_heights.at(x) > 0 ? premultiplied(ink[0], ink[1], ink[2], ink[3], 1) : 0;
+    }
+    const auto rowBytes = static_cast<size_t>(width) * sizeof(QRgb);
+    for (int y = 1; y < band; ++y) {
+        std::memcpy(bandRow + (stride * y), bandRow, rowBytes);
+    }
+    for (int d = 0; d < half; ++d) {
+        std::memcpy(pixels + (stride * (half + band + d)), pixels + (stride * (half - 1 - d)), rowBytes);
+    }
+    painter.drawImage(box.topLeft(), m_picture);
+}
+
+// ---- Glow ----
+
+void GlowLook::reset()
+{
+    m_smooth.clear();
+    m_smear.clear();
+    m_settled = true;
+}
+
+void GlowLook::makeSprites(bool dark)
+{
+    const int count = bars();
+    m_spritesDark = dark;
+    m_hues.clear();
+    m_sprites.clear();
+    m_trails.clear();
+    for (int i = 0; i < count; ++i) {
+        const double hue = kHueSpan * i / std::max(1, count);
+        const QColor colour = dark ? QColor::fromHsvF(static_cast<float>(hue), 0.75F, 1.0F)
+                                   : QColor::fromHsvF(static_cast<float>(hue), 0.85F, 0.78F);
+        m_hues << colour;
+        // A round light: full in its core, falling off quickly to its edge.
+        QImage sprite(kSprite, kSprite, QImage::Format_ARGB32_Premultiplied);
+        for (int y = 0; y < kSprite; ++y) {
+            auto* row = reinterpret_cast<QRgb*>(sprite.scanLine(y));
+            for (int x = 0; x < kSprite; ++x) {
+                const double dx = ((x + 0.5) / kSprite) - 0.5;
+                const double dy = ((y + 0.5) / kSprite) - 0.5;
+                const double r = std::sqrt((dx * dx) + (dy * dy));
+                double light = 0;
+                if (r <= kSpriteCore) {
+                    light = 1;
+                } else if (r < 0.5) {
+                    light = std::pow(1 - ((r - kSpriteCore) / (0.5 - kSpriteCore)), kSpriteFall);
+                }
+                row[x] = premultiplied(255, static_cast<float>(colour.redF() * 255),
+                                       static_cast<float>(colour.greenF() * 255),
+                                       static_cast<float>(colour.blueF() * 255), static_cast<float>(light));
+            }
+        }
+        m_sprites << sprite;
+        // The trail: soft across, fading towards both ends.
+        QImage trail(kTrailSprite, kTrailSprite * 2, QImage::Format_ARGB32_Premultiplied);
+        for (int y = 0; y < trail.height(); ++y) {
+            const double along = std::sin(std::numbers::pi * (y + 0.5) / trail.height());
+            auto* row = reinterpret_cast<QRgb*>(trail.scanLine(y));
+            for (int x = 0; x < kTrailSprite; ++x) {
+                const double across = 1 - std::abs((2 * (x + 0.5) / kTrailSprite) - 1);
+                const double light = 0.6 * along * across * across * across;
+                row[x] = premultiplied(255, static_cast<float>(colour.redF() * 255),
+                                       static_cast<float>(colour.greenF() * 255),
+                                       static_cast<float>(colour.blueF() * 255), static_cast<float>(light));
+            }
+        }
+        m_trails << trail;
+    }
+}
+
+void GlowLook::paint(QPainter& painter, const QRect& box, const VisualizerFrame& frame, double dt)
+{
+    const int count = bars();
+    if (m_smooth.size() != static_cast<qsizetype>(count)) {
+        m_smooth.assign(count, 0.0F);
+        m_smear.assign(count, 0.0F);
+    }
+    const bool dark = tokens().dark;
+    if (m_sprites.size() != count || m_spritesDark != dark) {
+        makeSprites(dark);
+    }
+    const auto follow = static_cast<float>(std::min(1.0, kFollow * dt));
+    const auto trail = static_cast<float>(std::min(1.0, kTrail * dt));
+    bool settled = true;
+    for (int i = 0; i < count; ++i) {
+        const float target = clamped(levelOf(frame.levels, i, count));
+        m_smooth[i] += (target - m_smooth[i]) * follow;
+        m_smear[i] += (m_smooth[i] - m_smear[i]) * trail;
+        settled = settled && std::abs(m_smooth[i] - target) < kNear && std::abs(m_smear[i] - m_smooth[i]) < kNear;
+    }
+    m_settled = settled;
+
+    const double cell = static_cast<double>(box.width()) / count;
+    const double reach = box.height() * kReach;
+    const double bottom = box.top() + box.height();
+    // The soft light is laid on at half the size and stretched: it is soft anyway, and that
+    // is a quarter of the pixels.
+    const QSize layerSize((box.width() + 1) / 2, (box.height() + 1) / 2);
+    if (m_layer.size() != layerSize) {
+        m_layer = QImage(layerSize, QImage::Format_ARGB32_Premultiplied);
+    }
+    m_layer.fill(Qt::transparent);
+    {
+        QPainter layer(&m_layer);
+        layer.setRenderHint(QPainter::SmoothPixmapTransform);
+        layer.setCompositionMode(QPainter::CompositionMode_Plus);
+        layer.translate(-box.left() / 2.0, -box.top() / 2.0);
+        layer.scale(0.5, 0.5);
+        for (int i = 0; i < count; ++i) {
+            const double x = box.left() + ((i + 0.5) * cell);
+            const double tip = bottom - (reach * static_cast<double>(m_smooth.at(i)));
+            const double tail = bottom - (reach * static_cast<double>(m_smear.at(i)));
+            const double strength = std::sqrt(static_cast<double>(m_smooth.at(i)));
+            const double across = cell * kTrailWidth * strength;
+            if (std::abs(tail - tip) > 1 && across > 1) {
+                layer.drawImage(QRectF(x - (across / 2), std::min(tip, tail), across, std::abs(tail - tip)),
+                                m_trails.at(i));
+            }
+            const double radius = cell * kTipGlow * strength;
+            if (radius > 1) {
+                layer.drawImage(QRectF(x - radius, tip - radius, 2 * radius, 2 * radius), m_sprites.at(i));
+            }
+        }
+    }
+    painter.save();
+    painter.setRenderHint(QPainter::SmoothPixmapTransform);
+    if (dark) {
+        painter.setCompositionMode(QPainter::CompositionMode_Plus);
+    }
+    painter.drawImage(QRectF(box), m_layer);
+    painter.restore();
+
+    // The bars themselves, crisp, and a bright dot at each tip.
+    painter.setRenderHint(QPainter::Antialiasing);
+    painter.setPen(Qt::NoPen);
+    for (int i = 0; i < count; ++i) {
+        const double x = box.left() + ((i + 0.5) * cell);
+        const double tip = bottom - (reach * static_cast<double>(m_smooth.at(i)));
+        const double strength = std::sqrt(static_cast<double>(m_smooth.at(i)));
+        const double thick = std::max(1.0, cell / 3 * strength);
+        painter.fillRect(QRectF(x - (thick / 2), tip, thick, bottom - tip), m_hues.at(i));
+        if (strength > 0.05) {
+            painter.setBrush(dark ? mix(m_hues.at(i), Qt::white, 0.5) : m_hues.at(i));
+            painter.drawEllipse(QPointF(x, tip), thick * 0.9, thick * 0.9);
+        }
+    }
+}
+
+} // namespace radiobird::ui::player
