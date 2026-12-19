@@ -37,6 +37,11 @@ cmake --build build/host
 ctest --test-dir build/host --output-on-failure
 ```
 
+Qt's Linguist tools (qttools) are needed too. After changing words in the window, refresh the
+translation files with `cmake --build build/host --target update_translations`:
+`translations/radiobird.ts` is the list a new language starts from, and
+`translations/radiobird_en.ts` holds the English plural forms ("1 station", "12 stations").
+
 ## Licence
 
 Radiobird is free software under the GNU General Public License, version 3 or later
