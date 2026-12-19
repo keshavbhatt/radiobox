@@ -290,6 +290,9 @@ private Q_SLOTS:
         starting.restoreLast(true);
         QCOMPARE(starting.state().station.id, jazz.id);
         QVERIFY(starting.state().phase != model::PlayingState::Phase::Stopped);
+        // The saved address plays at once, without waiting for the directory.
+        QCOMPARE(player.state(), services::Player::State::Connecting);
+        QCOMPARE(player.currentUrl(), QUrl(u"https://stream.example/a1"_s));
         starting.stop();
         library.close();
         c->stop();

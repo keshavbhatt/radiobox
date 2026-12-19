@@ -96,10 +96,14 @@ PlayerAdapter::PlayerAdapter(SvcPlayer& player, services::Recorder& recorder, se
         }
     });
     connect(&m_catalogue, &services::catalogue::Catalogue::playAddress, this,
-            [this](const QString& uuid, const QUrl& stream, bool /*fresh*/) {
-                if (uuid == m_resolving) {
-                    m_resolving.clear();
-                    start(stream);
+            [this](const QString& uuid, const QUrl& stream, bool fresh) {
+                if (uuid != m_resolving) {
+                    return;
+                }
+                m_resolving.clear();
+                // The saved address is playing already; a newer one is kept to fall back on.
+                if (fresh && m_player.station().id == uuid) {
+                    m_player.addStream(stream);
                 }
             });
     connect(&m_recorder, &services::Recorder::stateChanged, this, &PlayerAdapter::onRecorder);
@@ -204,6 +208,12 @@ services::Station PlayerAdapter::playable(const ui::model::Station& station, con
     };
     add(first, station.codec, station.bitrate);
     if (convert::libraryIdOf(station.id) == 0 && m_catalogue.isReady()) {
+        // The address as the station gave it (a playlist or one that redirects) may lead to a
+        // newer stream than the one saved from it.
+        if (const auto saved = m_catalogue.reader().station(station.id)) {
+            add(QUrl(saved->playUrl()), saved->codec, saved->bitrate);
+            add(QUrl(saved->url), saved->codec, saved->bitrate);
+        }
         for (const services::catalogue::Station& alt : m_catalogue.reader().alternatives(station.id)) {
             add(QUrl(alt.playUrl()), alt.codec, alt.bitrate);
         }
@@ -231,15 +241,15 @@ void PlayerAdapter::play(const ui::model::Station& station)
     m_song = {};
     m_state.phase = Phase::Connecting;
     publish();
-    // A station of the directory may have moved: its address is asked for first, within a short
-    // wait, and the saved one plays when the directory is slow or away.
-    if (convert::libraryIdOf(station.id) == 0 && m_catalogue.isReady() && m_catalogue.reader().station(station.id)) {
-        m_resolving = station.id;
-        m_catalogue.resolveForPlay(station.id);
-        return;
-    }
+    // The saved address plays at once. With plays counted, the directory is told in parallel,
+    // and the address it answers with is kept in case the saved one fails.
     m_resolving.clear();
     start({});
+    if (convert::libraryIdOf(station.id) == 0 && m_catalogue.isReady() && m_catalogue.reportsPlays() &&
+        m_player.station().id == station.id) {
+        m_resolving = station.id;
+        m_catalogue.resolveForPlay(station.id);
+    }
 }
 
 void PlayerAdapter::start(const QUrl& address)
@@ -364,10 +374,6 @@ void PlayerAdapter::onRecorder()
 void PlayerAdapter::onPlayerState()
 {
     const SvcPlayer::State state = m_player.state();
-    // Idle and Stopped before the address came: still connecting as far as the bar is concerned.
-    if (!m_resolving.isEmpty() && (state == SvcPlayer::State::Idle || state == SvcPlayer::State::Stopped)) {
-        return;
-    }
     const Phase phase = phaseOf(state);
     if (phase == Phase::Nothing && m_state.hasStation()) {
         m_state.phase = Phase::Stopped;

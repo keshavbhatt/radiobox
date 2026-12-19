@@ -359,6 +359,20 @@ void Player::selectStream(int index)
     startCandidate();
 }
 
+void Player::addStream(const QUrl& url)
+{
+    if (!url.isValid() || url.isEmpty() || m_candidates.contains(url) || m_state == State::Idle ||
+        m_state == State::Stopped) {
+        return;
+    }
+    const qsizetype at = std::min<qsizetype>(m_streamIndex + 1, m_candidates.size());
+    m_candidates.insert(at, url);
+    qCDebug(lcPlayer) << "another address for" << m_station.name << url;
+    if (m_state == State::NotAnswering) {
+        selectStream(int(at));
+    }
+}
+
 void Player::startCandidate()
 {
     if (m_streamIndex >= m_candidates.size()) {

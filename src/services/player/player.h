@@ -149,6 +149,9 @@ public Q_SLOTS:
     void reconnect();
     /// Play the station's stream at this index (the listener chose it).
     void selectStream(int index);
+    /// A newer address of the station playing, learnt after play() (the directory's answer):
+    /// tried next when the current stream fails, at once when the station gave up already.
+    void addStream(const QUrl& url);
 
 Q_SIGNALS:
     void stateChanged(radiobird::services::Player::State state);

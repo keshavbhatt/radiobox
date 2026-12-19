@@ -25,9 +25,10 @@ class LibraryAdapter;
 /// Where recordings go: the folder chosen in Settings, else Music/Radiobird.
 [[nodiscard]] QString recordingFolder(const core::Settings& settings);
 
-/// The player as the playing bar sees it, over the player service. Before a station of the
-/// directory plays, its current address is asked for; what plays goes into the history, and
-/// whether it answered goes back to the station list.
+/// The player as the playing bar sees it, over the player service. A station of the directory
+/// plays its saved address at once while the play is counted in the directory, whose answer is
+/// a fallback address; what plays goes into the history, and whether it answered goes back to
+/// the station list.
 class PlayerAdapter : public ui::model::Player
 {
     Q_OBJECT
@@ -88,7 +89,7 @@ private:
     LibraryAdapter& m_library;
     core::Settings& m_settings;
     ui::model::PlayingState m_state;
-    /// The station waiting for its address.
+    /// The station whose play the directory is counting.
     QString m_resolving;
     qint64 m_historyEntry = 0;
     qint64 m_historyStation = 0;
