@@ -372,6 +372,10 @@ void NowPlayingPage::refresh()
     m_title->setVisible(withSong);
     m_artist->setVisible(withSong && !s.song.artist.isEmpty());
     m_noSong->setVisible(!withSong);
+    if (withSong) {
+        m_namesFor = s.station.id;
+        m_names = true;
+    }
     m_title->setText(s.song.title.isEmpty() ? s.song.artist : s.song.title);
     m_artist->setText(s.song.title.isEmpty() ? QString() : s.song.artist);
     QString words;
@@ -385,9 +389,19 @@ void NowPlayingPage::refresh()
     case Phase::Connecting:
         words = tr("Connecting...");
         break;
-    case Phase::Playing:
-        words = tr("This station does not say what it plays");
+    case Phase::Playing: {
+        // A station that named its songs before is only between names (just tuned in, or a
+        // jingle): saying it does not name them contradicts the songs listed under it.
+        // Read once a station: the state changes many times a second.
+        if (m_namesFor != s.station.id) {
+            const QList<model::SongPlay> heard = m_library.songHistory();
+            m_names = std::any_of(heard.cbegin(), heard.cend(),
+                                  [&s](const model::SongPlay& play) { return play.station.id == s.station.id; });
+            m_namesFor = s.station.id;
+        }
+        words = m_names ? tr("Waiting for the station to name the song") : tr("This station does not say what it plays");
         break;
+    }
     case Phase::Reconnecting:
         words = tr("The station dropped out. Reconnecting...");
         break;

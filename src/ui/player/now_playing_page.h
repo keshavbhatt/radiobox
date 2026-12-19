@@ -120,6 +120,9 @@ private:
     QVBoxLayout* m_right = nullptr;
     QVBoxLayout* m_earlierHead = nullptr;
     QString m_earlierFor;
+    /// Whether the station m_namesFor named a song before (then a missing name is a wait).
+    QString m_namesFor;
+    bool m_names = false;
 };
 
 } // namespace radiobox::ui::player

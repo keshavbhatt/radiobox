@@ -328,6 +328,14 @@ private Q_SLOTS:
         model::PlayingState state = w.data.player()->state();
         state.song = {};
         w.data.player()->setState(state);
+        QCoreApplication::processEvents();
+        // It named a song a moment ago: it is between names, as on a jingle (owner's station,
+        // 2026-12-20: "does not say what it plays" above the songs it had named).
+        QVERIFY2(w.shownLines(&w.page()).contains(u"Waiting for the station to name the song"_s),
+                 qPrintable(w.shownLines(&w.page()).join(u", ")));
+        // Another station, never heard naming a song.
+        state.station.id = u"never-named"_s;
+        w.data.player()->setState(state);
         w.data.library()->clearSongHistory();
         QCoreApplication::processEvents();
         const QStringList lines = w.shownLines(&w.page());

@@ -2335,6 +2335,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Waiting for the station to name the song</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>The station dropped out. Reconnecting...</source>
         <translation type="unfinished"></translation>
     </message>
