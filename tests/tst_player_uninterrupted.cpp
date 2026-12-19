@@ -6,6 +6,7 @@
 #include "services/player/sleep_timer.h"
 #include "services/player/visualizer.h"
 
+#include <QFile>
 #include <QSignalSpy>
 #include <QTemporaryDir>
 #include <QTest>
@@ -93,6 +94,39 @@ private:
         QVERIFY2(std::abs(soundSpan - wallSpan) < 0.1, qPrintable(u"%1 vs %2"_s.arg(soundSpan).arg(wallSpan)));
     }
 
+    /// What the player sends to the sound card over `ms` of a station sending `file`, through
+    /// mpv's file output, with or without the visualizer's graph (read as the bars read it).
+    static QByteArray soundOf(const QString& file, const QByteArray& type, int bytesPerSecond, bool graph, int ms)
+    {
+        FakeStation station;
+        station.setAudio(playerTestFile(file), type, bytesPerSecond);
+        if (!station.listen()) {
+            return {};
+        }
+        QTemporaryDir dir;
+        const QString path = dir.filePath(u"sound.pcm"_s);
+        {
+            Player player;
+            player.setAudioOutput(u"pcm"_s);
+            player.setLoudnessLevelling(false);
+            player.setVisualizerGraph(graph);
+            if (!player.isAvailable()) {
+                return {};
+            }
+            player.mpv()->setProperty("ao-pcm-file", path);
+            player.play(stationOf(station.url()));
+            if (!QTest::qWaitFor([&player] { return player.state() == Player::State::Playing; }, kWait)) {
+                return {};
+            }
+            if (graph) {
+                player.visualizer()->setMode(Visualizer::Mode::Bars);
+            }
+            QTest::qWait(ms);
+        }
+        QFile written(path);
+        return written.open(QIODevice::ReadOnly) ? written.readAll() : QByteArray();
+    }
+
     void checkUntouched(const QSignalSpy& states)
     {
         QCOMPARE(m_restarts, 0);
@@ -124,6 +158,36 @@ private Q_SLOTS:
     {
         m_player.reset();
         m_station.reset();
+    }
+
+    void soundIsTheSameWithTheGraph_data()
+    {
+        QTest::addColumn<QString>("file");
+        QTest::addColumn<QByteArray>("type");
+        QTest::addColumn<int>("bytesPerSecond");
+        QTest::newRow("mp3 44.1 kHz stereo") << u"tone-2k-44k-stereo.mp3"_s << QByteArray("audio/mpeg") << 16000;
+        QTest::newRow("mp3 22 kHz mono") << u"tone-1k.mp3"_s << QByteArray("audio/mpeg") << 4000;
+        QTest::newRow("aac 22 kHz mono") << u"tone-1k.aac"_s << QByteArray("audio/aac") << 4000;
+    }
+
+    void soundIsTheSameWithTheGraph()
+    {
+        // The visualizer's graph splits the sound before it is played: what is played must be
+        // the same to the sample with it and without it, from the first sample on.
+        QFETCH(QString, file);
+        QFETCH(QByteArray, type);
+        QFETCH(int, bytesPerSecond);
+        const QByteArray without = soundOf(file, type, bytesPerSecond, false, 3000);
+        const QByteArray with = soundOf(file, type, bytesPerSecond, true, 3000);
+        qInfo() << "bytes played without the graph" << without.size() << "with it" << with.size();
+        // A second of sound at the least, whatever the rate.
+        QVERIFY2(without.size() > 40000 && with.size() > 40000, "too little sound was played");
+        const qsizetype both = std::min(without.size(), with.size());
+        qsizetype first = 0;
+        while (first < both && without.at(first) == with.at(first)) {
+            ++first;
+        }
+        QVERIFY2(first == both, qPrintable(u"the sound differs from byte %1 of %2"_s.arg(first).arg(both)));
     }
 
     void visualizerLooksAndFrames_data()
