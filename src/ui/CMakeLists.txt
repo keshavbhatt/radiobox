@@ -89,6 +89,8 @@ qt_add_library(radiobird_ui STATIC
     shell/main_window.h
     shell/playing_bar.cpp
     shell/playing_bar.h
+    shell/reading_order.cpp
+    shell/reading_order.h
     shell/top_bar.cpp
     shell/top_bar.h
     settings/desk_pages.cpp

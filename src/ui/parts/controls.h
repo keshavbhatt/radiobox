@@ -5,6 +5,7 @@
 #include <QAbstractButton>
 #include <QAbstractSlider>
 
+class QEvent;
 class QTimer;
 class QToolButton;
 
@@ -15,6 +16,8 @@ namespace radiobird::ui {
 QToolButton* heartButton(tk::ui::Size size = tk::ui::Size::Default, QWidget* parent = nullptr);
 void setHeart(QToolButton* heart, bool favourite);
 [[nodiscard]] bool isHeartOn(const QToolButton* heart);
+/// The keys that open the menu of the part that has the keyboard: the Menu key, Shift+F10.
+[[nodiscard]] bool isMenuKey(const QEvent* event);
 
 /// A flat icon button whose icon takes the app colour while what it controls is on (the
 /// equalizer, the sleep timer).

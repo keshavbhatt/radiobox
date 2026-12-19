@@ -6,6 +6,7 @@
 
 #include <QCoreApplication>
 #include <QEvent>
+#include <QKeyEvent>
 #include <QMouseEvent>
 #include <QPainter>
 #include <QTimer>
@@ -61,6 +62,15 @@ void setHeart(QToolButton* heart, bool favourite)
 bool isHeartOn(const QToolButton* heart)
 {
     return heart->property(kHeartOn).toBool();
+}
+
+bool isMenuKey(const QEvent* event)
+{
+    if (event->type() != QEvent::KeyPress) {
+        return false;
+    }
+    const auto* key = static_cast<const QKeyEvent*>(event);
+    return key->key() == Qt::Key_Menu || (key->key() == Qt::Key_F10 && key->modifiers() == Qt::ShiftModifier);
 }
 
 void setLit(QAbstractButton* button, bool lit)

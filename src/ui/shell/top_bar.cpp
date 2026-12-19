@@ -6,6 +6,7 @@
 
 #include <QCoreApplication>
 #include <QHBoxLayout>
+#include <QKeySequence>
 #include <QLineEdit>
 #include <QLocale>
 #include <QPushButton>
@@ -58,7 +59,11 @@ TopBar::TopBar(int stationCount, QWidget* parent)
     row->addStretch(1);
     row->addWidget(m_add);
     row->addWidget(m_menu);
-    connect(m_search, &QLineEdit::textChanged, this, &TopBar::searchChanged);
+    connect(m_search, &QLineEdit::textChanged, this, [this](const QString& text) {
+        if (!m_quiet) {
+            Q_EMIT searchChanged(text);
+        }
+    });
     connect(m_back, &QToolButton::clicked, this, &TopBar::backRequested);
     connect(m_add, &QPushButton::clicked, this, &TopBar::addStationRequested);
     connect(m_menu, &QToolButton::clicked, this, [this] { Q_EMIT menuRequested(m_menu); });
@@ -79,6 +84,8 @@ void TopBar::setStationCount(int count)
     const QString words = placeholderFor(count, m_narrow);
     m_search->setPlaceholderText(words);
     m_search->setAccessibleName(words);
+    const QString key = QKeySequence(Qt::CTRL | Qt::Key_K).toString(QKeySequence::NativeText);
+    m_search->setAccessibleDescription(words + u" ("_s + key + u')');
 }
 
 void TopBar::setNarrow(bool narrow)
@@ -91,6 +98,13 @@ void TopBar::setNarrow(bool narrow)
 void TopBar::setBackShown(bool shown)
 {
     m_back->setVisible(shown);
+}
+
+void TopBar::clearSearchQuietly()
+{
+    m_quiet = true;
+    m_search->clear();
+    m_quiet = false;
 }
 
 } // namespace radiobird::ui

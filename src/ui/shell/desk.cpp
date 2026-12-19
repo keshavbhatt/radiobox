@@ -28,7 +28,6 @@
 #include <QFileInfo>
 #include <QLineEdit>
 #include <QMenu>
-#include <QPointer>
 #include <QPushButton>
 #include <QShortcut>
 #include <QVBoxLayout>
@@ -39,19 +38,6 @@ using namespace tk::ui;
 namespace radiobird::ui {
 
 namespace {
-
-/// Some of the shared sheets take the keyboard as they are made, before they open. Given back
-/// to the part that had it, the sheet knows where to return it when it closes.
-template <typename Make>
-auto keepingFocus(Make make)
-{
-    const QPointer<QWidget> opener = QApplication::focusWidget();
-    auto* sheet = make();
-    if (opener != nullptr) {
-        opener->setFocus(Qt::OtherFocusReason);
-    }
-    return sheet;
-}
 
 constexpr int kVolumeStep = 5;
 constexpr int kMostVolume = 100;
@@ -235,11 +221,9 @@ void Desk::run(shortcuts::Command command, int index)
 
 SettingsSheet* Desk::openSettings(int page)
 {
-    SettingsSheet* sheet = keepingFocus([this] {
-        return settingsSheet(&m_window, SettingsContext{.options = m_options,
-                                                        .catalogue = &m_catalogue,
-                                                        .trayAvailable = m_trayAvailable});
-    });
+    SettingsSheet* sheet = settingsSheet(&m_window, SettingsContext{.options = m_options,
+                                                                     .catalogue = &m_catalogue,
+                                                                     .trayAvailable = m_trayAvailable});
     sheet->setCurrentPage(page);
     sheet->setAttribute(Qt::WA_DeleteOnClose);
     sheet->open(m_window.sheetHost());
@@ -250,7 +234,7 @@ SettingsSheet* Desk::openSettings(int page)
 
 ShortcutSheet* Desk::openShortcuts()
 {
-    auto* sheet = keepingFocus([this] { return new ShortcutSheet(shortcuts::sheetGroups(), {}, &m_window); });
+    auto* sheet = new ShortcutSheet(shortcuts::sheetGroups(), {}, &m_window);
     sheet->setObjectName(u"shortcutSheet"_s);
     // The mock's 520 by 560: the list scrolls.
     sheet->setWidthPx(kShortcutsWidth);
@@ -262,7 +246,7 @@ ShortcutSheet* Desk::openShortcuts()
 
 Sheet* Desk::openWhatsNew()
 {
-    WhatsNewSheet* sheet = keepingFocus([this] { return info::whatsNewSheet(m_hooks.changelog, &m_window); });
+    WhatsNewSheet* sheet = info::whatsNewSheet(m_hooks.changelog, &m_window);
     if (sheet != nullptr) {
         sheet->open(m_window.sheetHost());
     }
@@ -271,21 +255,21 @@ Sheet* Desk::openWhatsNew()
 
 Sheet* Desk::openReport()
 {
-    ReportSheet* sheet = keepingFocus([this] { return info::reportSheet(m_hooks.version, &m_window); });
+    ReportSheet* sheet = info::reportSheet(m_hooks.version, &m_window);
     sheet->open(m_window.sheetHost());
     return sheet;
 }
 
 Sheet* Desk::openMoreApps()
 {
-    MoreAppsSheet* sheet = keepingFocus([this] { return info::moreAppsSheet(&m_window); });
+    MoreAppsSheet* sheet = info::moreAppsSheet(&m_window);
     sheet->open(m_window.sheetHost());
     return sheet;
 }
 
 Sheet* Desk::openAbout()
 {
-    AboutSheet* sheet = keepingFocus([this] { return info::aboutSheet(m_hooks.version, &m_window); });
+    AboutSheet* sheet = info::aboutSheet(m_hooks.version, &m_window);
     connect(sheet, &AboutSheet::whatsNewRequested, this, [this] { openWhatsNew(); });
     connect(sheet, &AboutSheet::reportRequested, this, [this] { openReport(); });
     connect(sheet, &AboutSheet::shortcutsRequested, this, [this] { openShortcuts(); });
@@ -298,7 +282,7 @@ WelcomeSheet* Desk::openWelcome(bool force)
     if (m_options == nullptr || (!force && m_options->value(model::Option::WelcomeDone).toBool())) {
         return nullptr;
     }
-    auto* sheet = keepingFocus([this] { return new WelcomeSheet(*m_options, m_catalogue, m_library, &m_window); });
+    auto* sheet = new WelcomeSheet(*m_options, m_catalogue, m_library, &m_window);
     connect(sheet, &WelcomeSheet::importRequested, this,
             [this](const QString& path, const QString& app) { m_window.openImportRead(path, app); });
     sheet->open(m_window.sheetHost());

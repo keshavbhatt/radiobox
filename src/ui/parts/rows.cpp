@@ -99,6 +99,10 @@ bool RowFrame::event(QEvent* event)
     if (event->type() == QEvent::HoverEnter || event->type() == QEvent::HoverLeave) {
         update();
     }
+    if (isMenuKey(event)) {
+        Q_EMIT menuRequested(nullptr, mapToGlobal(rect().center()));
+        return true;
+    }
     return QAbstractButton::event(event);
 }
 

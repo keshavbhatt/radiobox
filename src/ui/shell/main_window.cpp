@@ -21,6 +21,7 @@
 #include "ui/shell/desk.h"
 #include "ui/shell/ground.h"
 #include "ui/shell/playing_bar.h"
+#include "ui/shell/reading_order.h"
 #include "ui/shell/shortcuts.h"
 #include "ui/shell/top_bar.h"
 
@@ -39,6 +40,7 @@
 #include <QLineEdit>
 #include <QMenu>
 #include <QPushButton>
+#include <QScrollArea>
 #include <QShortcut>
 #include <QStandardPaths>
 #include <QStackedWidget>
@@ -475,10 +477,7 @@ void MainWindow::search(const QString& text)
 
 void MainWindow::openResults(const model::SearchQuery& query)
 {
-    {
-        const QSignalBlocker block(m_top->search());
-        m_top->search()->clear();
-    }
+    m_top->clearSearchQuietly();
     m_results->setQuery(query);
     openPlace(Results);
 }
@@ -532,11 +531,17 @@ void MainWindow::openPlace(int place)
             m_trail.removeFirst();
         }
     }
-    // Focus in the page going away stays on the pages, not on the next page's first control.
-    if (QWidget* focus = QApplication::focusWidget(); focus != nullptr && m_pages->isAncestorOf(focus)) {
+    // Focus in the page going away stays on the pages, not on the next page's first control...
+    const bool inPages = m_pages->isAncestorOf(QApplication::focusWidget());
+    if (inPages) {
         m_pages->setFocus(Qt::OtherFocusReason);
     }
     m_pages->setCurrentIndex(place);
+    // ...and then goes to the page that came, by its name, as a browser does with a new page:
+    // a screen reader says where the user is, and Tab goes on from its top.
+    if (inPages || QApplication::focusWidget() == m_pages) {
+        m_pages->currentWidget()->setFocus(Qt::OtherFocusReason);
+    }
     if (place == NowPlaying) {
         // Now playing is no place of the rail: none is marked while it is open.
         if (QButtonGroup* group = m_places.constFirst()->group()) {
@@ -551,8 +556,7 @@ void MainWindow::openPlace(int place)
     }
     m_top->setBackShown(place == Results);
     if (place != Results && !m_top->search()->text().isEmpty()) {
-        const QSignalBlocker block(m_top->search());
-        m_top->search()->clear();
+        m_top->clearSearchQuietly();
     }
     m_bar->setNowPlayingOpen(place == NowPlaying);
 }
@@ -753,6 +757,28 @@ void MainWindow::keyPressEvent(QKeyEvent* event)
         return;
     }
     QWidget::keyPressEvent(event);
+}
+
+bool MainWindow::focusNextPrevChild(bool next)
+{
+    QWidget* from = QApplication::focusWidget();
+    // An open sheet keeps Tab to itself.
+    for (QWidget* up = from; up != nullptr && up != this; up = up->parentWidget()) {
+        if (qobject_cast<tk::ui::Sheet*>(up) != nullptr) {
+            return QWidget::focusNextPrevChild(next);
+        }
+    }
+    QWidget* to = nextInReadingOrder({m_rail, m_ground, m_bar}, from, next);
+    if (to == nullptr) {
+        return QWidget::focusNextPrevChild(next);
+    }
+    to->setFocus(next ? Qt::TabFocusReason : Qt::BacktabFocusReason);
+    for (QWidget* up = to->parentWidget(); up != nullptr && up != this; up = up->parentWidget()) {
+        if (auto* area = qobject_cast<QScrollArea*>(up)) {
+            area->ensureWidgetVisible(to);
+        }
+    }
+    return true;
 }
 
 void MainWindow::resizeEvent(QResizeEvent* event)

@@ -3,6 +3,7 @@
 #include "tk/ui/icons.h"
 #include "tk/ui/style.h"
 #include "tk/ui/tokens.h"
+#include "ui/parts/controls.h"
 #include "ui/parts/picture_button.h"
 #include "ui/parts/station_art.h"
 #include "ui/parts/text_lines.h"
@@ -179,6 +180,10 @@ bool StationCard::event(QEvent* event)
         break;
     default:
         break;
+    }
+    if (isMenuKey(event)) {
+        Q_EMIT menuRequested(nullptr, mapToGlobal(rect().center()));
+        return true;
     }
     return QAbstractButton::event(event);
 }

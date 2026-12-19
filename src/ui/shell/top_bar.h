@@ -23,6 +23,8 @@ public:
     void setNarrow(bool narrow);
     /// The Back button before the search, on a page opened from a place (search results).
     void setBackShown(bool shown);
+    /// Empties the search without asking for a search: the field still shows its key again.
+    void clearSearchQuietly();
     [[nodiscard]] QLineEdit* search() const { return m_search; }
     [[nodiscard]] QPushButton* addStation() const { return m_add; }
     [[nodiscard]] QToolButton* menuButton() const { return m_menu; }
@@ -40,6 +42,7 @@ private:
     QToolButton* m_back;
     QToolButton* m_menu;
     bool m_narrow = false;
+    bool m_quiet = false;
 };
 
 } // namespace radiobird::ui
