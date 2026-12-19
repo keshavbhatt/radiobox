@@ -126,6 +126,7 @@ ResultsPage::ResultsPage(model::Catalogue& catalogue, model::Library& library, Q
     });
     connect(&m_library, &model::Library::favouritesChanged, this, &ResultsPage::showHearts);
     connect(&m_catalogue, &model::Catalogue::searchAnswered, this, &ResultsPage::takeAnswer);
+    connect(&m_catalogue, &model::Catalogue::suggestionsAnswered, this, &ResultsPage::showSuggestions);
     connect(&m_catalogue, &model::Catalogue::onlineSearchStarted, this, [this](const QString& text) {
         if (text == m_query.text.trimmed()) {
             setOnline(Online::Checking);
@@ -531,29 +532,36 @@ void ResultsPage::showNothing()
                                tr("Check the spelling, or search for fewer words. If you know the station's stream "
                                   "address, you can add it yourself."),
                                EmptyKind::Neutral, m_nothingHolder);
-    const QStringList offers = m_catalogue.suggestions(text);
-    if (!offers.isEmpty()) {
-        auto* row = new FlowRow(m_nothing);
-        row->setCentred(true);
-        row->addPart(label(tr("Did you mean:"), Role::Small, Tone::Muted, row));
-        for (const QString& offer : offers) {
-            QPushButton* b = button(offer, tk::ui::Kind::Default, Size::Small, {}, row);
-            connect(b, &QPushButton::clicked, this, [this, offer] { Q_EMIT suggestionChosen(offer); });
-            row->addPart(b);
-        }
-        // Between the words and the button, as the mocks place it.
-        if (auto* column = qobject_cast<QVBoxLayout*>(m_nothing->layout())) {
-            const int at = column->count() - 2;
-            column->insertWidget(at, row);
-            column->insertSpacing(at, std::max(0, gap::items() - column->spacing()));
-        }
-    }
+    m_catalogue.requestSuggestions(text);
     QPushButton* add = button(tr("Add station by address"), tk::ui::Kind::Default, Size::Default, u"plus"_s);
     connect(add, &QPushButton::clicked, this, &ResultsPage::addStationRequested);
     m_nothing->addAction(add);
     m_nothingHolder->layout()->addWidget(m_nothing);
     m_list->parentWidget()->hide();
     m_nothingHolder->show();
+}
+
+void ResultsPage::showSuggestions(const QString& text, const QStringList& offers)
+{
+    if (m_nothing == nullptr || m_nothingHolder->isHidden() || text != m_query.text.trimmed() || offers.isEmpty()) {
+        return;
+    }
+    auto* row = new FlowRow(m_nothing);
+    row->setObjectName(u"suggestions"_s);
+    row->setCentred(true);
+    row->addPart(label(tr("Did you mean:"), Role::Small, Tone::Muted, row));
+    for (const QString& offer : offers) {
+        QPushButton* b = button(offer, tk::ui::Kind::Default, Size::Small, {}, row);
+        connect(b, &QPushButton::clicked, this, [this, offer] { Q_EMIT suggestionChosen(offer); });
+        row->addPart(b);
+    }
+    // Between the words and the button, as the mocks place it.
+    if (auto* column = qobject_cast<QVBoxLayout*>(m_nothing->layout())) {
+        const int at = column->count() - 2;
+        column->insertWidget(at, row);
+        column->insertSpacing(at, std::max(0, gap::items() - column->spacing()));
+    }
+    row->show();
 }
 
 } // namespace radiobird::ui

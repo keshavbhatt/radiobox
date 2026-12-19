@@ -320,6 +320,12 @@ int FakeCatalogue::searchCount(const SearchQuery& query) const
     return static_cast<int>(keys.size());
 }
 
+void FakeCatalogue::requestSuggestions(const QString& text)
+{
+    QMetaObject::invokeMethod(
+        this, [this, text] { Q_EMIT suggestionsAnswered(text, suggestions(text)); }, Qt::QueuedConnection);
+}
+
 QStringList FakeCatalogue::suggestions(const QString& text) const
 {
     if (text.contains(u"zindgi", Qt::CaseInsensitive)) {

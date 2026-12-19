@@ -209,6 +209,7 @@ private Q_SLOTS:
         auto c = catalogue(stations);
         QVERIFY(c);
         app::CatalogueAdapter adapter(*c);
+        QTRY_VERIFY(adapter.hasOverview());
 
         const QList<model::Choice> styles = adapter.choices(model::ChoiceKind::Style);
         QStringList labels;

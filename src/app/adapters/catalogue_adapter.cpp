@@ -21,21 +21,6 @@ using ui::model::Stations;
 
 namespace {
 
-cat::schema::FacetKind facetOf(ChoiceKind kind)
-{
-    switch (kind) {
-    case ChoiceKind::Country:
-        return cat::schema::FacetKind::Country;
-    case ChoiceKind::Language:
-        return cat::schema::FacetKind::Language;
-    case ChoiceKind::Style:
-        return cat::schema::FacetKind::Tag;
-    case ChoiceKind::Format:
-        break;
-    }
-    return cat::schema::FacetKind::Codec;
-}
-
 QString labelOf(ChoiceKind kind, const cat::Facet& facet)
 {
     switch (kind) {
@@ -57,28 +42,32 @@ CatalogueAdapter::CatalogueAdapter(cat::Catalogue& catalogue, QObject* parent)
     , m_catalogue(catalogue)
     , m_homeCode(QLocale::territoryToCode(QLocale::system().territory()))
 {
-    // The cleaned lists are made again from the new list before anyone asks for them.
-    const auto forget = [this] { m_lists.reset(); };
-    connect(&m_catalogue, &cat::Catalogue::ready, this, forget);
-    connect(&m_catalogue, &cat::Catalogue::stationsChanged, this, forget);
-    connect(&m_catalogue, &cat::Catalogue::hiddenChanged, this, forget);
-    connect(&m_catalogue, &cat::Catalogue::ready, this, &CatalogueAdapter::changed);
-    connect(&m_catalogue, &cat::Catalogue::stationsChanged, this, &CatalogueAdapter::changed);
-    connect(&m_catalogue, &cat::Catalogue::hiddenChanged, this, &CatalogueAdapter::changed);
+    // What the places show is read again, away from the window, and changed() follows.
+    connect(&m_catalogue, &cat::Catalogue::ready, this, &CatalogueAdapter::refresh);
+    connect(&m_catalogue, &cat::Catalogue::stationsChanged, this, &CatalogueAdapter::refresh);
+    connect(&m_catalogue, &cat::Catalogue::hiddenChanged, this, &CatalogueAdapter::refresh);
     connect(&m_catalogue, &cat::Catalogue::liveSearchStarted, this, &CatalogueAdapter::onlineSearchStarted);
     connect(&m_catalogue, &cat::Catalogue::liveSearchUnavailable, this, &CatalogueAdapter::onlineSearchUnavailable);
     connect(&m_catalogue, &cat::Catalogue::liveSearchFinished, this,
             [this](const QString& text, const QStringList& added) {
-                Stations found;
-                if (m_catalogue.isReady()) {
-                    for (const cat::Station& s : m_catalogue.reader().stations(added)) {
+                if (!m_catalogue.isReady()) {
+                    Q_EMIT onlineSearchFinished(text, {});
+                    return;
+                }
+                onReader([this, text, added](const cat::CatalogueReader& reader) {
+                    Stations found;
+                    for (const cat::Station& s : reader.stations(added)) {
                         ui::model::Station station = convert::toModel(s);
                         station.isNew = true;
                         found << station;
                     }
-                }
-                Q_EMIT onlineSearchFinished(text, found);
+                    QMetaObject::invokeMethod(
+                        this, [this, text, found] { Q_EMIT onlineSearchFinished(text, found); }, Qt::QueuedConnection);
+                });
             });
+    if (m_catalogue.isReady()) {
+        refresh();
+    }
 }
 
 /// The searches' own connection to the list, used on their thread alone.
@@ -137,6 +126,65 @@ void CatalogueAdapter::startSearcher()
             searcher->connection = std::move(connection);
         },
         Qt::QueuedConnection);
+}
+
+void CatalogueAdapter::onReader(std::function<void(const cat::CatalogueReader&)> work)
+{
+    if (m_searchContext == nullptr && !m_searchFile.isEmpty() && m_catalogue.isReady()) {
+        startSearcher();
+    }
+    if (m_searchContext == nullptr) {
+        QMetaObject::invokeMethod(
+            this,
+            [this, work = std::move(work)] {
+                if (m_catalogue.isReady()) {
+                    work(m_catalogue.reader());
+                }
+            },
+            Qt::QueuedConnection);
+        return;
+    }
+    QMetaObject::invokeMethod(
+        m_searchContext,
+        [this, searcher = m_searcher, work = std::move(work)] {
+            if (searcher->reader) {
+                work(*searcher->reader);
+                return;
+            }
+            // The thread could not open the list: the window's reader, after its turn.
+            QMetaObject::invokeMethod(
+                this,
+                [this, work] {
+                    if (m_catalogue.isReady()) {
+                        work(m_catalogue.reader());
+                    }
+                },
+                Qt::QueuedConnection);
+        },
+        Qt::QueuedConnection);
+}
+
+void CatalogueAdapter::refresh()
+{
+    if (!m_catalogue.isReady()) {
+        return;
+    }
+    const quint64 asked = ++m_overviewAsked;
+    onReader([this, asked, rules = rules()](const cat::CatalogueReader& reader) {
+        auto made = std::make_shared<const Overview>(readOverview(reader, rules));
+        QMetaObject::invokeMethod(
+            this,
+            [this, asked, made] {
+                // An older answer that comes late is not shown over a newer one.
+                if (asked < m_overviewShown) {
+                    return;
+                }
+                m_overviewShown = asked;
+                m_overview = made;
+                Q_EMIT changed();
+            },
+            Qt::QueuedConnection);
+    });
 }
 
 quint64 CatalogueAdapter::requestSearch(const ui::model::SearchQuery& query, int offset, int count, bool withCount)
@@ -199,15 +247,13 @@ void CatalogueAdapter::setHomeCountryCode(const QString& code)
 {
     if (code != m_homeCode) {
         m_homeCode = code;
-        Q_EMIT changed();
+        refresh();
     }
 }
 
 int CatalogueAdapter::stationCount() const
 {
-    // What a search with no words and no filter can find: duplicates merged, hidden and
-    // long-dead stations left out, as search itself does.
-    return m_catalogue.isReady() ? m_catalogue.reader().count(ruled(toQuery({}, 0, 0))) : 0;
+    return overview().stations;
 }
 
 QString CatalogueAdapter::homeCountry() const
@@ -246,7 +292,7 @@ void CatalogueAdapter::setShownRules(bool hideDead, bool onePerStation)
     if (hideDead != m_hideDead || onePerStation != m_onePerStation) {
         m_hideDead = hideDead;
         m_onePerStation = onePerStation;
-        Q_EMIT changed();
+        refresh();
     }
 }
 
@@ -268,40 +314,97 @@ cat::StationQuery CatalogueAdapter::ruled(cat::StationQuery query) const
 cat::StationQuery CatalogueAdapter::localQuery(const ui::model::SearchQuery& query, int count, int offset) const
 {
     cat::StationQuery q = toQuery(query, count, offset);
+    const Overview& known = overview();
     const auto spellings = [](const QList<choice_lists::Group>& groups, const QHash<QString, qsizetype>& named,
                               const QString& asked) {
         const auto at = named.constFind(asked.toLower());
         return at == named.cend() ? QStringList{asked} : groups.at(*at).keys;
     };
     if (!q.tag.isEmpty()) {
-        q.tags = spellings(lists().styles, lists().styleNamed, q.tag);
+        q.tags = spellings(known.styles, known.styleNamed, q.tag);
         q.tag.clear();
     }
     if (!q.language.isEmpty()) {
-        q.languages = spellings(lists().languages, lists().languageNamed, q.language);
+        q.languages = spellings(known.languages, known.languageNamed, q.language);
         q.language.clear();
+    }
+    if (!q.codec.isEmpty()) {
+        q.codecs = known.formatKeys.value(q.codec.toUpper(), {q.codec});
+        q.codec.clear();
     }
     return q;
 }
 
-const CatalogueAdapter::Lists& CatalogueAdapter::lists() const
+CatalogueAdapter::Overview CatalogueAdapter::readOverview(const cat::CatalogueReader& reader, const Rules& rules)
 {
-    if (m_lists) {
-        return *m_lists;
+    Overview made;
+    const auto listed = [&reader, &rules](cat::StationQuery q) {
+        q.hideDead = rules.hideDead;
+        q.onePerStation = rules.onePerStation;
+        q.limit = kOverviewStations;
+        Stations out;
+        for (const cat::Station& s : reader.search(q)) {
+            out << convert::toModel(s);
+        }
+        return out;
+    };
+    // What a search with no words and no filter can find: duplicates merged, hidden and
+    // long-dead stations left out, as search itself does.
+    cat::StationQuery all = toQuery({}, 0, 0);
+    all.hideDead = rules.hideDead;
+    all.onePerStation = rules.onePerStation;
+    made.stations = reader.count(all);
+    if (!rules.homeCode.isEmpty()) {
+        cat::StationQuery q;
+        q.countryCode = rules.homeCode;
+        q.sort = cat::Sort::Popular;
+        made.popular = listed(q);
     }
-    Lists made;
-    if (m_catalogue.isReady()) {
-        const cat::CatalogueReader& reader = m_catalogue.reader();
-        const QList<cat::Facet> languages = reader.facets(cat::schema::FacetKind::Language, -1);
-        const QSet<QString> places =
-            choice_lists::placeNames(reader.facets(cat::schema::FacetKind::Country, -1), reader.stateNames());
-        // A style needs some stations to be one; fewer in a small list, as a test's.
-        const int least = std::clamp(stationCount() / choice_lists::kStationsPerLeast, 1,
-                                     choice_lists::kLeastStationsForStyle);
-        made.styles = choice_lists::styles(reader.facets(cat::schema::FacetKind::Tag, -1), languages, places, least);
-        made.languages = choice_lists::languages(languages, places,
-                                                 std::min(least, choice_lists::kLeastStationsForLanguage));
+    cat::StationQuery trending;
+    trending.sort = cat::Sort::Trending;
+    made.trending = listed(trending);
+    cat::StationQuery votes;
+    votes.sort = cat::Sort::Votes;
+    made.topVoted = listed(votes);
+
+    const QList<cat::Facet> countries = reader.facets(cat::schema::FacetKind::Country, -1);
+    for (const cat::Facet& facet : countries) {
+        const QString label = labelOf(ChoiceKind::Country, facet);
+        if (!label.isEmpty()) {
+            made.countries << ui::model::Choice{.key = facet.key, .label = label, .count = facet.count};
+        }
     }
+    // Formats listed two ways ("AAC", "AAC+") are one choice, under the key with more stations,
+    // and a search for it finds them all.
+    QHash<QString, qsizetype> seen;
+    for (const cat::Facet& facet : reader.facets(cat::schema::FacetKind::Codec, -1)) {
+        const QString label = labelOf(ChoiceKind::Format, facet);
+        if (label.isEmpty()) {
+            continue;
+        }
+        if (const auto at = seen.constFind(label); at != seen.cend()) {
+            made.formats[*at].count += facet.count;
+        } else {
+            seen.insert(label, made.formats.size());
+            made.formats << ui::model::Choice{.key = facet.key, .label = label, .count = facet.count};
+        }
+        made.formatKeys[label.toUpper()] << facet.key;
+    }
+    for (const ui::model::Choice& format : std::as_const(made.formats)) {
+        const QStringList keys = made.formatKeys.value(format.label.toUpper());
+        for (const QString& key : keys) {
+            made.formatKeys.insert(key.toUpper(), keys);
+        }
+    }
+
+    const QList<cat::Facet> languages = reader.facets(cat::schema::FacetKind::Language, -1);
+    const QSet<QString> places = choice_lists::placeNames(countries, reader.stateNames());
+    // A style needs some stations to be one; fewer in a small list, as a test's.
+    const int least =
+        std::clamp(made.stations / choice_lists::kStationsPerLeast, 1, choice_lists::kLeastStationsForStyle);
+    made.styles = choice_lists::styles(reader.facets(cat::schema::FacetKind::Tag, -1), languages, places, least);
+    made.languages =
+        choice_lists::languages(languages, places, std::min(least, choice_lists::kLeastStationsForLanguage));
     // Asked for by its key, its name as shown, or one of its spellings: a tile names it as shown.
     const auto index = [](const QList<choice_lists::Group>& groups, QHash<QString, qsizetype>& named) {
         for (qsizetype i = 0; i < groups.size(); ++i) {
@@ -316,12 +419,7 @@ const CatalogueAdapter::Lists& CatalogueAdapter::lists() const
     };
     index(made.styles, made.styleNamed);
     index(made.languages, made.languageNamed);
-    if (m_catalogue.isReady()) {
-        m_lists = std::move(made);
-        return *m_lists;
-    }
-    static const Lists none;
-    return none;
+    return made;
 }
 
 Stations CatalogueAdapter::listed(cat::StationQuery query) const
@@ -339,31 +437,21 @@ Stations CatalogueAdapter::listed(cat::StationQuery query) const
 
 Stations CatalogueAdapter::popularIn(const QString& country, int count) const
 {
-    const QString code = country == homeCountry() ? m_homeCode : convert::countryCode(country);
-    if (code.isEmpty()) {
+    // Home's country is the one read ahead; another is not asked for.
+    if (country != homeCountry()) {
         return {};
     }
-    cat::StationQuery q;
-    q.countryCode = code;
-    q.sort = cat::Sort::Popular;
-    q.limit = count;
-    return listed(q);
+    return overview().popular.mid(0, count);
 }
 
 Stations CatalogueAdapter::trending(int count) const
 {
-    cat::StationQuery q;
-    q.sort = cat::Sort::Trending;
-    q.limit = count;
-    return listed(q);
+    return overview().trending.mid(0, count);
 }
 
 Stations CatalogueAdapter::topVoted(int count) const
 {
-    cat::StationQuery q;
-    q.sort = cat::Sort::Votes;
-    q.limit = count;
-    return listed(q);
+    return overview().topVoted.mid(0, count);
 }
 
 QList<ui::model::Style> CatalogueAdapter::topStyles(int count) const
@@ -386,12 +474,10 @@ QList<ui::model::Style> CatalogueAdapter::topStyles(int count) const
 
 QList<ui::model::Choice> CatalogueAdapter::choices(ChoiceKind kind, int count) const
 {
-    QList<ui::model::Choice> out;
-    if (!m_catalogue.isReady()) {
-        return out;
-    }
+    const Overview& known = overview();
     if (kind == ChoiceKind::Style || kind == ChoiceKind::Language) {
-        const QList<choice_lists::Group>& groups = kind == ChoiceKind::Style ? lists().styles : lists().languages;
+        QList<ui::model::Choice> out;
+        const QList<choice_lists::Group>& groups = kind == ChoiceKind::Style ? known.styles : known.languages;
         for (const choice_lists::Group& group : groups) {
             if (count >= 0 && out.size() >= count) {
                 break;
@@ -400,29 +486,24 @@ QList<ui::model::Choice> CatalogueAdapter::choices(ChoiceKind kind, int count) c
         }
         return out;
     }
-    // Formats listed two ways ("AAC", "AAC+") are one choice, under the key with more stations.
-    QHash<QString, qsizetype> seen;
-    for (const cat::Facet& facet : m_catalogue.reader().facets(facetOf(kind), -1)) {
-        const QString label = labelOf(kind, facet);
-        if (label.isEmpty()) {
-            continue;
-        }
-        if (const auto at = seen.constFind(label); at != seen.cend()) {
-            out[*at].count += facet.count;
-            continue;
-        }
-        if (count >= 0 && out.size() >= count) {
-            break;
-        }
-        seen.insert(label, out.size());
-        out << ui::model::Choice{.key = facet.key, .label = label, .count = facet.count};
-    }
-    return out;
+    const QList<ui::model::Choice>& all = kind == ChoiceKind::Country ? known.countries : known.formats;
+    return count >= 0 ? all.mid(0, count) : all;
 }
 
 int CatalogueAdapter::choiceCount(ChoiceKind kind) const
 {
-    return static_cast<int>(choices(kind).size());
+    const Overview& known = overview();
+    switch (kind) {
+    case ChoiceKind::Style:
+        return static_cast<int>(known.styles.size());
+    case ChoiceKind::Language:
+        return static_cast<int>(known.languages.size());
+    case ChoiceKind::Country:
+        return static_cast<int>(known.countries.size());
+    case ChoiceKind::Format:
+        break;
+    }
+    return static_cast<int>(known.formats.size());
 }
 
 Stations CatalogueAdapter::search(const ui::model::SearchQuery& query, int count, int offset) const
@@ -444,6 +525,20 @@ int CatalogueAdapter::searchCount(const ui::model::SearchQuery& query) const
 QStringList CatalogueAdapter::suggestions(const QString& text) const
 {
     return m_catalogue.isReady() ? m_catalogue.reader().suggestions(text) : QStringList();
+}
+
+void CatalogueAdapter::requestSuggestions(const QString& text)
+{
+    if (!m_catalogue.isReady()) {
+        QMetaObject::invokeMethod(
+            this, [this, text] { Q_EMIT suggestionsAnswered(text, {}); }, Qt::QueuedConnection);
+        return;
+    }
+    onReader([this, text](const cat::CatalogueReader& reader) {
+        const QStringList offers = reader.suggestions(text);
+        QMetaObject::invokeMethod(
+            this, [this, text, offers] { Q_EMIT suggestionsAnswered(text, offers); }, Qt::QueuedConnection);
+    });
 }
 
 void CatalogueAdapter::searchOnline(const ui::model::SearchQuery& query)

@@ -55,6 +55,8 @@ public:
     virtual void dropSearches() = 0;
     /// Searches to offer when `text` finds nothing, each of which finds something.
     [[nodiscard]] virtual QStringList suggestions(const QString& text) const = 0;
+    /// suggestions() without waiting: suggestionsAnswered() brings them.
+    virtual void requestSuggestions(const QString& text) = 0;
 
     /// Sends the query to the online list too, after a short pause in typing; what it finds
     /// comes with onlineSearchFinished(). A newer call replaces an older one.
@@ -78,6 +80,8 @@ Q_SIGNALS:
     void onlineSearchUnavailable(const QString& text);
     /// The answer to requestSearch() number `ticket`: `total` is -1 when the count was not asked.
     void searchAnswered(quint64 ticket, int total, const radiobird::ui::model::Stations& stations);
+    /// The answer to requestSuggestions(`text`).
+    void suggestionsAnswered(const QString& text, const QStringList& offers);
 };
 
 /// The user's own stations: favourites and what was played.

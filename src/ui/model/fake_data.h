@@ -32,6 +32,7 @@ public:
     void dropSearches() override { m_dropBelow = m_ticket; }
     [[nodiscard]] int searchCount(const SearchQuery& query) const override;
     [[nodiscard]] QStringList suggestions(const QString& text) const override;
+    void requestSuggestions(const QString& text) override;
     void searchOnline(const SearchQuery& query) override;
     void cancelOnlineSearch() override;
     void vote(const Station& station) override;

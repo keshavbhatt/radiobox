@@ -55,6 +55,7 @@ private:
             station(u"a5"_s, u"Rock Depot"_s, u"Canada"_s, u"CA"_s, u"rock"_s, 100),
         };
         list[0].codec = u"AAC+"_s;
+        list[1].codec = u"AAC"_s;
         list[0].bitrate = 192;
         list[0].votes = 10;
         list[2].votes = 50;
@@ -148,10 +149,13 @@ private Q_SLOTS:
         auto c = catalogue(u"catalogue.sqlite"_s);
         QVERIFY(c);
         app::CatalogueAdapter adapter(*c);
-        QCOMPARE(adapter.stationCount(), 5);
+        // What the places show is read away from the window and comes a moment later.
+        QCOMPARE(adapter.stationCount(), 0);
+        QTRY_COMPARE(adapter.stationCount(), 5);
 
         adapter.setHomeCountryCode(u"IN"_s);
         QCOMPARE(adapter.homeCountry(), u"India"_s);
+        QTRY_VERIFY(adapter.hasOverview());
         const model::Stations popular = adapter.popularIn(adapter.homeCountry(), 10);
         QCOMPARE(popular.size(), 2);
         QCOMPARE(popular.first().name, u"Bollywood Gold"_s);
@@ -179,6 +183,11 @@ private Q_SLOTS:
         }
         QVERIFY(labels.contains(u"AAC"_s));
         QVERIFY(labels.contains(u"Vorbis"_s));
+        // One format however the list spells it: AAC finds the stations listed as AAC+ too.
+        QCOMPARE(labels.count(u"AAC"_s), 1);
+        model::SearchQuery aac;
+        aac.format = formats.at(labels.indexOf(u"AAC"_s)).key;
+        QCOMPARE(adapter.searchCount(aac), 2);
         QCOMPARE(adapter.topStyles(1).first().name, u"Jazz"_s);
 
         // The count in the search box is what a search can find: a hidden station is not.

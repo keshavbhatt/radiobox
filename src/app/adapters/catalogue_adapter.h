@@ -6,8 +6,8 @@
 #include <QHash>
 
 #include <atomic>
+#include <functional>
 #include <memory>
-#include <optional>
 
 class QThread;
 
@@ -43,6 +43,7 @@ public:
     quint64 requestSearch(const ui::model::SearchQuery& query, int offset, int count, bool withCount) override;
     void dropSearches() override;
     [[nodiscard]] QStringList suggestions(const QString& text) const override;
+    void requestSuggestions(const QString& text) override;
     void searchOnline(const ui::model::SearchQuery& query) override;
     void cancelOnlineSearch() override;
     void vote(const ui::model::Station& station) override;
@@ -70,28 +71,60 @@ public:
     /// The query as the catalogue takes it.
     [[nodiscard]] static services::catalogue::StationQuery toQuery(const ui::model::SearchQuery& query, int count,
                                                                     int offset);
-    /// The query as the list on this computer takes it: a style or a language stands for all its
-    /// spellings.
+    /// The query as the list on this computer takes it: a style, a language or a format stands for
+    /// all its spellings.
     [[nodiscard]] services::catalogue::StationQuery localQuery(const ui::model::SearchQuery& query, int count,
                                                                int offset) const;
 
-private:
-    [[nodiscard]] ui::model::Stations listed(services::catalogue::StationQuery query) const;
-    /// The query with the shown rules of Settings.
-    [[nodiscard]] services::catalogue::StationQuery ruled(services::catalogue::StationQuery query) const;
-
-    struct Searcher;
-    void startSearcher();
-
-    /// The styles and languages offered, cleaned once from the list's tags while it stays the same.
-    struct Lists
+    /// The rules of Settings and Home that what the list shows depends on.
+    struct Rules
     {
+        QString homeCode;
+        bool hideDead = true;
+        bool onePerStation = true;
+    };
+
+    /// What the places show of the list as a whole (Home's shelves, Browse, the filters' lists,
+    /// the count in the search field), read at once on the searches' thread whenever the list or
+    /// the rules change, so a getter never reads the list.
+    struct Overview
+    {
+        int stations = 0;
+        ui::model::Stations popular;
+        ui::model::Stations trending;
+        ui::model::Stations topVoted;
+        QList<ui::model::Choice> countries;
+        /// Formats listed two ways ("AAC", "AAC+") are one, under the key with more stations.
+        QList<ui::model::Choice> formats;
+        /// Every key of a format (as the list spells it) by any of its keys or its label.
+        QHash<QString, QStringList> formatKeys;
+        /// The styles and languages offered, cleaned from the list's tags.
         QList<choice_lists::Group> styles;
         QList<choice_lists::Group> languages;
         QHash<QString, qsizetype> styleNamed;
         QHash<QString, qsizetype> languageNamed;
     };
-    const Lists& lists() const;
+    /// How many stations each list of the overview keeps.
+    static constexpr int kOverviewStations = 24;
+    [[nodiscard]] static Overview readOverview(const services::catalogue::CatalogueReader& reader,
+                                               const Rules& rules);
+    [[nodiscard]] const Overview& overview() const { return *m_overview; }
+    /// Whether the overview of the list as it is now has come.
+    [[nodiscard]] bool hasOverview() const { return m_overviewShown == m_overviewAsked && m_overviewAsked > 0; }
+
+private:
+    [[nodiscard]] ui::model::Stations listed(services::catalogue::StationQuery query) const;
+    /// The query with the shown rules of Settings.
+    [[nodiscard]] services::catalogue::StationQuery ruled(services::catalogue::StationQuery query) const;
+    [[nodiscard]] Rules rules() const { return {m_homeCode, m_hideDead, m_onePerStation}; }
+
+    struct Searcher;
+    void startSearcher();
+    /// Runs `work` with the reader of the searches' thread there, or with the window's reader after
+    /// the event loop's turn when that thread has none.
+    void onReader(std::function<void(const services::catalogue::CatalogueReader&)> work);
+    /// Reads the overview again; changed() follows when it comes.
+    void refresh();
 
     services::catalogue::Catalogue& m_catalogue;
     QString m_homeCode;
@@ -104,7 +137,9 @@ private:
     std::shared_ptr<Searcher> m_searcher;
     std::shared_ptr<std::atomic<quint64>> m_dropBelow = std::make_shared<std::atomic<quint64>>(0);
     quint64 m_ticket = 0;
-    mutable std::optional<Lists> m_lists;
+    std::shared_ptr<const Overview> m_overview = std::make_shared<Overview>();
+    quint64 m_overviewAsked = 0;
+    quint64 m_overviewShown = 0;
 };
 
 } // namespace radiobird::app

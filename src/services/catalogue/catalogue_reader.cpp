@@ -142,6 +142,14 @@ CatalogueReader::Sql CatalogueReader::build(const StationQuery& query, bool coun
         where << u"s.codec = :codec"_s;
         bind(u":codec"_s, query.codec.toUpper());
     }
+    if (!query.codecs.isEmpty()) {
+        QStringList names;
+        for (qsizetype i = 0; i < query.codecs.size(); ++i) {
+            names << u":codec%1"_s.arg(i);
+            bind(names.last(), query.codecs[i].toUpper());
+        }
+        where << u"s.codec IN (%1)"_s.arg(names.join(u", "_s));
+    }
     if (query.minBitrate > 0) {
         where << u"s.bitrate >= :bitrate"_s;
         bind(u":bitrate"_s, query.minBitrate);

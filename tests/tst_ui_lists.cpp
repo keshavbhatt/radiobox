@@ -162,6 +162,7 @@ private Q_SLOTS:
         QTRY_VERIFY_WITH_TIMEOUT(m_catalogue->isReady(), 10000);
         m_adapter = std::make_unique<app::CatalogueAdapter>(*m_catalogue);
         m_adapter->setSearchFile(file);
+        QTRY_VERIFY_WITH_TIMEOUT(m_adapter->hasOverview(), 10000);
         m_library = std::make_unique<ui::model::FakeLibrary>();
         m_page = std::make_unique<ui::ResultsPage>(*m_adapter, *m_library);
         m_page->resize(1280, 800);

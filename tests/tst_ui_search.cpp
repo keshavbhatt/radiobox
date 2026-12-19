@@ -162,6 +162,8 @@ private Q_SLOTS:
         QCOMPARE(w.results()->titleText(), u"\u201cradio zindgi lucknow\u201d"_s);
         QPushButton* suggestion = nullptr;
         QPushButton* add = nullptr;
+        // The suggestions come once the list has answered.
+        QTRY_VERIFY(w.results()->findChild<QWidget*>(u"suggestions"_s) != nullptr);
         for (QPushButton* b : w.results()->findChildren<QPushButton*>()) {
             if (!b->isVisible()) {
                 continue;

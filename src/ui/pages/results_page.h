@@ -97,6 +97,8 @@ private:
     void keepPagesNear(int number);
     void showHearts();
     void showNothing();
+    /// "Did you mean" under nothing found, once the list has answered.
+    void showSuggestions(const QString& text, const QStringList& offers);
 
     model::Catalogue& m_catalogue;
     model::Library& m_library;

@@ -37,6 +37,7 @@ struct StationQuery
     QStringList languages; ///< any of these keys from facets(Language): one language and its spellings
     QStringList tags;      ///< any of these keys from facets(Tag): one style and its spellings
     QString codec;         ///< a key from facets(Codec)
+    QStringList codecs;    ///< any of these keys from facets(Codec): one format and its spellings
     int minBitrate = 0;
     Sort sort = Sort::Relevance;
     int limit = 50;

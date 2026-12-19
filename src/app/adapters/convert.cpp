@@ -39,16 +39,18 @@ QString countryName(const QString& code, const QString& listed)
 
 QString countryCode(const QString& name)
 {
-    static QHash<QString, QString> codes;
-    if (codes.isEmpty()) {
+    // Made once, by whichever thread asks first.
+    static const QHash<QString, QString> codes = [] {
+        QHash<QString, QString> made;
         for (int t = QLocale::AnyTerritory + 1; t <= QLocale::LastTerritory; ++t) {
             const auto territory = static_cast<QLocale::Territory>(t);
             const QString code = QLocale::territoryToCode(territory);
             if (code.size() == 2) {
-                codes.insert(QLocale::territoryToString(territory), code);
+                made.insert(QLocale::territoryToString(territory), code);
             }
         }
-    }
+        return made;
+    }();
     return codes.value(name);
 }
 
