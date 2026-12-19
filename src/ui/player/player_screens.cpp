@@ -248,9 +248,9 @@ EqualizerPanel* PlayerScreens::openEqualizer()
         return m_equalizer;
     }
     m_equalizer = new EqualizerPanel(*m_tools, &m_window);
-    QToolButton* button = m_window.playingBar()->equalizerButton();
-    button->setDown(true);
-    connect(m_equalizer, &EqualizerPanel::closed, button, [button] { button->setDown(false); });
+    PlayingBar* bar = m_window.playingBar();
+    bar->setEqualizerOpen(true);
+    connect(m_equalizer, &EqualizerPanel::closed, bar, [bar] { bar->setEqualizerOpen(false); });
     m_equalizer->popUp(&m_window, m_window.isNarrow() ? kEqualizerNarrowRight : kEqualizerRight);
     return m_equalizer;
 }

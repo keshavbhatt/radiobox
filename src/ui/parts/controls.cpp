@@ -207,9 +207,11 @@ void TimeButton::paintEvent(QPaintEvent* /*event*/)
     }
     const int glyph = size::icon();
     const qreal x = pad::control();
-    p.drawPixmap(QPointF(x, (height() - glyph) / 2.0), icons::pixmap(m_glyph, t.accent, glyph, devicePixelRatioF()));
+    // Lit while the timer runs; pressed, in the text's colour, while its menu is open.
+    const QColor ink = isDown() ? t.text : t.accent;
+    p.drawPixmap(QPointF(x, (height() - glyph) / 2.0), icons::pixmap(m_glyph, ink, glyph, devicePixelRatioF()));
     p.setFont(digits());
-    p.setPen(t.accent);
+    p.setPen(ink);
     p.drawText(box.adjusted(x + glyph + gap::related(), 0, 0, 0), Qt::AlignLeft | Qt::AlignVCenter, text());
 }
 

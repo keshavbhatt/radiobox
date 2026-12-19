@@ -193,6 +193,13 @@ void PlayingBar::setNowPlayingOpen(bool open)
     refresh();
 }
 
+void PlayingBar::setEqualizerOpen(bool open)
+{
+    m_equalizerOpen = open;
+    m_equalizer->setDown(open);
+    setLit(m_equalizer, m_state.equalizerOn && !open);
+}
+
 void PlayingBar::refresh()
 {
     const model::PlayingState& s = m_state;
@@ -267,7 +274,7 @@ void PlayingBar::refresh()
         m_sleepOn->setAccessibleName(left);
         m_sleepOn->updateGeometry();
     }
-    setLit(m_equalizer, s.equalizerOn);
+    setLit(m_equalizer, s.equalizerOn && !m_equalizerOpen);
     if (s.muted) {
         retip(m_mute, u"volume-x"_s, tr("Sound on"), QKeySequence(Qt::Key_M));
     } else {

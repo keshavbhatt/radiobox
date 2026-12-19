@@ -40,6 +40,8 @@ public:
     void setNarrow(bool narrow);
     /// Now playing is open: its button closes it.
     void setNowPlayingOpen(bool open);
+    /// The equalizer is open: its button looks pressed, not lit, until it closes.
+    void setEqualizerOpen(bool open);
 
     [[nodiscard]] PlayButton* playButton() const { return m_play; }
     [[nodiscard]] QToolButton* recordButton() const { return m_record; }
@@ -84,6 +86,7 @@ private:
     bool m_favourite = false;
     bool m_narrow = false;
     bool m_nowPlayingOpen = false;
+    bool m_equalizerOpen = false;
 
     QWidget* m_who;
     tk::ui::IconTile* m_idleTile = nullptr;
