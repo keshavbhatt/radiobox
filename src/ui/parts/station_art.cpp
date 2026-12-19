@@ -2,6 +2,7 @@
 
 #include "tk/ui/icons.h"
 #include "tk/ui/style.h"
+#include "tk/ui/tokens.h"
 #include "ui/model/sources.h"
 #include "ui/parts/text_lines.h"
 
@@ -459,6 +460,19 @@ QColor hueColor(int hue, qreal saturation, qreal lightness)
                             static_cast<float>(lightness));
 }
 
+QColor groundColor(int hue, qreal saturation, qreal lightness, qreal ratio)
+{
+    // A little over the ratio, so a colour rounded to 8 bits a channel still reaches it.
+    constexpr qreal kMargin = 0.05;
+    constexpr qreal kStep = 0.005;
+    QColor ground = hueColor(hue, saturation, lightness);
+    while (lightness > 0 && tk::ui::contrast(tk::ui::color(tk::ui::Tone::White), ground) < ratio + kMargin) {
+        lightness = std::max(0.0, lightness - kStep);
+        ground = hueColor(hue, saturation, lightness);
+    }
+    return ground;
+}
+
 QLinearGradient cssGradient(const QRectF& box, qreal degrees)
 {
     const qreal rad = degrees * std::numbers::pi / 180.0;
@@ -616,8 +630,8 @@ void paintStationArt(QPainter* painter, const QRectF& box, const model::Station&
                                                   painter->device()->devicePixelRatioF()));
     } else {
         QLinearGradient tile = cssGradient(box, kTileAngle);
-        tile.setColorAt(0, hueColor(hue, kTileFrom[0], kTileFrom[1]));
-        tile.setColorAt(1, hueColor(hue + kTileShift, kTileTo[0], kTileTo[1]));
+        tile.setColorAt(0, groundColor(hue, kTileFrom[0], kTileFrom[1], kInitialsOnGround));
+        tile.setColorAt(1, groundColor(hue + kTileShift, kTileTo[0], kTileTo[1], kInitialsOnGround));
         painter->fillPath(shape, tile);
         QFont f = tk::ui::font(tk::ui::Role::Body);
         const qreal px = look.letters > 0 ? tk::ui::scaled(look.letters) : box.width() * kLetters;

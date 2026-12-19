@@ -211,8 +211,8 @@ void StyleTile::paintEvent(QPaintEvent* /*event*/)
     named.name = m_style.name;
     named.hue = m_style.hue;
     const int hue = hueOf(named);
-    fill.setColorAt(0, hueColor(hue, kTileFrom[0], kTileFrom[1]));
-    fill.setColorAt(1, hueColor(hue + kTileShift, kTileTo[0], kTileTo[1]));
+    fill.setColorAt(0, groundColor(hue, kTileFrom[0], kTileFrom[1], kWordsOnGround));
+    fill.setColorAt(1, groundColor(hue + kTileShift, kTileTo[0], kTileTo[1], kWordsOnGround));
     p.fillPath(shape, fill);
     const QFont f = tk::ui::font(Role::BodyStrong);
     p.setFont(f);

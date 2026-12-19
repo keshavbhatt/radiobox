@@ -16,6 +16,7 @@
 #include <QTest>
 
 #include <algorithm>
+#include <cmath>
 
 using namespace Qt::StringLiterals;
 using namespace radiobird::ui;
@@ -222,8 +223,23 @@ private Q_SLOTS:
         if (!failures.isEmpty()) {
             qWarning().noquote() << failures.join(u'\n');
         }
-        QEXPECT_FAIL("", "the tiles' and pictures' colours are the mocks' (approved); lighter hues need the owner", Continue);
         QVERIFY2(failures.isEmpty(), qPrintable(failures.join(u'\n')));
+    }
+
+    // A light hue is made darker for the words on it, never another hue: the tiles stay a family.
+    void aGroundKeepsItsHue()
+    {
+        for (int hue = 0; hue < 360; hue += 5) {
+            const QColor as = hueColor(hue, 0.56, 0.40);
+            const QColor ground = groundColor(hue, 0.56, 0.40, 4.5);
+            QVERIFY2(contrast(Qt::white, ground) >= 4.5, qPrintable(QString::number(hue)));
+            QVERIFY(ground.lightnessF() <= as.lightnessF());
+            QVERIFY2(std::abs(ground.hslHueF() - as.hslHueF()) < 0.01F || ground.lightnessF() < 0.05F,
+                     qPrintable(QString::number(hue)));
+            if (contrast(Qt::white, as) >= 4.55) {
+                QCOMPARE(ground, as);
+            }
+        }
     }
 };
 

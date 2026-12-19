@@ -32,6 +32,11 @@ namespace onPicture {
 
 /// A colour as CSS's hsl(): `hue` in degrees (any whole number), the others 0 to 1.
 [[nodiscard]] QColor hueColor(int hue, qreal saturation, qreal lightness);
+/// hueColor() made darker, its hue kept, until white words on it reach `ratio`:1.
+[[nodiscard]] QColor groundColor(int hue, qreal saturation, qreal lightness, qreal ratio);
+/// White words of body size on a tile (4.5:1), and a picture's large initials (3:1).
+inline constexpr qreal kWordsOnGround = 4.5;
+inline constexpr qreal kInitialsOnGround = 3.0;
 /// The two ends of a CSS linear-gradient at `degrees` (0 points up, 90 right) across `box`.
 [[nodiscard]] QLinearGradient cssGradient(const QRectF& box, qreal degrees);
 
