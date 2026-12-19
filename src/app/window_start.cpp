@@ -13,6 +13,7 @@
 #include "tk/ui/style.h"
 #include "ui/look.h"
 #include "ui/model/fake_data.h"
+#include "ui/model/fake_player_tools.h"
 #include "ui/shell/main_window.h"
 
 #include <QApplication>
@@ -69,11 +70,14 @@ int runWindow(QApplication& app, bool demo)
     applyDebugLook();
 
     std::unique_ptr<ui::model::FakeData> fake;
+    std::unique_ptr<ui::model::FakePlayerTools> fakeTools;
     std::unique_ptr<RealData> real;
     std::unique_ptr<ui::MainWindow> window;
     if (demo) {
         fake = std::make_unique<ui::model::FakeData>();
-        window = std::make_unique<ui::MainWindow>(ui::Sources{*fake->catalogue(), *fake->library(), *fake->player(), fake->recordings()});
+        fakeTools = std::make_unique<ui::model::FakePlayerTools>(*fake->player());
+        window = std::make_unique<ui::MainWindow>(
+            ui::Sources{*fake->catalogue(), *fake->library(), *fake->player(), fake->recordings(), fakeTools.get()});
     } else {
         real = std::make_unique<RealData>(settings);
         window = std::make_unique<ui::MainWindow>(ui::Sources{*real->catalogue(), *real->library(), *real->player(), real->recordings()});

@@ -1,0 +1,476 @@
+#include "ui/player/now_playing_page.h"
+
+#include "tk/ui/buttons.h"
+#include "tk/ui/choices.h"
+#include "tk/ui/overlays.h"
+#include "tk/ui/style.h"
+#include "tk/ui/surfaces.h"
+#include "tk/ui/text.h"
+#include "ui/model/player_tools.h"
+#include "ui/model/sources.h"
+#include "ui/parts/controls.h"
+#include "ui/parts/rows.h"
+#include "ui/parts/station_art.h"
+#include "ui/parts/text_lines.h"
+#include "ui/player/player_parts.h"
+#include "ui/player/player_text.h"
+#include "ui/player/visualizer_view.h"
+
+#include <QAbstractButton>
+#include <QAction>
+#include <QHBoxLayout>
+#include <QLabel>
+#include <QLocale>
+#include <QMenu>
+#include <QPushButton>
+#include <QToolButton>
+#include <QUrl>
+#include <QVBoxLayout>
+
+using namespace Qt::StringLiterals;
+using namespace tk::ui;
+using Phase = radiobird::ui::model::PlayingState::Phase;
+
+namespace radiobird::ui::player {
+
+namespace {
+
+// In px at the base text size, as the mock draws Now playing.
+constexpr int kArt = 300;
+constexpr int kArtLow = 220;
+constexpr int kStationArt = 28;
+constexpr int kBars = 72;
+constexpr int kBarsNarrow = 56;
+constexpr int kVizLeast = 64;
+constexpr int kVizMost = 160;
+/// Below this many px of window height at the user's text size the picture is smaller and one
+/// earlier song is listed; below the second the page scrolls and the earlier songs go under the
+/// visualizer.
+constexpr int kLowBelow = 700;
+constexpr int kShortBelow = 560;
+constexpr int kEarlier = 2;
+constexpr int kEarlierLow = 1;
+constexpr int kStreamsMenu = 280;
+/// The song's title stands closer to its own lines than a page title.
+constexpr qreal kSongLeading = 1.15;
+
+QPushButton* action(const QString& text, const QString& icon, QWidget* parent)
+{
+    return button(text, tk::ui::Kind::Default, Size::Default, icon, parent);
+}
+
+QHBoxLayout* rowIn(QWidget* holder, int spacing)
+{
+    auto* row = new QHBoxLayout(holder);
+    row->setContentsMargins(0, 0, 0, 0);
+    row->setSpacing(spacing);
+    return row;
+}
+
+QString recordClock(int seconds)
+{
+    return clockText(std::max(0, seconds));
+}
+
+} // namespace
+
+NowPlayingPage::NowPlayingPage(model::Player& player, model::Library& library, model::PlayerTools& tools,
+                               VisualizerFeed& feed, QWidget* parent)
+    : Page(tr("Now playing"), parent)
+    , m_player(player)
+    , m_library(library)
+    , m_tools(tools)
+{
+    setObjectName(u"nowPlayingPage"_s);
+    buildHead();
+    buildBody();
+    body()->setSpacing(gap::sections());
+    m_vizHolder = new QWidget(widget());
+    m_vizHolder->setObjectName(u"visualizerHolder"_s);
+    auto* vizRow = new QHBoxLayout(m_vizHolder);
+    m_viz = new VisualizerView(feed, kBars, m_vizHolder);
+    m_viz->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
+    vizRow->addWidget(m_viz);
+    body()->addWidget(m_vizHolder, 1);
+    // Past its highest, the visualizer leaves the rest of the page empty under it.
+    body()->addStretch(0);
+    // A Back flat button stands out by its own padding, so its arrow lines up with the page.
+    connect(notifier(), &StyleNotifier::scaleChanged, this, &NowPlayingPage::fitHead);
+    fitHead();
+    connect(&m_player, &model::Player::stateChanged, this, &NowPlayingPage::refresh);
+    connect(&m_tools, &model::PlayerTools::factsChanged, this, &NowPlayingPage::refreshFacts);
+    connect(&m_tools, &model::PlayerTools::visualizerModeChanged, this, &NowPlayingPage::fit);
+    connect(&m_library, &model::Library::historyChanged, this, [this] {
+        m_earlierFor.clear();
+        refreshEarlier();
+    });
+    refresh();
+    fit();
+}
+
+NowPlayingPage::~NowPlayingPage() = default;
+
+void NowPlayingPage::fitHead()
+{
+    // A layout takes no margin below 0: the page's margin gives way by the difference, and the
+    // body takes it back.
+    const int stand = pad::control() - pad::row();
+    QMargins outer = widget()->layout()->contentsMargins();
+    outer.setLeft(pad::page() - pad::row() - stand);
+    widget()->layout()->setContentsMargins(outer);
+    QMargins m = head()->layout()->contentsMargins();
+    m.setLeft(0);
+    head()->layout()->setContentsMargins(m);
+    body()->setContentsMargins(stand, 0, 0, 0);
+    // The body reaches a row's padding past the page's margin, for the earlier songs' rows; the
+    // rest keeps the margin.
+    const int row = pad::row();
+    m_main->layout()->setContentsMargins(row, 0, 0, 0);
+    m_columns->setSpacing(gap::sections() - row);
+    m_upper->setContentsMargins(row, 0, row, 0);
+    m_earlierHead->setContentsMargins(row, 0, row, 0);
+    m_vizHolder->layout()->setContentsMargins(row, 0, row, 0);
+}
+
+void NowPlayingPage::buildHead()
+{
+    QPushButton* back = button(tr("Back"), tk::ui::Kind::Flat, Size::Default, u"arrow-left"_s, this);
+    back->setObjectName(u"back"_s);
+    back->setToolTip(tipWithKey(tr("Back to where you were"), QKeySequence(Qt::Key_Escape)));
+    back->setShortcut(QKeySequence(Qt::Key_Escape));
+    head()->setBack(back);
+    connect(back, &QPushButton::clicked, this, &NowPlayingPage::backRequested);
+
+    m_choiceLabel = label(tr("Visualizer"), Role::Small, Tone::Muted, this);
+    m_choice = segmentBox({tr("Bars"), tr("Wave"), tr("Off")}, static_cast<int>(m_tools.visualizerMode()), nullptr, this);
+    m_choice->setObjectName(u"visualizerChoice"_s);
+    m_choice->setAccessibleName(tr("Visualizer"));
+    m_fullScreen = iconButton(u"audio-waveform"_s, tr("Visualizer full screen"), QKeySequence(Qt::Key_F11),
+                              tk::ui::Kind::Flat, Size::Default, this);
+    // F11 belongs to the window, which opens the full screen from any place.
+    m_fullScreen->setShortcut({});
+    m_fullScreen->setObjectName(u"fullScreen"_s);
+    head()->addAction(m_choiceLabel);
+    head()->addAction(m_choice);
+    head()->addAction(m_fullScreen);
+    connect(m_choice, &SegmentBox::currentChanged, this,
+            [this](int index) { m_tools.setVisualizerMode(static_cast<model::VisualizerMode>(index)); });
+    connect(&m_tools, &model::PlayerTools::visualizerModeChanged, this, [this] {
+        const QSignalBlocker quiet(m_choice);
+        m_choice->setCurrent(static_cast<int>(m_tools.visualizerMode()));
+    });
+    connect(m_fullScreen, &QToolButton::clicked, this, &NowPlayingPage::fullScreenRequested);
+}
+
+void NowPlayingPage::buildBody()
+{
+    m_main = new QWidget(widget());
+    m_main->setObjectName(u"nowMain"_s);
+    QHBoxLayout* columns = rowIn(m_main, gap::sections());
+    m_columns = columns;
+
+    auto* left = new QVBoxLayout;
+    left->setSpacing(gap::related());
+    m_art = new NowArt(kArt, m_main);
+    m_coverNote = label(tr("Cover from MusicBrainz"), Role::Small, Tone::Muted, m_main);
+    left->addWidget(m_art);
+    left->addWidget(m_coverNote);
+    left->addStretch(1);
+    columns->addLayout(left);
+
+    auto* right = new QVBoxLayout;
+    right->setSpacing(gap::groups());
+    m_upper = new QVBoxLayout;
+    m_upper->setSpacing(gap::groups());
+    right->addLayout(m_upper);
+    auto* who = new QVBoxLayout;
+    who->setSpacing(gap::small());
+    auto* station = new QHBoxLayout;
+    station->setSpacing(gap::related());
+    m_stationArt = new StationArt(kStationArt, m_main);
+    m_stationName = new Line({}, Role::BodyStrong, Tone::Text, leading::kBody, m_main);
+    m_stationName->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed);
+    m_recMark = new RecordingMark(m_main);
+    station->addWidget(m_stationArt);
+    station->addWidget(m_stationName);
+    station->addWidget(m_recMark);
+    station->addStretch(1);
+    who->addLayout(station);
+    m_title = new Line({}, Role::Title, Tone::Text, kSongLeading, m_main);
+    m_title->setObjectName(u"songTitle"_s);
+    m_artist = new Line({}, Role::Heading, Tone::Muted, leading::kHeading, m_main);
+    m_artist->setObjectName(u"songArtist"_s);
+    m_noSong = new Line({}, Role::Heading, Tone::Text, leading::kHeading, m_main);
+    m_noSong->setObjectName(u"noSong"_s);
+    who->addWidget(m_title);
+    who->addWidget(m_artist);
+    who->addWidget(m_noSong);
+    m_upper->addLayout(who);
+
+    auto* facts = new QWidget(m_main);
+    facts->setObjectName(u"facts"_s);
+    QHBoxLayout* factRow = rowIn(facts, gap::groups());
+    m_facts << factLine(u"map-pin"_s, {}, facts) << factLine(u"languages"_s, {}, facts)
+            << factLine(u"tag"_s, {}, facts);
+    for (QWidget* fact : std::as_const(m_facts)) {
+        factRow->addWidget(fact);
+    }
+    m_stream = button({}, tk::ui::Kind::Flat, Size::Small, u"audio-lines"_s, facts);
+    m_stream->setObjectName(u"streams"_s);
+    setOpensMenu(m_stream);
+    factRow->addWidget(m_stream);
+    factRow->addStretch(1);
+    connect(m_stream, &QPushButton::clicked, this, &NowPlayingPage::openStreams);
+    m_upper->addWidget(facts);
+
+    auto* actions = new QWidget(m_main);
+    QHBoxLayout* actionRow = rowIn(actions, gap::related());
+    m_record = action(tr("Record"), u"circle-dot"_s, actions);
+    m_record->setObjectName(u"record"_s);
+    m_copy = action(tr("Copy song"), u"copy"_s, actions);
+    m_searchWeb = action(tr("Search the web"), u"search"_s, actions);
+    m_website = action(tr("Website"), u"external-link"_s, actions);
+    m_more = iconButton(u"ellipsis"_s, tr("More"), {}, tk::ui::Kind::Default, Size::Default, actions);
+    m_more->setObjectName(u"more"_s);
+    for (QWidget* w : std::initializer_list<QWidget*>{m_record, m_copy, m_searchWeb, m_website, m_more}) {
+        actionRow->addWidget(w);
+    }
+    actionRow->addStretch(1);
+    m_upper->addWidget(actions);
+    connect(m_record, &QPushButton::clicked, this, [this] { m_player.setRecording(!m_state.recording); });
+    connect(m_copy, &QPushButton::clicked, this, [this] { Q_EMIT copyRequested(m_state.song); });
+    connect(m_searchWeb, &QPushButton::clicked, this, [this] { Q_EMIT searchWebRequested(m_state.song); });
+    connect(m_website, &QPushButton::clicked, this, [this] { Q_EMIT websiteRequested(m_state.station); });
+    connect(m_more, &QToolButton::clicked, this, [this] { Q_EMIT moreRequested(m_more); });
+
+    m_earlier = new QWidget(m_main);
+    m_earlier->setObjectName(u"earlier"_s);
+    auto* earlier = new QVBoxLayout(m_earlier);
+    earlier->setContentsMargins(0, 0, 0, 0);
+    earlier->setSpacing(gap::items());
+    m_earlierHead = new QVBoxLayout;
+    m_earlierHead->setSpacing(gap::items());
+    m_earlierHead->addWidget(sectionLabel(tr("Earlier on this station"), m_earlier));
+    m_noEarlier = new StatusLine(State::Note, tr("Songs appear here on stations that send their titles."), {}, m_earlier);
+    m_earlierHead->addWidget(m_noEarlier);
+    earlier->addLayout(m_earlierHead);
+    // The rows reach out by their own padding, so their words line up with the label's.
+    m_earlierRows = new QVBoxLayout;
+    m_earlierRows->setContentsMargins(0, 0, 0, 0);
+    m_earlierRows->setSpacing(gap::tight());
+    earlier->addLayout(m_earlierRows);
+    right->addWidget(m_earlier);
+    right->addStretch(1);
+    columns->addLayout(right, 1);
+    body()->addWidget(m_main);
+}
+
+void NowPlayingPage::setNarrow(bool narrow)
+{
+    Page::setNarrow(narrow);
+    fit();
+    refresh();
+}
+
+void NowPlayingPage::resizeEvent(QResizeEvent* event)
+{
+    Page::resizeEvent(event);
+    fit();
+}
+
+void NowPlayingPage::showEvent(QShowEvent* event)
+{
+    Page::showEvent(event);
+    m_earlierFor.clear();
+    refresh();
+    fit();
+}
+
+void NowPlayingPage::fit()
+{
+    const QWidget* top = window();
+    const qreal high = (top != nullptr ? top->height() : height()) / textScale();
+    const bool narrow = isNarrow();
+    const bool low = narrow || high < kLowBelow;
+    const bool off = m_tools.visualizerMode() == model::VisualizerMode::Off;
+    m_art->setSide(low ? kArtLow : kArt);
+    m_choiceLabel->setVisible(!narrow);
+    m_fullScreen->setVisible(!off);
+    m_vizHolder->setVisible(!off);
+    m_viz->setBars(narrow ? kBarsNarrow : kBars);
+    const bool shortWindow = high < kShortBelow;
+    if (shortWindow) {
+        m_vizHolder->setFixedHeight(scaled(kVizLeast));
+    } else {
+        m_vizHolder->setMinimumHeight(scaled(kVizLeast));
+        m_vizHolder->setMaximumHeight(scaled(kVizMost));
+    }
+    m_earlierFor.clear();
+    refreshEarlier();
+}
+
+void NowPlayingPage::refresh()
+{
+    m_state = m_player.state();
+    const model::PlayingState& s = m_state;
+    const bool withSong = !s.song.isEmpty() && (s.phase == Phase::Playing || s.phase == Phase::Reconnecting);
+    m_art->setArt(s.station, s.song, withSong);
+    m_coverNote->setVisible(withSong && !s.song.coverFile.isEmpty());
+    m_stationArt->setStation(s.station);
+    m_stationName->setText(s.hasStation() ? s.station.name : tr("Nothing is playing"));
+    const bool recording = s.recording;
+    m_recMark->setVisible(recording);
+    m_recMark->setText(tr("Recording %1").arg(recordClock(s.recordedSeconds)));
+    m_title->setVisible(withSong);
+    m_artist->setVisible(withSong && !s.song.artist.isEmpty());
+    m_noSong->setVisible(!withSong);
+    m_title->setText(s.song.title.isEmpty() ? s.song.artist : s.song.title);
+    m_artist->setText(s.song.title.isEmpty() ? QString() : s.song.artist);
+    QString words;
+    switch (s.phase) {
+    case Phase::Nothing:
+        words = tr("Click a station to start.");
+        break;
+    case Phase::Stopped:
+        words = tr("Played last");
+        break;
+    case Phase::Connecting:
+        words = tr("Connecting...");
+        break;
+    case Phase::Playing:
+        words = tr("This station does not say what it plays");
+        break;
+    case Phase::Reconnecting:
+        words = tr("The stream stopped. Reconnecting...");
+        break;
+    case Phase::NotAnswering:
+        words = tr("This station is not answering.");
+        break;
+    }
+    m_noSong->setText(words);
+
+    const bool narrow = isNarrow();
+    if (recording) {
+        m_record->setText(tr("Stop recording"));
+        setButtonIcon(m_record, u"circle-stop"_s);
+        m_record->setToolTip(tipWithKey(tr("Stop recording"), QKeySequence(Qt::CTRL | Qt::Key_R)));
+    } else {
+        m_record->setText(tr("Record"));
+        setButtonIcon(m_record, u"circle-dot"_s);
+        m_record->setToolTip(tipWithKey(tr("Record"), QKeySequence(Qt::CTRL | Qt::Key_R)));
+    }
+    m_record->setEnabled(recording || s.phase == Phase::Playing || s.phase == Phase::Reconnecting);
+    m_copy->setVisible(withSong);
+    m_searchWeb->setVisible(withSong && !narrow);
+    const QUrl site(s.station.homepage);
+    const bool web = site.isValid() && (site.scheme() == u"https" || site.scheme() == u"http");
+    m_website->setVisible(!narrow);
+    m_website->setEnabled(web);
+    m_website->setToolTip(web ? site.host() : tr("This station has no website"));
+    m_more->setToolTip(narrow ? tr("More: search the web, the station's website") : tr("More"));
+    m_more->setAccessibleName(m_more->toolTip());
+    m_more->setEnabled(s.hasStation());
+    refreshFacts();
+    refreshEarlier();
+}
+
+void NowPlayingPage::refreshFacts()
+{
+    const model::StationFacts facts = m_tools.facts();
+    const QStringList texts{facts.place, facts.language, facts.styles};
+    for (int i = 0; i < m_facts.size(); ++i) {
+        QWidget* fact = m_facts.at(i);
+        const QString& text = texts.at(i);
+        fact->setVisible(!text.isEmpty() && m_state.hasStation());
+        fact->findChild<Line*>(u"factText"_s)->setText(text);
+        fact->setAccessibleName(text);
+    }
+    m_stream->setText(buttonText(facts.stream));
+    m_stream->setVisible(!facts.stream.isEmpty() && m_state.hasStation());
+    const auto count = facts.streams.size();
+    m_stream->setEnabled(count > 1);
+    m_stream->setToolTip(count > 1 ? tr("%1 sends %2 streams: choose another").arg(m_state.station.name).arg(count)
+                                   : tr("The stream heard"));
+    m_stream->setAccessibleName(facts.stream);
+}
+
+int NowPlayingPage::earlierCount() const
+{
+    return m_earlierRows->count();
+}
+
+void NowPlayingPage::refreshEarlier()
+{
+    const bool withSong = !m_state.song.isEmpty();
+    const QString key = m_state.station.id + u'\n' + m_state.song.line() + (isNarrow() ? u"n"_s : u"w"_s);
+    if (key == m_earlierFor && isVisible()) {
+        return;
+    }
+    m_earlierFor = key;
+    while (QLayoutItem* item = m_earlierRows->takeAt(0)) {
+        if (QWidget* w = item->widget()) {
+            w->hide();
+            w->deleteLater();
+        }
+        delete item;
+    }
+    if (!isVisible() || !m_state.hasStation()) {
+        m_earlier->setVisible(m_state.hasStation() && !withSong);
+        m_noEarlier->setVisible(!withSong);
+        return;
+    }
+    const QWidget* top = window();
+    const qreal high = (top != nullptr ? top->height() : height()) / textScale();
+    const int most = isNarrow() || high < kLowBelow ? kEarlierLow : kEarlier;
+    int shown = 0;
+    // The song playing heads the history: the ones before it are listed.
+    bool skippedNow = false;
+    for (const model::SongPlay& play : m_library.songHistory()) {
+        if (play.station.id != m_state.station.id) {
+            continue;
+        }
+        if (!skippedNow && withSong && play.song.line() == m_state.song.line()) {
+            skippedNow = true;
+            continue;
+        }
+        SongRow::Options options;
+        options.picture = false;
+        options.time = QLocale().toString(play.playedAt.time(), u"HH:mm"_s);
+        options.playAction = false;
+        auto* row = new SongRow(play.song, options, m_earlier);
+        connect(row, &SongRow::copyRequested, this, [this, song = play.song] { Q_EMIT copyRequested(song); });
+        // The station already plays: a click on a song heard on it copies the song, gently.
+        connect(row, &SongRow::clicked, this, [this, song = play.song] { Q_EMIT copyRequested(song); });
+        connect(row, &SongRow::searchRequested, this, [this, song = play.song] { Q_EMIT searchWebRequested(song); });
+        m_earlierRows->addWidget(row);
+        if (++shown >= most) {
+            break;
+        }
+    }
+    m_noEarlier->setVisible(!withSong && shown == 0);
+    m_earlier->setVisible(shown > 0 || !withSong);
+}
+
+QMenu* NowPlayingPage::openStreams()
+{
+    const model::StationFacts facts = m_tools.facts();
+    auto* menu = new QMenu(this);
+    menu->setObjectName(u"streamsMenu"_s);
+    menu->setAttribute(Qt::WA_DeleteOnClose);
+    setMenuBoxWidth(menu, kStreamsMenu);
+    addMenuHeading(menu, tr("%1 sends %2 streams").arg(m_state.station.name).arg(facts.streams.size()));
+    for (int i = 0; i < facts.streams.size(); ++i) {
+        const model::StreamChoice& choice = facts.streams.at(i);
+        QAction* item = menu->addAction(choice.label);
+        item->setCheckable(true);
+        item->setChecked(choice.current);
+        connect(item, &QAction::triggered, this, [this, i] { m_tools.chooseStream(i); });
+    }
+    addMenuNote(menu, tr("If one stops answering, Radiobird moves to the next by itself."));
+    m_stream->setDown(true);
+    connect(menu, &QMenu::aboutToHide, m_stream, [button = m_stream] { button->setDown(false); });
+    popUnder(menu, m_stream);
+    return menu;
+}
+
+} // namespace radiobird::ui::player

@@ -14,6 +14,8 @@
 #include "ui/pages/recordings_page.h"
 #include "ui/pages/results_page.h"
 #include "ui/parts/menus.h"
+#include "ui/player/now_playing_page.h"
+#include "ui/player/player_screens.h"
 #include "ui/sheets/settings_sheet.h"
 #include "ui/sheets/station_sheet.h"
 #include "ui/sheets/transfer_sheets.h"
@@ -98,7 +100,8 @@ MainWindow::MainWindow(const Sources& sources, QWidget* parent)
     m_pages->addWidget(m_favourites);
     m_pages->addWidget(m_history);
     m_pages->addWidget(m_recordingsPage);
-    auto* nowPlaying = new NowPlayingPage(m_pages);
+    m_screens = new player::PlayerScreens(*this, sources);
+    player::NowPlayingPage* nowPlaying = m_screens->nowPlaying(m_pages);
     m_pages->addWidget(nowPlaying);
     m_pages->addWidget(m_results);
 
@@ -125,7 +128,7 @@ MainWindow::MainWindow(const Sources& sources, QWidget* parent)
     connect(settings, &QAbstractButton::clicked, this, &MainWindow::openSettings);
     connect(m_top, &TopBar::menuRequested, this, &MainWindow::openMainMenu);
     connect(m_top, &TopBar::backRequested, this, &MainWindow::goBack);
-    connect(nowPlaying, &NowPlayingPage::backRequested, this, &MainWindow::goBack);
+    connect(nowPlaying, &player::NowPlayingPage::backRequested, this, &MainWindow::goBack);
     connect(m_home, &HomePage::playRequested, &m_player, &model::Player::play);
     connect(m_home, &HomePage::stationMenuRequested, this, &MainWindow::openStationMenu);
     connect(m_home, &HomePage::historyRequested, this, [this] { openPlace(History); });
@@ -549,6 +552,7 @@ QMenu* MainWindow::openMainMenu()
     connect(menuAction(menu, u"import"_s), &QAction::triggered, this, &MainWindow::openImport);
     connect(menuAction(menu, u"export"_s), &QAction::triggered, this, &MainWindow::openExport);
     connect(menuAction(menu, u"quit"_s), &QAction::triggered, this, &QWidget::close);
+    m_screens->dressMainMenu(menu);
     // The button stays pressed while its menu is open.
     QToolButton* button = m_top->menuButton();
     button->setDown(true);
@@ -576,6 +580,9 @@ QMenu* MainWindow::buildStationMenu(const model::Station& station, bool inFavour
     menuAction(menu, u"website"_s)->setEnabled(web);
     connect(menuAction(menu, u"website"_s), &QAction::triggered, this, [site] { QDesktopServices::openUrl(site); });
     connect(menuAction(menu, u"vote"_s), &QAction::triggered, this, [this, station] { m_catalogue.vote(station); });
+    if (QAction* wake = menuAction(menu, u"wake"_s)) {
+        connect(wake, &QAction::triggered, this, [this, station] { m_screens->openAlarm(station); });
+    }
     if (QAction* hide = menuAction(menu, u"hide"_s)) {
         connect(hide, &QAction::triggered, this, [this, station] { m_catalogue.hide(station); });
     }

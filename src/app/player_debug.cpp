@@ -1,0 +1,108 @@
+#include "app/player_debug.h"
+
+#include "ui/model/fake_data.h"
+#include "ui/model/fake_player_tools.h"
+#include "ui/model/sources.h"
+#include "ui/player/alarm_sheet.h"
+#include "ui/player/full_visualizer.h"
+#include "ui/player/now_playing_page.h"
+#include "ui/player/player_screens.h"
+#include "ui/player/small_player.h"
+#include "ui/shell/main_window.h"
+
+#include <QPushButton>
+
+using namespace Qt::StringLiterals;
+
+namespace radiobird::app {
+
+namespace {
+
+// As the mocks draw them: 24:10 left of a 30 minute timer, 04:12 recorded.
+constexpr int kSleepLeft = (24 * 60) + 10;
+constexpr int kSleepMinutes = 30;
+
+ui::model::AlarmState mockAlarm(ui::model::PlayerTools& tools)
+{
+    ui::model::AlarmState alarm = tools.alarm();
+    alarm.enabled = true;
+    alarm.time = QTime(6, 30);
+    alarm.days = 0x1F;
+    return alarm;
+}
+
+} // namespace
+
+bool openPlayerStep(ui::MainWindow& window, const QString& what)
+{
+    ui::player::PlayerScreens* screens = window.playerScreens();
+    if (screens == nullptr) {
+        return false;
+    }
+    ui::model::PlayerTools& tools = screens->tools();
+    auto* fake = qobject_cast<ui::model::FakePlayerTools*>(&tools);
+    if (what == u"viz-bars"_s) {
+        tools.setVisualizerMode(ui::model::VisualizerMode::Bars);
+    } else if (what == u"viz-wave"_s) {
+        tools.setVisualizerMode(ui::model::VisualizerMode::Wave);
+    } else if (what == u"viz-off"_s) {
+        tools.setVisualizerMode(ui::model::VisualizerMode::Off);
+    } else if (what == u"nosong"_s && fake != nullptr) {
+        ui::model::PlayingState state = fake->player().state();
+        state.song = {};
+        fake->player().setState(state);
+        // A station that has never sent a title, as the mock draws it.
+        window.library().clearSongHistory();
+    } else if (what == u"recording"_s) {
+        screens->nowPlayingPage()->recordButton()->click();
+    } else if (what == u"streams"_s) {
+        screens->nowPlayingPage()->openStreams();
+    } else if (what == u"full"_s) {
+        screens->openFullScreen(false);
+    } else if (what == u"rest"_s) {
+        screens->fullScreen()->rest();
+    } else if (what == u"eq"_s) {
+        tools.setEqualizerOn(true);
+        screens->openEqualizer();
+    } else if (what == u"eq-off"_s) {
+        tools.setEqualizerOn(false);
+        screens->openEqualizer();
+    } else if (what == u"sleep"_s) {
+        screens->openSleepMenu();
+    } else if (what == u"sleep-on"_s) {
+        tools.startSleep(kSleepMinutes);
+        if (fake != nullptr) {
+            fake->setSleepSecondsLeft(kSleepLeft);
+        }
+    } else if (what == u"sleep-other"_s) {
+        screens->openSleepTime();
+    } else if (what == u"alarm"_s) {
+        screens->openAlarm();
+    } else if (what == u"alarm-set"_s) {
+        ui::player::AlarmSheet* sheet = screens->openAlarm();
+        sheet->hour()->setValue(6);
+        sheet->minute()->setValue(30);
+        sheet->primaryButton()->click();
+    } else if (what == u"alarm-on"_s) {
+        tools.setAlarm(mockAlarm(tools));
+    } else if (what == u"alarm-change"_s) {
+        tools.setAlarm(mockAlarm(tools));
+        screens->openAlarm();
+    } else if (what == u"small"_s) {
+        screens->openSmallPlayer();
+    } else {
+        return false;
+    }
+    return true;
+}
+
+QWidget* playerGrabTarget(ui::MainWindow& window)
+{
+    ui::player::PlayerScreens* screens = window.playerScreens();
+    if (screens != nullptr && screens->smallPlayer() != nullptr && screens->smallPlayer()->isVisible()) {
+        return screens->smallPlayer();
+    }
+    return &window;
+}
+
+} // namespace radiobird::app

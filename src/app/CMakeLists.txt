@@ -28,6 +28,8 @@ qt_add_executable(radiobird
     debug_hooks.cpp
     debug_hooks.h
     main.cpp
+    player_debug.cpp
+    player_debug.h
     window_start.cpp
     window_start.h
 )

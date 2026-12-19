@@ -1,0 +1,22 @@
+#pragma once
+
+#include <QString>
+
+class QWidget;
+
+namespace radiobird::ui {
+class MainWindow;
+} // namespace radiobird::ui
+
+namespace radiobird::app {
+
+/// The player's screens for pictures (RADIOBIRD_DEBUG_OPEN=player:<what>), on the demo's player
+/// tools: nosong, viz-bars, viz-wave, viz-off, recording, streams, full, rest, eq, eq-off, sleep,
+/// sleep-on, sleep-other, alarm, alarm-set, alarm-on, alarm-change, small. False for a name it
+/// does not know.
+bool openPlayerStep(ui::MainWindow& window, const QString& what);
+
+/// The window a picture is taken of: the small player while it stands in for the window.
+QWidget* playerGrabTarget(ui::MainWindow& window);
+
+} // namespace radiobird::app

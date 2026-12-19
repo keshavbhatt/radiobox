@@ -4,6 +4,9 @@
 qt_add_library(radiobird_ui STATIC
     model/fake_data.cpp
     model/fake_data.h
+    model/fake_player_tools.cpp
+    model/fake_player_tools.h
+    model/player_tools.h
     model/playing_state.h
     model/search.h
     model/sources.h
@@ -25,6 +28,26 @@ qt_add_library(radiobird_ui STATIC
     pages/recordings_page.h
     pages/results_page.cpp
     pages/results_page.h
+    player/alarm_sheet.cpp
+    player/alarm_sheet.h
+    player/equalizer_panel.cpp
+    player/equalizer_panel.h
+    player/full_visualizer.cpp
+    player/full_visualizer.h
+    player/now_playing_page.cpp
+    player/now_playing_page.h
+    player/player_parts.cpp
+    player/player_parts.h
+    player/player_screens.cpp
+    player/player_screens.h
+    player/player_text.cpp
+    player/player_text.h
+    player/sleep_menu.cpp
+    player/sleep_menu.h
+    player/small_player.cpp
+    player/small_player.h
+    player/visualizer_view.cpp
+    player/visualizer_view.h
     look.cpp
     look.h
     parts/choice_box.cpp

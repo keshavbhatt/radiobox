@@ -1,0 +1,119 @@
+#pragma once
+
+#include "ui/model/playing_state.h"
+#include "ui/pages/page.h"
+
+class QHBoxLayout;
+class QLabel;
+class QMenu;
+class QPushButton;
+class QToolButton;
+class QVBoxLayout;
+
+namespace tk::ui {
+class SegmentBox;
+class StatusLine;
+} // namespace tk::ui
+
+namespace radiobird::ui {
+class Line;
+class RecordingMark;
+class StationArt;
+namespace model {
+class Library;
+class Player;
+class PlayerTools;
+} // namespace model
+} // namespace radiobird::ui
+
+namespace radiobird::ui::player {
+
+class NowArt;
+class VisualizerFeed;
+class VisualizerView;
+
+/// Now playing, opened over any place from the playing bar: the song's picture, the station and
+/// the song, what the station is and how it is heard (its streams to choose from), Record and
+/// the song's actions, the songs heard before on this station, and the visualizer under it all.
+class NowPlayingPage : public Page
+{
+    Q_OBJECT
+    Q_DISABLE_COPY_MOVE(NowPlayingPage)
+
+public:
+    NowPlayingPage(model::Player& player, model::Library& library, model::PlayerTools& tools, VisualizerFeed& feed,
+                   QWidget* parent = nullptr);
+    ~NowPlayingPage() override;
+
+    void setNarrow(bool narrow) override;
+
+    [[nodiscard]] tk::ui::SegmentBox* visualizerChoice() const { return m_choice; }
+    [[nodiscard]] QToolButton* fullScreenButton() const { return m_fullScreen; }
+    [[nodiscard]] QPushButton* streamButton() const { return m_stream; }
+    [[nodiscard]] QPushButton* recordButton() const { return m_record; }
+    [[nodiscard]] QToolButton* moreButton() const { return m_more; }
+    [[nodiscard]] VisualizerView* visualizer() const { return m_viz; }
+    /// The streams' choice, opened under its button.
+    QMenu* openStreams();
+    /// How many earlier songs it lists.
+    [[nodiscard]] int earlierCount() const;
+
+Q_SIGNALS:
+    void backRequested();
+    void fullScreenRequested();
+    /// More: the station's menu, with the actions the narrow page has no room for.
+    void moreRequested(QWidget* anchor);
+    void copyRequested(const radiobird::ui::model::Song& song);
+    void searchWebRequested(const radiobird::ui::model::Song& song);
+    void websiteRequested(const radiobird::ui::model::Station& station);
+
+protected:
+    void resizeEvent(QResizeEvent* event) override;
+    void showEvent(QShowEvent* event) override;
+
+private:
+    void buildHead();
+    void buildBody();
+    void refresh();
+    void refreshFacts();
+    void refreshEarlier();
+    void fit();
+    void fitHead();
+
+    model::Player& m_player;
+    model::Library& m_library;
+    model::PlayerTools& m_tools;
+    model::PlayingState m_state;
+
+    QLabel* m_choiceLabel = nullptr;
+    tk::ui::SegmentBox* m_choice = nullptr;
+    QToolButton* m_fullScreen = nullptr;
+
+    QWidget* m_main = nullptr;
+    NowArt* m_art = nullptr;
+    QLabel* m_coverNote = nullptr;
+    StationArt* m_stationArt = nullptr;
+    Line* m_stationName = nullptr;
+    RecordingMark* m_recMark = nullptr;
+    Line* m_title = nullptr;
+    Line* m_artist = nullptr;
+    Line* m_noSong = nullptr;
+    QList<QWidget*> m_facts;
+    QPushButton* m_stream = nullptr;
+    QPushButton* m_record = nullptr;
+    QPushButton* m_copy = nullptr;
+    QPushButton* m_searchWeb = nullptr;
+    QPushButton* m_website = nullptr;
+    QToolButton* m_more = nullptr;
+    QWidget* m_earlier = nullptr;
+    QVBoxLayout* m_earlierRows = nullptr;
+    tk::ui::StatusLine* m_noEarlier = nullptr;
+    VisualizerView* m_viz = nullptr;
+    QWidget* m_vizHolder = nullptr;
+    QHBoxLayout* m_columns = nullptr;
+    QVBoxLayout* m_upper = nullptr;
+    QVBoxLayout* m_earlierHead = nullptr;
+    QString m_earlierFor;
+};
+
+} // namespace radiobird::ui::player

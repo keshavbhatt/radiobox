@@ -1,5 +1,6 @@
 #include "app/debug_hooks.h"
 
+#include "app/player_debug.h"
 #include "tk/ui/overlays.h"
 #include "tk/ui/style.h"
 #include "tk/ui/testing.h"
@@ -259,6 +260,10 @@ void open(MainWindow& window, ui::model::FakeData* data, const QString& step)
     } else if (what == u"online"_s) {
         if (data == nullptr || !data->apply(step)) {
             qWarning("RADIOBIRD_DEBUG_OPEN: no online state \"%s\"", qPrintable(rest));
+        }
+    } else if (what == u"player"_s) {
+        if (!openPlayerStep(window, rest)) {
+            qWarning("RADIOBIRD_DEBUG_OPEN: no player step \"%s\"", qPrintable(rest));
         }
     } else if (what == u"settings"_s) {
         window.openSettings();
