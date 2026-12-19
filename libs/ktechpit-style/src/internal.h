@@ -19,6 +19,8 @@ namespace tk::ui::internal {
 void installFocusRing(QApplication& app);
 /// Turns the busy rings and slides off (grabs and tests) or back on.
 void setStill(bool still);
+/// The last press was a key: focus given back now shows its ring, as Tab's does.
+bool keyboardWasLast();
 [[nodiscard]] bool isStill();
 /// Whether what tells the user to wait stands still: only when the app says so, for grabs and tests.
 /// It turns while the desktop has animations off, as it says that work goes on, and its words

@@ -2,6 +2,10 @@
 
 ## 0.2.0 (unreleased)
 
+- More apps and Keyboard shortcuts no longer take the keyboard as they are made, before they open; a
+  sheet takes it when it opens and gives it back on closing to the control that had it.
+- A sheet closed from the keyboard gives it back with the focus ring showing, so the user sees where it
+  went; closed with the pointer, no ring is drawn.
 - The rail's status can be taken away (Rail::clearStatus), for a job that was turned off.
 - A window can hold its toasts back (holdToasts), for a film in full screen: one already showing waits
   too, and let go, the last three come one after another.

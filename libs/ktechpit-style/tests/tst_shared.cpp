@@ -23,6 +23,7 @@
 #include <QVBoxLayout>
 
 #include <algorithm>
+#include <functional>
 
 using namespace Qt::StringLiterals;
 using namespace tk::ui;
@@ -1077,6 +1078,95 @@ private Q_SLOTS:
         QVERIFY(sheet->isOpen());
         QTest::keyClick(sheet, Qt::Key_Escape);
         QVERIFY(!sheet->isOpen());
+    }
+
+    // A shared sheet made in a window leaves the keyboard where it is until it opens, takes it
+    // then, and gives it back to the same control when it closes.
+    void aSheetTakesTheKeyboardOnlyWhenItOpens()
+    {
+        QWidget window;
+        window.resize(scaled(1024), scaled(640));
+        auto* layout = new QVBoxLayout(&window);
+        auto* typing = new QLineEdit(&window);
+        typing->setAccessibleName(u"Where the user types"_s);
+        layout->addWidget(typing);
+        layout->addStretch(1);
+        window.show();
+        window.activateWindow();
+        QVERIFY(QTest::qWaitForWindowActive(&window));
+        typing->setFocus(Qt::OtherFocusReason);
+        QTRY_VERIFY(typing->hasFocus());
+
+        const QList<std::function<Sheet*()>> makers{
+            [&window] {
+                auto* sheet = new SettingsSheet(&window);
+                sheet->addPage(u"settings"_s, u"General"_s)->addSection(u"Start"_s)->addSwitch(u"Start"_s);
+                return sheet;
+            },
+            [&window] { return new MoreAppsSheet(&window); },
+            [&window] {
+                return new ShortcutSheet({{u"general"_s, u"General"_s, {{u"open"_s, u"Open files"_s, u"Ctrl+O"_s}}}}, {},
+                                         &window);
+            },
+            [&window] {
+                return new WhatsNewSheet({{u"2.4"_s, {{u"search"_s, u"Search finds amounts"_s, u"Type 1350."_s}}}},
+                                         &window);
+            },
+            [&window] {
+                AboutInfo info;
+                info.appName = u"Invoice Desk"_s;
+                info.version = u"2.4.0"_s;
+                info.mark = u"receipt"_s;
+                return new AboutSheet(info, &window);
+            },
+            [&window] { return new ReportSheet({{u"Invoice Desk 2.4.0"_s}, u"nothing from your invoices"_s}, &window); },
+        };
+        for (const auto& make : makers) {
+            Sheet* sheet = make();
+            const QString name = QString::fromLatin1(sheet->metaObject()->className());
+            QVERIFY2(typing->hasFocus(), qPrintable(name + u" took the keyboard before it opened"_s));
+            sheet->open(&window);
+            QTRY_VERIFY2(sheet->isAncestorOf(QApplication::focusWidget()),
+                         qPrintable(name + u" did not take the keyboard when it opened"_s));
+            sheet->finish(false);
+            QTRY_VERIFY2(typing->hasFocus(), qPrintable(name + u" did not give the keyboard back"_s));
+            delete sheet;
+        }
+    }
+
+    // Closed with Esc, the sheet gives the keyboard back where the ring shows it; closed with the
+    // pointer, no ring is drawn.
+    void theKeyboardComesBackInSight()
+    {
+        QWidget window;
+        window.resize(scaled(800), scaled(560));
+        auto* layout = new QVBoxLayout(&window);
+        auto* opener = new QPushButton(u"Open the sheet"_s, &window);
+        layout->addWidget(opener);
+        layout->addStretch(1);
+        window.show();
+        window.activateWindow();
+        QVERIFY(QTest::qWaitForWindowActive(&window));
+        opener->setFocus(Qt::OtherFocusReason);
+        const auto open = [&window] {
+            auto* sheet = new Sheet(u"A sheet"_s, &window);
+            sheet->setCloseFoot();
+            sheet->open(&window);
+            return sheet;
+        };
+        Sheet* sheet = open();
+        QTest::keyClick(QApplication::focusWidget(), Qt::Key_Escape);
+        QTRY_VERIFY(opener->hasFocus());
+        QVERIFY2(showsFocusRing(opener), "closed by a key, the opener shows its ring");
+        delete sheet;
+
+        sheet = open();
+        auto* close = named(sheet, u"Close"_s);
+        QVERIFY(close != nullptr);
+        QTest::mouseClick(close, Qt::LeftButton);
+        QTRY_VERIFY(opener->hasFocus());
+        QVERIFY2(!showsFocusRing(opener), "closed by the pointer, no ring");
+        delete sheet;
     }
 };
 

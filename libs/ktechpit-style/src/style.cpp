@@ -49,6 +49,7 @@ struct State
     qreal appliedPt = 0.0; // what the application font was last set to here
     bool still = false;
     bool rescaling = false;
+    bool keyboardLast = false; // the last press was a key, not the pointer
     StyleNotifier* notifier = nullptr;
 };
 
@@ -186,6 +187,11 @@ protected:
                 QMetaObject::invokeMethod(widget, [widget] { applyRoleFont(widget); }, Qt::QueuedConnection);
             }
             return false;
+        }
+        if (event->type() == QEvent::KeyPress) {
+            state().keyboardLast = true;
+        } else if (event->type() == QEvent::MouseButtonPress || event->type() == QEvent::TouchBegin) {
+            state().keyboardLast = false;
         }
         if (event->type() != QEvent::FocusIn || !watched->isWidgetType()) {
             return false;
@@ -581,6 +587,11 @@ void setStill(bool still)
 bool isStill()
 {
     return state().still || duration(1) == 0;
+}
+
+bool keyboardWasLast()
+{
+    return state().keyboardLast;
 }
 
 bool isWaitStill()
