@@ -551,7 +551,7 @@
         </translation>
     </message>
     <message numerus="yes">
-        <source>%1 of the %Ln imported stations did not play just now, so they are marked. They may answer later.</source>
+        <source>%1 of the %Ln imported stations did not play just now. They may answer later.</source>
         <translation type="unfinished">
             <numerusform></numerusform>
         </translation>

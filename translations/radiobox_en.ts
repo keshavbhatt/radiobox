@@ -28,10 +28,10 @@
         </translation>
     </message>
     <message numerus="yes">
-        <source>%1 of the %Ln imported stations did not play just now, so they are marked. They may answer later.</source>
+        <source>%1 of the %Ln imported stations did not play just now. They may answer later.</source>
         <translation>
-            <numerusform>The imported station did not play just now, so it is marked. It may answer later.</numerusform>
-            <numerusform>%1 of the %Ln imported stations did not play just now, so they are marked. They may answer later.</numerusform>
+            <numerusform>The imported station did not play just now. It may answer later.</numerusform>
+            <numerusform>%1 of the %Ln imported stations did not play just now. They may answer later.</numerusform>
         </translation>
     </message>
     <message numerus="yes">

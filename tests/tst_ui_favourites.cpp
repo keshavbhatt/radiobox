@@ -8,6 +8,7 @@
 #include "tk/ui/style.h"
 #include "tk/ui/surfaces.h"
 #include "tk/ui/testing.h"
+#include "tk/ui/text.h"
 #include "ui/look.h"
 #include "ui/model/fake_data.h"
 #include "ui/model/sources.h"
@@ -244,6 +245,18 @@ private Q_SLOTS:
         QCoreApplication::processEvents();
         QCOMPARE(w.page()->folder(), folderId(*w.data.library(), u"my-stations"_s));
         QCOMPARE(w.toasts(), QStringList{u"Imported 27 stations into my-stations."_s});
+    }
+
+    // The check after an import says what happened: a station that did not play once is not
+    // marked (that takes tries on different days), so the line does not say it is.
+    void theImportCheckTellsTheTruth()
+    {
+        Window w;
+        Q_EMIT w.data.library()->importCheckProgress(3, 3, 2);
+        QCoreApplication::processEvents();
+        const auto* line = w.page()->findChild<tk::ui::StatusLine*>(u"importCheck"_s);
+        QVERIFY(line != nullptr);
+        QCOMPARE(line->text(), u"2 of the 3 imported stations did not play just now. They may answer later."_s);
     }
 
     void exportNamesTheFile()

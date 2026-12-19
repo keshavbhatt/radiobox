@@ -300,8 +300,8 @@ void FavouritesPage::showImportCheck(int done, int total, int failed)
                                  .arg(QLocale().toString(done)));
     } else if (failed > 0) {
         m_checkLine->setState(State::Warning);
-        m_checkLine->setText(tr("%1 of the %Ln imported stations did not play just now, so they are marked. They "
-                                "may answer later.",
+        // Not "marked": a station is marked only after tries on different days.
+        m_checkLine->setText(tr("%1 of the %Ln imported stations did not play just now. They may answer later.",
                                 nullptr, total)
                                  .arg(QLocale().toString(failed)));
     } else {
