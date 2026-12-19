@@ -20,6 +20,9 @@ namespace radiobird::app::convert {
 [[nodiscard]] QString countryCode(const QString& name);
 /// "Swing, Jazz" from "swing,jazz,big band": the first two styles, each with a capital.
 [[nodiscard]] QString styleLine(const QString& tags);
+/// True for a tag that names how the station sends its sound, not what it plays: "hls",
+/// "m3u8", "aac", "mp3", "128k", "320kbps", "stereo". Such tags are not shown as styles.
+[[nodiscard]] bool isFormatTag(const QString& tag);
 /// "Jazz" from "jazz", "Hip hop" from "hip hop".
 [[nodiscard]] QString capitalised(const QString& word);
 /// The stream format as people know it: "AAC" for "AAC+", "Opus" for "OPUS"; empty when unknown.

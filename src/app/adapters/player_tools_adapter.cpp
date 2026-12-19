@@ -1,5 +1,6 @@
 #include "app/adapters/player_tools_adapter.h"
 
+#include "app/adapters/convert.h"
 #include "app/adapters/player_adapter.h"
 #include "core/settings/settings.h"
 #include "services/catalogue/catalogue.h"
@@ -258,7 +259,7 @@ QString PlayerToolsAdapter::stylesText(const QString& tags)
     QStringList styles;
     for (const QString& tag : tags.split(u',', Qt::SkipEmptyParts)) {
         const QString style = tag.trimmed().toLower();
-        if (!style.isEmpty() && !styles.contains(style)) {
+        if (!style.isEmpty() && !convert::isFormatTag(style) && !styles.contains(style)) {
             styles << style;
         }
         if (styles.size() == kStyles) {

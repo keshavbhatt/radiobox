@@ -2,6 +2,7 @@
 // asking for frames only while one is on screen, the equalizer's bands to the player's tools and
 // the bar, the sleep timer and the alarm with their words, the full screen and the small player.
 
+#include "app/adapters/convert.h"
 #include "app/adapters/player_tools_adapter.h"
 #include "tk/ui/choices.h"
 #include "tk/ui/overlays.h"
@@ -292,6 +293,10 @@ private Q_SLOTS:
         QCOMPARE(PlayerToolsAdapter::streamText({}, true), QString());
         QCOMPARE(PlayerToolsAdapter::stylesText(u"jazz,Bebop, vocal jazz,swing,jazz"_s), u"Jazz, bebop, vocal jazz"_s);
         QCOMPARE(PlayerToolsAdapter::stylesText({}), QString());
+        // How a station sends its sound is not a style.
+        QCOMPARE(PlayerToolsAdapter::stylesText(u"hls,m3u8,musique"_s), u"Musique"_s);
+        QCOMPARE(radiobird::app::convert::styleLine(u"aac,jazz,320kbps"_s), u"Jazz"_s);
+        QCOMPARE(radiobird::app::convert::styleLine(u"128k,pop, 64 kbps,dance"_s), u"Pop, Dance"_s);
     }
 
     void nowPlayingShowsTheSong()

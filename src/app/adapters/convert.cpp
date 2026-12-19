@@ -2,6 +2,8 @@
 
 #include <QHash>
 #include <QLocale>
+#include <QRegularExpression>
+#include <QSet>
 #include <QStringList>
 
 using namespace Qt::StringLiterals;
@@ -63,12 +65,25 @@ QString capitalised(const QString& word)
     return out;
 }
 
+bool isFormatTag(const QString& tag)
+{
+    static const QSet<QString> formats{
+        u"aac"_s,   u"aac+"_s,   u"aacplus"_s, u"he-aac"_s, u"mp3"_s,    u"ogg"_s,     u"opus"_s,
+        u"flac"_s,  u"vorbis"_s, u"hls"_s,     u"m3u"_s,    u"m3u8"_s,   u"pls"_s,     u"icecast"_s,
+        u"shoutcast"_s, u"stream"_s, u"streaming"_s, u"stereo"_s, u"mono"_s, u"hd"_s, u"hq"_s,
+        u"lossless"_s, u"hi-fi"_s, u"hifi"_s, u"http"_s, u"https"_s, u"low bitrate"_s, u"high quality"_s};
+    // "128k", "320kbps", "64 kbps", "128 kbit/s"
+    static const QRegularExpression rate(u"^\\d+\\s*(k|kb|kbps|kbit|kbit/s|kbits|kb/s)$"_s);
+    const QString key = tag.trimmed().toLower();
+    return formats.contains(key) || rate.match(key).hasMatch();
+}
+
 QString styleLine(const QString& tags)
 {
     QStringList out;
     for (const QString& tag : tags.split(u',', Qt::SkipEmptyParts)) {
         const QString style = capitalised(tag);
-        if (style.isEmpty() || out.contains(style, Qt::CaseInsensitive)) {
+        if (style.isEmpty() || isFormatTag(style) || out.contains(style, Qt::CaseInsensitive)) {
             continue;
         }
         out << style;
