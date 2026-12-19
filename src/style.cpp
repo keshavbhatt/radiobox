@@ -761,4 +761,9 @@ QString buildSheet()
 
 } // namespace internal
 
+Qt::FocusReason focusReasonNow()
+{
+    return internal::keyboardWasLast() ? Qt::ShortcutFocusReason : Qt::OtherFocusReason;
+}
+
 } // namespace tk::ui

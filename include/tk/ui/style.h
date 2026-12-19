@@ -184,6 +184,10 @@ void setTone(QWidget* widget, Tone tone);
 /// Whether `widget` should show that it has the focus: only when the focus came from the
 /// keyboard (Tab, a shortcut), not from a click.
 [[nodiscard]] bool showsFocusRing(const QWidget* widget);
+/// The reason to give a part the keyboard on the user's behalf: one that shows the ring when
+/// the keyboard was used last (Qt::ShortcutFocusReason), else Qt::OtherFocusReason. For a part
+/// that takes the keyboard after the one that had it went away.
+[[nodiscard]] Qt::FocusReason focusReasonNow();
 /// Draws the keyboard focus ring around `widget` whether it has the focus or not: for a gallery
 /// of states.
 void pinFocusRing(QWidget* widget);
