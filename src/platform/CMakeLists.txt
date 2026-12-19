@@ -5,8 +5,12 @@
 find_package(Qt6 ${RADIOBIRD_QT_MIN_VERSION} QUIET COMPONENTS DBus)
 
 qt_add_library(radiobird_platform STATIC
+    autostart.cpp
+    autostart.h
     media_controls.cpp
     media_controls.h
+    notices.cpp
+    notices.h
     platform_logging.cpp
     platform_logging.h
     wake_watcher.cpp

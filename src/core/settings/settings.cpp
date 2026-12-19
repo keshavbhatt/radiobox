@@ -44,6 +44,23 @@ const std::array<Default, keys::kAll.size()>& defaults()
         Default{.key = keys::kPlayLastStation, .value = false},
         Default{.key = keys::kSongCovers, .value = true},
         Default{.key = keys::kFavouritesView, .value = u"cards"_s},
+        Default{.key = keys::kStartVolume, .value = u"asLeft"_s},
+        Default{.key = keys::kDailyUpdate, .value = true},
+        Default{.key = keys::kHomeCountry, .value = QString()},
+        Default{.key = keys::kHideDead, .value = true},
+        Default{.key = keys::kOnePerStation, .value = true},
+        Default{.key = keys::kSearchOnline, .value = true},
+        Default{.key = keys::kReportPlays, .value = true},
+        Default{.key = keys::kKeepSongsDays, .value = 30},
+        Default{.key = keys::kCloseToTray, .value = true},
+        Default{.key = keys::kCloseNoteOff, .value = false},
+        Default{.key = keys::kStartWithComputer, .value = false},
+        Default{.key = keys::kStartInTray, .value = false},
+        Default{.key = keys::kNotifySong, .value = false},
+        Default{.key = keys::kNotifyRecording, .value = true},
+        Default{.key = keys::kWelcomeDone, .value = false},
+        Default{.key = keys::kTastes, .value = QStringList()},
+        Default{.key = keys::kTextSize, .value = 1.0},
     };
     return kTable;
 }
@@ -101,7 +118,11 @@ QVariant Settings::read(QStringView key) const
 
 void Settings::write(QStringView key, const QVariant& value)
 {
+    const bool changed = read(key) != value;
     m_store.setValue(key, value);
+    if (changed) {
+        Q_EMIT valueChanged(key.toString());
+    }
 }
 
 Settings::Theme Settings::theme() const

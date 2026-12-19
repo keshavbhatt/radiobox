@@ -30,9 +30,10 @@ class CatalogueWorker;
 /// - searchLive() sends the same query to the directory after a typing pause; what comes back
 ///   is merged into the local copy and reported by liveSearchFinished() with the new stations,
 ///   to be added below the rows already shown. Offline, liveSearchUnavailable() says so, once.
-/// - resolveForPlay() gets a station's current address before it plays (and counts the play
-///   in the directory when allowed); playAddress() answers within a short wait, with the saved
-///   address when the directory is slow or away.
+/// - resolveForPlay() gets a station's current address before it plays, which counts the play
+///   in the directory; playAddress() answers within a short wait, with the saved address when
+///   the directory is slow or away. With plays not counted, nothing is asked: the saved address
+///   plays, so the directory never learns which station plays.
 /// - The whole list is fetched again in the background when older than a day.
 class Catalogue : public QObject
 {
@@ -60,10 +61,13 @@ public:
 
     /// "Search the online list too" (on by default).
     void setSearchOnline(bool on) { m_searchOnline = on; }
+    [[nodiscard]] bool searchesOnline() const { return m_searchOnline; }
     /// "Count my plays in the station directory" (on by default).
     void setReportPlays(bool on) { m_reportPlays = on; }
+    [[nodiscard]] bool reportsPlays() const { return m_reportPlays; }
     /// "Update the list every day" (on by default), and how old the list may get.
     void setAutoRefresh(bool on, int hours = 24);
+    [[nodiscard]] bool refreshesDaily() const { return m_autoRefresh; }
 
     void searchLive(const StationQuery& query);
     void cancelLiveSearch();

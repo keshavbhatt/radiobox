@@ -63,6 +63,9 @@ public:
     /// Art). A song already known is answered at once from memory (still through found(),
     /// after this returns).
     void lookUp(const radiobird::services::SongInfo& song);
+    /// Forgets the songs waiting and drops the question on its way: nothing more is sent until
+    /// the next lookUp() (song covers turned off).
+    void cancelAll();
     /// The answer already known for a song, if any.
     [[nodiscard]] const Art* known(const SongInfo& song) const;
 

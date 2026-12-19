@@ -8,6 +8,7 @@ qt_add_library(radiobird_core STATIC
     profile.cpp
     profile.h
     settings/settings.cpp
+    settings/settings_desk.cpp
     settings/settings.h
     settings/settings_keys.h
     single_instance.cpp

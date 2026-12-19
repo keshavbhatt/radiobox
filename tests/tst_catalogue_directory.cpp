@@ -265,31 +265,32 @@ private Q_SLOTS:
 
     void resolveBeforePlay()
     {
-        FakeDirectory server([](const FakeRequest& r) {
-            if (r.path == u"/json/stations/byuuid"_s) {
-                QJsonArray a{json(u"uuid-7"_s, u"Seven"_s, u"https://moved.example/live"_s)};
-                return ok(QJsonDocument(a).toJson());
+        int asked = 0;
+        FakeDirectory server([&asked](const FakeRequest& r) {
+            if (r.path.startsWith(u"/json/url/"_s) || r.path == u"/json/stations/byuuid"_s) {
+                ++asked;
+            }
+            if (r.path == u"/json/url/uuid-7"_s) {
+                QJsonObject o{{u"ok"_s, true}, {u"url"_s, u"https://moved.example/live"_s}};
+                return ok(QJsonDocument(o).toJson());
             }
             return silence();
         });
         auto c = catalogue({server.url()});
         QVERIFY(c);
         QSignalSpy address(c.get(), &Catalogue::playAddress);
-        // Counting plays off: the station is looked up by its id.
+        // Counting plays off: nothing is asked; the saved address (none here) plays.
         c->setReportPlays(false);
         c->resolveForPlay(u"uuid-7"_s);
         QVERIFY(address.wait(5000));
-        QCOMPARE(address.first().at(1).toUrl(), QUrl(u"https://moved.example/live"_s));
-        QVERIFY(address.first().at(2).toBool());
-        // Counting on, and the server too slow: the saved address after the wait.
+        QVERIFY(!address.first().at(2).toBool());
+        QTest::qWait(300);
+        QCOMPARE(asked, 0);
+        // Counting on: the click is reported and its answer gives the station's address.
         c->setReportPlays(true);
-        QElapsedTimer timer;
-        timer.start();
         c->resolveForPlay(u"uuid-7"_s);
         QVERIFY(address.wait(Catalogue::kResolveWaitMs + 3000));
-        QVERIFY(timer.elapsed() >= Catalogue::kResolveWaitMs * 9 / 10); // a coarse timer may fire 5% early
-        QCOMPARE(address.last().at(1).toUrl(), QUrl(u"https://moved.example/live"_s)); // merged before
-        QVERIFY(!address.last().at(2).toBool());
+        QCOMPARE(asked, 1);
     }
 
     void refreshReplacesTheListAtOnce()

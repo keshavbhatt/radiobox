@@ -215,8 +215,19 @@ void Catalogue::onFailed(DirectoryClient::Id id)
 
 void Catalogue::resolveForPlay(const QString& uuid)
 {
-    const DirectoryClient::Id id =
-        m_reportPlays ? m_directory->reportClick(uuid) : m_directory->stationsByUuid({uuid});
+    if (!m_reportPlays) {
+        QTimer::singleShot(0, this, [this, uuid] {
+            QUrl address;
+            if (m_reader) {
+                if (const auto saved = m_reader->station(uuid)) {
+                    address = QUrl(saved->playUrl());
+                }
+            }
+            Q_EMIT playAddress(uuid, address, false);
+        });
+        return;
+    }
+    const DirectoryClient::Id id = m_directory->reportClick(uuid);
     m_resolving.insert(id, uuid);
     QTimer::singleShot(kResolveWaitMs, this, [this, id, uuid] {
         if (m_resolving.contains(id)) {

@@ -159,6 +159,19 @@ void SongArtwork::lookUp(const SongInfo& song)
     }
 }
 
+void SongArtwork::cancelAll()
+{
+    m_queue.clear();
+    m_wait.stop();
+    if (QNetworkReply* reply = m_reply.data(); reply != nullptr) {
+        m_reply.clear();
+        reply->disconnect(this);
+        reply->abort();
+        reply->deleteLater();
+    }
+    m_busy = false;
+}
+
 void SongArtwork::next()
 {
     if (m_queue.isEmpty()) {

@@ -119,7 +119,61 @@ public:
     [[nodiscard]] bool favouritesAsList() const;
     void setFavouritesAsList(bool list);
 
+    // Settings pages, the welcome and the desktop (settings_desk.cpp).
+    /// The loudness Radiobird starts with: as it was left, or always 50%.
+    [[nodiscard]] bool startAtHalfVolume() const;
+    void setStartAtHalfVolume(bool half);
+    /// "Update the list every day".
+    [[nodiscard]] bool dailyUpdate() const;
+    void setDailyUpdate(bool on);
+    /// The country Home shows stations from, as an ISO code; empty: the desktop's region.
+    [[nodiscard]] QString homeCountry() const;
+    void setHomeCountry(const QString& code);
+    /// "Hide stations that do not answer".
+    [[nodiscard]] bool hideDead() const;
+    void setHideDead(bool hide);
+    /// "Show each station once".
+    [[nodiscard]] bool onePerStation() const;
+    void setOnePerStation(bool once);
+    /// "Search the online list too": typed searches go to radio-browser.info.
+    [[nodiscard]] bool searchOnline() const;
+    void setSearchOnline(bool on);
+    /// "Count my plays in the station directory".
+    [[nodiscard]] bool reportPlays() const;
+    void setReportPlays(bool on);
+    /// How many days of song history are kept.
+    [[nodiscard]] int keepSongsDays() const;
+    void setKeepSongsDays(int days);
+    static constexpr int kMostKeepSongsDays = 365;
+    /// "Keep playing in the tray when the window is closed".
+    [[nodiscard]] bool closeToTray() const;
+    void setCloseToTray(bool on);
+    /// "Do not tell me again" on the note shown when the window closes to the tray.
+    [[nodiscard]] bool closeNoteOff() const;
+    void setCloseNoteOff(bool off);
+    [[nodiscard]] bool startWithComputer() const;
+    void setStartWithComputer(bool on);
+    [[nodiscard]] bool startInTray() const;
+    void setStartInTray(bool on);
+    /// "Tell me when the song changes".
+    [[nodiscard]] bool notifySong() const;
+    void setNotifySong(bool on);
+    /// "Tell me when a recording is saved".
+    [[nodiscard]] bool notifyRecording() const;
+    void setNotifyRecording(bool on);
+    /// The welcome was shown (it shows once per profile).
+    [[nodiscard]] bool welcomeDone() const;
+    void setWelcomeDone(bool done);
+    /// The styles chosen in the welcome, as style keys ("jazz").
+    [[nodiscard]] QStringList tastes() const;
+    void setTastes(const QStringList& styles);
+    /// The size of text and controls: 1.0, 1.1, 1.25 or 1.5.
+    [[nodiscard]] double textSize() const;
+    void setTextSize(double size);
+
 Q_SIGNALS:
+    /// Any key from settings_keys.h was given a new value.
+    void valueChanged(const QString& key);
     void themeChanged(radiobird::core::Settings::Theme theme);
     void showOtherAppsChanged(bool show);
     void volumeChanged(int volume);
