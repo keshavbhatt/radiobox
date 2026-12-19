@@ -1,5 +1,7 @@
 #pragma once
 
+#include "services/player/player.h"
+#include "services/player/station.h"
 #include "ui/model/sources.h"
 
 #include <QPointer>
@@ -9,10 +11,8 @@ class Settings;
 }
 
 namespace radiobird::services {
-class Player;
 class Recorder;
-struct SongInfo;
-struct Station;
+class SongArtwork;
 namespace catalogue {
 class Catalogue;
 }
@@ -46,8 +46,24 @@ public:
     void setMuted(bool muted) override;
     void setRecording(bool recording) override;
 
-    /// The station played last, ready to play again, as the bar shows it at the start.
-    void restoreLast();
+    /// The station played last, ready to play again, as the bar shows it at the start; with
+    /// `play` ("Play the last station" in Settings), it plays.
+    void restoreLast(bool play = false);
+
+    /// What to do when the computer wakes or the network comes back.
+    enum class WakeStep
+    {
+        Nothing,
+        /// Fetch the stream that was playing again now.
+        Reconnect,
+        /// The station gave up while the network was away: try it again.
+        Retry,
+    };
+    [[nodiscard]] static WakeStep wakeStep(services::Player::State state, bool networkReturned);
+    void wake(bool networkReturned);
+
+    /// Where song covers come from; they are asked for only while "Get covers for songs" is on.
+    void setArtwork(services::SongArtwork* artwork);
     /// The station the player plays, as the player takes it, from the address `first`.
     [[nodiscard]] services::Station playable(const ui::model::Station& station, const QUrl& first) const;
 
@@ -71,6 +87,8 @@ private:
     QString m_resolving;
     qint64 m_historyEntry = 0;
     qint64 m_historyStation = 0;
+    services::SongInfo m_song;
+    QPointer<services::SongArtwork> m_artwork;
 };
 
 } // namespace radiobird::app

@@ -2,9 +2,12 @@
 
 #include "app/adapters/catalogue_adapter.h"
 #include "app/adapters/library_adapter.h"
+#include "app/adapters/media_link.h"
 #include "app/adapters/player_adapter.h"
 #include "app/adapters/real_data.h"
 #include "app/debug_hooks.h"
+#include "app/version.h"
+#include "platform/media_controls.h"
 #include "core/settings/settings.h"
 #include "tk/ui/style.h"
 #include "ui/look.h"
@@ -75,9 +78,23 @@ int runWindow(QApplication& app, bool demo)
         window = std::make_unique<ui::MainWindow>(ui::Sources{*real->catalogue(), *real->library(), *real->player()});
     }
     window->resize(kStartWidth, kStartHeight);
+
+    // The desktop's media controls, on the real player only: pictures and tests stay off the bus.
+    std::unique_ptr<platform::MediaControls> controls;
+    std::unique_ptr<MediaLink> link;
+    if (real) {
+        controls = std::make_unique<platform::MediaControls>(platform::MediaControls::Identity{
+            .name = QCoreApplication::applicationName(),
+            .displayName = QString::fromLatin1(version::kDisplayName),
+            .desktopEntry = QString::fromLatin1(version::kDesktopId)});
+        link = std::make_unique<MediaLink>(*controls, *real->player(), *real->library(), *window);
+        controls->publish();
+    }
     installDebugHooks(*window, fake.get());
     window->show();
     const int code = QApplication::exec();
+    link.reset();
+    controls.reset();
     window.reset();
     return code;
 }

@@ -39,6 +39,8 @@ const std::array<Default, keys::kAll.size()>& defaults()
         Default{.key = keys::kRecordingKeepMargin, .value = true},
         Default{.key = keys::kRecordingSkipIncomplete, .value = true},
         Default{.key = keys::kAlarm, .value = QByteArray()},
+        Default{.key = keys::kPlayLastStation, .value = false},
+        Default{.key = keys::kSongCovers, .value = true},
     };
     return kTable;
 }
@@ -323,6 +325,28 @@ QByteArray Settings::alarm() const
 void Settings::setAlarm(const QByteArray& json)
 {
     write(keys::kAlarm, json);
+}
+
+bool Settings::playLastStation() const
+{
+    return read(keys::kPlayLastStation).toBool();
+}
+
+void Settings::setPlayLastStation(bool play)
+{
+    write(keys::kPlayLastStation, play);
+}
+
+bool Settings::songCovers() const
+{
+    return read(keys::kSongCovers).toBool();
+}
+
+void Settings::setSongCovers(bool get)
+{
+    if (writeBool(keys::kSongCovers, get)) {
+        Q_EMIT songCoversChanged(get);
+    }
 }
 
 } // namespace radiobird::core

@@ -9,6 +9,7 @@
 #include "services/player/equalizer.h"
 #include "services/player/player.h"
 #include "services/player/recorder.h"
+#include "services/player/song_artwork.h"
 
 #include <QDir>
 #include <QStandardPaths>
@@ -115,7 +116,7 @@ void PlayerAdapter::publish()
     Q_EMIT stateChanged();
 }
 
-void PlayerAdapter::restoreLast()
+void PlayerAdapter::restoreLast(bool play)
 {
     const ui::model::Stations last = m_library.recentlyPlayed(1);
     if (last.isEmpty() || m_state.phase != Phase::Nothing) {
@@ -124,6 +125,58 @@ void PlayerAdapter::restoreLast()
     m_state.station = last.constFirst();
     m_state.phase = Phase::Stopped;
     publish();
+    if (play) {
+        this->play(m_state.station);
+    }
+}
+
+PlayerAdapter::WakeStep PlayerAdapter::wakeStep(services::Player::State state, bool networkReturned)
+{
+    switch (state) {
+    case SvcPlayer::State::Playing:
+    case SvcPlayer::State::Reconnecting:
+        return WakeStep::Reconnect;
+    case SvcPlayer::State::NotAnswering:
+        return networkReturned ? WakeStep::Retry : WakeStep::Nothing;
+    case SvcPlayer::State::Idle:
+    case SvcPlayer::State::Stopped:
+    case SvcPlayer::State::Connecting:
+        break;
+    }
+    return WakeStep::Nothing;
+}
+
+void PlayerAdapter::wake(bool networkReturned)
+{
+    switch (wakeStep(m_player.state(), networkReturned)) {
+    case WakeStep::Reconnect:
+        m_player.reconnect();
+        break;
+    case WakeStep::Retry:
+        retry();
+        break;
+    case WakeStep::Nothing:
+        break;
+    }
+}
+
+void PlayerAdapter::setArtwork(services::SongArtwork* artwork)
+{
+    if (m_artwork != nullptr) {
+        disconnect(m_artwork, nullptr, this, nullptr);
+    }
+    m_artwork = artwork;
+    if (artwork == nullptr) {
+        return;
+    }
+    connect(artwork, &services::SongArtwork::found, this, [this](const services::SongArtwork::Art& art) {
+        if (art.isNull() || !art.url.isLocalFile() ||
+            services::SongArtwork::keyOf(art.song) != services::SongArtwork::keyOf(m_song)) {
+            return;
+        }
+        m_state.song.coverFile = art.url.toLocalFile();
+        publish();
+    });
 }
 
 services::Station PlayerAdapter::playable(const ui::model::Station& station, const QUrl& first) const
@@ -164,6 +217,7 @@ void PlayerAdapter::play(const ui::model::Station& station)
     endHistory();
     m_state.station = station;
     m_state.song = {};
+    m_song = {};
     m_state.phase = Phase::Connecting;
     publish();
     // A station of the directory may have moved: its address is asked for first, within a short
@@ -195,6 +249,7 @@ void PlayerAdapter::stop()
     if (m_state.hasStation()) {
         m_state.phase = Phase::Stopped;
         m_state.song = {};
+        m_song = {};
         publish();
     }
     endHistory();
@@ -308,6 +363,7 @@ void PlayerAdapter::onPlayerState()
         beginHistory();
     } else if (phase == Phase::Stopped || phase == Phase::NotAnswering) {
         m_state.song = {};
+        m_song = {};
         endHistory();
     }
     onRecorder();
@@ -315,7 +371,17 @@ void PlayerAdapter::onPlayerState()
 
 void PlayerAdapter::onSong(const services::SongInfo& song)
 {
+    m_song = song;
     m_state.song = ui::model::Song{.artist = song.artist, .title = song.title, .coverFile = {}};
+    // Covers are asked for only while the listener allows it; a title alone finds the wrong song.
+    if (m_artwork != nullptr && m_settings.songCovers() && !song.artist.isEmpty()) {
+        const services::SongArtwork::Art* known = m_artwork->known(song);
+        if (known == nullptr) {
+            m_artwork->lookUp(song);
+        } else if (!known->isNull() && known->url.isLocalFile()) {
+            m_state.song.coverFile = known->url.toLocalFile();
+        }
+    }
     if (!song.isEmpty() && m_historyStation != 0) {
         m_library.library().history().addSong(m_historyStation, m_state.station.name, song.artist, song.title);
     }

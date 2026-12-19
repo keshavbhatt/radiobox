@@ -24,6 +24,8 @@ inline constexpr QStringView kRecordingNamePattern = u"recording/namePattern";
 inline constexpr QStringView kRecordingKeepMargin = u"recording/keepMargin";
 inline constexpr QStringView kRecordingSkipIncomplete = u"recording/skipIncomplete";
 inline constexpr QStringView kAlarm = u"desk/alarm";
+inline constexpr QStringView kPlayLastStation = u"playback/playLastStation";
+inline constexpr QStringView kSongCovers = u"stations/songCovers";
 
 inline constexpr std::array kAll{kTheme,
                                  kShowOtherApps,
@@ -41,6 +43,8 @@ inline constexpr std::array kAll{kTheme,
                                  kRecordingNamePattern,
                                  kRecordingKeepMargin,
                                  kRecordingSkipIncomplete,
-                                 kAlarm};
+                                 kAlarm,
+                                 kPlayLastStation,
+                                 kSongCovers};
 
 } // namespace radiobird::core::keys

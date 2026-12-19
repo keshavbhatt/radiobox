@@ -4,7 +4,9 @@
 #include "app/adapters/catalogue_adapter.h"
 #include "app/adapters/convert.h"
 #include "app/adapters/library_adapter.h"
+#include "app/adapters/media_link.h"
 #include "app/adapters/player_adapter.h"
+#include "catalogue_fake_directory.h"
 #include "catalogue_test_data.h"
 #include "core/db/connection.h"
 #include "core/settings/settings.h"
@@ -15,8 +17,16 @@
 #include "services/library/library.h"
 #include "services/player/player.h"
 #include "services/player/recorder.h"
+#include "services/player/song_artwork.h"
+#include "ui/model/fake_data.h"
 
+#include <QBuffer>
+#include <QImage>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QSignalSpy>
+#include <QWidget>
 #include <QStandardPaths>
 #include <QTemporaryDir>
 #include <QTest>
@@ -170,6 +180,12 @@ private Q_SLOTS:
         QVERIFY(labels.contains(u"AAC"_s));
         QVERIFY(labels.contains(u"Vorbis"_s));
         QCOMPARE(adapter.topStyles(1).first().name, u"Jazz"_s);
+
+        // The count in the search box is what a search can find: a hidden station is not.
+        model::SearchQuery rock;
+        rock.text = u"rock"_s;
+        adapter.hide(adapter.search(rock, 1).first());
+        QTRY_COMPARE(adapter.stationCount(), 4);
         c->stop();
     }
 
@@ -259,10 +275,140 @@ private Q_SLOTS:
         // Next favourite with none kept plays nothing.
         adapter.playNextFavourite();
         QCOMPARE(adapter.state().phase, model::PlayingState::Phase::Stopped);
+
+        // "Play the last station": the station played last starts with the app.
+        app::PlayerAdapter starting(player, recorder, *c, favourites, settings);
+        starting.restoreLast(true);
+        QCOMPARE(starting.state().station.id, jazz.id);
+        QVERIFY(starting.state().phase != model::PlayingState::Phase::Stopped);
+        starting.stop();
         library.close();
         c->stop();
     }
+
+    void wakesOnlyWhatPlayed()
+    {
+        using Step = app::PlayerAdapter::WakeStep;
+        using State = services::Player::State;
+        QCOMPARE(app::PlayerAdapter::wakeStep(State::Playing, false), Step::Reconnect);
+        QCOMPARE(app::PlayerAdapter::wakeStep(State::Reconnecting, true), Step::Reconnect);
+        QCOMPARE(app::PlayerAdapter::wakeStep(State::NotAnswering, true), Step::Retry);
+        QCOMPARE(app::PlayerAdapter::wakeStep(State::NotAnswering, false), Step::Nothing);
+        QCOMPARE(app::PlayerAdapter::wakeStep(State::Stopped, true), Step::Nothing);
+        QCOMPARE(app::PlayerAdapter::wakeStep(State::Idle, false), Step::Nothing);
+        QCOMPARE(app::PlayerAdapter::wakeStep(State::Connecting, true), Step::Nothing);
+    }
+
+    void coversOnlyWhenAllowed()
+    {
+        QImage image(4, 4, QImage::Format_RGB32);
+        image.fill(Qt::red);
+        QByteArray png;
+        QBuffer buffer(&png);
+        QVERIFY(buffer.open(QIODevice::WriteOnly));
+        QVERIFY(image.save(&buffer, "PNG"));
+        const QByteArray found = QJsonDocument(QJsonObject{
+            {u"recordings"_s,
+             QJsonArray{QJsonObject{
+                 {u"score"_s, 100},
+                 {u"releases"_s, QJsonArray{QJsonObject{
+                                     {u"id"_s, u"r1"_s},
+                                     {u"status"_s, u"Official"_s},
+                                     {u"release-group"_s, QJsonObject{{u"id"_s, u"g1"_s},
+                                                                     {u"primary-type"_s, u"Album"_s},
+                                                                     {u"secondary-types"_s, QJsonArray()}}}}}}}}}})
+                                    .toJson();
+        testdata::FakeDirectory server([&](const testdata::FakeRequest& request) {
+            if (request.path == u"/ws/2/recording") {
+                return testdata::FakeReply{.status = 200, .body = found, .delayMs = 0, .cutShort = false,
+                                           .neverAnswer = false};
+            }
+            if (request.path.startsWith(u"/release-group/g1/front")) {
+                return testdata::FakeReply{.status = 200, .body = png, .delayMs = 0, .cutShort = false,
+                                           .neverAnswer = false};
+            }
+            return testdata::FakeReply{.status = 404, .body = {}, .delayMs = 0, .cutShort = false,
+                                       .neverAnswer = false};
+        });
+        auto c = catalogue(u"covers.sqlite"_s);
+        QVERIFY(c);
+        services::library::Library library;
+        QVERIFY(library.open(m_dir.filePath(u"covers-library.sqlite"_s)));
+        app::LibraryAdapter favourites(library, *c);
+        core::Settings settings(m_dir.filePath(u"covers.conf"_s));
+        services::Player player;
+        player.setAudioOutput(u"null"_s);
+        services::Recorder recorder;
+        app::PlayerAdapter adapter(player, recorder, *c, favourites, settings);
+        services::SongArtwork artwork;
+        artwork.setUserAgent("Radiobird/test ( test@example.invalid )");
+        artwork.setServers(server.url(), server.url());
+        artwork.setCacheFolder(m_dir.filePath(u"covers"_s));
+        adapter.setArtwork(&artwork);
+
+        // Off: nothing is sent.
+        settings.setSongCovers(false);
+        Q_EMIT player.songChanged(services::SongInfo{.artist = u"Shreya Nair"_s, .title = u"Saawan Aaya"_s, .raw = {}});
+        QTest::qWait(200);
+        QVERIFY(server.requests().isEmpty());
+        QVERIFY(adapter.state().song.coverFile.isEmpty());
+
+        // On: the cover is fetched, kept as a file, and shown with the song.
+        settings.setSongCovers(true);
+        Q_EMIT player.songChanged(services::SongInfo{.artist = u"Shreya Nair"_s, .title = u"Saawan Aaya"_s, .raw = {}});
+        QTRY_VERIFY_WITH_TIMEOUT(!adapter.state().song.coverFile.isEmpty(), 5000);
+        QVERIFY(QFile::exists(adapter.state().song.coverFile));
+
+        // A title alone is not looked up; a later song does not keep the earlier cover.
+        const qsizetype asked = server.requests().size();
+        Q_EMIT player.songChanged(services::SongInfo{.artist = {}, .title = u"News at nine"_s, .raw = {}});
+        QTest::qWait(200);
+        QCOMPARE(server.requests().size(), asked);
+        QVERIFY(adapter.state().song.coverFile.isEmpty());
+        library.close();
+        c->stop();
+    }
+
+    void mediaControlsFollowThePlayer()
+    {
+        model::FakeData data;
+        QWidget window;
+        platform::MediaControls controls(
+            {.name = u"radiobird-test"_s, .displayName = u"Radiobird"_s, .desktopEntry = u"com.ktechpit.radiobird"_s});
+        app::MediaLink link(controls, *data.player(), *data.library(), window);
+
+        const model::PlayingState first = data.player()->state();
+        QCOMPARE(controls.nowPlaying().station, first.station.name);
+        QCOMPARE(controls.nowPlaying().title, first.song.title);
+        QCOMPARE(controls.status(), app::MediaLink::statusOf(first));
+        QVERIFY(controls.canGoNext());
+
+        Q_EMIT controls.stopRequested();
+        QVERIFY(!data.player()->state().isActive());
+        QCOMPARE(controls.status(), platform::MediaControls::Status::Stopped);
+        Q_EMIT controls.playRequested();
+        QVERIFY(data.player()->state().isActive());
+        QCOMPARE(controls.status(), platform::MediaControls::Status::Playing);
+        Q_EMIT controls.playPauseRequested();
+        QVERIFY(!data.player()->state().isActive());
+
+        Q_EMIT controls.volumeRequested(0.35);
+        QCOMPARE(data.player()->state().volume, 35);
+        QCOMPARE(controls.volume(), 0.35);
+
+        const QString before = data.player()->state().station.id;
+        Q_EMIT controls.nextRequested();
+        QVERIFY(data.player()->state().station.id != before);
+
+        Q_EMIT controls.raiseRequested();
+        QVERIFY(window.isVisible());
+
+        model::PlayingState covered = data.player()->state();
+        covered.song.coverFile = u"/covers/a.jpg"_s;
+        QCOMPARE(app::MediaLink::nowPlayingOf(covered).artUrl, QUrl::fromLocalFile(u"/covers/a.jpg"_s));
+        QVERIFY(app::MediaLink::nowPlayingOf(model::PlayingState{}).station.isEmpty());
+    }
 };
 
-QTEST_GUILESS_MAIN(TestUiAdapters)
+QTEST_MAIN(TestUiAdapters)
 #include "tst_ui_adapters.moc"

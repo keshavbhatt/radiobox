@@ -102,6 +102,13 @@ public:
     [[nodiscard]] QByteArray alarm() const;
     void setAlarm(const QByteArray& json);
 
+    /// "Play the last station" when Radiobird starts (P11).
+    [[nodiscard]] bool playLastStation() const;
+    void setPlayLastStation(bool play);
+    /// "Get covers for songs": the artist and title go to MusicBrainz (P5).
+    [[nodiscard]] bool songCovers() const;
+    void setSongCovers(bool get);
+
 Q_SIGNALS:
     void themeChanged(radiobird::core::Settings::Theme theme);
     void showOtherAppsChanged(bool show);
@@ -112,6 +119,7 @@ Q_SIGNALS:
     void preferLightStreamChanged(bool prefer);
     void audioDeviceChanged(const QString& name);
     void loudnessLevellingChanged(bool on);
+    void songCoversChanged(bool get);
 
 private:
     [[nodiscard]] QVariant read(QStringView key) const;

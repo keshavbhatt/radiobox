@@ -83,7 +83,9 @@ void CatalogueAdapter::setHomeCountryCode(const QString& code)
 
 int CatalogueAdapter::stationCount() const
 {
-    return m_catalogue.isReady() ? m_catalogue.reader().stationCount() : 0;
+    // What a search with no words and no filter can find: duplicates merged, hidden and
+    // long-dead stations left out, as search itself does.
+    return m_catalogue.isReady() ? m_catalogue.reader().count(toQuery({}, 0, 0)) : 0;
 }
 
 QString CatalogueAdapter::homeCountry() const

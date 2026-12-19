@@ -11,6 +11,8 @@ qt_add_library(radiobird_adapters STATIC
     adapters/convert.h
     adapters/library_adapter.cpp
     adapters/library_adapter.h
+    adapters/media_link.cpp
+    adapters/media_link.h
     adapters/player_adapter.cpp
     adapters/player_adapter.h
     adapters/real_data.cpp
@@ -18,7 +20,7 @@ qt_add_library(radiobird_adapters STATIC
 )
 radiobird_set_warnings(radiobird_adapters)
 target_link_libraries(radiobird_adapters PUBLIC radiobird_ui radiobird_catalogue radiobird_library radiobird_player
-                                                radiobird_core)
+                                                radiobird_platform radiobird_core)
 
 qt_add_executable(radiobird
     debug_hooks.cpp

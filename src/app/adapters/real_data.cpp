@@ -10,9 +10,23 @@
 #include "services/player/recorder.h"
 #include "services/player/recordings_index.h"
 
+#include "platform/wake_watcher.h"
+#include "services/player/song_artwork.h"
+
 #include <QCoreApplication>
+#include <QDir>
+#include <QStandardPaths>
+
+using namespace Qt::StringLiterals;
 
 namespace radiobird::app {
+
+namespace {
+
+/// How MusicBrainz can reach the maker, as its rules ask of every program.
+constexpr QStringView kContact = u"https://ktechpit.com";
+
+} // namespace
 
 RealData::RealData(core::Settings& settings)
     : m_catalogue(std::make_unique<services::catalogue::Catalogue>())
@@ -20,6 +34,8 @@ RealData::RealData(core::Settings& settings)
     , m_player(std::make_unique<services::Player>())
     , m_recorder(std::make_unique<services::Recorder>())
     , m_recordings(std::make_unique<services::RecordingsIndex>())
+    , m_artwork(std::make_unique<services::SongArtwork>())
+    , m_wake(std::make_unique<platform::WakeWatcher>())
 {
     m_library->open();
     m_recordings->load();
@@ -30,10 +46,28 @@ RealData::RealData(core::Settings& settings)
     QObject::connect(m_recorder.get(), &services::Recorder::recordingFinished, m_recordings.get(),
                      &services::RecordingsIndex::add);
 
+    // Song covers (P5) go to MusicBrainz only while "Get covers for songs" is on, for the bar
+    // and for the recorded files (R2).
+    m_artwork->setUserAgent(u"%1/%2 ( %3 )"_s.arg(name, version, kContact).toUtf8());
+    m_artwork->setCacheFolder(
+        QDir(QStandardPaths::writableLocation(QStandardPaths::CacheLocation)).filePath(u"covers"_s));
+    services::SongArtwork* artwork = m_artwork.get();
+    services::Recorder* recorder = m_recorder.get();
+    recorder->setArtwork(settings.songCovers() ? artwork : nullptr);
+    QObject::connect(&settings, &core::Settings::songCoversChanged, recorder,
+                     [recorder, artwork](bool get) { recorder->setArtwork(get ? artwork : nullptr); });
+
     m_catalogueAdapter = std::make_unique<CatalogueAdapter>(*m_catalogue);
     m_libraryAdapter = std::make_unique<LibraryAdapter>(*m_library, *m_catalogue);
     m_playerAdapter = std::make_unique<PlayerAdapter>(*m_player, *m_recorder, *m_catalogue, *m_libraryAdapter, settings);
-    m_playerAdapter->restoreLast();
+    m_playerAdapter->setArtwork(artwork);
+    m_playerAdapter->restoreLast(settings.playLastStation());
+
+    // After sleep, or when the network is back, the stream that played is fetched again (P3).
+    PlayerAdapter* player = m_playerAdapter.get();
+    QObject::connect(m_wake.get(), &platform::WakeWatcher::woke, player, [player] { player->wake(false); });
+    QObject::connect(m_wake.get(), &platform::WakeWatcher::networkReturned, player, [player] { player->wake(true); });
+    m_wake->start();
     m_catalogue->start();
 }
 

@@ -6,9 +6,13 @@ namespace radiobird::core {
 class Settings;
 }
 
+namespace radiobird::platform {
+class WakeWatcher;
+}
 namespace radiobird::services {
 class Player;
 class Recorder;
+class SongArtwork;
 class RecordingsIndex;
 namespace catalogue {
 class Catalogue;
@@ -46,6 +50,8 @@ private:
     std::unique_ptr<services::Player> m_player;
     std::unique_ptr<services::Recorder> m_recorder;
     std::unique_ptr<services::RecordingsIndex> m_recordings;
+    std::unique_ptr<services::SongArtwork> m_artwork;
+    std::unique_ptr<platform::WakeWatcher> m_wake;
     std::unique_ptr<CatalogueAdapter> m_catalogueAdapter;
     std::unique_ptr<LibraryAdapter> m_libraryAdapter;
     std::unique_ptr<PlayerAdapter> m_playerAdapter;
