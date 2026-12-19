@@ -1248,11 +1248,13 @@ private Q_SLOTS:
 
         // Opened from the keyboard, the sheet's first part shows its ring; from the pointer, not.
         QTest::keyClick(opener, Qt::Key_Shift);
+        QCOMPARE(focusReasonNow(), Qt::ShortcutFocusReason);
         sheet = open();
         QTRY_VERIFY(sheet->isAncestorOf(QApplication::focusWidget()));
         QVERIFY2(showsFocusRing(QApplication::focusWidget()), "opened by a key, the sheet shows where the keyboard is");
         delete sheet;
         QTest::mouseClick(opener, Qt::LeftButton);
+        QCOMPARE(focusReasonNow(), Qt::OtherFocusReason);
         sheet = open();
         QTRY_VERIFY(sheet->isAncestorOf(QApplication::focusWidget()));
         QVERIFY2(!showsFocusRing(QApplication::focusWidget()), "opened by the pointer, no ring");

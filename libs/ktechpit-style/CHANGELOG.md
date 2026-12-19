@@ -23,6 +23,8 @@
 - Tab lands on a segment box's chosen segment, not its first: before, the theme's "Same as the
   desktop" took the keyboard while "Dark" was chosen, and Space changed the theme.
 - The Settings sheet's scrolling pane, a Tab stop, is named after the page it shows.
+- New focusReasonNow(): the reason to give a part the keyboard on the user's behalf, so it shows
+  the ring when the keyboard was in use.
 - The rail's status can be taken away (Rail::clearStatus), for a job that was turned off.
 - A window can hold its toasts back (holdToasts), for a film in full screen: one already showing waits
   too, and let go, the last three come one after another.
