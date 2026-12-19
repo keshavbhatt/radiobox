@@ -1,6 +1,9 @@
 #pragma once
 
 #include <QObject>
+#include <QTimer>
+
+#include <functional>
 
 #ifdef RADIOBIRD_HAVE_DBUS
 #include <QDBusConnection>
@@ -9,20 +12,38 @@
 namespace radiobird::platform {
 
 /// Tells the app when a stream is worth fetching again at once (P3): the computer woke from
-/// sleep, or the network came back. On Linux sleep and wake come from logind
-/// (org.freedesktop.login1 PrepareForSleep on the system bus); the network from Qt's network
-/// information backend, where the system has one. Each part that is missing is simply quiet.
+/// sleep, or the network came back. Sleep shows on every platform as time that passed on the
+/// clock that counts it while the clock that does not stood still, read every few seconds
+/// (a Flatpak cannot hear logind); on Linux also from logind (org.freedesktop.login1
+/// PrepareForSleep on the system bus) where the app may listen. The network comes from Qt's
+/// network information backend, where the system has one. A part that is missing is quiet.
 class WakeWatcher : public QObject
 {
     Q_OBJECT
     Q_DISABLE_COPY_MOVE(WakeWatcher)
 
 public:
-    explicit WakeWatcher(QObject* parent = nullptr);
+    /// Two clocks in milliseconds: `awake` stands still while the computer sleeps, `total`
+    /// does not (on Linux CLOCK_MONOTONIC and CLOCK_BOOTTIME; elsewhere the steady clock and
+    /// the wall clock).
+    struct Clocks
+    {
+        qint64 awake = 0;
+        qint64 total = 0;
+    };
+    using ClockSource = std::function<Clocks()>;
+    /// How long a sleep must be to count, and how often the clocks are read.
+    static constexpr qint64 kSleptMs = 10000;
+    static constexpr int kCheckMs = 5000;
+
+    explicit WakeWatcher(QObject* parent = nullptr, ClockSource clocks = {});
     ~WakeWatcher() override;
 
-    /// Starts watching; false when neither sleep nor the network can be watched here.
-    bool start();
+    /// Reads the clocks now (the timer does it every kCheckMs; tests call it).
+    void checkClocks();
+
+    /// Starts watching: the clocks always, logind and the network where they can be.
+    void start();
 #ifdef RADIOBIRD_HAVE_DBUS
     /// Watches logind on this bus instead of the system bus (tests use a private one).
     bool watchSleep(const QDBusConnection& bus);
@@ -40,8 +61,15 @@ private Q_SLOTS:
 
 private:
     bool watchNetwork();
+    /// woke(), once for one wake however many ways it was seen.
+    void announceWake(const char* how);
 
     bool m_offline = false;
+    ClockSource m_clocks;
+    Clocks m_last;
+    QTimer m_check;
+    /// When woke() was last sent, on the awake clock; -1 never.
+    qint64 m_wokeAt = -1;
 };
 
 } // namespace radiobird::platform

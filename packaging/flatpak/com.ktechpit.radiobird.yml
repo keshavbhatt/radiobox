@@ -16,8 +16,8 @@ finish-args:
   - --socket=wayland
   # the sound, through PulseAudio or PipeWire's PulseAudio service
   - --socket=pulseaudio
-  # recordings, saved in the Music folder by default; other folders come through the portal
-  - --filesystem=xdg-music
+  # recordings, saved in Music/Radiobird by default; other folders come through the portal
+  - --filesystem=xdg-music/Radiobird:create
   # the desktop's media controls
   - --own-name=org.mpris.MediaPlayer2.radiobird
   # the radio in the tray, and the notices when a song changes or a recording is saved

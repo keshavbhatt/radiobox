@@ -322,6 +322,34 @@ private Q_SLOTS:
         QVERIFY(second.serviceName().startsWith(u"org.mpris.MediaPlayer2.radiobirdtest.instance"_s));
     }
 
+    void wakeFromTheClocks()
+    {
+        // No logind to hear (a Flatpak): the sleep shows as time the awake clock did not count.
+        WakeWatcher::Clocks clocks{.awake = 1000, .total = 5000};
+        WakeWatcher watcher(nullptr, [&clocks] { return clocks; });
+        QSignalSpy woke(&watcher, &WakeWatcher::woke);
+        watcher.checkClocks();
+        const auto pass = [&clocks](qint64 awake, qint64 asleep) {
+            clocks.awake += awake;
+            clocks.total += awake + asleep;
+        };
+        pass(5000, 0);
+        watcher.checkClocks();
+        pass(5000, 2000); // a busy moment, no sleep
+        watcher.checkClocks();
+        QCOMPARE(woke.count(), 0);
+        pass(1000, 3600 * 1000);
+        watcher.checkClocks();
+        QCOMPARE(woke.count(), 1);
+        pass(5000, 0);
+        watcher.checkClocks();
+        QCOMPARE(woke.count(), 1);
+        // A wall clock set back, where it is one of the clocks, is no wake.
+        clocks.total -= 600 * 1000;
+        watcher.checkClocks();
+        QCOMPARE(woke.count(), 1);
+    }
+
     void noticesShowTitlesAsWritten()
     {
         if (m_address.isEmpty()) {
@@ -359,7 +387,9 @@ private Q_SLOTS:
         }
         QDBusConnection logind = bus(u"d"_s);
         QVERIFY(logind.registerService(u"org.freedesktop.login1"_s));
-        WakeWatcher watcher;
+        WakeWatcher::Clocks clocks{.awake = 1000, .total = 1000};
+        WakeWatcher watcher(nullptr, [&clocks] { return clocks; });
+        watcher.checkClocks();
         QVERIFY(watcher.watchSleep(bus(u"a"_s)));
         QSignalSpy sleeping(&watcher, &WakeWatcher::aboutToSleep);
         QSignalSpy woke(&watcher, &WakeWatcher::woke);
@@ -372,6 +402,11 @@ private Q_SLOTS:
         }
         QTRY_COMPARE_WITH_TIMEOUT(woke.count(), 1, kWait);
         QCOMPARE(sleeping.count(), 1);
+        // The clocks then show the same sleep: one wake, one reconnection.
+        clocks.awake += 2000;
+        clocks.total += 2000 + 600 * 1000;
+        watcher.checkClocks();
+        QCOMPARE(woke.count(), 1);
     }
 };
 
