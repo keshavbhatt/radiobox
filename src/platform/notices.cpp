@@ -41,11 +41,14 @@ public:
         auto* const watcher = new QDBusServiceWatcher(QLatin1StringView(kService), m_bus,
                                                       QDBusServiceWatcher::WatchForOwnerChange, this);
         connect(watcher, &QDBusServiceWatcher::serviceRegistered, this, &NoticeService::ask);
-        connect(watcher, &QDBusServiceWatcher::serviceUnregistered, this, [this] { m_known = Known::Absent; });
+        connect(watcher, &QDBusServiceWatcher::serviceUnregistered, this, [this] {
+            m_known = Known::Absent;
+            m_songId = 0;
+        });
         ask();
     }
 
-    bool show(const QString& title, const QString& text)
+    bool show(const QString& title, const QString& text, Notice kind)
     {
         if (m_known == Known::Absent) {
             return false;
@@ -58,9 +61,26 @@ public:
         QVariantMap hints;
         hints.insert(u"desktop-entry"_s, u"com.ktechpit.radiobird"_s);
         hints.insert(u"transient"_s, true);
-        notify << u"Radiobird"_s << 0U << u"com.ktechpit.radiobird"_s << title << body << QStringList() << hints
-               << kShownMs;
-        return m_bus.send(notify);
+        // A song's notice takes the place of the one before it, still shown or not.
+        const bool song = kind == Notice::Song;
+        notify << u"Radiobird"_s << (song ? m_songId : 0U) << u"com.ktechpit.radiobird"_s << title << body
+               << QStringList() << hints << kShownMs;
+        if (!song) {
+            return m_bus.send(notify);
+        }
+        const QDBusPendingCall pending = m_bus.asyncCall(notify);
+        if (pending.isFinished() && pending.isError()) {
+            return false;
+        }
+        auto* const call = new QDBusPendingCallWatcher(pending, this);
+        connect(call, &QDBusPendingCallWatcher::finished, this, [this, call] {
+            call->deleteLater();
+            const QDBusPendingReply<uint> reply = *call;
+            if (!reply.isError()) {
+                m_songId = reply.value();
+            }
+        });
+        return true;
     }
 
 private:
@@ -84,6 +104,8 @@ private:
     QDBusConnection m_bus;
     Known m_known = Known::NotYet;
     bool m_markup = true;
+    /// The service's number for the last song's notice, 0 before the first.
+    uint m_songId = 0;
 };
 
 NoticeService* service()
@@ -102,20 +124,21 @@ void prepareNotices()
     service();
 }
 
-bool showNotice(const QString& title, const QString& text)
+bool showNotice(const QString& title, const QString& text, Notice kind)
 {
     NoticeService* const notices = service();
-    return notices != nullptr && notices->show(title, text);
+    return notices != nullptr && notices->show(title, text, kind);
 }
 
 #else
 
 void prepareNotices() {}
 
-bool showNotice(const QString& title, const QString& text)
+bool showNotice(const QString& title, const QString& text, Notice kind)
 {
     Q_UNUSED(title)
     Q_UNUSED(text)
+    Q_UNUSED(kind)
     return false;
 }
 

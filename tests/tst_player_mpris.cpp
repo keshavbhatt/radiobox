@@ -74,6 +74,8 @@ class FakeNotifications : public QObject
 
 public:
     QStringList bodies;
+    /// The replaces_id each notice came with.
+    QList<uint> replaced;
 
 public Q_SLOTS:
     QStringList GetCapabilities() { return {u"body"_s, u"body-markup"_s}; }
@@ -81,14 +83,15 @@ public Q_SLOTS:
                 const QStringList& actions, const QVariantMap& hints, int timeout)
     {
         Q_UNUSED(app)
-        Q_UNUSED(replaces)
         Q_UNUSED(icon)
         Q_UNUSED(summary)
         Q_UNUSED(actions)
         Q_UNUSED(hints)
         Q_UNUSED(timeout)
         bodies << body;
-        return uint(bodies.size());
+        replaced << replaces;
+        // As the specification asks: a replaced notice keeps its number, a new one gets the next.
+        return replaces != 0 ? replaces : uint(100 + bodies.size());
     }
 };
 
@@ -394,6 +397,38 @@ private Q_SLOTS:
         QVERIFY(server.registerService(u"org.freedesktop.Notifications"_s));
         QTRY_VERIFY_WITH_TIMEOUT(showNotice(u"Now playing"_s, u"back"_s), kWait);
         QTRY_COMPARE_WITH_TIMEOUT(notifications.bodies.last(), u"back"_s, kWait);
+    }
+
+    void aSongNoticeReplacesTheLastSongs()
+    {
+        if (m_address.isEmpty()) {
+            QSKIP("no dbus-daemon for a private bus");
+        }
+        FakeNotifications notifications;
+        QDBusConnection server = bus(u"n"_s);
+        QVERIFY(server.registerObject(u"/org/freedesktop/Notifications"_s, &notifications,
+                                      QDBusConnection::ExportAllSlots));
+        QVERIFY(server.registerService(u"org.freedesktop.Notifications"_s));
+        // Not inside QTRY_VERIFY: it runs its expression more than once.
+        QVERIFY(showNotice(u"Radio"_s, u"first"_s, Notice::Song));
+        QTRY_COMPARE_WITH_TIMEOUT(notifications.bodies.size(), 1, kWait);
+        const uint first = 101;
+        QCOMPARE(notifications.replaced.last(), 0U);
+        // The service's answer is taken without waiting; the next song replaces the first.
+        QTest::qWait(200);
+        QVERIFY(showNotice(u"Radio"_s, u"second"_s, Notice::Song));
+        QTRY_COMPARE_WITH_TIMEOUT(notifications.bodies.size(), 2, kWait);
+        QCOMPARE(notifications.replaced.last(), first);
+        // A recording's notice stands on its own and leaves the song's alone.
+        QVERIFY(showNotice(u"Recording saved"_s, u"a.ogg"_s));
+        QTRY_COMPARE_WITH_TIMEOUT(notifications.bodies.size(), 3, kWait);
+        QCOMPARE(notifications.replaced.last(), 0U);
+        QTest::qWait(200);
+        QVERIFY(showNotice(u"Radio"_s, u"third"_s, Notice::Song));
+        QTRY_COMPARE_WITH_TIMEOUT(notifications.bodies.size(), 4, kWait);
+        QCOMPARE(notifications.replaced.last(), first);
+        QVERIFY(server.unregisterService(u"org.freedesktop.Notifications"_s));
+        server.unregisterObject(u"/org/freedesktop/Notifications"_s);
     }
 
     void wakeFromLogind()

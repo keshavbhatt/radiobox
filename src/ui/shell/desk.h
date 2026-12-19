@@ -46,8 +46,9 @@ public:
     /// The app's hooks for what the desktop does outside the window.
     struct Hooks
     {
-        /// Shows a notice on the desktop; without one, the tray's balloon is used.
-        std::function<void(const QString& title, const QString& text)> notify;
+        /// Shows a notice on the desktop; without one, the tray's balloon is used. A song's
+        /// notice (`song` true) takes the place of the last song's.
+        std::function<void(const QString& title, const QString& text, bool song)> notify;
         /// The app's changelog, for What's new; empty when there is none.
         QString changelog;
         /// The version ("0.1.0"), for About and the problem report.
@@ -106,7 +107,7 @@ private:
     /// Closing the window: to the tray, with the note the first time, or quitting.
     bool closeToTray();
     void hideToTray();
-    void notify(const QString& title, const QString& text);
+    void notify(const QString& title, const QString& text, bool song);
     void watchNotices();
 
     MainWindow& m_window;

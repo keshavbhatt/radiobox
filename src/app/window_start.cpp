@@ -146,8 +146,9 @@ int runWindow(QApplication& app, bool demo, const core::SingleInstance* instance
     ui::Desk* desk = window->desk();
     desk->setHooks(ui::Desk::Hooks{
         .notify =
-            [desk](const QString& title, const QString& text) {
-                if (!platform::showNotice(title, text) && desk->tray() != nullptr) {
+            [desk](const QString& title, const QString& text, bool song) {
+                const platform::Notice kind = song ? platform::Notice::Song : platform::Notice::Other;
+                if (!platform::showNotice(title, text, kind) && desk->tray() != nullptr) {
                     desk->tray()->showMessage(title, text);
                 }
             },

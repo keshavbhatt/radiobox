@@ -436,11 +436,11 @@ void Desk::hideToTray()
     Q_EMIT closedToTray();
 }
 
-void Desk::notify(const QString& title, const QString& text)
+void Desk::notify(const QString& title, const QString& text, bool song)
 {
     Q_EMIT noticeShown(title, text);
     if (m_hooks.notify) {
-        m_hooks.notify(title, text);
+        m_hooks.notify(title, text, song);
     } else if (m_tray != nullptr) {
         m_tray->showMessage(title, text);
     }
@@ -458,7 +458,7 @@ void Desk::watchNotices()
         // A notice is for a listener who is not looking at the window.
         if (!song.isEmpty() && m_options != nullptr && m_options->value(model::Option::NotifySong).toBool() &&
             !(m_window.isVisible() && m_window.isActiveWindow())) {
-            notify(state.station.name, song);
+            notify(state.station.name, song, true);
         }
     });
     if (m_recordings == nullptr) {
@@ -471,7 +471,7 @@ void Desk::watchNotices()
         const bool added = count > m_recordingCount;
         m_recordingCount = count;
         if (added && m_options != nullptr && m_options->value(model::Option::NotifyRecording).toBool()) {
-            notify(tr("Recording saved"), QFileInfo(all.constFirst().path).fileName());
+            notify(tr("Recording saved"), QFileInfo(all.constFirst().path).fileName(), false);
         }
     });
 }
