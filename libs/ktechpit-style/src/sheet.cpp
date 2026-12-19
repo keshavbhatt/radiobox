@@ -677,7 +677,8 @@ void Sheet::open(QWidget* window)
     if (first == nullptr) {
         first = m_cancel != nullptr ? static_cast<QWidget*>(m_cancel) : m_close;
     }
-    first->setFocus(Qt::OtherFocusReason);
+    // Opened from the keyboard, its first part shows the ring, as a Tab to it would.
+    first->setFocus(internal::keyboardWasLast() ? Qt::ShortcutFocusReason : Qt::OtherFocusReason);
 
     if (const int ms = duration(kFadeMs); ms > 0) {
         auto* effect = new QGraphicsOpacityEffect(scrim);

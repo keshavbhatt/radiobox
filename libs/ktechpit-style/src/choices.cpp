@@ -68,7 +68,21 @@ SegmentBox::SegmentBox(const QStringList& names, int checked, QButtonGroup* grou
         m_piece = value.toRectF();
         update();
     });
-    connect(m_group, &QButtonGroup::buttonToggled, this, [this](QAbstractButton* segment, bool on) {
+    // One Tab stop, the chosen segment, so the keyboard lands on what is chosen and the arrows
+    // move from there. Qt keeps the last segment focused as the stop, and at first every one.
+    const auto oneStop = [this] {
+        const QAbstractButton* chosen = m_group->checkedButton();
+        const auto segments = m_group->buttons();
+        for (QAbstractButton* each : segments) {
+            const bool stop = chosen == nullptr ? each == segments.constFirst() : each == chosen;
+            each->setFocusPolicy(stop ? Qt::StrongFocus : Qt::ClickFocus);
+        }
+    };
+    oneStop();
+    connect(m_group, &QButtonGroup::buttonToggled, this, [this, oneStop](QAbstractButton* segment, bool on) {
+        if (on) {
+            oneStop();
+        }
         if (on && segment->parentWidget() == this) {
             slideTo(segment);
             Q_EMIT currentChanged(m_group->id(segment));
