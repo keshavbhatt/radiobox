@@ -90,6 +90,7 @@ PlayerToolsAdapter::PlayerToolsAdapter(services::Player& player, PlayerAdapter& 
         showInBar();
         Q_EMIT sleepChanged();
     });
+    connect(&m_sleep, &services::SleepTimer::expired, this, [this] { m_adapter.noteStoppedBySleep(); });
     connect(&m_alarm, &services::AlarmClock::alarmChanged, this, &PlayerToolsAdapter::alarmChanged);
     connect(&m_alarm, &services::AlarmClock::nextRingChanged, this, &PlayerToolsAdapter::alarmChanged);
     connect(&m_alarm, &services::AlarmClock::ring, this, &PlayerToolsAdapter::ring);
@@ -113,7 +114,7 @@ PlayerToolsAdapter::~PlayerToolsAdapter()
 
 void PlayerToolsAdapter::showInBar()
 {
-    m_adapter.showTools(sleepSecondsLeft(), m_player.equalizer()->isEnabled());
+    m_adapter.showTools(sleepSecondsLeft(), m_player.equalizer()->isEnabled(), m_sleep.isFading());
 }
 
 // ---- equalizer ----
@@ -221,6 +222,7 @@ void PlayerToolsAdapter::ring(const services::Alarm& alarm)
     // for a station started by hand; the volume and the slow start as AlarmClock::wake does.
     m_adapter.setVolume(alarm.volume);
     const ui::model::Station station = knownStation(m_library, alarm.stationId, alarm.stationName);
+    Q_EMIT alarmRang(alarm.time, station.name.isEmpty() ? alarm.stationName : station.name, alarm.rampUp);
     if (alarm.rampUp) {
         m_adapter.playRampingUp(station, services::AlarmClock::kRampMs);
     } else {

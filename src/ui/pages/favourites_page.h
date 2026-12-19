@@ -103,6 +103,12 @@ protected:
     void fitColumns() override;
 
 private:
+    /// The imported stations being tried: `done` of `total`, `failed` did not play.
+    void showImportCheck(int done, int total, int failed);
+    QWidget* m_check = nullptr;
+    QWidget* m_reading = nullptr;
+    tk::ui::StatusLine* m_checkLine = nullptr;
+    bool m_checkDone = false;
     /// Lets the station of the card or row `grip` is in be dragged by it, to another place in the
     /// order or onto a folder.
     void dragFrom(QWidget* grip);

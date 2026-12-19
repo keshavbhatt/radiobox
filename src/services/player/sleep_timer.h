@@ -45,6 +45,8 @@ public:
     [[nodiscard]] bool isActive() const { return m_mode != Mode::Off; }
     /// Seconds to the end; in end-of-song mode, to the safety limit until the song changes.
     [[nodiscard]] int remainingSeconds() const;
+    /// In the fade at its end: the sound gets quieter while the volume does not move.
+    [[nodiscard]] bool isFading() const;
     /// The volume factor for the fade, 1 until the fade begins, 0 at the end.
     [[nodiscard]] double fadeFactor() const { return m_fade; }
 

@@ -124,6 +124,9 @@ PlayerScreens::PlayerScreens(MainWindow& window, const Sources& sources)
     connect(m_tools, &model::PlayerTools::alarmMissed, this, [this](const QDateTime& when) {
         m_window.toast(alarmMissedText(when), tr("Change"), [this] { openAlarm(); });
     });
+    connect(m_tools, &model::PlayerTools::alarmRang, this, [this](const QTime& time, const QString& station, bool rampUp) {
+        m_window.toast(alarmRangText(time, station, rampUp), tr("Stop"), [this] { m_player.stop(); });
+    });
     window.installEventFilter(this);
     wireBar();
 }
@@ -369,6 +372,7 @@ SmallPlayer* PlayerScreens::openSmallPlayer()
         connect(m_small, &SmallPlayer::nextRequested, &m_player, &model::Player::playNextFavourite);
         connect(m_small, &SmallPlayer::favouriteToggled, this,
                 [this](bool favourite) { m_window.changeFavourite(m_player.state().station, favourite); });
+        connect(m_small, &SmallPlayer::stopRecordingRequested, this, [this] { m_player.setRecording(false); });
         connect(m_small, &SmallPlayer::backRequested, this, &PlayerScreens::backToWindow);
     }
     closeFullScreen();

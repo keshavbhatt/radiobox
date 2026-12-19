@@ -321,6 +321,8 @@ private Q_SLOTS:
         services::Recorder recorder;
         app::PlayerAdapter adapter(player, recorder, *c, favourites, settings);
         QSignalSpy problems(&adapter, &model::Player::problem);
+        QSignalSpy saved(&adapter, &model::Player::recordingSaved);
+        QSignalSpy keptNothing(&adapter, &model::Player::recordingKeptNothing);
         QSignalSpy finished(&recorder, &services::Recorder::recordingFinished);
         QSignalSpy stopped(&recorder, &services::Recorder::stopped);
         const auto record = [&](FakeStation& station, const QString& id) {
@@ -347,6 +349,11 @@ private Q_SLOTS:
         QCOMPARE(finished.count(), 1);
         QVERIFY(finished.at(0).first().value<services::RecordingInfo>().whole);
         QVERIFY(problems.isEmpty());
+        // Once the file is written it is said: one whole file, and how long.
+        QCOMPARE(saved.count(), 1);
+        QCOMPARE(saved.at(0).at(1).toInt(), 1);
+        QVERIFY(saved.at(0).at(2).toInt() > 0);
+        QVERIFY(adapter.state().savingRecording.isEmpty());
 
         FakeStation titled;
         titled.setAudio(playerTestFile(u"tone-1k.mp3"_s), "audio/mpeg", 16000);
@@ -354,8 +361,9 @@ private Q_SLOTS:
         QVERIFY(titled.listen());
         record(titled, u"titled"_s);
         QCOMPARE(finished.count(), 1);
-        QCOMPARE(problems.count(), 1);
-        QVERIFY(problems.at(0).first().toString().startsWith(u"Nothing was saved"_s));
+        QCOMPARE(keptNothing.count(), 1);
+        QCOMPARE(saved.count(), 1);
+        QVERIFY(problems.isEmpty());
         library.close();
         c->stop();
     }
@@ -423,7 +431,14 @@ private Q_SLOTS:
         QVERIFY(QFileInfo::exists(finished.at(0).first().value<services::RecordingInfo>().path));
         QVERIFY(!recorder.isActive());
         QVERIFY(!adapter.state().recording);
-        QVERIFY(adapter.state().recordingOther.isEmpty());
+        QVERIFY(adapter.state().savingRecording.isEmpty());
+
+        // Stop stops the recording too (owner, 2026-12-19).
+        stopped.clear();
+        recordFirst();
+        adapter.stop();
+        QTRY_VERIFY_WITH_TIMEOUT(!stopped.isEmpty(), 15000);
+        QVERIFY(!recorder.isActive());
 
         // The ways the app changes station itself go through the same door: next favourite.
         stopped.clear();

@@ -4,6 +4,7 @@
 #include "tk/ui/choices.h"
 #include "tk/ui/fields.h"
 #include "tk/ui/overlays.h"
+#include "tk/ui/progress.h"
 #include "tk/ui/style.h"
 #include "tk/ui/surfaces.h"
 #include "tk/ui/text.h"
@@ -18,6 +19,7 @@
 #include <QLocale>
 #include <QMenu>
 #include <QPushButton>
+#include <QTimer>
 #include <QToolButton>
 #include <QVBoxLayout>
 
@@ -27,6 +29,9 @@ using namespace tk::ui;
 namespace radiobox::ui {
 
 namespace {
+
+/// Reading the history longer than this shows that it is under way.
+constexpr int kReadingAfterMs = 300;
 
 /// The search field in the head, at the base text size, as the mock draws it.
 constexpr int kSearchWide = 220;
@@ -130,8 +135,12 @@ HistoryPage::HistoryPage(model::Library& library, model::Player& player, QWidget
             m_rows->refill();
         }
     });
-    // Nothing, not "No songs yet", until the history is read.
+    // Nothing, not "No songs yet", until the history is read; past 300 ms, a ring with words.
     m_empty->hide();
+    m_reading = busyLine(tr("Reading your history..."), true, widget());
+    m_reading->hide();
+    body()->addWidget(m_reading, 1);
+    QTimer::singleShot(kReadingAfterMs, this, [this] { m_reading->setVisible(!m_known); });
     rebuild();
 }
 
@@ -297,6 +306,7 @@ void HistoryPage::swapIn()
         }
     }
     m_known = true;
+    m_reading->hide();
     m_rows->setCount(static_cast<int>(m_shown.entries.size()));
     showCount();
     const bool none = m_shown.entries.isEmpty() && m_shown.search.isEmpty();

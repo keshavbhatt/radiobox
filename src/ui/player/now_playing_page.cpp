@@ -360,7 +360,7 @@ void NowPlayingPage::refresh()
         words = tr("Click a station to start.");
         break;
     case Phase::Stopped:
-        words = tr("Played last");
+        words = s.stoppedBySleep ? tr("Stopped by the sleep timer") : tr("Played last");
         break;
     case Phase::Connecting:
         words = tr("Connecting...");

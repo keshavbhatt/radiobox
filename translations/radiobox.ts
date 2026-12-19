@@ -77,10 +77,6 @@
 <context>
     <name>radiobox::app::PlayerAdapter</name>
     <message>
-        <source>Nothing was saved: no song started from its beginning while recording. To keep a song joined in the middle, turn off &quot;Leave out songs that did not play from their start&quot; in Settings, Recording.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>The recording of %1 stopped: the station stopped answering. What was recorded is in Recordings.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -345,7 +341,15 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>All countries</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>All %1 languages</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>All languages</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -358,6 +362,16 @@
 </context>
 <context>
     <name>radiobox::ui::Desk</name>
+    <message>
+        <source>Alarm</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <source>Updated the station list: %Ln station(s).</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+        </translation>
+    </message>
     <message>
         <source>Radiobox keeps playing</source>
         <translation type="unfinished"></translation>
@@ -434,6 +448,14 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Saving...</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Saving the full backup...</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Could not save the file: %1</source>
         <translation type="unfinished"></translation>
     </message>
@@ -499,6 +521,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Reading your favourites...</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>All %1</source>
         <translation type="unfinished"></translation>
     </message>
@@ -509,6 +535,24 @@
     <message>
         <source>Folders</source>
         <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <source>Checking that the imported stations play: %1 of %Ln...</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%1 of the %Ln imported stations did not play just now, so they are marked. They may answer later.</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>All %Ln imported stations play.</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+        </translation>
     </message>
     <message>
         <source>Rename...</source>
@@ -598,6 +642,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Reading your history...</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Search stations</source>
         <translation type="unfinished"></translation>
     </message>
@@ -648,6 +696,10 @@
     <name>radiobox::ui::HomePage</name>
     <message>
         <source>Home</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Setting up the station list. More stations appear in a moment.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -747,6 +799,14 @@
             <numerusform></numerusform>
         </translation>
     </message>
+    <message>
+        <source>Restoring...</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Restoring the backup...</source>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>radiobox::ui::ImportSheet</name>
@@ -819,6 +879,26 @@
     </message>
     <message>
         <source>Settings</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Voted for %1.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Your vote for %1 was not counted. radio-browser.info takes one vote for a station every 10 minutes.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Could not vote for %1: radio-browser.info did not answer.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Recording of %1 stopped. Nothing was saved: no song started from its beginning while recording.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Recording settings</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -1001,6 +1081,32 @@
         <source>New folder...</source>
         <translation type="unfinished"></translation>
     </message>
+    <message numerus="yes">
+        <source>%n minute(s)</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n second(s)</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Recording of %1 stopped: saved as one file, %2 long.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <source>Recording of %1 stopped: %Ln song(s) saved.</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Open Recordings</source>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>radiobox::ui::MarkedName</name>
@@ -1047,6 +1153,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Saving the recording...</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Record</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1087,6 +1197,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Stopped by the sleep timer</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Connecting...</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1103,11 +1217,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Recording</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Recording %1, %2. It is in Recordings</source>
+        <source>Saving the recording of %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -1115,11 +1225,32 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Fading out %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <source>The sound fades out and stops in %Ln second(s). Click to turn the timer off</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+        </translation>
+    </message>
+    <message>
         <source>Sound on</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Close Now playing</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>radiobox::ui::RecordingMark</name>
+    <message>
+        <source>Recording: waiting for the station&apos;s sound</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Recording</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -1135,6 +1266,10 @@
     </message>
     <message>
         <source>Delete</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Saving</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -1204,7 +1339,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Recording from %1, which is not playing · %2</source>
+        <source>%1 · saving...</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -1299,6 +1434,12 @@
         <translation type="unfinished"></translation>
     </message>
     <message numerus="yes">
+        <source>%Ln station(s) so far</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
         <source>%Ln station(s)</source>
         <translation type="unfinished">
             <numerusform></numerusform>
@@ -1316,6 +1457,10 @@
     </message>
     <message>
         <source>Offline: showing the saved list</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Setting up the station list: more to come</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -1558,6 +1703,14 @@
 <context>
     <name>radiobox::ui::TopBar</name>
     <message>
+        <source>Search stations</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Search stations by name, place or style</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Search %1 stations</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1605,7 +1758,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Stop recording</source>
+        <source>Stop recording · %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -1645,6 +1798,10 @@
     </message>
     <message>
         <source>Taken from your desktop&apos;s region. Radiobox does not look up your location.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Setting up the station list. The other countries appear in a moment.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -1828,6 +1985,14 @@
     </message>
     <message>
         <source>The %1 alarm did not ring: the computer was asleep.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The %1 alarm rang: %2, getting louder over a minute.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The %1 alarm rang: %2.</source>
         <translation type="unfinished"></translation>
     </message>
     <message numerus="yes">
@@ -2133,6 +2298,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Stopped by the sleep timer</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Connecting...</source>
         <translation type="unfinished"></translation>
     </message>
@@ -2180,6 +2349,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Stop</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Copied %1.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -2218,6 +2391,10 @@
 <context>
     <name>radiobox::ui::player::SmallPlayer</name>
     <message>
+        <source>Stop recording</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Back to the full window</source>
         <translation type="unfinished"></translation>
     </message>
@@ -2243,6 +2420,10 @@
     </message>
     <message>
         <source>Played last</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Stopped by the sleep timer</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -2581,8 +2762,18 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Getting the new list from radio-browser.info</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Could not reach radio-browser.info. The list is as it was.</source>
         <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <source>%Ln station(s) so far</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+        </translation>
     </message>
     <message>
         <source>Update the list every day</source>

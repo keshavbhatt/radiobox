@@ -45,17 +45,26 @@ struct PlayingState
     /// The song the station names; empty on stations that send no titles.
     Song song;
 
-    /// Recording the station that plays.
+    /// Recording the station that plays. A recording follows the station: another station or
+    /// Stop ends it.
     bool recording = false;
-    /// The name of another station being recorded in the background; empty when none.
-    QString recordingOther;
-    /// The song that other station names, for Recordings.
-    Song recordingOtherSong;
-    /// How long the recording (this station's or the other's) has run, in seconds.
+    /// The recording waits for the station's sound: its own connection starts or gets the
+    /// station back.
+    bool recordingWaits = false;
+    /// How long the recording has run, in seconds.
     int recordedSeconds = 0;
+    /// A recording that has stopped and whose last files are still being written: its station's
+    /// name, empty when none.
+    QString savingRecording;
+    /// The song that is being written last, for Recordings; empty for one whole file.
+    Song savingSong;
 
     /// Seconds until the sleep timer stops the sound; -1 when the timer is off.
     int sleepSecondsLeft = -1;
+    /// The sleep timer's last minute: the sound fades out.
+    bool sleepFading = false;
+    /// The sleep timer stopped the station: said instead of "Played last" until something plays.
+    bool stoppedBySleep = false;
     bool equalizerOn = false;
     bool muted = false;
     /// 0 to 100.

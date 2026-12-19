@@ -17,6 +17,12 @@ The first version of Radiobox, in development.
   station, imports the list or looks for the words. Playlist files open with Radiobox.
 - **A welcome at the first start**: where you are and what you listen to, for Home, and the
   stations of another radio app found on this computer, to bring in.
+- **A radio recorder**: the sound as the station sends it, each song as its own file named
+  after the artist and title, or one file until you stop. Playing another station or pressing
+  Stop ends the recording, and Radiobox says what it saved.
+- **Radiobox always shows what it is doing**: setting up the station list at the first start,
+  updating it, checking imported stations, restoring a backup, a vote, the sleep timer's last
+  minute and the alarm.
 - **Settings** for playing, recording, the station list, the desktop and the look, each kept
   and used at once. What Radiobox sends, and where, has a switch of its own for each.
 - **The tray**: closing the window keeps the station playing, and the radio by the clock

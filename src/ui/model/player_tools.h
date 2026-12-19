@@ -139,6 +139,9 @@ Q_SIGNALS:
     void alarmChanged();
     /// The alarm's time went by while the computer slept, longer ago than it still rings for.
     void alarmMissed(const QDateTime& when);
+    /// The alarm set for `time` rang and plays `station`; `rampUp`: it starts very quietly and gets
+    /// louder over a minute, so its first seconds can sound like nothing.
+    void alarmRang(const QTime& time, const QString& station, bool rampUp);
     void factsChanged();
     void visualizerModeChanged();
     /// A new frame: for the looks drawn from the spectrum, the height of each column low to

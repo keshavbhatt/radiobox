@@ -45,6 +45,11 @@ CatalogueAdapter::CatalogueAdapter(cat::Catalogue& catalogue, QObject* parent)
     // What the places show is read again, away from the window, and changed() follows.
     connect(&m_catalogue, &cat::Catalogue::ready, this, &CatalogueAdapter::refresh);
     connect(&m_catalogue, &cat::Catalogue::stationsChanged, this, &CatalogueAdapter::refresh);
+    connect(&m_catalogue, &cat::Catalogue::voted, this, [this](const QString& uuid, bool ok, bool answered) {
+        if (const QString name = m_votes.take(uuid); !name.isEmpty()) {
+            Q_EMIT voteAnswered(name, ok, answered);
+        }
+    });
     connect(&m_catalogue, &cat::Catalogue::hiddenChanged, this, &CatalogueAdapter::refresh);
     connect(&m_catalogue, &cat::Catalogue::liveSearchStarted, this, &CatalogueAdapter::onlineSearchStarted);
     connect(&m_catalogue, &cat::Catalogue::liveSearchUnavailable, this, &CatalogueAdapter::onlineSearchUnavailable);
@@ -259,6 +264,11 @@ void CatalogueAdapter::setHomeCountryCode(const QString& code)
 int CatalogueAdapter::stationCount() const
 {
     return overview().stations;
+}
+
+bool CatalogueAdapter::isSettingUp() const
+{
+    return m_catalogue.isSettingUp();
 }
 
 QString CatalogueAdapter::homeCountry() const
@@ -563,6 +573,7 @@ void CatalogueAdapter::cancelOnlineSearch()
 void CatalogueAdapter::vote(const ui::model::Station& station)
 {
     if (convert::libraryIdOf(station.id) == 0) {
+        m_votes.insert(station.id, station.name);
         m_catalogue.vote(station.id);
     }
 }

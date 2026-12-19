@@ -2,6 +2,7 @@
 
 #include "tk/ui/buttons.h"
 #include "tk/ui/icons.h"
+#include "tk/ui/progress.h"
 #include "tk/ui/style.h"
 #include "tk/ui/surfaces.h"
 #include "tk/ui/text.h"
@@ -12,6 +13,7 @@
 #include "ui/player/player_text.h"
 
 #include <QHBoxLayout>
+#include <QLabel>
 #include <QPainter>
 #include <QPushButton>
 #include <QToolButton>
@@ -140,7 +142,15 @@ void PlayingBar::buildExt()
 {
     QHBoxLayout* row = rowOf(m_ext, gap::small());
     m_recMark = new RecordingMark(m_ext);
-    m_otherMark = new RecordingMark(m_ext);
+    m_saving = new QWidget(m_ext);
+    QHBoxLayout* saving = rowOf(m_saving, gap::small());
+    auto* ring = new tk::ui::BusyRing(false, m_saving);
+    m_savingWords = new QLabel(tr("Saving the recording..."), m_saving);
+    tk::ui::setRole(m_savingWords, tk::ui::Role::Small);
+    setTone(m_savingWords, Tone::Muted);
+    ring->setLineOf(m_savingWords);
+    saving->addWidget(ring);
+    saving->addWidget(m_savingWords);
     m_record = flat(u"circle-dot"_s, tr("Record"), QKeySequence(Qt::CTRL | Qt::Key_R), m_ext);
     m_sleep = flat(u"timer"_s, tr("Sleep timer"), {}, m_ext);
     m_sleepOn = new TimeButton(u"timer"_s, m_ext);
@@ -150,7 +160,7 @@ void PlayingBar::buildExt()
     m_volume->setAccessibleName(tr("Volume"));
     QToolButton* small = flat(u"picture-in-picture-2"_s, tr("Small player"), QKeySequence(Qt::CTRL | Qt::Key_M), m_ext);
     m_nowPlaying = flat(u"chevron-up"_s, tr("Now playing"), QKeySequence(Qt::CTRL | Qt::Key_L), m_ext);
-    for (QWidget* part : std::initializer_list<QWidget*>{m_recMark, m_otherMark, m_record, m_sleep, m_sleepOn,
+    for (QWidget* part : std::initializer_list<QWidget*>{m_recMark, m_saving, m_record, m_sleep, m_sleepOn,
                                                         m_equalizer, m_mute, m_volume, small, m_nowPlaying}) {
         row->addWidget(part);
     }
@@ -222,7 +232,7 @@ void PlayingBar::refresh()
         sub = tr("Click a station to start.");
         break;
     case Phase::Stopped:
-        sub = tr("Played last");
+        sub = s.stoppedBySleep ? tr("Stopped by the sleep timer") : tr("Played last");
         break;
     case Phase::Connecting:
         sub = tr("Connecting...");
@@ -253,10 +263,12 @@ void PlayingBar::refresh()
     const QString time = clock(s.recordedSeconds);
     m_recMark->setVisible(s.recording);
     m_recMark->setText(m_narrow ? time : tr("Recording %1").arg(time));
-    m_recMark->setToolTip(tr("Recording"));
-    m_otherMark->setVisible(!s.recordingOther.isEmpty());
-    m_otherMark->setText(m_narrow ? time : s.recordingOther + u' ' + time);
-    m_otherMark->setToolTip(tk::ui::plainTip(tr("Recording %1, %2. It is in Recordings").arg(s.recordingOther, time)));
+    m_recMark->setWaiting(s.recordingWaits);
+    const bool saving = !s.savingRecording.isEmpty() && !s.recording;
+    m_saving->setVisible(saving);
+    m_savingWords->setVisible(!m_narrow);
+    m_saving->setToolTip(saving ? tk::ui::plainTip(tr("Saving the recording of %1").arg(s.savingRecording)) : QString());
+    m_saving->setAccessibleName(m_saving->toolTip());
     if (s.recording) {
         retip(m_record, u"circle-stop"_s, tr("Stop recording"), QKeySequence(Qt::CTRL | Qt::Key_R));
     } else {
@@ -268,8 +280,13 @@ void PlayingBar::refresh()
     m_sleep->setVisible(!sleeping);
     m_sleepOn->setVisible(sleeping);
     if (sleeping) {
-        m_sleepOn->setText(clock(s.sleepSecondsLeft));
-        const QString left = player::sleepTip(s.sleepSecondsLeft);
+        // The last minute: the sound gets quieter while the volume does not move, so say why.
+        m_sleepOn->setText(s.sleepFading ? tr("Fading out %1").arg(clock(s.sleepSecondsLeft))
+                                         : clock(s.sleepSecondsLeft));
+        const QString left =
+            s.sleepFading ? tr("The sound fades out and stops in %Ln second(s). Click to turn the timer off", nullptr,
+                               s.sleepSecondsLeft)
+                          : player::sleepTip(s.sleepSecondsLeft);
         m_sleepOn->setToolTip(tk::ui::plainTip(left));
         m_sleepOn->setAccessibleName(left);
         m_sleepOn->updateGeometry();

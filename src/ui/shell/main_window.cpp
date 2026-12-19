@@ -89,6 +89,12 @@ namespace radiobox::ui {
 
 namespace {
 
+/// The count the search field offers: none while the list is set up, when it is only a part.
+int shownCount(const model::Catalogue& catalogue)
+{
+    return catalogue.isSettingUp() ? 0 : catalogue.stationCount();
+}
+
 /// Below this many px of window at the user's text size, the window folds its words away.
 constexpr int kNarrowBelow = 1000;
 /// The pages keep this much height at the base text size, a row of cards or a sheet's first
@@ -146,7 +152,7 @@ MainWindow::MainWindow(const Sources& sources, QWidget* parent)
 
     auto* ground = new Ground(this);
     m_ground = ground;
-    m_top = new TopBar(m_catalogue.stationCount(), ground);
+    m_top = new TopBar(shownCount(m_catalogue), ground);
     auto* main = new QVBoxLayout(ground);
     main->setContentsMargins(0, 0, 0, 0);
     main->setSpacing(0);
@@ -188,10 +194,29 @@ MainWindow::MainWindow(const Sources& sources, QWidget* parent)
         openResults(query);
     });
     connect(&m_library, &model::Library::favouritesChanged, this, &MainWindow::showState);
-    connect(&m_catalogue, &model::Catalogue::changed, this, [this] { m_top->setStationCount(m_catalogue.stationCount()); });
-    connect(&m_catalogue, &model::Catalogue::problem, this, &MainWindow::showProblem);
-    connect(&m_library, &model::Library::problem, this, &MainWindow::showProblem);
-    connect(&m_player, &model::Player::problem, this, &MainWindow::showProblem);
+    connect(&m_catalogue, &model::Catalogue::changed, this, [this] { m_top->setStationCount(shownCount(m_catalogue)); });
+    connect(&m_catalogue, &model::Catalogue::problem, this, [this](const QString& text) { showProblem(text); });
+    // A vote went to radio-browser.info and showed nothing; now it says how it went.
+    connect(&m_catalogue, &model::Catalogue::voteAnswered, this, [this](const QString& name, bool ok, bool answered) {
+        if (ok) {
+            toast(tr("Voted for %1.").arg(name));
+        } else if (answered) {
+            toast(tr("Your vote for %1 was not counted. radio-browser.info takes one vote for a station every 10 "
+                     "minutes.")
+                      .arg(name));
+        } else {
+            showProblem(tr("Could not vote for %1: radio-browser.info did not answer.").arg(name));
+        }
+    });
+    connect(&m_library, &model::Library::problem, this, [this](const QString& text) { showProblem(text); });
+    connect(&m_player, &model::Player::problem, this, [this](const QString& text) { showProblem(text); });
+    connect(&m_player, &model::Player::recordingSaved, this, &MainWindow::sayRecordingSaved);
+    connect(&m_player, &model::Player::recordingKeptNothing, this, [this](const QString& station) {
+        showProblem(tr("Recording of %1 stopped. Nothing was saved: no song started from its beginning while "
+                       "recording.")
+                        .arg(station),
+                    tr("Recording settings"), [this] { openSettings(1); });
+    });
     wireBar();
     wireBrowse();
     wireFavourites();
@@ -834,13 +859,26 @@ Toast* MainWindow::toast(const QString& text, const QString& action, std::functi
     return showToast(m_pages, text, action, std::move(onAction));
 }
 
-void MainWindow::showProblem(const QString& text)
+void MainWindow::showProblem(const QString& text, const QString& action, std::function<void()> onAction)
 {
-    Toast* shown = showToast(m_pages, text, {}, {}, tk::ui::State::Error);
+    Toast* shown = showToast(m_pages, text, action, std::move(onAction), tk::ui::State::Error);
     // Read at the listener's pace: it stays until put away, not the usual few seconds. One held
     // while a sheet is open gets its place when the sheet closes.
     shown->installEventFilter(new ToastStays(shown));
     ToastStays::stop(shown);
+}
+
+void MainWindow::sayRecordingSaved(const QString& station, int files, int wholeSeconds)
+{
+    QString text;
+    if (wholeSeconds > 0) {
+        const QString length = wholeSeconds >= 60 ? tr("%n minute(s)", nullptr, wholeSeconds / 60)
+                                                  : tr("%n second(s)", nullptr, wholeSeconds);
+        text = tr("Recording of %1 stopped: saved as one file, %2 long.").arg(station, length);
+    } else {
+        text = tr("Recording of %1 stopped: %Ln song(s) saved.", nullptr, files).arg(station);
+    }
+    toast(text, tr("Open Recordings"), [this] { openPlace(Recordings); });
 }
 
 void MainWindow::changeFavourite(const model::Station& station, bool favourite)

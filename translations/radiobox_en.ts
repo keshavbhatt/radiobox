@@ -2,12 +2,43 @@
 <!DOCTYPE TS>
 <TS version="2.1" language="en_US">
 <context>
+    <name>radiobox::ui::Desk</name>
+    <message numerus="yes">
+        <source>Updated the station list: %Ln station(s).</source>
+        <translation>
+            <numerusform>Updated the station list: %Ln station.</numerusform>
+            <numerusform>Updated the station list: %Ln stations.</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
     <name>radiobox::ui::FavouritesPage</name>
     <message numerus="yes">
         <source>%Ln station(s)</source>
         <translation>
             <numerusform>%Ln station</numerusform>
             <numerusform>%Ln stations</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Checking that the imported stations play: %1 of %Ln...</source>
+        <translation>
+            <numerusform>Checking that the imported station plays: %1 of %Ln...</numerusform>
+            <numerusform>Checking that the imported stations play: %1 of %Ln...</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%1 of the %Ln imported stations did not play just now, so they are marked. They may answer later.</source>
+        <translation>
+            <numerusform>The imported station did not play just now, so it is marked. It may answer later.</numerusform>
+            <numerusform>%1 of the %Ln imported stations did not play just now, so they are marked. They may answer later.</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>All %Ln imported stations play.</source>
+        <translation>
+            <numerusform>The imported station plays.</numerusform>
+            <numerusform>All %Ln imported stations play.</numerusform>
         </translation>
     </message>
 </context>
@@ -145,6 +176,37 @@
             <numerusform>Deleted the folder %1. Its stations stay in Favourites.</numerusform>
         </translation>
     </message>
+    <message numerus="yes">
+        <source>%n minute(s)</source>
+        <translation>
+            <numerusform>%n minute</numerusform>
+            <numerusform>%n minutes</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n second(s)</source>
+        <translation>
+            <numerusform>%n second</numerusform>
+            <numerusform>%n seconds</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Recording of %1 stopped: %Ln song(s) saved.</source>
+        <translation>
+            <numerusform>Recording of %1 stopped: %Ln song saved.</numerusform>
+            <numerusform>Recording of %1 stopped: %Ln songs saved.</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
+    <name>radiobox::ui::PlayingBar</name>
+    <message numerus="yes">
+        <source>The sound fades out and stops in %Ln second(s). Click to turn the timer off</source>
+        <translation>
+            <numerusform>The sound fades out and stops in %Ln second. Click to turn the timer off</numerusform>
+            <numerusform>The sound fades out and stops in %Ln seconds. Click to turn the timer off</numerusform>
+        </translation>
+    </message>
 </context>
 <context>
     <name>radiobox::ui::RecordingsPage</name>
@@ -159,6 +221,13 @@
 </context>
 <context>
     <name>radiobox::ui::ResultsPage</name>
+    <message numerus="yes">
+        <source>%Ln station(s) so far</source>
+        <translation>
+            <numerusform>%Ln station so far</numerusform>
+            <numerusform>%Ln stations so far</numerusform>
+        </translation>
+    </message>
     <message numerus="yes">
         <source>%Ln station(s)</source>
         <translation>
@@ -248,6 +317,13 @@
         <translation>
             <numerusform>%n station you chose never to show.</numerusform>
             <numerusform>%n stations you chose never to show.</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%Ln station(s) so far</source>
+        <translation>
+            <numerusform>%Ln station so far</numerusform>
+            <numerusform>%Ln stations so far</numerusform>
         </translation>
     </message>
 </context>

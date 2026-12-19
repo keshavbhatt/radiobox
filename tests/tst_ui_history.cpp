@@ -150,11 +150,11 @@ private Q_SLOTS:
     void recordingsWithTheOneBeingMade()
     {
         Window w;
-        w.data.apply(u"bar:rec-other"_s);
+        w.data.apply(u"bar:recording"_s);
         w.window.openPlace(MainWindow::Recordings);
         RecordingsPage* page = w.window.recordingsPage();
         QVERIFY(page->liveRow() != nullptr);
-        QCOMPARE(page->liveRow()->accessibleName(), u"Shreya Nair - Saawan Aaya"_s);
+        QCOMPARE(page->liveRow()->accessibleName(), u"Camille Darcy Trio - Blue Hour in Lyon"_s);
         // The five songs and the one being made; whole recordings wait behind their choice.
         QCOMPARE(page->rows().size(), 6);
         w.faultless();
@@ -165,6 +165,14 @@ private Q_SLOTS:
         Q_EMIT page->stopRecordingRequested();
         QCoreApplication::processEvents();
         QVERIFY(page->liveRow() == nullptr);
+
+        // Right after another station is chosen, the last song is listed while it is written,
+        // with no Stop: nothing records any more.
+        w.data.apply(u"bar:saving"_s);
+        QCoreApplication::processEvents();
+        QVERIFY(page->liveRow() != nullptr);
+        QCOMPARE(page->liveRow()->accessibleName(), u"Camille Darcy Trio - Blue Hour in Lyon"_s);
+        QVERIFY(page->liveRow()->findChild<QPushButton*>() == nullptr);
     }
 
     void deletingCanBeUndone()

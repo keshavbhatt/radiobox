@@ -1,6 +1,7 @@
 #include "ui/parts/controls.h"
 
 #include "tk/ui/icons.h"
+#include "tk/ui/progress.h"
 #include "tk/ui/style.h"
 #include "tk/ui/tokens.h"
 
@@ -338,10 +339,43 @@ void RecordingMark::setText(const QString& text)
     update();
 }
 
+void RecordingMark::setWaiting(bool waiting)
+{
+    if (waiting == m_waiting) {
+        return;
+    }
+    m_waiting = waiting;
+    if (waiting && m_ring == nullptr) {
+        m_ring = new tk::ui::BusyRing(false, this);
+        m_ring->setTone(tk::ui::Tone::Danger);
+    }
+    if (m_ring != nullptr) {
+        m_ring->setVisible(waiting);
+    }
+    setToolTip(waiting ? tr("Recording: waiting for the station's sound") : tr("Recording"));
+    updateGeometry();
+    update();
+}
+
+int RecordingMark::lead() const
+{
+    return m_waiting && m_ring != nullptr ? m_ring->sizeHint().width() : scaled(kRecDot);
+}
+
 QSize RecordingMark::sizeHint() const
 {
     const QFontMetrics fm(words());
-    return {scaled(kRecDot) + scaled(kRecGap) + fm.horizontalAdvance(m_text), fm.height()};
+    const int high = m_waiting && m_ring != nullptr ? std::max(fm.height(), m_ring->sizeHint().height()) : fm.height();
+    return {lead() + scaled(kRecGap) + fm.horizontalAdvance(m_text), high};
+}
+
+void RecordingMark::resizeEvent(QResizeEvent* event)
+{
+    QWidget::resizeEvent(event);
+    if (m_ring != nullptr) {
+        const QSize ring = m_ring->sizeHint();
+        m_ring->setGeometry(0, (height() - ring.height()) / 2, ring.width(), ring.height());
+    }
 }
 
 void RecordingMark::paintEvent(QPaintEvent* /*event*/)
@@ -349,13 +383,15 @@ void RecordingMark::paintEvent(QPaintEvent* /*event*/)
     const Tokens& t = tokens();
     QPainter p(this);
     p.setRenderHint(QPainter::Antialiasing);
-    const qreal dot = scaled(kRecDot);
-    p.setPen(Qt::NoPen);
-    p.setBrush(t.danger);
-    p.drawEllipse(QRectF(0, (height() - dot) / 2, dot, dot));
+    if (!m_waiting) {
+        const qreal dot = scaled(kRecDot);
+        p.setPen(Qt::NoPen);
+        p.setBrush(t.danger);
+        p.drawEllipse(QRectF(0, (height() - dot) / 2, dot, dot));
+    }
     p.setFont(words());
     p.setPen(t.danger);
-    p.drawText(QRectF(dot + scaled(kRecGap), 0, width(), height()), Qt::AlignLeft | Qt::AlignVCenter, m_text);
+    p.drawText(QRectF(lead() + scaled(kRecGap), 0, width(), height()), Qt::AlignLeft | Qt::AlignVCenter, m_text);
 }
 
 } // namespace radiobox::ui

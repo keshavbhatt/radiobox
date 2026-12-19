@@ -15,6 +15,7 @@
 #include <QStandardPaths>
 
 #include <algorithm>
+#include <utility>
 
 using namespace Qt::StringLiterals;
 using Option = radiobox::ui::model::Option;
@@ -91,11 +92,22 @@ OptionsAdapter::OptionsAdapter(core::Settings& settings, services::catalogue::Ca
     connect(&m_catalogue, &services::catalogue::Catalogue::ready, this, &Options::stationListChanged);
     connect(&m_catalogue, &services::catalogue::Catalogue::refreshStarted, this, [this] {
         m_failed = false;
+        m_readSoFar = 0;
+        Q_EMIT stationListChanged();
+    });
+    connect(&m_catalogue, &services::catalogue::Catalogue::refreshProgress, this, [this](int soFar) {
+        m_readSoFar = soFar;
         Q_EMIT stationListChanged();
     });
     connect(&m_catalogue, &services::catalogue::Catalogue::refreshFinished, this, [this](bool ok) {
         m_failed = !ok;
+        m_readSoFar = 0;
         Q_EMIT stationListChanged();
+        // Said only for Update now, so the listener knows the wait is over; the daily update in
+        // the background says nothing.
+        if (std::exchange(m_updateAsked, false) && ok) {
+            Q_EMIT stationListUpdated(stationList().stations);
+        }
     });
     connect(&m_catalogue, &services::catalogue::Catalogue::hiddenChanged, this, &Options::hiddenStationsChanged);
     connect(&m_player, &services::Player::audioDevicesChanged, this, &Options::audioOutputsChanged);
@@ -396,11 +408,13 @@ ui::model::StationListInfo OptionsAdapter::stationList() const
     }
     info.updating = m_catalogue.isRefreshing();
     info.failed = m_failed;
+    info.readSoFar = m_readSoFar;
     return info;
 }
 
 void OptionsAdapter::updateStationList()
 {
+    m_updateAsked = true;
     m_catalogue.refreshNow();
 }
 

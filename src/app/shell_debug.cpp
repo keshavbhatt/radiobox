@@ -102,6 +102,7 @@ bool openShellStep(ui::MainWindow& window, ui::model::FakeData* data, const QStr
         }
         ui::model::StationListInfo info = options->stationList();
         info.updating = what == u"list-updating"_s;
+        info.readSoFar = info.updating ? 23400 : 0;
         info.failed = what == u"list-failed"_s;
         options->setStationList(info);
     } else if (what == u"hidden"_s) {

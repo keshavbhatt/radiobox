@@ -48,8 +48,13 @@ Q_SIGNALS:
 private:
     void keep();
 
+    /// Fills the country list from the stations in, keeping `code` chosen.
+    void fillCountries(const QString& code);
+
     model::Options& m_options;
+    model::Catalogue& m_catalogue;
     QComboBox* m_country;
+    QWidget* m_settingUp = nullptr;
     QList<QPushButton*> m_tastes;
     tk::ui::NoteBox* m_import = nullptr;
 };

@@ -163,7 +163,17 @@ ImportReadSheet::ImportReadSheet(model::Library& library, const model::ImportRea
     const FootButtons foot = setFoot(read.backup ? tr("Restore backup")
                                      : tr("Import %Ln station(s)", nullptr, coming));
     foot.primary->setEnabled(read.backup || coming > 0);
-    connect(foot.primary, &QPushButton::clicked, this, [this] {
+    if (read.backup) {
+        setBusyWords(foot.primary, tr("Restoring..."));
+    }
+    connect(foot.primary, &QPushButton::clicked, this, [this, primary = foot.primary] {
+        if (m_read.backup) {
+            // A backup with a long history takes a moment, on the window's own thread: the button
+            // and the foot say so before it starts, painted now since nothing paints until it ends.
+            setBusy(primary, tr("Restoring..."));
+            setFootLine(State::Busy, tr("Restoring the backup..."));
+            repaint();
+        }
         const QString key = m_where != nullptr ? m_where->currentData().toString() : QString();
         const bool fresh = key == u"new";
         const model::TransferResult result =
@@ -257,6 +267,12 @@ QString ExportSheet::suggestedName() const
 model::TransferResult ExportSheet::saveTo(const QString& path)
 {
     const bool backup = m_backup->isChecked();
+    if (backup) {
+        // A full backup with pictures takes a moment, on the window's own thread: say so first.
+        setBusy(primaryButton(), tr("Saving..."));
+        setFootLine(State::Busy, tr("Saving the full backup..."));
+        repaint();
+    }
     const model::TransferResult result =
         backup ? m_library.backUp(path)
                : m_library.exportFavourites(m_which->currentData().toString(),
@@ -265,6 +281,7 @@ model::TransferResult ExportSheet::saveTo(const QString& path)
         finish(true);
         Q_EMIT saved(result, path, backup);
     } else {
+        setBusy(primaryButton(), {});
         setFootLine(State::Error, tr("Could not save the file: %1").arg(result.error));
     }
     return result;

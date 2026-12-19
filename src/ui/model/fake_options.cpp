@@ -78,11 +78,14 @@ void FakeOptions::updateStationList()
     }
     m_list.updating = true;
     m_list.failed = false;
+    m_list.readSoFar = 23400;
     Q_EMIT stationListChanged();
     QTimer::singleShot(kUpdateMs, this, [this] {
         m_list.updating = false;
+        m_list.readSoFar = 0;
         m_list.updatedAt = QDateTime::currentDateTime();
         Q_EMIT stationListChanged();
+        Q_EMIT stationListUpdated(m_list.stations);
     });
 }
 

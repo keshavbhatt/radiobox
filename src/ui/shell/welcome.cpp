@@ -2,6 +2,7 @@
 
 #include "tk/ui/buttons.h"
 #include "tk/ui/fields.h"
+#include "tk/ui/progress.h"
 #include "tk/ui/style.h"
 #include "tk/ui/text.h"
 #include "ui/model/options.h"
@@ -12,6 +13,7 @@
 #include <QLabel>
 #include <QLocale>
 #include <QPushButton>
+#include <QSignalBlocker>
 #include <QVBoxLayout>
 
 #include <algorithm>
@@ -40,6 +42,7 @@ WelcomeSheet::WelcomeSheet(model::Options& options, model::Catalogue& catalogue,
                            QWidget* parent)
     : Sheet(tr("Welcome to Radiobox"), parent)
     , m_options(options)
+    , m_catalogue(catalogue)
     , m_country(nullptr)
 {
     setObjectName(u"welcomeSheet"_s);
@@ -53,20 +56,18 @@ WelcomeSheet::WelcomeSheet(model::Options& options, model::Catalogue& catalogue,
     where->setObjectName(u"welcomeCountry"_s);
     where->setHelp(tr("Taken from your desktop's region. Radiobox does not look up your location."));
     m_country = where->comboBox();
-    QList<model::Choice> countries = catalogue.choices(model::ChoiceKind::Country);
-    std::ranges::sort(countries, [](const model::Choice& a, const model::Choice& b) {
-        return QString::localeAwareCompare(a.label, b.label) < 0;
-    });
-    for (const model::Choice& c : std::as_const(countries)) {
-        m_country->addItem(c.label, c.key.toUpper());
-    }
     const QString stored = options.value(model::Option::HomeCountry).toString();
-    const QString code = (stored.isEmpty() ? options.desktopCountry() : stored).toUpper();
-    if (m_country->findData(code) < 0 && !code.isEmpty()) {
-        m_country->insertItem(0, QLocale::territoryToString(QLocale::codeToTerritory(code)), code);
-    }
-    m_country->setCurrentIndex(std::max(0, m_country->findData(code)));
+    fillCountries((stored.isEmpty() ? options.desktopCountry() : stored).toUpper());
     body()->addWidget(where);
+    // The countries come from the stations: in the first start's two seconds only a few are in.
+    // The desktop's country is chosen as before, and the list fills itself once the rest is in.
+    m_settingUp = busyLine(tr("Setting up the station list. The other countries appear in a moment."), false, this);
+    m_settingUp->setVisible(catalogue.isSettingUp());
+    body()->addWidget(m_settingUp);
+    connect(&catalogue, &model::Catalogue::changed, this, [this] {
+        fillCountries(m_country->currentData().toString());
+        m_settingUp->setVisible(m_catalogue.isSettingUp());
+    });
 
     auto* listen = new QWidget(this);
     auto* column = new QVBoxLayout(listen);
@@ -147,6 +148,23 @@ void WelcomeSheet::keep()
     }
     m_options.setValue(model::Option::Tastes, picked);
     m_options.setValue(model::Option::WelcomeDone, true);
+}
+
+void WelcomeSheet::fillCountries(const QString& code)
+{
+    QList<model::Choice> countries = m_catalogue.choices(model::ChoiceKind::Country);
+    std::ranges::sort(countries, [](const model::Choice& a, const model::Choice& b) {
+        return QString::localeAwareCompare(a.label, b.label) < 0;
+    });
+    const QSignalBlocker quiet(m_country);
+    m_country->clear();
+    for (const model::Choice& c : std::as_const(countries)) {
+        m_country->addItem(c.label, c.key.toUpper());
+    }
+    if (m_country->findData(code) < 0 && !code.isEmpty()) {
+        m_country->insertItem(0, QLocale::territoryToString(QLocale::codeToTerritory(code)), code);
+    }
+    m_country->setCurrentIndex(std::max(0, m_country->findData(code)));
 }
 
 } // namespace radiobox::ui

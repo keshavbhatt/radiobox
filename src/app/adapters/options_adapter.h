@@ -66,6 +66,8 @@ private:
     QHash<QString, ui::model::Option> m_options;
     QTimer m_daily;
     bool m_failed = false;
+    bool m_updateAsked = false;
+    int m_readSoFar = 0;
     bool m_puttingBack = false;
 };
 

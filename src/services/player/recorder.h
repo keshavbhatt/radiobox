@@ -145,6 +145,8 @@ private:
     bool m_stopPending = false;
     /// Quitting: files are tagged at once, without waiting for a cover.
     bool m_quitting = false;
+    /// Stop was asked: songs still waiting for a cover wait less.
+    bool m_stopAsked = false;
 
     SongInfo m_song;
     bool m_sawTitles = false;

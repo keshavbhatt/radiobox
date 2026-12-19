@@ -15,6 +15,7 @@
 #include <QTimeZone>
 
 #include <algorithm>
+#include <utility>
 
 using namespace Qt::StringLiterals;
 
@@ -47,7 +48,9 @@ Catalogue::Catalogue(QObject* parent)
                 finishResolve(id, uuid, stream, true);
             });
     connect(m_directory, &DirectoryClient::voted, this,
-            [this](DirectoryClient::Id, const QString& uuid, bool ok) { Q_EMIT voted(uuid, ok); });
+            [this](DirectoryClient::Id, const QString& uuid, bool ok, bool answered) {
+                Q_EMIT voted(uuid, ok, answered);
+            });
 }
 
 Catalogue::~Catalogue()
@@ -80,6 +83,11 @@ void Catalogue::start(const QString& databasePath, const QString& seedPath)
     connect(m_thread, &QThread::finished, m_worker, &QObject::deleteLater);
     connect(m_worker, &CatalogueWorker::opened, this, &Catalogue::onOpened);
     connect(m_worker, &CatalogueWorker::seeded, this, [this](bool ok, int stations, qint64 ms) {
+        const bool wasSettingUp = std::exchange(m_settingUp, false);
+        if (!ok && wasSettingUp) {
+            // What is in stays; the views stop saying more is coming.
+            Q_EMIT stationsChanged();
+        }
         if (ok) {
             qCInfo(lcCatalogue) << "the bundled list of" << stations << "stations is in, after" << ms << "ms";
             Q_EMIT stationsChanged();
@@ -93,6 +101,7 @@ void Catalogue::start(const QString& databasePath, const QString& seedPath)
     });
     connect(m_worker, &CatalogueWorker::seedStarted, this, [this](int stations) {
         qCInfo(lcCatalogue) << "the first" << stations << "stations of the bundled list are in";
+        m_settingUp = true;
         Q_EMIT stationsChanged();
     });
     connect(m_worker, &CatalogueWorker::merged, this, [this](quint64 token, const QStringList& added, int) {

@@ -734,6 +734,20 @@ private Q_SLOTS:
         QCOMPARE(small->subLine()->text(), u"Connecting..."_s);
         w.faultless(small);
 
+        // While recording: the time and Stop recording (owner, 2026-12-19), and the window grows for them.
+        QVERIFY(!small->stopRecordingButton()->isVisible());
+        const int narrow = small->width();
+        w.data.apply(u"bar:recording"_s);
+        QCoreApplication::processEvents();
+        QVERIFY(small->stopRecordingButton()->isVisible());
+        QVERIFY(small->recordingMark()->isVisible());
+        QVERIFY(small->width() > narrow);
+        w.faultless(small);
+        small->stopRecordingButton()->click();
+        QCoreApplication::processEvents();
+        QVERIFY(!w.data.player()->state().recording);
+        QVERIFY(!small->stopRecordingButton()->isVisible());
+
         small->backButton()->click();
         QCoreApplication::processEvents();
         QVERIFY(!small->isVisible());

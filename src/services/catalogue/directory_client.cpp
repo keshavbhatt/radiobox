@@ -254,7 +254,7 @@ DirectoryClient::Id DirectoryClient::vote(const QString& uuid)
         const QJsonValue answer = QJsonDocument::fromJson(body).object().value(u"ok"_s);
         // The answer's "ok" is a bool, or the string "true" in older servers.
         const bool counted = ok && (answer.toBool() || answer.toString() == u"true"_s);
-        Q_EMIT self->voted(id, uuid, counted);
+        Q_EMIT self->voted(id, uuid, counted, ok);
     });
 }
 

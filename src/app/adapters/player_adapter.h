@@ -71,7 +71,9 @@ public:
     /// Where song covers come from; they are asked for only while "Get covers for songs" is on.
     void setArtwork(services::SongArtwork* artwork);
     /// What the bar shows of the sleep timer (-1 off) and the equalizer, from the player's tools.
-    void showTools(int sleepSecondsLeft, bool equalizerOn);
+    void showTools(int sleepSecondsLeft, bool equalizerOn, bool sleepFading = false);
+    /// The sleep timer stopped the station; the bar says so until something plays.
+    void noteStoppedBySleep();
     /// The station the player plays, as the player takes it, from the address `first`.
     [[nodiscard]] services::Station playable(const ui::model::Station& station, const QUrl& first) const;
 
@@ -109,6 +111,10 @@ private:
     int m_recordingSaved = 0;
     /// The station the player played when the recording began; another one stops it.
     QString m_recordingStation;
+    /// Its name, for what is said once it stops.
+    QString m_recordingName;
+    /// The length of the one whole file it made, if it made one.
+    int m_recordingWholeSeconds = 0;
 };
 
 } // namespace radiobox::app

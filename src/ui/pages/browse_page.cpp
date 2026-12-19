@@ -95,15 +95,19 @@ void BrowsePage::rebuild()
 {
     const bool narrow = isNarrow();
     const int columns = cardColumns();
+    // While the list that comes with the app is put in, a count would be only part of the truth
+    // ("Germany 204"): none is shown until it is in.
+    const bool counts = !m_catalogue.isSettingUp();
+    const auto all = [this, counts](model::ChoiceKind kind, const QString& none, const char* some) {
+        return counts ? tr(some).arg(number(m_catalogue.choiceCount(kind))) : none;
+    };
     m_styles->setColumns(columns);
     m_styles->setStyles(m_catalogue.topStyles(columns * kStyleRows));
-    m_styles->link()->setText(tr("All %1 styles").arg(number(m_catalogue.choiceCount(model::ChoiceKind::Style))));
-    fillChips(m_countries, model::ChoiceKind::Country, narrow ? kCountriesNarrow : kCountries, true);
-    m_allCountries->setText(
-        tr("All %1 countries").arg(number(m_catalogue.choiceCount(model::ChoiceKind::Country))));
+    m_styles->link()->setText(all(model::ChoiceKind::Style, tr("All styles"), QT_TR_NOOP("All %1 styles")));
+    fillChips(m_countries, model::ChoiceKind::Country, narrow ? kCountriesNarrow : kCountries, counts);
+    m_allCountries->setText(all(model::ChoiceKind::Country, tr("All countries"), QT_TR_NOOP("All %1 countries")));
     fillChips(m_languages, model::ChoiceKind::Language, narrow ? kLanguagesNarrow : kLanguages, false);
-    m_allLanguages->setText(
-        tr("All %1 languages").arg(number(m_catalogue.choiceCount(model::ChoiceKind::Language))));
+    m_allLanguages->setText(all(model::ChoiceKind::Language, tr("All languages"), QT_TR_NOOP("All %1 languages")));
     m_topVoted->setColumns(columns);
     m_topVoted->setStations(m_catalogue.topVoted(kTopVoted));
 }

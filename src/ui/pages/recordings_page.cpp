@@ -193,17 +193,18 @@ void RecordingsPage::fillRow(QWidget* widget, int index)
 void RecordingsPage::refreshLive()
 {
     const model::PlayingState state = m_player.state();
-    const bool here = state.recording;
-    const bool other = !state.recordingOther.isEmpty();
+    // The recording being made, with its Stop; or right after one stops, its last song while the
+    // file is written ("saving...", a song can wait a few seconds for its cover).
+    const bool recording = state.recording;
+    const bool saving = !recording && !state.savingRecording.isEmpty();
     QString name;
     QString line;
-    if (here) {
+    if (recording) {
         name = state.song.isEmpty() ? state.station.name : state.song.line();
         line = tr("Recording from %1 · %2").arg(state.station.name, clockText(state.recordedSeconds));
-    } else if (other) {
-        name = state.recordingOtherSong.isEmpty() ? state.recordingOther : state.recordingOtherSong.line();
-        line = tr("Recording from %1, which is not playing · %2")
-                   .arg(state.recordingOther, clockText(state.recordedSeconds));
+    } else if (saving) {
+        name = state.savingSong.isEmpty() ? state.savingRecording : state.savingSong.line();
+        line = tr("%1 · saving...").arg(state.savingRecording);
     }
     const auto drop = [this] {
         // Its Stop may be what led here: it goes once that has returned.
@@ -214,12 +215,16 @@ void RecordingsPage::refreshLive()
             m_live = nullptr;
         }
     };
-    if (!here && !other) {
+    const QString key = (saving ? u"saving:"_s : u"live:"_s) + name;
+    if (!recording && !saving) {
         drop();
-    } else if (m_live == nullptr || m_live->accessibleName() != name) {
+    } else if (m_live == nullptr || m_live->property("liveKey").toString() != key) {
         drop();
-        auto* live = new RecordingRow(name, line, m_list);
-        connect(live, &RecordingRow::stopRequested, this, &RecordingsPage::stopRecordingRequested);
+        auto* live = new RecordingRow(name, line, m_list, saving);
+        live->setProperty("liveKey", key);
+        if (!saving) {
+            connect(live, &RecordingRow::stopRequested, this, &RecordingsPage::stopRecordingRequested);
+        }
         connect(live, &RecordingRow::clicked, this, &RecordingsPage::nowPlayingRequested);
         m_listColumn->insertWidget(0, live);
         m_live = live;

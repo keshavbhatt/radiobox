@@ -1,5 +1,6 @@
 #include "ui/pages/home_page.h"
 
+#include "tk/ui/progress.h"
 #include "tk/ui/style.h"
 #include "ui/model/sources.h"
 #include "ui/parts/shelf.h"
@@ -26,6 +27,10 @@ HomePage::HomePage(model::Catalogue& catalogue, model::Library& library, QWidget
     , m_library(library)
 {
     setObjectName(u"homePage"_s);
+    // The first start's two seconds: the shelves show what is in, and this says more is coming.
+    m_settingUp = tk::ui::busyLine(tr("Setting up the station list. More stations appear in a moment."), false, this);
+    m_settingUp->setObjectName(u"settingUp"_s);
+    setHeadLine(m_settingUp);
     connect(&m_catalogue, &model::Catalogue::changed, this, &HomePage::rebuild);
     connect(&m_library, &model::Library::favouritesChanged, this, &HomePage::rebuild);
     connect(&m_library, &model::Library::historyChanged, this, &HomePage::rebuild);
@@ -106,6 +111,7 @@ void HomePage::rebuild()
         body()->addStretch(1);
     }
     // The shelves stay and their cards are filled again; only a shelf no longer wanted goes.
+    m_settingUp->setVisible(m_catalogue.isSettingUp());
     const QList<Shelf*> before = m_shelves;
     m_shelves.clear();
     const model::Stations favourites = m_library.favourites();

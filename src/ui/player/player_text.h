@@ -4,6 +4,7 @@
 #include "ui/model/playing_state.h"
 
 #include <QString>
+#include <QTime>
 
 /// The words the player's screens build from numbers: the timer's time left, the alarm's days.
 namespace radiobox::ui::player {
@@ -29,6 +30,8 @@ namespace radiobox::ui::player {
 /// The toast when the computer slept through the alarm: "The 06:30 alarm did not ring: the
 /// computer was asleep."
 [[nodiscard]] QString alarmMissedText(const QDateTime& when);
+/// "The 06:30 alarm rang: Sunrise Bhakti, getting louder over a minute."
+[[nodiscard]] QString alarmRangText(const QTime& time, const QString& station, bool rampUp);
 /// The band's label under its slider: "32", "1k", "16k".
 [[nodiscard]] QString bandText(int hertz);
 /// A gain as the band shows it over its slider: "+3", "0", "-1".

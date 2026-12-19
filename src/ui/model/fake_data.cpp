@@ -233,7 +233,14 @@ FakeCatalogue::~FakeCatalogue() = default;
 
 int FakeCatalogue::stationCount() const
 {
-    return kStationCount;
+    // The first part of the list that comes with the app, while the rest is put in.
+    return m_settingUp ? 1000 : kStationCount;
+}
+
+void FakeCatalogue::setSettingUp(bool settingUp)
+{
+    m_settingUp = settingUp;
+    Q_EMIT changed();
 }
 
 QString FakeCatalogue::homeCountry() const
@@ -401,7 +408,11 @@ void FakeCatalogue::cancelOnlineSearch()
     m_onlineText.clear();
 }
 
-void FakeCatalogue::vote(const Station& /*station*/) {}
+void FakeCatalogue::vote(const Station& station)
+{
+    // Counted, as radio-browser.info answers a first vote.
+    QTimer::singleShot(0, this, [this, name = station.name] { Q_EMIT voteAnswered(name, true, true); });
+}
 
 void FakeCatalogue::hide(const Station& /*station*/) {}
 
@@ -1177,20 +1188,16 @@ void FakePlayer::setMuted(bool muted)
 
 void FakePlayer::setRecording(bool recording)
 {
-    if (!recording && !m_state.recordingOther.isEmpty()) {
-        // Stop ends the recording of another station too, as the recorder does.
-        m_state.recordingOther.clear();
-        m_state.recordingOtherSong = {};
-        m_state.recordedSeconds = 0;
-        Q_EMIT stateChanged();
-        return;
-    }
     if (recording == m_state.recording || (recording && m_state.phase != PlayingState::Phase::Playing)) {
         return;
     }
     m_state.recording = recording;
     m_state.recordedSeconds = recording ? kRecorded : 0;
     Q_EMIT stateChanged();
+    if (!recording) {
+        // As the real one says once the files are written.
+        Q_EMIT recordingSaved(m_state.station.name, 3, 0);
+    }
 }
 
 FakeData::FakeData()
@@ -1224,7 +1231,7 @@ Station FakeData::station(const QString& key)
 QStringList FakeData::barStates()
 {
     return {u"nothing"_s, u"stopped"_s,   u"connecting"_s, u"playing"_s,   u"nosong"_s, u"reconnecting"_s,
-            u"error"_s,   u"recording"_s, u"sleep"_s,      u"equalizer"_s, u"rec-other"_s, u"muted"_s};
+            u"error"_s,   u"recording"_s, u"sleep"_s,      u"equalizer"_s, u"rec-wait"_s, u"saving"_s, u"muted"_s};
 }
 
 bool FakeData::apply(const QString& name)
@@ -1247,6 +1254,11 @@ bool FakeData::apply(const QString& name)
         PlayingState s = playing(u"news"_s, false);
         s.phase = PlayingState::Phase::Stopped;
         m_player.setState(s);
+        return true;
+    }
+    if (name == u"setup" || name == u"setup:done") {
+        // The first start's two seconds while the list that comes with the app is put in.
+        m_catalogue.setSettingUp(name == u"setup");
         return true;
     }
     if (name == u"rec:empty") {
@@ -1295,10 +1307,17 @@ bool FakeData::apply(const QString& name)
         s.sleepSecondsLeft = kSleepLeft;
     } else if (bar == u"equalizer") {
         s.equalizerOn = true;
-    } else if (bar == u"rec-other") {
-        s.recordingOther = station(u"gold"_s).name;
-        s.recordingOtherSong = Song{.artist = u"Shreya Nair"_s, .title = u"Saawan Aaya"_s, .coverFile = {}};
-        s.recordedSeconds = kRecorded;
+    } else if (bar == u"rec-wait") {
+        s.recording = true;
+        s.recordingWaits = true;
+        s.recordedSeconds = 3;
+    } else if (bar == u"saving") {
+        // Another station chosen: it connects while the recording of the one before is saved.
+        const Song saving = s.song;
+        s = playing(u"gold"_s, false);
+        s.phase = PlayingState::Phase::Connecting;
+        s.savingRecording = station(u"jazz"_s).name;
+        s.savingSong = saving;
     } else if (bar == u"muted") {
         s.muted = true;
     } else if (bar != u"playing") {

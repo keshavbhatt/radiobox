@@ -60,6 +60,8 @@ struct StationListInfo
     bool updating = false;
     /// The last update asked for did not get through.
     bool failed = false;
+    /// While updating: the stations of the new list read so far.
+    int readSoFar = 0;
 };
 
 /// A sound output, as the player lists them.
@@ -106,6 +108,8 @@ public:
 Q_SIGNALS:
     void changed(radiobox::ui::model::Option option);
     void stationListChanged();
+    /// An update started with Update now is done: the list holds `stations`.
+    void stationListUpdated(int stations);
     void audioOutputsChanged();
     void hiddenStationsChanged();
     /// A choice could not be carried out and was put back, said in plain words: the window

@@ -15,6 +15,7 @@
 #include "services/player/song_artwork.h"
 #include "tk/ui/choices.h"
 #include "tk/ui/fields.h"
+#include "tk/ui/progress.h"
 #include "tk/ui/shared.h"
 #include "tk/ui/style.h"
 #include "ui/look.h"
@@ -232,6 +233,24 @@ private Q_SLOTS:
         QCOMPARE(ui::settings::updatedWords(QDateTime(QDate(2026, 12, 18), QTime(21, 5)), now),
                  u"updated yesterday at 21:05"_s);
         QVERIFY(ui::settings::updatedWords(QDateTime(QDate(2026, 12, 1), QTime(9, 0)), now).startsWith(u"updated on "_s));
+    }
+
+    // While the list updates, a bar and the stations read so far; then a toast after Update now.
+    void theListUpdateShowsItsProgress()
+    {
+        ui::model::FakeOptions options;
+        tk::ui::SettingsSheet* sheet =
+            ui::settingsSheet(nullptr, ui::SettingsContext{.options = &options, .catalogue = nullptr});
+        auto* progress = sheet->findChild<tk::ui::ProgressLine*>(u"stationListProgress"_s);
+        QVERIFY(progress != nullptr);
+        QVERIFY(progress->isHidden());
+        QSignalSpy updated(&options, &ui::model::Options::stationListUpdated);
+        options.updateStationList();
+        QVERIFY(!progress->isHidden());
+        QCOMPARE(progress->accessibleDescription(), u"23,400 stations so far"_s);
+        QVERIFY(updated.wait(5000));
+        QVERIFY(progress->isHidden());
+        delete sheet;
     }
 
     void hiddenStationsShowAgain()

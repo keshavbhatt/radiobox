@@ -3,6 +3,7 @@
 #include "tk/ui/buttons.h"
 #include "tk/ui/choices.h"
 #include "tk/ui/overlays.h"
+#include "tk/ui/progress.h"
 #include "tk/ui/style.h"
 #include "tk/ui/surfaces.h"
 #include "tk/ui/text.h"
@@ -24,7 +25,9 @@
 #include <QAction>
 #include <QButtonGroup>
 #include <QHBoxLayout>
+#include <QLocale>
 #include <QMenu>
+#include <QTimer>
 #include <QPushButton>
 #include <QScrollArea>
 #include <QScrollBar>
@@ -38,6 +41,9 @@ using namespace tk::ui;
 namespace radiobox::ui {
 
 namespace {
+
+/// Reading the favourites longer than this shows that it is under way.
+constexpr int kReadingAfterMs = 300;
 
 /// The gap between cards, as on the shelves of Home.
 constexpr int kCardGap = 4;
@@ -188,12 +194,30 @@ FavouritesPage::FavouritesPage(model::Library& library, QWidget* parent)
     folderEmpty->setIcon(u"folder"_s);
     folderEmptyRow->addWidget(folderEmpty);
 
+    // Imported stations being tried, then how it went; the stations can be played meanwhile. The
+    // result stays until another folder is chosen.
+    m_check = new QWidget(widget());
+    auto* checkRow = new QHBoxLayout(m_check);
+    checkRow->setContentsMargins(Shelf::bleed(), 0, Shelf::bleed(), 0);
+    m_checkLine = new StatusLine(State::Busy, {}, {}, m_check);
+    m_checkLine->setObjectName(u"importCheck"_s);
+    checkRow->addWidget(m_checkLine);
+    m_check->hide();
+    connect(&m_library, &model::Library::importCheckProgress, this, &FavouritesPage::showImportCheck);
+
     body()->addWidget(m_bar);
+    body()->addWidget(m_check);
     body()->addWidget(m_folderEmpty);
     body()->addWidget(m_cards);
     body()->addWidget(m_listHolder);
     body()->addWidget(m_empty, 1);
+    // A large list or a slow disk: past 300 ms of reading, a ring with words where the stations
+    // will appear, never a blank page.
+    m_reading = busyLine(tr("Reading your favourites..."), true, widget());
+    m_reading->hide();
+    body()->addWidget(m_reading, 1);
     body()->addStretch(0);
+    QTimer::singleShot(kReadingAfterMs, this, [this] { m_reading->setVisible(!m_library.favouritesKnown()); });
 
     setAcceptDrops(true);
     viewport()->setAcceptDrops(true);
@@ -253,6 +277,9 @@ void FavouritesPage::rebuildFolders()
         if (index >= 0 && index < m_folderIds.size()) {
             m_folder = m_folderIds.at(index);
             m_folderMore->setVisible(!m_folder.isEmpty());
+            if (m_checkDone) {
+                m_check->hide();
+            }
             rebuild();
         }
     });
@@ -262,6 +289,26 @@ void FavouritesPage::rebuildFolders()
             chosen->setFocus(reason);
         }
     }
+}
+
+void FavouritesPage::showImportCheck(int done, int total, int failed)
+{
+    m_checkDone = done >= total;
+    if (!m_checkDone) {
+        m_checkLine->setState(State::Busy);
+        m_checkLine->setText(tr("Checking that the imported stations play: %1 of %Ln...", nullptr, total)
+                                 .arg(QLocale().toString(done)));
+    } else if (failed > 0) {
+        m_checkLine->setState(State::Warning);
+        m_checkLine->setText(tr("%1 of the %Ln imported stations did not play just now, so they are marked. They "
+                                "may answer later.",
+                                nullptr, total)
+                                 .arg(QLocale().toString(failed)));
+    } else {
+        m_checkLine->setState(State::Success);
+        m_checkLine->setText(tr("All %Ln imported stations play.", nullptr, total));
+    }
+    m_check->show();
 }
 
 void FavouritesPage::openFolder(const QString& folderId)
@@ -313,6 +360,9 @@ void FavouritesPage::rebuild()
     m_listHolder->setVisible(known && !empty && m_view == View::List);
     m_folderEmpty->setVisible(known && !empty && m_shown.isEmpty());
     m_hint->setVisible(!m_shown.isEmpty());
+    if (known) {
+        m_reading->hide();
+    }
     const int count = known && !empty ? static_cast<int>(m_shown.size()) : 0;
     m_cards->setColumns(columns());
     m_cards->setCount(m_view == View::Cards ? count : 0);

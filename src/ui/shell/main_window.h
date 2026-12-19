@@ -113,8 +113,11 @@ public:
     void changeFavourite(const model::Station& station, bool favourite);
     /// A toast over the place, above the playing bar, as the mocks place it.
     tk::ui::Toast* toast(const QString& text, const QString& action = {}, std::function<void()> onAction = {});
-    /// What went wrong, from the places' sources: a toast in the failed look.
-    void showProblem(const QString& text);
+    /// What went wrong, from the places' sources: a toast in the failed look, with an optional
+    /// way to put it right.
+    void showProblem(const QString& text, const QString& action = {}, std::function<void()> onAction = {});
+    /// A recording stopped and its files are written: what was kept, with Open Recordings.
+    void sayRecordingSaved(const QString& station, int files, int wholeSeconds);
     /// Below 1000 px of window at the user's text size.
     [[nodiscard]] bool isNarrow() const { return m_narrow; }
 

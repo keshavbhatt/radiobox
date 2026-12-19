@@ -28,6 +28,11 @@ constexpr int kRoundTo = 1000;
 
 QString placeholderFor(int count, bool narrow)
 {
+    // No count while the list is set up (0): it would be only part of the truth.
+    if (count < kRoundTo) {
+        return narrow ? QCoreApplication::translate("radiobox::ui::TopBar", "Search stations")
+                      : QCoreApplication::translate("radiobox::ui::TopBar", "Search stations by name, place or style");
+    }
     const QString rounded = QLocale().toString((count / kRoundTo) * kRoundTo);
     return narrow ? QCoreApplication::translate("radiobox::ui::TopBar", "Search %1 stations").arg(rounded)
                   : QCoreApplication::translate("radiobox::ui::TopBar", "Search %1 stations by name, place or style")

@@ -189,8 +189,9 @@ class RecordingRow : public RowFrame
 public:
     /// A file. `hue` is its station's, for the song's picture.
     RecordingRow(const QString& name, const QString& line, int hue, const QString& size, QWidget* parent = nullptr);
-    /// The recording being made.
-    RecordingRow(const QString& name, const QString& line, QWidget* parent = nullptr);
+    /// The recording being made, with its Stop; or (`saving`) the last song of one that stopped,
+    /// with a turning ring while its file is written.
+    RecordingRow(const QString& name, const QString& line, QWidget* parent = nullptr, bool saving = false);
     ~RecordingRow() override;
 
     [[nodiscard]] bool isLive() const { return m_live; }

@@ -6,11 +6,13 @@
 #include "tk/ui/style.h"
 #include "tk/ui/text.h"
 #include "ui/model/options.h"
+#include "ui/model/player_tools.h"
 #include "ui/model/sources.h"
 #include "ui/pages/history_page.h"
 #include "ui/parts/menus.h"
 #include "ui/player/equalizer_panel.h"
 #include "ui/player/player_screens.h"
+#include "ui/player/player_text.h"
 #include "ui/player/small_player.h"
 #include "ui/sheets/settings_sheet.h"
 #include "ui/shell/info_sheets.h"
@@ -63,10 +65,22 @@ Desk::Desk(MainWindow& window, const Sources& sources)
 {
     installKeys();
     m_window.installEventFilter(this);
+    if (sources.tools != nullptr) {
+        // With the window closed or away, the alarm's words come as a desktop notice.
+        connect(sources.tools, &model::PlayerTools::alarmRang, this,
+                [this](const QTime& time, const QString& station, bool rampUp) {
+                    if (!m_window.isVisible() || m_window.isMinimized()) {
+                        notify(tr("Alarm"), player::alarmRangText(time, station, rampUp), false);
+                    }
+                });
+    }
     setTrayAvailable(Tray::desktopHasTray());
     watchNotices();
     if (m_options != nullptr) {
-        connect(m_options, &model::Options::problem, &m_window, &MainWindow::showProblem);
+        connect(m_options, &model::Options::problem, &m_window, [this](const QString& text) { m_window.showProblem(text); });
+        connect(m_options, &model::Options::stationListUpdated, &m_window, [this](int stations) {
+            m_window.toast(tr("Updated the station list: %Ln station(s).", nullptr, stations));
+        });
     }
 }
 

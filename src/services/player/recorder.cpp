@@ -26,6 +26,8 @@ namespace {
 
 /// How long a finished song waits for its cover before it is tagged without one.
 constexpr int kCoverWaitMs = 20000;
+/// After Stop, the listener waits for "N songs saved": the last songs wait less for a cover.
+constexpr int kStoppedCoverWaitMs = 5000;
 
 /// dump-cache's start: a time, or the start of what is cached for a negative one. mpv takes
 /// "no" there but then dumps nothing and ends the command at once; a start before the cache is
@@ -150,6 +152,7 @@ bool Recorder::start(const Station& station, const RecordingOptions& options)
         stop();
         return true;
     }
+    m_stopAsked = false;
     if (!station.isValid() || !ensureHandle()) {
         Q_EMIT failed(station.isValid() ? m_mpv->errorText() : u"the station has no stream"_s);
         return false;
@@ -406,7 +409,8 @@ void Recorder::finishSegment(Segment segment)
             endCoverWait(wait, art.image);
         }
     });
-    QTimer::singleShot(kCoverWaitMs, wait, [this, wait] { endCoverWait(wait, {}); });
+    QTimer::singleShot(m_stopAsked ? kStoppedCoverWaitMs : kCoverWaitMs, wait,
+                       [this, wait] { endCoverWait(wait, {}); });
     m_artwork->lookUp(segment.song);
 }
 
@@ -467,6 +471,11 @@ void Recorder::stop()
         return;
     }
     const bool wasRecording = m_state == State::Recording;
+    m_stopAsked = true;
+    // Songs already waiting for a cover wait no longer than the last one will.
+    for (QObject* const wait : m_coverWaits.keys()) {
+        QTimer::singleShot(kStoppedCoverWaitMs, wait, [this, wait] { endCoverWait(wait, {}); });
+    }
     setState(State::Stopping);
     m_retryTimer.stop();
     m_cutAt = -1.0;

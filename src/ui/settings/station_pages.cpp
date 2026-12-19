@@ -1,6 +1,7 @@
 #include "tk/ui/buttons.h"
 #include "tk/ui/choices.h"
 #include "tk/ui/fields.h"
+#include "tk/ui/progress.h"
 #include "tk/ui/shared.h"
 #include "tk/ui/style.h"
 #include "tk/ui/text.h"
@@ -157,11 +158,19 @@ void fillStations(SettingsPage* page, Sheet* sheet, model::Options& options, mod
                                        update);
     row.title->setObjectName(u"stationListTitle"_s);
     row.note->setObjectName(u"stationListNote"_s);
-    const auto showList = [&options, row, update, source] {
+    // While it updates: a bar whose piece travels (the new list's size is not known before it is
+    // read) and the stations read so far, counting up.
+    auto* progress = new ProgressLine(tr("Getting the new list from radio-browser.info"));
+    progress->setObjectName(u"stationListProgress"_s);
+    progress->setFraction(-1);
+    list->addRow(progress, progress->words());
+    const auto showList = [&options, row, update, source, progress] {
         const model::StationListInfo info = options.stationList();
         row.title->setText(listTitle(info, QDateTime::currentDateTime()));
         row.note->setText(info.failed ? tr("Could not reach radio-browser.info. The list is as it was.") : source);
         update->setEnabled(!info.updating);
+        progress->setVisible(info.updating);
+        progress->setCount(info.readSoFar > 0 ? tr("%Ln station(s) so far", nullptr, info.readSoFar) : QString());
     };
     showList();
     QObject::connect(&options, &model::Options::stationListChanged, update, showList);

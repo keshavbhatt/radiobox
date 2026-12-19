@@ -9,7 +9,7 @@
 # A screen is home, home-hover, home-first, browse, favourites, history, recordings,
 # now-playing, settings, menu-main, menu-station, or bar-<state> with a state of the playing bar
 # (nothing, stopped, connecting, playing, nosong, reconnecting, error, recording, sleep,
-# equalizer, rec-other, muted). A screen may also be given as <name>=<step>;<step> with the steps
+# equalizer, rec-wait, saving, muted). A screen may also be given as <name>=<step>;<step> with the steps
 # of RADIOBOX_DEBUG_OPEN (src/app/debug_hooks.h). Pictures are <screen>-<theme>-<width>.png.
 # Uses the build in RADIOBOX_BUILD_DIR (build/app by default) and the invented stations of the
 # mocks (--demo); REAL=1 grabs the real station list instead.
@@ -40,7 +40,7 @@ STEPS+=(
     [shell-whatsnew]="bar:playing;shell:whatsnew" [shell-about]="bar:playing;shell:about"
     [shell-report]="bar:playing;shell:report" [shell-moreapps]="bar:playing;shell:moreapps"
 )
-for state in nothing stopped connecting playing nosong reconnecting error recording sleep equalizer rec-other muted; do
+for state in nothing stopped connecting playing nosong reconnecting error recording sleep equalizer rec-wait saving muted; do
     STEPS[bar-$state]="bar:$state"
 done
 

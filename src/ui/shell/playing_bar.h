@@ -4,6 +4,8 @@
 
 #include <QWidget>
 
+class QLabel;
+
 class QAbstractButton;
 class QHBoxLayout;
 class QPushButton;
@@ -102,7 +104,9 @@ private:
 
     QWidget* m_ext;
     RecordingMark* m_recMark = nullptr;
-    RecordingMark* m_otherMark = nullptr;
+    /// "Saving the recording...": a recording that stopped is still being written.
+    QWidget* m_saving = nullptr;
+    QLabel* m_savingWords = nullptr;
     QToolButton* m_record = nullptr;
     QToolButton* m_sleep = nullptr;
     TimeButton* m_sleepOn = nullptr;

@@ -18,6 +18,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <utility>
 
 using namespace Qt::StringLiterals;
 
@@ -115,15 +116,34 @@ PlayerAdapter::PlayerAdapter(SvcPlayer& player, services::Recorder& recorder, se
     // through Player::play; another quality of the same station, a reconnect and the same station
     // again do not, so they keep recording.
     connect(&m_player, &services::Player::stationChanged, this, &PlayerAdapter::stopRecordingOfAnother);
-    connect(&m_recorder, &services::Recorder::recordingFinished, this, [this] { ++m_recordingSaved; });
-    connect(&m_recorder, &services::Recorder::stopped, this, [this] {
-        // Recording 00:40 in the bar and then no file at all: say why, and how to keep one.
-        if (m_recordingAsked && m_recordingSaved == 0 && m_recordingSkipsPart) {
-            Q_EMIT problem(tr("Nothing was saved: no song started from its beginning while recording. To keep a song "
-                              "joined in the middle, turn off \"Leave out songs that did not play from their start\" "
-                              "in Settings, Recording."));
+    // Stop stops the recording too (owner, 2026-12-19), from wherever it comes: the bar, the tray,
+    // media keys, the sleep timer.
+    connect(&m_player, &services::Player::stateChanged, this, [this](services::Player::State state) {
+        if (state == services::Player::State::Stopped) {
+            m_recorder.stop();
         }
-        m_recordingAsked = false;
+    });
+    connect(&m_recorder, &services::Recorder::recordingFinished, this,
+            [this](const services::RecordingInfo& info) {
+                ++m_recordingSaved;
+                m_recordingWholeSeconds = info.whole ? static_cast<int>(info.seconds) : 0;
+            });
+    connect(&m_recorder, &services::Recorder::stopped, this, [this] {
+        // Once the files are written, say what was kept; Recording 00:40 in the bar and then no
+        // file at all says why, and how to keep one.
+        const QString name = m_recordingName;
+        const bool asked = std::exchange(m_recordingAsked, false);
+        m_state.savingRecording.clear();
+        m_state.savingSong = {};
+        publish();
+        if (!asked) {
+            return;
+        }
+        if (m_recordingSaved > 0) {
+            Q_EMIT recordingSaved(name, m_recordingSaved, m_recordingSaved == 1 ? m_recordingWholeSeconds : 0);
+        } else if (m_recordingSkipsPart) {
+            Q_EMIT recordingKeptNothing(name);
+        }
     });
     connect(&m_recorder, &services::Recorder::failed, this, [this](const QString& reason) {
         // Said here; the stop that follows has nothing more to say.
@@ -148,13 +168,21 @@ PlayerAdapter::~PlayerAdapter()
     endHistory();
 }
 
-void PlayerAdapter::showTools(int sleepSecondsLeft, bool equalizerOn)
+void PlayerAdapter::showTools(int sleepSecondsLeft, bool equalizerOn, bool sleepFading)
 {
-    if (m_state.sleepSecondsLeft == sleepSecondsLeft && m_state.equalizerOn == equalizerOn) {
+    if (m_state.sleepSecondsLeft == sleepSecondsLeft && m_state.equalizerOn == equalizerOn &&
+        m_state.sleepFading == sleepFading) {
         return;
     }
     m_state.sleepSecondsLeft = sleepSecondsLeft;
     m_state.equalizerOn = equalizerOn;
+    m_state.sleepFading = sleepFading;
+    publish();
+}
+
+void PlayerAdapter::noteStoppedBySleep()
+{
+    m_state.stoppedBySleep = true;
     publish();
 }
 
@@ -434,6 +462,8 @@ void PlayerAdapter::setRecording(bool recording)
     QDir().mkpath(options.folder);
     services::Station station = playable(m_state.station, m_player.currentUrl());
     m_recordingSaved = 0;
+    m_recordingWholeSeconds = 0;
+    m_recordingName = station.name;
     m_recordingSkipsPart = options.perSong && options.skipIncompleteFirst;
     m_recordingStation = m_player.station().id;
     m_recordingAsked = m_recorder.start(station, options);
@@ -448,15 +478,18 @@ void PlayerAdapter::stopRecordingOfAnother(const services::Station& playing)
 
 void PlayerAdapter::onRecorder()
 {
-    const bool active = m_recorder.isActive();
-    const bool here = active && m_recorder.station().id == m_state.station.id;
-    m_state.recording = here;
-    m_state.recordingOther = active && !here ? m_recorder.station().name : QString();
-    const services::SongInfo& song = m_recorder.song();
-    m_state.recordingOtherSong = active && !here ? ui::model::Song{.artist = song.artist, .title = song.title,
-                                                                   .coverFile = {}}
-                                                 : ui::model::Song{};
-    m_state.recordedSeconds = active ? m_recorder.elapsedSeconds() : 0;
+    using RecState = services::Recorder::State;
+    const RecState rec = m_recorder.state();
+    const bool running = rec != RecState::Idle && rec != RecState::Stopping;
+    m_state.recording = running;
+    m_state.recordingWaits = rec == RecState::Connecting || rec == RecState::Reconnecting;
+    m_state.recordedSeconds = running ? m_recorder.elapsedSeconds() : 0;
+    // From Stop until stopped(): the last files are written (a song waits a little for its cover).
+    if (rec == RecState::Stopping && m_recordingAsked) {
+        m_state.savingRecording = m_recordingName;
+        const services::SongInfo& song = m_recorder.song();
+        m_state.savingSong = ui::model::Song{.artist = song.artist, .title = song.title, .coverFile = {}};
+    }
     publish();
 }
 
@@ -483,6 +516,9 @@ void PlayerAdapter::onPlayerState()
         m_state.phase = Phase::Stopped;
     } else {
         m_state.phase = phase;
+    }
+    if (phase != Phase::Stopped && phase != Phase::Nothing) {
+        m_state.stoppedBySleep = false;
     }
     if (phase == Phase::Playing) {
         beginHistory();

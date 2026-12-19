@@ -59,6 +59,12 @@ QString alarmMissedText(const QDateTime& when)
     return tr("The %1 alarm did not ring: the computer was asleep.").arg(timeText(when.time()));
 }
 
+QString alarmRangText(const QTime& time, const QString& station, bool rampUp)
+{
+    return rampUp ? tr("The %1 alarm rang: %2, getting louder over a minute.").arg(timeText(time), station)
+                  : tr("The %1 alarm rang: %2.").arg(timeText(time), station);
+}
+
 QString clockText(int seconds)
 {
     seconds = std::max(0, seconds);

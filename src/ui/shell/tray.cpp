@@ -7,6 +7,7 @@
 #include "ui/model/player_tools.h"
 #include "ui/model/sources.h"
 #include "ui/parts/text_lines.h"
+#include "ui/player/player_text.h"
 #include "ui/player/sleep_menu.h"
 
 #include <QAction>
@@ -132,7 +133,8 @@ void Tray::fill()
     next->setEnabled(!m_library.favourites().isEmpty());
     connect(next, &QAction::triggered, &m_player, &model::Player::playNextFavourite);
     QAction* record = addMenuItem(m_menu, state.recording ? u"circle-stop"_s : u"circle-dot"_s,
-                                  state.recording ? tr("Stop recording") : tr("Record"));
+                                  state.recording ? tr("Stop recording · %1").arg(player::clockText(state.recordedSeconds))
+                                                  : tr("Record"));
     record->setObjectName(u"record"_s);
     record->setEnabled(active || state.recording);
     connect(record, &QAction::triggered, this,

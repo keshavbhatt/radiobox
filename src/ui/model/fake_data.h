@@ -23,6 +23,9 @@ public:
     ~FakeCatalogue() override;
 
     [[nodiscard]] int stationCount() const override;
+    [[nodiscard]] bool isSettingUp() const override { return m_settingUp; }
+    /// The first start's two seconds, for grabs and tests: counts are partial meanwhile.
+    void setSettingUp(bool settingUp);
     [[nodiscard]] QString homeCountry() const override;
     [[nodiscard]] Stations popularIn(const QString& country, int count) const override;
     [[nodiscard]] Stations trending(int count) const override;
@@ -47,6 +50,7 @@ public:
     void answerOnline(const QString& how);
 
 private:
+    bool m_settingUp = false;
     [[nodiscard]] QStringList keysFor(const SearchQuery& query) const;
 
     bool m_firstStart = false;
@@ -202,7 +206,7 @@ public:
     /// The station the mocks call by `key` ("jazz", "gold", ...); invalid for an unknown key.
     [[nodiscard]] static Station station(const QString& key);
     /// The states of the playing bar, by the names `bar:<name>` takes: nothing, stopped,
-    /// connecting, playing, nosong, reconnecting, error, recording, sleep, equalizer, rec-other,
+    /// connecting, playing, nosong, reconnecting, error, recording, sleep, equalizer, rec-wait, saving,
     /// muted.
     [[nodiscard]] static QStringList barStates();
     /// Sets `bar:<name>`, `home:first-start` or `online:<checking|found|offline>`; false for a

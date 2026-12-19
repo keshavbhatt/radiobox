@@ -171,6 +171,10 @@ private:
     /// Imported stations whose addresses are still to be tried, and the checker that tries them.
     QStringList m_toTry;
     QHash<QString, QString> m_tryUuid;
+    /// The imported stations being tried: how many in all, tried, and did not play.
+    int m_tryTotal = 0;
+    int m_tryDone = 0;
+    int m_tryFailed = 0;
     AddressChecker* m_tryer;
 };
 

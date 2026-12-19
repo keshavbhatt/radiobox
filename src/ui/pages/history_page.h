@@ -125,6 +125,7 @@ private:
     QHash<quint64, std::pair<int, bool>> m_pageTickets;
     QSet<int> m_nextWaiting;
     bool m_known = false;
+    QWidget* m_reading = nullptr;
     QHash<const QWidget*, int> m_itemOf;
     tk::ui::EmptyState* m_empty;
 };

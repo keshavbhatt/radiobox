@@ -30,6 +30,7 @@ public:
     ~CatalogueAdapter() override;
 
     [[nodiscard]] int stationCount() const override;
+    [[nodiscard]] bool isSettingUp() const override;
     [[nodiscard]] QString homeCountry() const override;
     [[nodiscard]] ui::model::Stations popularIn(const QString& country, int count) const override;
     [[nodiscard]] ui::model::Stations trending(int count) const override;
@@ -137,6 +138,8 @@ private:
     std::shared_ptr<Searcher> m_searcher;
     std::shared_ptr<std::atomic<quint64>> m_dropBelow = std::make_shared<std::atomic<quint64>>(0);
     quint64 m_ticket = 0;
+    /// Votes sent and not yet answered: station id -> name.
+    QHash<QString, QString> m_votes;
     std::shared_ptr<const Overview> m_overview = std::make_shared<Overview>();
     quint64 m_overviewAsked = 0;
     quint64 m_overviewShown = 0;

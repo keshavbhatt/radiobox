@@ -74,6 +74,11 @@ void SleepTimer::songChanged()
     tick();
 }
 
+bool SleepTimer::isFading() const
+{
+    return m_mode != Mode::Off && m_endsAt - m_clock() < m_fadeMs;
+}
+
 void SleepTimer::tick()
 {
     if (m_mode == Mode::Off) {

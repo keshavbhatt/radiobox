@@ -31,6 +31,8 @@ public:
     void setPlaying(const QString& stationId);
     [[nodiscard]] QList<Shelf*> shelves() const;
     [[nodiscard]] bool isFirstStart() const { return m_firstStart; }
+    /// "Setting up the station list...", shown while the list that comes with the app is put in.
+    [[nodiscard]] QWidget* settingUpLine() const { return m_settingUp; }
 
 Q_SIGNALS:
     void playRequested(const radiobox::ui::model::Station& station);
@@ -55,6 +57,7 @@ private:
     QHash<QString, Shelf*> m_byKey;
     QString m_playing;
     bool m_firstStart = false;
+    QWidget* m_settingUp = nullptr;
 };
 
 } // namespace radiobox::ui

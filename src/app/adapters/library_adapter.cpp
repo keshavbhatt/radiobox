@@ -51,6 +51,11 @@ LibraryAdapter::LibraryAdapter(lib::Library& library, services::catalogue::Catal
                 m_catalogue.recordPlayFailure(uuid);
             }
         }
+        ++m_tryDone;
+        if (!check.plays) {
+            ++m_tryFailed;
+        }
+        Q_EMIT importCheckProgress(m_tryDone, m_tryTotal, m_tryFailed);
         if (!m_toTry.isEmpty()) {
             m_tryer->check(m_toTry.takeFirst());
         }
@@ -631,6 +636,11 @@ ui::model::TransferResult LibraryAdapter::importRead(const QString& folderId, co
             }
         }
         if (!m_toTry.isEmpty()) {
+            // A new import's check counts from the start, with what is still waiting.
+            m_tryTotal = static_cast<int>(m_toTry.size());
+            m_tryDone = 0;
+            m_tryFailed = 0;
+            Q_EMIT importCheckProgress(0, m_tryTotal, 0);
             m_tryer->check(m_toTry.takeFirst());
         }
     }

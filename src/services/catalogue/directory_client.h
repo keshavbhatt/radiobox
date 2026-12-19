@@ -77,7 +77,8 @@ Q_SIGNALS:
                           const radiobox::services::catalogue::StationList& stations);
     void clickReported(radiobox::services::catalogue::DirectoryClient::Id id, const QString& uuid,
                        const QUrl& stream);
-    void voted(radiobox::services::catalogue::DirectoryClient::Id id, const QString& uuid, bool ok);
+    /// `answered`: the directory answered at all; `ok`: it counted the vote.
+    void voted(radiobox::services::catalogue::DirectoryClient::Id id, const QString& uuid, bool ok, bool answered);
     void failed(radiobox::services::catalogue::DirectoryClient::Id id);
 
 private:

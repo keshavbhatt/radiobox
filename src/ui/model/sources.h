@@ -25,6 +25,9 @@ public:
 
     /// How many stations the list holds.
     [[nodiscard]] virtual int stationCount() const = 0;
+    /// The first start: the list that comes with the app is being put in, so counts are only
+    /// part of the truth. changed() comes when it is done.
+    [[nodiscard]] virtual bool isSettingUp() const { return false; }
     /// The country Home shows popular stations from: the user's choice, else the desktop's
     /// region. Never looked up from the network.
     [[nodiscard]] virtual QString homeCountry() const = 0;
@@ -76,6 +79,9 @@ Q_SIGNALS:
     /// The online list answered for `text`; `added` are the stations it had that this computer
     /// did not, now kept here too.
     void onlineSearchFinished(const QString& text, const radiobox::ui::model::Stations& added);
+    /// A vote for `name` was answered: counted, refused (`answered` but not `ok`), or radio-browser.info
+    /// did not answer.
+    void voteAnswered(const QString& name, bool ok, bool answered);
     /// The online list could not be reached: the results are the saved list's alone.
     void onlineSearchUnavailable(const QString& text);
     /// The answer to requestSearch() number `ticket`: `total` is -1 when the count was not asked.
@@ -300,6 +306,9 @@ Q_SIGNALS:
     void favouritesChanged();
     void foldersChanged();
     void addressChecked(const radiobox::ui::model::AddressCheck& check);
+    /// Imported stations being tried after an import with the check: `done` of `total` tried,
+    /// `failed` of them did not play. Done when `done` equals `total`.
+    void importCheckProgress(int done, int total, int failed);
     void historyChanged();
     /// The answer to requestHistoryDays() number `ticket`.
     void historyDaysAnswered(quint64 ticket, const QList<radiobox::ui::model::HistoryDay>& days);
@@ -400,6 +409,12 @@ Q_SIGNALS:
     /// Something went wrong that the listener must know about, said in plain words with what to
     /// do: the window shows it as a toast that stays until it is put away.
     void problem(const QString& text);
+    /// A recording stopped and its files are written: `files` songs, or with `wholeSeconds` > 0
+    /// one whole file of that length.
+    void recordingSaved(const QString& station, int files, int wholeSeconds);
+    /// A recording stopped and kept nothing: no song began from its start while it ran, and
+    /// songs joined in the middle are left out (Settings, Recording).
+    void recordingKeptNothing(const QString& station);
 };
 
 } // namespace radiobox::ui::model

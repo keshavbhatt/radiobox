@@ -86,6 +86,9 @@ public:
     void refreshNow();
     void refreshIfDue();
     [[nodiscard]] bool isRefreshing() const { return m_refreshing; }
+    /// The first start: the bundled list is being put in, its most played stations already are.
+    /// stationsChanged() comes when it starts and when it is done.
+    [[nodiscard]] bool isSettingUp() const { return m_settingUp; }
     /// When the list in use was fetched; invalid before ready().
     [[nodiscard]] QDateTime refreshedAt() const;
 
@@ -107,7 +110,8 @@ Q_SIGNALS:
     void refreshProgress(int stations);
     void refreshFinished(bool ok);
     void hiddenChanged();
-    void voted(const QString& uuid, bool ok);
+    /// `answered`: radio-browser.info answered at all; `ok`: it counted the vote.
+    void voted(const QString& uuid, bool ok, bool answered);
 
 private:
     void onOpened(bool ok, const QString& path, int trouble);
@@ -138,6 +142,7 @@ private:
     bool m_autoRefresh = true;
     int m_refreshHours = 24;
     bool m_refreshing = false;
+    bool m_settingUp = false;
     bool m_toldOffline = false;
 };
 

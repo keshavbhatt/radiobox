@@ -2,6 +2,7 @@
 
 #include "tk/ui/buttons.h"
 #include "tk/ui/icons.h"
+#include "tk/ui/progress.h"
 #include "tk/ui/style.h"
 #include "tk/ui/text.h"
 #include "tk/ui/tokens.h"
@@ -521,13 +522,26 @@ RecordingRow::RecordingRow(const QString& name, const QString& line, int hue, co
     connect(this, &RowFrame::clicked, this, &RecordingRow::playRequested);
 }
 
-RecordingRow::RecordingRow(const QString& name, const QString& line, QWidget* parent)
+RecordingRow::RecordingRow(const QString& name, const QString& line, QWidget* parent, bool saving)
     : RowFrame(parent)
     , m_live(true)
 {
-    row()->addWidget(new LiveMark(this));
+    if (saving) {
+        // A file about to be: drawn as the files are, not with the recording's red mark.
+        m_art = new StationArt(kArt, this);
+        m_art->setSong(true);
+        row()->addWidget(m_art);
+    } else {
+        row()->addWidget(new LiveMark(this));
+    }
     row()->addSpacing(scaled(kArtAfter));
     build(name, line);
+    if (saving) {
+        auto* ring = new tk::ui::BusyRing(false, this);
+        ring->setToolTip(tr("Saving"));
+        row()->addWidget(ring);
+        return;
+    }
     QPushButton* stop = button(tr("Stop"), tk::ui::Kind::Default, Size::Small, {}, this);
     stop->setToolTip(tr("Stop recording"));
     connect(stop, &QPushButton::clicked, this, &RecordingRow::stopRequested);

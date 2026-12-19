@@ -242,6 +242,8 @@ private Q_SLOTS:
         QCOMPARE(clicked.first().at(2).toUrl(), QUrl(u"https://fresh.example/stream"_s));
         QVERIFY(voted.size() == 1 || voted.wait(5000));
         QCOMPARE(voted.first().at(2).toBool(), false);
+        // Answered, and refused: "too often".
+        QCOMPARE(voted.first().at(3).toBool(), true);
         QCOMPARE(server.requests().first().path, u"/json/url/u1"_s);
     }
 

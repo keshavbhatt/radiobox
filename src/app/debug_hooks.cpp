@@ -373,6 +373,10 @@ void open(MainWindow& window, ui::model::FakeData* data, const QString& step)
         if (data == nullptr || !data->apply(step)) {
             qWarning("RADIOBOX_DEBUG_OPEN: no bar state \"%s\"", qPrintable(rest));
         }
+    } else if (what == u"setup"_s) {
+        if (data == nullptr || !data->apply(step)) {
+            qWarning("RADIOBOX_DEBUG_OPEN: no setup state \"%s\"", qPrintable(rest));
+        }
     } else if (what == u"online"_s) {
         if (data == nullptr || !data->apply(step)) {
             qWarning("RADIOBOX_DEBUG_OPEN: no online state \"%s\"", qPrintable(rest));

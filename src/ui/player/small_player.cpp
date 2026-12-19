@@ -25,6 +25,8 @@ namespace {
 
 // In px at the base text size, as the mock draws the small player.
 constexpr int kWidth = 460;
+/// Wider while recording, for the time and Stop recording.
+constexpr int kWidthRecording = 540;
 constexpr int kPad = 12;
 constexpr int kArt = 56;
 constexpr int kPlay = 36;
@@ -42,6 +44,8 @@ SmallPlayer::SmallPlayer(QWidget* parent)
     , m_art(new StationArt(kArt, this))
     , m_name(new Line({}, Role::BodyStrong, Tone::Text, leading::kBar, this))
     , m_sub(new Line({}, Role::Small, Tone::Muted, leading::kBar, this))
+    , m_recMark(new RecordingMark(this))
+    , m_stopRecording(small(u"circle-stop"_s, tr("Stop recording"), QKeySequence(Qt::CTRL | Qt::Key_R), this))
     , m_heart(heartButton(Size::Small, this))
     , m_play(new PlayButton(kPlay, this))
     , m_back(small(u"maximize-2"_s, tr("Back to the full window"), QKeySequence(Qt::CTRL | Qt::Key_M), this))
@@ -61,6 +65,8 @@ SmallPlayer::SmallPlayer(QWidget* parent)
     row->setAlignment(lines, Qt::AlignVCenter);
     QToolButton* back = small(u"skip-back"_s, tr("Previous favourite"), QKeySequence(Qt::CTRL | Qt::Key_Left), this);
     QToolButton* next = small(u"skip-forward"_s, tr("Next favourite"), QKeySequence(Qt::CTRL | Qt::Key_Right), this);
+    row->addWidget(m_recMark);
+    row->addWidget(m_stopRecording);
     row->addWidget(m_heart);
     row->addWidget(back);
     row->addWidget(m_play);
@@ -68,6 +74,9 @@ SmallPlayer::SmallPlayer(QWidget* parent)
     row->addWidget(m_back);
     m_back->setObjectName(u"backToWindow"_s);
     connect(m_heart, &QToolButton::clicked, this, [this] { Q_EMIT favouriteToggled(!isHeartOn(m_heart)); });
+    connect(m_stopRecording, &QToolButton::clicked, this, &SmallPlayer::stopRecordingRequested);
+    m_recMark->hide();
+    m_stopRecording->hide();
     connect(back, &QToolButton::clicked, this, &SmallPlayer::previousRequested);
     connect(next, &QToolButton::clicked, this, &SmallPlayer::nextRequested);
     connect(m_play, &PlayButton::clicked, this, &SmallPlayer::playOrStopRequested);
@@ -85,7 +94,7 @@ void SmallPlayer::fit()
     const int pad = scaled(kPad);
     row->setContentsMargins(pad, pad, pad, pad);
     row->setSpacing(scaled(kPad));
-    setFixedWidth(scaled(kWidth));
+    setFixedWidth(scaled(m_state.recording ? kWidthRecording : kWidth));
     setFixedHeight(scaled(kArt) + (2 * pad));
 }
 
@@ -104,7 +113,7 @@ void SmallPlayer::setState(const model::PlayingState& state, bool favourite)
         sub = tr("Click a station to start.");
         break;
     case Phase::Stopped:
-        sub = tr("Played last");
+        sub = s.stoppedBySleep ? tr("Stopped by the sleep timer") : tr("Played last");
         break;
     case Phase::Connecting:
         sub = tr("Connecting...");
@@ -128,6 +137,14 @@ void SmallPlayer::setState(const model::PlayingState& state, bool favourite)
     m_play->setStop(s.isActive(), s.station.name);
     m_play->setWaiting(s.isWaiting());
     m_play->setEnabled(s.hasStation());
+    const bool widthChanges = m_recMark->isVisibleTo(this) != s.recording;
+    m_recMark->setVisible(s.recording);
+    m_recMark->setText(clockText(s.recordedSeconds));
+    m_recMark->setWaiting(s.recordingWaits);
+    m_stopRecording->setVisible(s.recording);
+    if (widthChanges) {
+        fit();
+    }
 }
 
 void SmallPlayer::paintEvent(QPaintEvent* /*event*/)

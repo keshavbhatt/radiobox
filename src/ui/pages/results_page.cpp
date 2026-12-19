@@ -470,7 +470,10 @@ QString ResultsPage::titleText() const
 QString ResultsPage::countText() const
 {
     const int n = m_localCount + static_cast<int>(m_added.size());
-    QStringList parts{tr("%Ln station(s)", nullptr, n)};
+    // While the list that comes with the app is put in, the count is what is in so far; the
+    // search runs again by itself once it is all in.
+    QStringList parts{m_catalogue.isSettingUp() ? tr("%Ln station(s) so far", nullptr, n)
+                                                : tr("%Ln station(s)", nullptr, n)};
     for (ChoiceBox* box : {m_country, m_language, m_style, m_quality, m_format}) {
         if (!box->currentKey().isEmpty() && !(box == m_style && titleText() == box->currentText())) {
             parts << box->currentText();
@@ -510,6 +513,13 @@ void ResultsPage::setOnline(Online online, int found)
         break;
     }
     m_live->setVisible(online != Online::Quiet);
+    if (m_catalogue.isSettingUp() && (online == Online::Quiet || online == Online::Checking)) {
+        m_ring->show();
+        m_liveIcon->hide();
+        setTone(m_liveWords, Tone::Muted);
+        m_liveWords->setText(tr("Setting up the station list: more to come"));
+        m_live->show();
+    }
 }
 
 int ResultsPage::rowCount() const

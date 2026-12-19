@@ -9,6 +9,10 @@ class QEvent;
 class QTimer;
 class QToolButton;
 
+namespace tk::ui {
+class BusyRing;
+} // namespace tk::ui
+
 namespace radiobox::ui {
 
 /// The heart that keeps a station in Favourites: a flat icon button, in the app colour while the
@@ -91,15 +95,22 @@ public:
 
     void setText(const QString& text);
     [[nodiscard]] QString text() const { return m_text; }
+    /// A turning ring in place of the dot: the recording waits for the station's sound.
+    void setWaiting(bool waiting);
+    [[nodiscard]] bool isWaiting() const { return m_waiting; }
     [[nodiscard]] QSize sizeHint() const override;
     [[nodiscard]] QSize minimumSizeHint() const override { return sizeHint(); }
 
 protected:
     void paintEvent(QPaintEvent* event) override;
+    void resizeEvent(QResizeEvent* event) override;
 
 private:
     [[nodiscard]] static QFont words();
+    [[nodiscard]] int lead() const;
     QString m_text;
+    bool m_waiting = false;
+    tk::ui::BusyRing* m_ring = nullptr;
 };
 
 /// A line with a knob: the volume, and the loudness of one station.
