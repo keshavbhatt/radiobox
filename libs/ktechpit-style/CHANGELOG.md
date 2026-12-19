@@ -4,6 +4,8 @@
 
 - More apps and Keyboard shortcuts no longer take the keyboard as they are made, before they open; a
   sheet takes it when it opens and gives it back on closing to the control that had it.
+- A toast whose Undo or Close is used from the keyboard (reached with F6) gives the keyboard back, with
+  its ring, to where it was before, instead of leaving it nowhere.
 - A sheet closed from the keyboard gives it back with the focus ring showing, so the user sees where it
   went; closed with the pointer, no ring is drawn.
 - The rail's status can be taken away (Rail::clearStatus), for a job that was turned off.
