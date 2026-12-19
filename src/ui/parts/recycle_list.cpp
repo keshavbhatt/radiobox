@@ -2,6 +2,7 @@
 
 #include "tk/ui/style.h"
 
+#include <QApplication>
 #include <QEvent>
 #include <QScopedValueRollback>
 #include <QScrollArea>
@@ -224,14 +225,17 @@ void RecycleList::handOverFocus(int index, QWidget* fallback)
 {
     // Hidden with the keyboard in it, a row would pass it on to the next control in the window as
     // Tab does, and light that control's focus ring.
+    // The keyboard as it is now: a list's own focusWidget() remembers its last one even while its
+    // place is not shown, and taking that would pull the keyboard into a hidden place.
+    const QWidget* now = QApplication::focusWidget();
     QWidget* row = m_rows.value(index);
-    if (row == nullptr || !holdsFocus(row)) {
+    if (row == nullptr || now == nullptr || (row != now && !row->isAncestorOf(now))) {
         return;
     }
     QWidget* before = m_rows.value(std::min(index, m_count) - 1);
     QWidget* to = before != nullptr && before != row ? before : fallback;
     if (to != nullptr) {
-        to->setFocus(Qt::OtherFocusReason);
+        to->setFocus(tk::ui::focusReasonNow());
     }
 }
 
@@ -336,8 +340,8 @@ void RecycleList::moveEvent(QMoveEvent* event)
 void RecycleList::hideEvent(QHideEvent* event)
 {
     // Every row goes with the list, so the keyboard goes to what holds it.
-    if (parentWidget() != nullptr && isAncestorOf(focusWidget())) {
-        parentWidget()->setFocus(Qt::OtherFocusReason);
+    if (parentWidget() != nullptr && isAncestorOf(QApplication::focusWidget())) {
+        parentWidget()->setFocus(tk::ui::focusReasonNow());
     }
     QWidget::hideEvent(event);
 }

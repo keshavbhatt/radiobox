@@ -121,7 +121,7 @@ public:
 
 private:
     [[nodiscard]] QWindow* keyWindow() const;
-    bool tabToWidgetOneWay(QWidget* widget, bool backwards, int limit);
+    bool tabToWidgetOneWay(const QPointer<QWidget>& widget, bool backwards, int limit);
     void press(int key, Qt::KeyboardModifiers modifiers, const QString& text = {});
     void settle() const;
     void checkFocus();
@@ -134,6 +134,7 @@ private:
     QStringList m_notes;
     QStringList m_focusFaults;
     bool m_keysOnly = false;
+    int m_lookedAgain = 0;
 };
 
 } // namespace journey

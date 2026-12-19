@@ -2,6 +2,7 @@
 
 #include "tk/ui/style.h"
 
+#include <QApplication>
 #include <QEvent>
 #include <QScopedValueRollback>
 #include <QScrollArea>
@@ -194,12 +195,18 @@ void RecycleGrid::handOverFocus(int from, QWidget* fallback)
     // Hidden with the keyboard in it, a card would pass it on to the next control in the window
     // as Tab does, and light that control's focus ring (unfavouriting the last card lit the
     // rail's Settings).
+    // The keyboard as it is now: a grid's own focusWidget() remembers its last one even while
+    // its place is not shown, and taking that would pull the keyboard into a hidden place.
+    const QWidget* now = QApplication::focusWidget();
+    if (now == nullptr || !isAncestorOf(now)) {
+        return;
+    }
     for (auto it = m_cards.cbegin(); it != m_cards.cend(); ++it) {
-        if (it.key() >= from && holdsFocus(it.value())) {
+        if (it.key() >= from && (it.value() == now || it.value()->isAncestorOf(now))) {
             QWidget* before = from > 0 ? m_cards.value(std::min(from, it.key()) - 1) : nullptr;
             QWidget* to = before != nullptr ? before : fallback;
             if (to != nullptr) {
-                to->setFocus(Qt::OtherFocusReason);
+                to->setFocus(tk::ui::focusReasonNow());
             }
             return;
         }

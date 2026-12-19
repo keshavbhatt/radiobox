@@ -822,15 +822,17 @@ QStringList Journey::tabRound(int count, bool backwards)
 
 bool Journey::tabToWidget(QWidget* widget, bool backwards, int limit)
 {
-    // As a person does: on with Tab, and back with Shift+Tab when it is behind.
-    if (tabToWidgetOneWay(widget, backwards, limit) || tabToWidgetOneWay(widget, !backwards, 2 * limit)) {
+    // As a person does: on with Tab, and back with Shift+Tab when it is behind. The part may be
+    // made anew while the keys go (the folders after a move), so it is held by a guard.
+    const QPointer<QWidget> guard(widget);
+    if (tabToWidgetOneWay(guard, backwards, limit) || tabToWidgetOneWay(guard, !backwards, 2 * limit)) {
         return true;
     }
-    note(u"Tab never reached "_s + (widget != nullptr ? nameOf(widget) : u"(gone)"_s));
+    note(u"Tab never reached "_s + (guard != nullptr ? nameOf(guard) : u"(gone)"_s));
     return false;
 }
 
-bool Journey::tabToWidgetOneWay(QWidget* widget, bool backwards, int limit)
+bool Journey::tabToWidgetOneWay(const QPointer<QWidget>& widget, bool backwards, int limit)
 {
     for (int i = 0; i < limit && widget != nullptr; ++i) {
         QWidget* focus = QApplication::focusWidget();
@@ -868,8 +870,16 @@ bool Journey::use(const QString& words, Match match)
                 stop = each;
             }
         }
-        if (stop == nullptr || !tabToWidget(stop)) {
-            note(u"the group of \""_s + words + u"\" is never reached at "_s + nameOf(stop));
+        const QPointer<QAbstractButton> held(member);
+        if (stop == nullptr || !tabToWidget(stop) || held == nullptr) {
+            // Made anew on the way (the folders after a move): look again.
+            if (held == nullptr && m_lookedAgain < 3) {
+                ++m_lookedAgain;
+                const bool used = use(words, match);
+                m_lookedAgain = 0;
+                return used;
+            }
+            note(u"the group of \""_s + words + u"\" is never reached"_s);
             return false;
         }
         // The arrow that points at it from the chosen one, as Qt moves among a group's buttons.

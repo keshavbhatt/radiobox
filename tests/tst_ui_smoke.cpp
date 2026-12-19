@@ -365,21 +365,28 @@ private Q_SLOTS:
         QVERIFY(QTest::qWaitForWindowActive(&holder));
         QVERIFY(grid->card(2) != nullptr && list->row(2) != nullptr);
 
-        grid->card(2)->setFocus(Qt::MouseFocusReason);
+        QTest::mouseClick(grid->card(2), Qt::LeftButton);
         grid->setCount(2);
         QCOMPARE(QApplication::focusWidget(), grid->card(1));
         QVERIFY(!holder.testAttribute(Qt::WA_KeyboardFocusChange));
 
-        list->row(2)->setFocus(Qt::MouseFocusReason);
+        QTest::mouseClick(list->row(2), Qt::LeftButton);
         list->setCount(2);
         QCOMPARE(QApplication::focusWidget(), list->row(1));
 
+        // A card that had the keyboard before it went elsewhere takes nothing back.
+        QTest::mouseClick(grid->card(1), Qt::LeftButton);
+        QTest::mouseClick(after, Qt::LeftButton);
+        QCOMPARE(QApplication::focusWidget(), after);
+        grid->setCount(1);
+        QCOMPARE(QApplication::focusWidget(), after);
+
         // The last one gone: the keyboard stays in the place, not on the next control.
-        grid->card(0)->setFocus(Qt::MouseFocusReason);
+        QTest::mouseClick(grid->card(0), Qt::LeftButton);
         grid->setCount(0);
         QVERIFY(QApplication::focusWidget() != after);
         // A place hides its grid when it is left empty.
-        list->row(1)->setFocus(Qt::MouseFocusReason);
+        QTest::mouseClick(list->row(1), Qt::LeftButton);
         list->hide();
         QVERIFY(QApplication::focusWidget() != after);
         QVERIFY(!holder.testAttribute(Qt::WA_KeyboardFocusChange));

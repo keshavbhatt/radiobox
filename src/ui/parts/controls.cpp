@@ -91,7 +91,7 @@ void handKeyboard(QWidget* part, QWidget* heir)
     }
     QWidget* to = heir != nullptr && heir->isVisible() && heir->isEnabled() ? heir : part->parentWidget();
     if (to != nullptr && to != part) {
-        to->setFocus(Qt::OtherFocusReason);
+        to->setFocus(tk::ui::focusReasonNow());
     }
 }
 
