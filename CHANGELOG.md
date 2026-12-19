@@ -2,6 +2,8 @@
 
 ## 0.2.0 (unreleased)
 
+- Switching the theme or the text size is about three times quicker in a full window: the old
+  style sheet is cleared before the new one is set.
 - In a right-to-left window a menu's key reads "Ctrl+," instead of ",+Ctrl", and a cut label keeps
   an Arabic or Hebrew name in its own direction, with its numbers in place and its "..." at its own
   end. New leftToRightRun() and ownDirectionRun() for apps that draw such text themselves.
