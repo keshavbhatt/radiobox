@@ -175,6 +175,45 @@ private Q_SLOTS:
         QCOMPARE(m_player->streamIndex(), 0);
     }
 
+    void anAdvertBreakChangesTheSound()
+    {
+        m_player->play(stationOf({m_station->url()}));
+        QVERIFY(reaches(*m_player, Player::State::Playing));
+        QTRY_COMPARE_WITH_TIMEOUT(m_player->facts().sampleRateHz, 22050, kWait);
+        QSignalSpy states(m_player.get(), &Player::stateChanged);
+        // The advert is in stereo at another rate, sent in the same connection.
+        m_station->setAudio(playerTestFile(u"tone-2k-44k-stereo.mp3"_s), "audio/mpeg", 16000);
+        QTRY_COMPARE_WITH_TIMEOUT(m_player->facts().sampleRateHz, 44100, kWait);
+        QCOMPARE(m_player->facts().channels, 2);
+        QCOMPARE(m_player->state(), Player::State::Playing);
+        QCOMPARE(states.count(), 0);
+        QCOMPARE(m_station->connections(), 1);
+        // Then another codec altogether: the player may reconnect, and plays it.
+        m_station->setAudio(playerTestFile(u"tone-1k.aac"_s), "audio/aac", 4200);
+        QTRY_COMPARE_WITH_TIMEOUT(m_player->facts().codec, u"AAC"_s, 30000);
+        QVERIFY(reaches(*m_player, Player::State::Playing, nullptr, 30000));
+        qInfo() << "codec change: states" << states.count() << "connections" << m_station->connections();
+    }
+
+    void aStationThatStaysDownGivesUp()
+    {
+        m_player->play(stationOf({m_station->url()}));
+        QVERIFY(reaches(*m_player, Player::State::Playing));
+        m_station->setRefusing(true);
+        QElapsedTimer clock;
+        clock.start();
+        m_station->dropAll();
+        QVERIFY(reaches(*m_player, Player::State::Reconnecting));
+        QVERIFY(reaches(*m_player, Player::State::NotAnswering, nullptr, 60000));
+        // A try after each pause (here 0.3 and 0.6 s), then it says so, and tries no more.
+        qInfo() << "gave up after" << clock.elapsed() << "ms," << m_station->connections() << "connections";
+        QVERIFY2(clock.elapsed() < 30000, qPrintable(QString::number(clock.elapsed())));
+        QCOMPARE(m_player->failure(), Player::Failure::NoAnswer);
+        const int tried = m_station->connections();
+        QTest::qWait(5000);
+        QCOMPARE(m_station->connections(), tried);
+    }
+
     void movesToTheNextStream()
     {
         FakeStation dead;

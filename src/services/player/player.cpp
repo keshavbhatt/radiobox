@@ -71,6 +71,7 @@ Player::Player(QObject* parent)
     m_stallTimer.setSingleShot(true);
     connect(&m_stallTimer, &QTimer::timeout, this, [this] {
         if (m_state == State::Playing) {
+            m_stalled = true;
             setState(State::Reconnecting);
             m_connectTimer.start(m_retry.connectTimeoutMs);
         }
@@ -191,6 +192,8 @@ void Player::ensureStarted()
     connect(m_sound, &SoundChain::fadeFinished, this, &Player::fadeFinished);
     connect(m_mpv, &MpvHandle::propertyChanged, this, &Player::onProperty);
     connect(m_mpv, &MpvHandle::playbackRestarted, this, &Player::onPlaybackRestarted);
+    // A file starting is the one asked for after the halt: what mpv says is of it again.
+    connect(m_mpv, &MpvHandle::fileStarted, this, [this] { m_halted = false; });
     connect(m_mpv, &MpvHandle::fileEnded, this, &Player::onEnded);
     connect(m_mpv, &MpvHandle::logMessage, this, [this](const QString& level, const QString& prefix, const QString& text) {
         qCDebug(lcPlayer).noquote() << "mpv" << level << prefix << text;
@@ -355,6 +358,8 @@ void Player::halt()
     m_retryTimer.stop();
     m_connectTimer.stop();
     m_stallTimer.stop();
+    m_stalled = false;
+    m_halted = true;
     m_resolver->cancel();
     m_hls->cancel();
     ++m_loads;
@@ -521,7 +526,8 @@ void Player::load(const QUrl& url)
 
 void Player::onPlaybackRestarted()
 {
-    if (m_state != State::Connecting && m_state != State::Reconnecting) {
+    // After a halt, what mpv still says of the stream given up on counts for nothing.
+    if ((m_state != State::Connecting && m_state != State::Reconnecting) || m_halted) {
         return;
     }
     m_connectTimer.stop();
@@ -605,7 +611,9 @@ void Player::onProperty(const QString& name, const QVariant& value)
             m_stallTimer.start(m_retry.stallMs);
         } else if (!m_coreIdle) {
             m_stallTimer.stop();
-            if (m_state == State::Reconnecting && m_streamPlayed) {
+            // Moving again after a stall; not the last of a stream already given up on.
+            if (m_state == State::Reconnecting && m_streamPlayed && m_stalled && !m_halted) {
+                m_stalled = false;
                 m_connectTimer.stop();
                 setState(State::Playing);
             }
@@ -634,7 +642,8 @@ void Player::onProperty(const QString& name, const QVariant& value)
             m_stallTimer.start(m_retry.stallMs);
         } else if (!value.toBool() && !m_coreIdle) {
             m_stallTimer.stop();
-            if (m_state == State::Reconnecting && m_streamPlayed) {
+            if (m_state == State::Reconnecting && m_streamPlayed && m_stalled && !m_halted) {
+                m_stalled = false;
                 m_connectTimer.stop();
                 setState(State::Playing);
             }

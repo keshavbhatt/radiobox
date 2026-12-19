@@ -251,6 +251,10 @@ private:
     /// Addresses mpv could not read, fetched to see whether they are playlists.
     QList<QUrl> m_byContent;
     /// HLS addresses: by name, by what they sent, and the variants chosen.
+    /// Reconnecting because a playing stream stopped moving, its load still running.
+    bool m_stalled = false;
+    /// From a halt until the next file starts: mpv's news is of a stream given up on.
+    bool m_halted = false;
     QList<QUrl> m_hlsUrls;
     bool m_stationReported = false;
     int m_mpvQueued = 0;
