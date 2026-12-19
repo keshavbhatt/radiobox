@@ -533,7 +533,7 @@ ui::model::TransferResult LibraryAdapter::importRead(const QString& folderId, co
 {
     ui::model::TransferResult result;
     if (!m_library.isOpen()) {
-        result.error = tr("The library could not be opened.");
+        result.error = tr("Your favourites could not be opened. Start Radiobird again.");
         return result;
     }
     if (!m_pendingBackup.isEmpty()) {
@@ -606,7 +606,7 @@ ui::model::TransferResult LibraryAdapter::exportFavourites(const QString& folder
 {
     ui::model::TransferResult result;
     if (!m_library.isOpen()) {
-        result.error = tr("The library could not be opened.");
+        result.error = tr("Your favourites could not be opened. Start Radiobird again.");
         return result;
     }
     const auto stations = lib::importer::favouritesForExport(m_library, folderOf(folderId));
@@ -632,7 +632,7 @@ ui::model::TransferResult LibraryAdapter::backUp(const QString& path)
 {
     ui::model::TransferResult result;
     if (!m_library.isOpen()) {
-        result.error = tr("The library could not be opened.");
+        result.error = tr("Your favourites could not be opened. Start Radiobird again.");
         return result;
     }
     lib::backup::Extras extras;
