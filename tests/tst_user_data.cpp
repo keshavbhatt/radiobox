@@ -307,7 +307,7 @@ private Q_SLOTS:
         Library source;
         QVERIFY(source.open(newPath()));
         fill(source);
-        const QByteArray file = backup::make(source, {});
+        const QByteArray file = backup::make(source, {}, {});
 
         Library lib;
         QVERIFY(lib.open(newPath()));
