@@ -99,7 +99,6 @@ PlayerToolsAdapter::PlayerToolsAdapter(services::Player& player, PlayerAdapter& 
         Q_EMIT factsChanged();
     });
     showInBar();
-    m_player.setVisualizerGraph(visualizerMode() != ui::model::VisualizerMode::Off);
 }
 
 PlayerToolsAdapter::~PlayerToolsAdapter()
@@ -357,9 +356,8 @@ void PlayerToolsAdapter::setVisualizerMode(ui::model::VisualizerMode mode)
                              : mode == ui::model::VisualizerMode::Mirror ? u"mirror"_s
                              : mode == ui::model::VisualizerMode::Off    ? u"off"_s
                                                                          : u"bars"_s);
-    // With Off chosen the next station loads without the visualizer's graph, which saves its
-    // cost; the station playing now keeps what it has, as changing it would stop the sound.
-    m_player.setVisualizerGraph(mode != ui::model::VisualizerMode::Off);
+    // The player's graph stays whatever the look: changing it would stop the sound, and
+    // unread it costs little, so a look chosen while a station plays shows at once.
     Q_EMIT visualizerModeChanged();
     runVisualizer();
 }

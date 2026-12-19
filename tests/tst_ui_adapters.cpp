@@ -6,10 +6,12 @@
 #include "app/adapters/library_adapter.h"
 #include "app/adapters/media_link.h"
 #include "app/adapters/player_adapter.h"
+#include "app/adapters/player_tools_adapter.h"
 #include "catalogue_fake_directory.h"
 #include "catalogue_test_data.h"
 #include "core/db/connection.h"
 #include "core/settings/settings.h"
+#include "player_fake_station.h"
 #include "services/catalogue/catalogue.h"
 #include "services/catalogue/catalogue_schema.h"
 #include "services/catalogue/catalogue_writer.h"
@@ -294,6 +296,47 @@ private Q_SLOTS:
         QCOMPARE(player.state(), services::Player::State::Connecting);
         QCOMPARE(player.currentUrl(), QUrl(u"https://stream.example/a1"_s));
         starting.stop();
+        library.close();
+        c->stop();
+    }
+
+    void aLookChosenMidPlayAppears()
+    {
+        auto c = catalogue(u"looks.sqlite"_s);
+        QVERIFY(c);
+        services::library::Library library;
+        QVERIFY(library.open(m_dir.filePath(u"looks-library.sqlite"_s)));
+        app::LibraryAdapter favourites(library, *c);
+        core::Settings settings;
+        settings.setVisualizer(u"off"_s);
+        services::Player player;
+        player.setAudioOutput(u"null"_s);
+        if (!player.isAvailable()) {
+            QSKIP("libmpv is not available");
+        }
+        services::Recorder recorder;
+        app::PlayerAdapter adapter(player, recorder, *c, favourites, settings);
+        app::PlayerToolsAdapter tools(player, adapter, *c, favourites, settings);
+        FakeStation station;
+        station.setAudio(playerTestFile(u"tone-1k.mp3"_s), "audio/mpeg", 4000);
+        QVERIFY(station.listen());
+        services::Station played;
+        played.id = u"looks"_s;
+        played.name = u"Looks FM"_s;
+        played.streams.append(services::StationStream{.url = station.url(), .codec = {}, .bitrateKbps = 0});
+        player.play(played);
+        QTRY_COMPARE_WITH_TIMEOUT(player.state(), services::Player::State::Playing, 15000);
+        QSignalSpy states(&player, &services::Player::stateChanged);
+        // Off when the station started; a look chosen now shows at once, the sound untouched.
+        tools.setVisualizerRunning(true);
+        QSignalSpy levels(&tools, &model::PlayerTools::levelsChanged);
+        tools.setVisualizerMode(model::VisualizerMode::Bars);
+        QVERIFY(levels.wait(2000));
+        QCOMPARE(player.state(), services::Player::State::Playing);
+        QCOMPARE(states.count(), 0);
+        QCOMPARE(station.connections(), 1);
+        tools.setVisualizerRunning(false);
+        player.stop();
         library.close();
         c->stop();
     }
