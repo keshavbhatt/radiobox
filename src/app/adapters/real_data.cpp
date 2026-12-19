@@ -96,7 +96,8 @@ RealData::RealData(core::Settings& settings)
     , m_wake(std::make_unique<platform::WakeWatcher>())
 {
     m_library->open();
-    const QString name = QCoreApplication::applicationName();
+    // "radiobird" also for a profile: its name stays on this computer.
+    const QString name = QCoreApplication::applicationName().section(u'-', 0, 0);
     const QString version = QCoreApplication::applicationVersion();
     m_player->setClientName(name, version);
     m_recorder->setClientName(name, version);

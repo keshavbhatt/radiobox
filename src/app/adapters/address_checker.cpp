@@ -129,7 +129,8 @@ void AddressChecker::ask(const QUrl& stream)
     QNetworkRequest request(stream);
     request.setRawHeader("Icy-MetaData", "1");
     request.setHeader(QNetworkRequest::UserAgentHeader,
-                      u"%1/%2"_s.arg(QCoreApplication::applicationName(), QCoreApplication::applicationVersion()));
+                      u"%1/%2"_s.arg(QCoreApplication::applicationName().section(u'-', 0, 0),
+                                    QCoreApplication::applicationVersion()));
     request.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::NoLessSafeRedirectPolicy);
     m_reply = m_network->get(request);
     connect(m_reply, &QNetworkReply::metaDataChanged, this, &AddressChecker::readHeaders);

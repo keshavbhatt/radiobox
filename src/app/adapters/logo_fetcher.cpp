@@ -167,7 +167,8 @@ void LogoFetcher::download(const QString& address)
     }
     QNetworkRequest request{QUrl(address)};
     request.setHeader(QNetworkRequest::UserAgentHeader,
-                      u"%1/%2"_s.arg(QCoreApplication::applicationName(), QCoreApplication::applicationVersion()));
+                      u"%1/%2"_s.arg(QCoreApplication::applicationName().section(u'-', 0, 0),
+                                    QCoreApplication::applicationVersion()));
     request.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::NoLessSafeRedirectPolicy);
     request.setTransferTimeout(kTimeoutMs);
     qCDebug(lcLogos) << "fetching" << address;
