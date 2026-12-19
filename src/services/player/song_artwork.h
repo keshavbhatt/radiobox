@@ -33,6 +33,9 @@ public:
     static constexpr int kMinScore = 90;
     /// Covers kept in memory.
     static constexpr int kKept = 64;
+    /// The cache folder at most, and how long a saved cover stays in it.
+    static constexpr qint64 kCacheBytes = 20LL * 1024 * 1024;
+    static constexpr int kCacheDays = 60;
 
     struct Art
     {
@@ -56,8 +59,9 @@ public:
     /// Other servers, for tests.
     void setServers(const QUrl& musicBrainz, const QUrl& coverArt);
     /// Where covers are saved, so their url is a local file (the desktop's media controls
-    /// want one). Empty: nothing is saved.
-    void setCacheFolder(const QString& folder) { m_folder = folder; }
+    /// want one). Empty: nothing is saved. The folder is trimmed to kCacheBytes and kCacheDays
+    /// now, on another thread.
+    void setCacheFolder(const QString& folder);
 
     /// Looks the song up; found() follows, also for a song with no cover (then with a null
     /// Art). A song already known is answered at once from memory (still through found(),

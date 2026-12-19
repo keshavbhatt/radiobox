@@ -200,6 +200,39 @@ private Q_SLOTS:
         QVERIFY2(clock.elapsed() >= 900, qPrintable(QString::number(clock.elapsed())));
     }
 
+    void coversCacheIsTrimmed()
+    {
+        QTemporaryDir dir;
+        const QString folder = dir.filePath(u"covers"_s);
+        QVERIFY(QDir().mkpath(folder));
+        const auto make = [&folder](const QString& name, qint64 bytes, const QDateTime& when) {
+            QFile file(QDir(folder).filePath(name));
+            QVERIFY(file.open(QIODevice::WriteOnly));
+            QVERIFY(file.resize(bytes));
+            QVERIFY(file.setFileTime(when, QFileDevice::FileModificationTime));
+        };
+        const QDateTime now = QDateTime::currentDateTime();
+        // A cover not looked at for long goes; recent ones beyond the limit go oldest first.
+        make(u"old.jpg"_s, 1000, now.addDays(-200));
+        const int many = int(SongArtwork::kCacheBytes / (1024 * 1024)) + 5;
+        for (int i = 0; i < many; ++i) {
+            make(u"c%1.jpg"_s.arg(i), 1024 * 1024, now.addSecs(-3600 - i));
+        }
+        make(u"notes.txt"_s, 10, now.addDays(-400));
+
+        SongArtwork artwork;
+        artwork.setCacheFolder(folder);
+        QTRY_VERIFY_WITH_TIMEOUT(!QFile::exists(QDir(folder).filePath(u"old.jpg"_s)), 5000);
+        QTRY_VERIFY_WITH_TIMEOUT(!QFile::exists(QDir(folder).filePath(u"c%1.jpg"_s.arg(many - 1))), 5000);
+        qint64 total = 0;
+        for (const QFileInfo& file : QDir(folder).entryInfoList({u"*.jpg"_s, u"*.png"_s}, QDir::Files)) {
+            total += file.size();
+        }
+        QVERIFY(total <= SongArtwork::kCacheBytes);
+        QVERIFY(QFile::exists(QDir(folder).filePath(u"c0.jpg"_s)));
+        QVERIFY(QFile::exists(QDir(folder).filePath(u"notes.txt"_s)));
+    }
+
     void coverInMp3Tags()
     {
         if (QStandardPaths::findExecutable(u"ffprobe"_s).isEmpty()) {

@@ -4,7 +4,10 @@
 #include "services/player/recording_file.h"
 
 #include <QCryptographicHash>
+#include <QDateTime>
 #include <QDir>
+#include <QFile>
+#include <QFileInfo>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -12,6 +15,7 @@
 #include <QNetworkReply>
 #include <QNetworkRequest>
 #include <QSaveFile>
+#include <QThreadPool>
 
 #include <algorithm>
 
@@ -24,6 +28,26 @@ namespace {
 constexpr int kMusicBrainzGapMs = 1100;
 constexpr int kTimeoutMs = 15000;
 constexpr qsizetype kMaxImage = 4 * 1024 * 1024;
+
+/// Covers saved more than kCacheDays ago go, then the oldest until the folder holds kCacheBytes.
+void trimCache(const QString& folder)
+{
+    const QFileInfoList files =
+        QDir(folder).entryInfoList({u"*.jpg"_s, u"*.png"_s}, QDir::Files | QDir::NoSymLinks, QDir::Time | QDir::Reversed);
+    const QDateTime oldest = QDateTime::currentDateTime().addDays(-SongArtwork::kCacheDays);
+    qint64 total = 0;
+    for (const QFileInfo& file : files) {
+        total += file.size();
+    }
+    for (const QFileInfo& file : files) {
+        if (total <= SongArtwork::kCacheBytes && file.lastModified() >= oldest) {
+            continue;
+        }
+        if (QFile::remove(file.absoluteFilePath())) {
+            total -= file.size();
+        }
+    }
+}
 
 QString quoted(const QString& text)
 {
@@ -221,6 +245,14 @@ void SongArtwork::onMusicBrainz(QNetworkReply* reply)
         return;
     }
     askCoverArt();
+}
+
+void SongArtwork::setCacheFolder(const QString& folder)
+{
+    m_folder = folder;
+    if (!folder.isEmpty()) {
+        QThreadPool::globalInstance()->start([folder] { trimCache(folder); });
+    }
 }
 
 void SongArtwork::askCoverArt()
