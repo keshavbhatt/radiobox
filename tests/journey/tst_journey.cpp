@@ -25,6 +25,9 @@
 #include <QJsonObject>
 #include <QLineEdit>
 #include <QMenu>
+#include <QSignalSpy>
+#include <QStandardPaths>
+#include <QFileInfo>
 #include <QTemporaryDir>
 #include <QTest>
 #include <QTimer>
@@ -156,6 +159,65 @@ private:
         j.type(text);
     }
 
+    /// The local test station: a tone, a song name and a station name, as a stream sends them.
+    static void tune(FakeStation& fake)
+    {
+        fake.setAudio(playerTestFile(u"tone-1k.mp3"_s), "audio/mpeg", 16000);
+        fake.setTitle("Journey Artist - Journey Song");
+        fake.setStationName("Journey Test FM");
+    }
+
+    /// Something playing, started as a person does: on the real list the local test station,
+    /// added by its address and played from Favourites; on the demo a station a search finds.
+    /// Returns the station's name, empty if it did not play.
+    static QString playSomething(Journey& j, const FakeStation& fake)
+    {
+        if (!journey::wantsReal()) {
+            search(j, u"jaz"_s);
+            if (!QTest::qWaitFor([] { return !rows().isEmpty(); }, 8000)) {
+                return {};
+            }
+            QWidget* first = rows().constFirst();
+            const QString station = Journey::nameOf(first);
+            j.use(first);
+            return QTest::qWaitFor([&] { return playingName(j) == station; }, 5000) ? station : QString();
+        }
+        if (j.keysOnly()) {
+            j.keys(QKeySequence(Qt::CTRL | Qt::Key_N));
+        } else {
+            j.click(u"Add station"_s);
+        }
+        if (!j.waitFor(u"Add a station"_s)) {
+            return {};
+        }
+        j.type(fake.url().toString());
+        if (!j.waitFor(u"Journey Test FM"_s, 10000) || !j.use(u"Add station"_s) || !j.waitGone(u"Add a station"_s)) {
+            return {};
+        }
+        j.use(u"Favourites"_s);
+        if (!j.use(j.find(u"Journey Test FM"_s))) {
+            return {};
+        }
+        // Playing, not still connecting: its song shows.
+        return QTest::qWaitFor([&] { return playingName(j) == u"Journey Test FM"; }, 8000) &&
+                       j.waitFor(u"Journey Artist - Journey Song"_s, 15000, Match::Exact)
+                   ? u"Journey Test FM"_s
+                   : QString();
+    }
+
+    /// A row of Recordings: a part with its own Delete button.
+    static QList<QWidget*> recordingRows(const Journey& j)
+    {
+        QList<QWidget*> out;
+        const auto deletes = j.findAll(u"Delete"_s);
+        for (QWidget* d : deletes) {
+            if (d->parentWidget() != nullptr && d->parentWidget()->focusPolicy() != Qt::NoFocus) {
+                out << d->parentWidget();
+            }
+        }
+        return out;
+    }
+
 private Q_SLOTS:
     void initTestCase()
     {
@@ -268,6 +330,23 @@ private Q_SLOTS:
         STEP(j.use(card), u"a card on Home plays"_s);
         STEP(QTest::qWaitFor([&] { return playingName(j) == cardName; }, 5000),
              u"the bar names the card's station: "_s + cardName + u", shows "_s + playingName(j));
+        // Previous and next favourite, from the bar. A fresh profile keeps none yet.
+        QWidget* next = j.find(u"Next favourite"_s);
+        STEP(next != nullptr, u"the bar has Next favourite"_s);
+        if (app.favouriteCount() >= 2) {
+            const QString before = playingName(j);
+            STEP(j.use(next), u"Next favourite can be used"_s);
+            STEP(QTest::qWaitFor([&] { return playingName(j) != before && !playingName(j).isEmpty(); }, 5000),
+                 u"Next favourite plays another station"_s);
+            const QString after = playingName(j);
+            STEP(j.use(u"Previous favourite"_s), u"Previous favourite can be used"_s);
+            STEP(QTest::qWaitFor([&] { return playingName(j) != after && !playingName(j).isEmpty(); }, 5000),
+                 u"Previous favourite plays another station"_s);
+            j.note(u"favourites in turn: "_s + before + u" > "_s + after + u" > "_s + playingName(j));
+        } else {
+            j.note(u"with no favourites, Next favourite is "_s + (next->isEnabled() ? u"enabled"_s : u"greyed"_s) +
+                   u": "_s + next->toolTip());
+        }
         finish(j);
     }
 
@@ -454,7 +533,7 @@ private Q_SLOTS:
     {
         FakeStation fake;
         fake.setAudio(playerTestFile(u"tone-1k.mp3"_s), "audio/mpeg", 16000);
-        fake.setTitle("StreamTitle='Journey Artist - Journey Song';");
+        fake.setTitle("Journey Artist - Journey Song");
         fake.setStationName("Journey Test FM");
         QVERIFY(fake.listen());
         App app(!journey::wantsReal());
@@ -497,8 +576,345 @@ private Q_SLOTS:
         QWidget* renamed = j.find(u"Journey FM"_s);
         STEP(j.use(renamed), u"the station plays"_s);
         STEP(QTest::qWaitFor([&] { return playingName(j) == u"Journey FM"; }, 5000), u"the bar names it"_s);
-        STEP(j.waitFor(u"Journey Song"_s, 15000), u"the bar shows the song it sends"_s);
+        STEP(j.waitFor(u"Journey Artist - Journey Song"_s, 15000, Match::Exact), u"the bar shows the song it sends"_s);
         j.shot(u"playing"_s);
+        finish(j);
+    }
+
+    // 5. Record: from the bar and from Now playing; see it in Recordings; its folder; delete, Undo.
+    void record()
+    {
+        FakeStation fake;
+        tune(fake);
+        QVERIFY(fake.listen());
+        App app(!journey::wantsReal());
+        app.settings().setVolume(6);
+        // The test station plays one song all along: with the usual "Leave out songs that did not
+        // play from their start" nothing would be kept (and nothing says so: a question for the
+        // owner), so this journey keeps them.
+        app.settings().setRecordingSkipIncomplete(false);
+        Journey j(&app.window(), journey::shotsDir(), name(u"5-record"_s));
+        start(j);
+        const QString station = playSomething(j, fake);
+        STEP(!station.isEmpty(), u"a station plays"_s);
+        // From the bar, for a few seconds.
+        STEP(j.use(u"Record"_s), u"Record is in the bar"_s);
+        STEP(j.waitFor(u"Stop recording"_s, 5000, Match::StartsWith), u"the bar's Record turns into Stop recording"_s);
+        STEP(j.waitFor(u"Recording "_s, 5000, Match::StartsWith), u"the bar shows the recording's time"_s);
+        if (journey::wantsReal()) {
+            STEP(j.waitFor(u"Recording 00:03"_s, 8000, Match::StartsWith), u"the recording's time runs"_s);
+        }
+        j.shot(u"recording from the bar"_s);
+        STEP(j.use(u"Stop recording"_s, Match::StartsWith), u"the recording can be stopped from the bar"_s);
+        STEP(j.waitFor(u"Record"_s, 5000, Match::Exact), u"the bar offers Record again"_s);
+        // From Now playing.
+        STEP(j.use(u"Now playing"_s), u"Now playing opens from the bar"_s);
+        STEP(j.waitFor(station, 5000), u"Now playing names the station"_s);
+        STEP(j.use(u"Record"_s), u"Now playing has Record"_s);
+        STEP(j.waitFor(u"Stop recording"_s, 5000, Match::StartsWith), u"Now playing's Record turns into Stop recording"_s);
+        if (journey::wantsReal()) {
+            STEP(j.waitFor(u"Recording 00:02"_s, 8000, Match::StartsWith), u"Now playing shows the time"_s);
+        }
+        STEP(j.use(u"Stop recording"_s, Match::StartsWith), u"the recording can be stopped from Now playing"_s);
+        // Recordings.
+        STEP(j.use(u"Recordings"_s), u"Recordings opens from the rail"_s);
+        if (journey::wantsReal()) {
+            // Each is a song, marked as incomplete, in Songs.
+            STEP(QTest::qWaitFor([&] { return recordingRows(j).size() >= 2; }, 15000),
+                 u"both recordings made are listed"_s);
+            STEP(j.waitFor(u"Journey Artist - Journey Song (incomplete).mp3"_s, 5000, Match::Exact),
+                 u"a recording is named after its song, marked incomplete"_s);
+        }
+        STEP(QTest::qWaitFor([&] { return !recordingRows(j).isEmpty(); }, 8000), u"Recordings lists files"_s);
+        j.shot(u"recordings"_s);
+        // Its folder, handed to the desktop.
+        m_opened.urls.clear();
+        STEP(j.use(u"Open folder"_s), u"Open folder is there"_s);
+        STEP(QTest::qWaitFor([&] { return !m_opened.urls.isEmpty() && m_opened.urls.constLast().isLocalFile(); }, 3000),
+             u"the folder is handed to the file manager"_s);
+        // Delete, then Undo.
+        const int before = static_cast<int>(recordingRows(j).size());
+        QWidget* first = recordingRows(j).constFirst();
+        const QString file = Journey::nameOf(first);
+        if (j.keysOnly()) {
+            STEP(j.tabToWidget(first), u"Tab reaches a recording"_s);
+            j.key(Qt::Key_Delete);
+        } else {
+            j.hover(first);
+            STEP(j.click(Journey::findIn(first, u"Delete"_s)), u"a recording has Delete"_s);
+        }
+        STEP(j.waitFor(u"Deleted "_s + file, 5000), u"the toast says which file was deleted"_s);
+        STEP(QTest::qWaitFor([&] { return recordingRows(j).size() == before - 1; }, 3000), u"the row goes"_s);
+        STEP(j.use(u"Undo"_s), u"the toast offers Undo"_s);
+        STEP(QTest::qWaitFor([&] { return recordingRows(j).size() == before; }, 3000), u"Undo brings it back"_s);
+        STEP(j.find(file) != nullptr, u"the file is back by its name"_s);
+        STEP(j.focusFault().isEmpty(), u"the keyboard is somewhere after Undo: "_s + j.focusFault());
+        finish(j);
+    }
+
+    // 6. History: find a song, copy it, search the web for it, export the list.
+    void history()
+    {
+        FakeStation fake;
+        tune(fake);
+        QVERIFY(fake.listen());
+        App app(!journey::wantsReal());
+        app.settings().setVolume(6);
+        Journey j(&app.window(), journey::shotsDir(), name(u"6-history"_s));
+        start(j);
+        const bool real = journey::wantsReal();
+        if (real) {
+            STEP(!playSomething(j, fake).isEmpty(), u"a station plays"_s);
+            STEP(j.waitFor(u"Journey Song"_s, 15000), u"the bar shows the song"_s);
+        }
+        STEP(j.use(u"History"_s), u"History opens from the rail"_s);
+        const QString song = real ? u"Journey Song"_s : u"Night Tram"_s;
+        const QString artist = real ? u"Journey Artist"_s : u"Ines Morel"_s;
+        STEP(j.waitFor(song, 8000), u"the song heard is in History"_s);
+        if (j.keysOnly()) {
+            j.keys(QKeySequence(Qt::CTRL | Qt::Key_F));
+        } else {
+            STEP(j.click(u"Search songs"_s), u"History has a search"_s);
+        }
+        j.type(song.left(5).toLower());
+        STEP(j.waitFor(artist + u" - "_s + song, 5000, Match::Exact), u"the search finds the song"_s);
+        QWidget* row = j.find(artist + u" - "_s + song);
+        STEP(row != nullptr, u"the song's row is there"_s);
+        // Copy.
+        QApplication::clipboard()->clear();
+        STEP(j.use(Journey::findIn(row, u"Copy artist and title"_s)), u"the row has Copy"_s);
+        STEP(QTest::qWaitFor([&] { return QApplication::clipboard()->text() == artist + u" - "_s + song; }, 3000),
+             u"the clipboard holds artist and title: "_s + QApplication::clipboard()->text());
+        STEP(j.waitFor(u"Copied "_s, 3000, Match::StartsWith), u"a toast says it was copied"_s);
+        // The web, handed to the browser (caught).
+        m_opened.urls.clear();
+        STEP(j.use(Journey::findIn(row, u"Search the web for this song"_s)), u"the row has Search the web"_s);
+        STEP(QTest::qWaitFor([&] { return !m_opened.urls.isEmpty(); }, 3000), u"the browser is asked to search"_s);
+        const QString asked = m_opened.urls.constLast().toString(QUrl::FullyDecoded);
+        STEP(asked.contains(song) && asked.contains(artist), u"the search is for the song: "_s + asked);
+        // Export, through the save box.
+        const QString saveAs = QDir(QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation))
+                                   .filePath(u"journey-songs.csv"_s);
+        QDir().mkpath(QFileInfo(saveAs).absolutePath());
+        QFile::remove(saveAs);
+        bool sawBox = false;
+        // The save box runs its own loop: a timer looks for it there, for as long as Export is
+        // being reached and pressed, and types the name as a person would.
+        QTimer watch;
+        watch.setInterval(50);
+        QObject::connect(&watch, &QTimer::timeout, &app.window(), [&] {
+            const auto tops = QApplication::topLevelWidgets();
+            for (QWidget* t : tops) {
+                auto* box = qobject_cast<QFileDialog*>(t);
+                if (box == nullptr || !box->isVisible()) {
+                    continue;
+                }
+                watch.stop();
+                sawBox = true;
+                auto* nameField = box->findChild<QLineEdit*>(u"fileNameEdit"_s);
+                if (nameField == nullptr) {
+                    box->reject();
+                    return;
+                }
+                nameField->selectAll();
+                QTest::keyClicks(nameField, saveAs);
+                QTest::keyClick(nameField, Qt::Key_Return);
+                return;
+            }
+        });
+        watch.start();
+        const bool exported = j.use(u"Export..."_s);
+        watch.stop();
+        STEP(exported, u"History has Export"_s);
+        STEP(sawBox, u"Export asks where to save"_s);
+        STEP(j.waitFor(u"Saved "_s, 5000, Match::StartsWith), u"a toast says the list was saved"_s);
+        STEP(j.waitFor(QFileInfo(saveAs).fileName(), 1000, Match::Contains), u"the toast names the file"_s);
+        // The demo's library only counts; the real one writes the file.
+        if (real) {
+            QFile saved(saveAs);
+            STEP(saved.open(QIODevice::ReadOnly), u"the file is there"_s);
+            STEP(QString::fromUtf8(saved.readAll()).contains(song), u"the file holds the song"_s);
+        }
+        finish(j);
+    }
+
+    // 7. Timers: the sleep timer set, counting, off; an alarm set, changed and turned off.
+    void timers()
+    {
+        FakeStation fake;
+        tune(fake);
+        QVERIFY(fake.listen());
+        App app(!journey::wantsReal());
+        app.settings().setVolume(6);
+        Journey j(&app.window(), journey::shotsDir(), name(u"7-timers"_s));
+        start(j);
+        const QString station = playSomething(j, fake);
+        STEP(!station.isEmpty(), u"a station plays"_s);
+        STEP(j.use(u"Sleep timer"_s), u"the bar has Sleep timer"_s);
+        STEP(j.waitFor(u"Stop playing after"_s), u"the sleep menu opens"_s);
+        STEP(j.pick(u"15 minutes"_s), u"15 minutes can be chosen"_s);
+        STEP(j.waitFor(u"15:00"_s, 3000, Match::Contains) || j.waitFor(u"14:5"_s, 3000, Match::Contains),
+             u"the bar shows the time left"_s);
+        if (journey::wantsReal()) {
+            STEP(j.waitFor(u"14:5"_s, 5000, Match::Contains), u"the time left counts down"_s);
+        }
+        j.shot(u"sleep timer on"_s);
+        STEP(j.use(u"Sleep timer: "_s, Match::StartsWith), u"the time left opens the menu again"_s);
+        STEP(j.pick(u"Turn the timer off"_s), u"the timer can be turned off"_s);
+        STEP(j.waitFor(u"Sleep timer"_s, 3000, Match::Exact), u"the bar shows the plain Sleep timer again"_s);
+        // An alarm needs a favourite to wake with.
+        if (journey::wantsReal()) {
+            STEP(app.favouriteCount() > 0, u"the station added is a favourite"_s);
+        }
+        if (j.keysOnly()) {
+            j.key(Qt::Key_F10);
+        } else {
+            STEP(j.click(u"Main menu"_s), u"the main menu is at the top"_s);
+        }
+        STEP(j.pick(u"Wake me with a station..."_s), u"the main menu offers the alarm"_s);
+        STEP(j.waitFor(u"Wake me with a station"_s), u"the alarm sheet opens"_s);
+        STEP(j.focusFault().isEmpty(), u"the sheet has the keyboard: "_s + j.focusFault());
+        STEP(j.use(u"Set alarm"_s), u"the alarm can be set"_s);
+        STEP(j.waitFor(u"Alarm set: "_s, 5000, Match::StartsWith), u"a toast says when it wakes"_s);
+        j.shot(u"alarm set"_s);
+        // Change it: the menu names it now.
+        if (j.keysOnly()) {
+            j.key(Qt::Key_F10);
+        } else {
+            j.click(u"Main menu"_s);
+        }
+        STEP(j.pick(u"Alarm "_s, Match::StartsWith), u"the main menu names the alarm"_s);
+        STEP(j.waitFor(u"Save"_s), u"the alarm opens to change"_s);
+        STEP(j.use(u"Turn off"_s), u"the alarm can be turned off"_s);
+        STEP(j.waitGone(u"Wake me with a station"_s, 3000, Match::Exact), u"the sheet closes"_s);
+        if (j.keysOnly()) {
+            j.key(Qt::Key_F10);
+        } else {
+            j.click(u"Main menu"_s);
+        }
+        STEP(j.waitFor(u"Wake me with a station..."_s), u"the menu no longer names an alarm"_s);
+        j.key(Qt::Key_Escape);
+        finish(j);
+    }
+
+    // 8. Settings: theme and text size follow at once; the switches of what is sent.
+    void settings()
+    {
+        App app(!journey::wantsReal());
+        Journey j(&app.window(), journey::shotsDir(), name(u"8-settings"_s));
+        start(j);
+        if (j.keysOnly()) {
+            j.keys(QKeySequence(Qt::CTRL | Qt::Key_Comma));
+        } else {
+            STEP(j.click(u"Main menu"_s), u"the main menu is at the top"_s);
+            STEP(j.pick(u"Settings"_s), u"the main menu has Settings"_s);
+        }
+        STEP(j.waitFor(u"Settings"_s), u"Settings opens"_s);
+        STEP(j.focusFault().isEmpty(), u"Settings has the keyboard: "_s + j.focusFault());
+        STEP(j.use(u"Appearance"_s), u"Settings has Appearance"_s);
+        const tk::ui::Theme was = tk::ui::theme();
+        const QString other = was == tk::ui::Theme::Light ? u"Dark"_s : u"Light"_s;
+        STEP(j.use(other), u"a theme can be chosen"_s);
+        STEP(QTest::qWaitFor([&] { return tk::ui::theme() != was; }, 2000), u"the theme follows at once"_s);
+        j.shot(u"theme "_s + other);
+        const qreal size = tk::ui::textSize();
+        const int font = app.window().font().pointSize();
+        STEP(j.use(u"150%"_s), u"a larger text can be chosen"_s);
+        STEP(QTest::qWaitFor([&] { return tk::ui::textSize() != size; }, 2000), u"the text size follows at once"_s);
+        j.note(u"font %1 pt, now %2 pt"_s.arg(font).arg(app.window().font().pointSize()));
+        j.shot(u"text 150%"_s);
+        STEP(j.use(u"100%"_s), u"the text size can go back"_s);
+        STEP(j.use(u"Stations"_s), u"Settings has Stations"_s);
+        STEP(j.scrollTo(u"What Radiobird sends"_s), u"What Radiobird sends is on Stations"_s);
+        for (const QString& each : {u"Search the online list too"_s, u"Count my plays in the station list"_s,
+                                    u"Get covers for songs"_s, u"Update the list every day"_s}) {
+            STEP(j.scrollTo(each), u"the switch is there: "_s + each);
+            QWidget* toggle = j.find(each);
+            auto* box = qobject_cast<QAbstractButton*>(toggle);
+            STEP(box != nullptr && box->isChecked(), u"on at first: "_s + each);
+            STEP(j.use(toggle), u"it can be turned off: "_s + each);
+            STEP(QTest::qWaitFor([&] { return !box->isChecked(); }, 2000), u"it shows off: "_s + each);
+        }
+        STEP(j.scrollTo(u"Also sent: "_s, Match::StartsWith), u"what else is sent is said"_s);
+        QWidget* also = j.find(u"Also sent: "_s, Match::StartsWith);
+        STEP(also != nullptr, u"what else is sent is said"_s);
+        STEP(!Journey::wordsOf(also).contains(u"daily"_s), u"it does not speak of a daily update that is off"_s);
+        j.shot(u"sends off"_s);
+        j.key(Qt::Key_Escape);
+        STEP(j.waitGone(u"What Radiobird sends"_s), u"Esc closes Settings"_s);
+        STEP(j.focusFault().isEmpty(), u"the keyboard is back: "_s + j.focusFault());
+        finish(j);
+    }
+
+    // 9. Leaving: closing keeps it in the tray, the tray brings it back, a second start raises
+    // it, and Quit quits.
+    void leaving()
+    {
+        App app(!journey::wantsReal());
+        Journey j(&app.window(), journey::shotsDir(), name(u"9-leaving"_s));
+        start(j);
+        ui::Desk& desk = *app.window().desk();
+        desk.setTrayAvailable(true);
+        STEP(desk.tray() != nullptr, u"the tray is there"_s);
+        // Closed as the desktop closes it: by its close button, or from the keyboard with Alt+F4,
+        // which the desktop takes and turns into a close.
+        if (j.keysOnly()) {
+            QTest::keyClick(app.window().windowHandle(), Qt::Key_F4, Qt::AltModifier);
+        }
+        app.window().close();
+        // Its title says what goes on: playing on, or only waiting in the tray.
+        STEP(j.waitFor(u"Quit instead"_s), u"closing tells where Radiobird went"_s);
+        STEP(j.sees(app.demo() ? u"Radiobird keeps playing"_s : u"Radiobird is in the tray"_s),
+             u"the note says whether it plays on"_s);
+        STEP(j.focusFault().isEmpty(), u"the note has the keyboard: "_s + j.focusFault());
+        j.shot(u"close note"_s);
+        STEP(j.sees(u"Quit instead"_s), u"the note offers to quit instead"_s);
+        STEP(j.use(u"Close"_s), u"the note can be put away"_s);
+        STEP(QTest::qWaitFor([&] { return !app.window().isVisible(); }, 3000), u"the window goes to the tray"_s);
+        // The tray's menu.
+        QMenu* menu = desk.tray()->menu();
+        STEP(menu != nullptr, u"the tray has a menu"_s);
+        QAction* open = nullptr;
+        QAction* quit = nullptr;
+        const auto actions = menu->actions();
+        for (QAction* a : actions) {
+            if (a->text() == u"Open Radiobird") {
+                open = a;
+            } else if (a->text() == u"Quit") {
+                quit = a;
+            }
+        }
+        STEP(open != nullptr && quit != nullptr, u"the tray's menu has Open Radiobird and Quit"_s);
+        open->trigger();
+        STEP(QTest::qWaitFor([&] { return app.window().isVisible(); }, 3000), u"Open Radiobird brings the window back"_s);
+        // A second start raises the first.
+        if (j.keysOnly()) {
+            QTest::keyClick(app.window().windowHandle(), Qt::Key_F4, Qt::AltModifier);
+        }
+        app.window().close();
+        STEP(QTest::qWaitFor([&] { return !app.window().isVisible(); }, 3000), u"closed again, without the note"_s);
+        const QString key = u"radiobird-journey-%1"_s.arg(QCoreApplication::applicationPid());
+        core::SingleInstance first(key);
+        QObject::connect(&first, &core::SingleInstance::commandReceived, &desk, [&desk](const QJsonObject& command) {
+            if (command.value(u"command"_s).toString() == u"activate") {
+                desk.raiseWindow();
+            }
+        });
+        core::SingleInstance second(key);
+        STEP(second.isSecondary(), u"a second start finds the first"_s);
+        STEP(second.sendToPrimary(QJsonObject{{u"command"_s, u"activate"_s}}), u"it asks the first to show"_s);
+        STEP(QTest::qWaitFor([&] { return app.window().isVisible(); }, 3000), u"the first window shows"_s);
+        // Quit.
+        QSignalSpy quits(&desk, &ui::Desk::quitRequested);
+        if (j.keysOnly()) {
+            // Sent straight to the window: after Quit there is no keyboard left to look for.
+            j.note(u"key Ctrl+Q"_s);
+            QTest::keyClick(app.window().windowHandle(), Qt::Key_Q, Qt::ControlModifier);
+        } else {
+            STEP(j.click(u"Main menu"_s), u"the main menu is at the top"_s);
+            STEP(j.pick(u"Quit"_s), u"the main menu has Quit"_s);
+        }
+        STEP(QTest::qWaitFor([&] { return quits.size() == 1; }, 3000), u"Quit quits"_s);
         finish(j);
     }
 
@@ -551,7 +967,8 @@ private Q_SLOTS:
         }
         App app(!journey::wantsReal());
         Journey j(&app.window(), dir, name(u"tour"_s));
-        const QStringList places{u"Home"_s, u"Browse"_s, u"Favourites"_s, u"History"_s, u"Recordings"_s};
+        const QStringList places{u"Home"_s,       u"Browse"_s,      u"Favourites"_s,
+                                 u"History"_s,    u"Recordings"_s,  u"Now-playing"_s};
         for (int place = 0; place < places.size(); ++place) {
             app.window().openPlace(place);
             QTest::qWait(300);
@@ -560,6 +977,13 @@ private Q_SLOTS:
             QVERIFY(out.open(QIODevice::WriteOnly | QIODevice::Text));
             out.write(Journey::accessibleTree(&app.window()).toUtf8());
         }
+        // Settings, a sheet over the window.
+        app.window().openSettings();
+        QTest::qWait(300);
+        j.shot(u"Settings"_s);
+        QFile settings(QDir(dir).filePath(u"a11y-settings.txt"_s));
+        QVERIFY(settings.open(QIODevice::WriteOnly | QIODevice::Text));
+        settings.write(Journey::accessibleTree(&app.window()).toUtf8());
         j.writeLog();
     }
 };

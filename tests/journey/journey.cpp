@@ -353,14 +353,17 @@ bool Journey::scrollTo(const QString& words, Match match)
     }
     QWidget* port = area->viewport();
     const QPoint middle = port->rect().center();
-    int was = -1;
-    for (int i = 0; i < 40 && find(words, match) == nullptr && area->verticalScrollBar()->value() != was; ++i) {
-        was = area->verticalScrollBar()->value();
-        // A notch of the wheel, as a person rolls it.
-        QWheelEvent wheel(QPointF(middle), QPointF(port->mapToGlobal(middle)), QPoint(), QPoint(0, -120), Qt::NoButton,
-                          Qt::NoModifier, Qt::NoScrollPhase, false);
-        QApplication::sendEvent(port, &wheel);
-        settle();
+    // Down first; at the end, back up, as a person who rolled past it.
+    for (const int notch : {-120, 120}) {
+        int was = -1;
+        for (int i = 0; i < 40 && find(words, match) == nullptr && area->verticalScrollBar()->value() != was; ++i) {
+            was = area->verticalScrollBar()->value();
+            // A notch of the wheel, as a person rolls it.
+            QWheelEvent wheel(QPointF(middle), QPointF(port->mapToGlobal(middle)), QPoint(), QPoint(0, notch),
+                              Qt::NoButton, Qt::NoModifier, Qt::NoScrollPhase, false);
+            QApplication::sendEvent(port, &wheel);
+            settle();
+        }
     }
     shot(u"scroll to " + words);
     return find(words, match) != nullptr;
@@ -719,7 +722,9 @@ QString Journey::focusName() const
 
 QString Journey::focusFault() const
 {
-    if (QApplication::activePopupWidget() != nullptr) {
+    // In the tray, the window has no keyboard to give.
+    if (const QWidget* window = m_window.data();
+        QApplication::activePopupWidget() != nullptr || window == nullptr || !window->isVisible()) {
         return {};
     }
     QWidget* focus = QApplication::focusWidget();
@@ -757,6 +762,18 @@ QString Journey::focusFault() const
 
 void Journey::checkFocus()
 {
+    // A desktop box (Save as) gone, the desktop makes the window active again; offscreen nothing
+    // does, so do what it does before asking where the keyboard is.
+    // So too when the window comes back from the tray: the desktop activates it and Qt gives the
+    // keyboard back to the part that had it.
+    if (QWidget* window = m_window.data(); window != nullptr && QApplication::focusWidget() == nullptr &&
+                                           window->isVisible() && QGuiApplication::platformName() == u"offscreen") {
+        window->activateWindow();
+        (void)QTest::qWaitForWindowActive(window, 1000);
+        if (QWidget* had = window->focusWidget(); QApplication::focusWidget() == nullptr && had != nullptr) {
+            had->setFocus(Qt::ActiveWindowFocusReason);
+        }
+    }
     const QString fault = focusFault();
     if (!fault.isEmpty()) {
         const QString line = u"after \""_s + (m_trail.isEmpty() ? QString() : m_trail.last()) + u"\" (picture %1): "_s.arg(m_step) + fault;
@@ -838,14 +855,21 @@ bool Journey::use(const QString& words, Match match)
     if (group != nullptr && group->exclusive() && !member->isChecked()) {
         // One of a group (the rail, a segment) is one Tab stop: Tab to the chosen one, or the
         // first when none is chosen, then the arrows.
+        // With none chosen, Qt keeps the one last used as the stop.
         QAbstractButton* stop = group->checkedButton();
         const auto buttons = group->buttons();
+        for (QAbstractButton* each : buttons) {
+            if (stop == nullptr && shown(each) && (each->focusPolicy() & Qt::TabFocus) != 0) {
+                stop = each;
+            }
+        }
         for (QAbstractButton* each : buttons) {
             if (stop == nullptr && shown(each)) {
                 stop = each;
             }
         }
         if (stop == nullptr || !tabToWidget(stop)) {
+            note(u"the group of \""_s + words + u"\" is never reached at "_s + nameOf(stop));
             return false;
         }
         // The arrow that points at it from the chosen one, as Qt moves among a group's buttons.
