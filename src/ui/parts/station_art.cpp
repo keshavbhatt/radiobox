@@ -6,6 +6,7 @@
 #include "ui/parts/text_lines.h"
 
 #include <QApplication>
+#include <QElapsedTimer>
 #include <QImageReader>
 #include <QPainter>
 #include <QPainterPath>
@@ -55,6 +56,10 @@ constexpr char kWantsLogo[] = "rbWantsLogo";
 /// Logos fetched at once, and how often the fetches are checked against what is on the screen.
 constexpr int kFetchesAtOnce = 4;
 constexpr int kSweepMs = 400;
+/// A fetch that has not answered in this time (a server that is slow or does not answer) stops
+/// holding its place, so the logos after it are not kept waiting; at most this many are open.
+constexpr int kSlowMs = 1500;
+constexpr int kMostOpen = 16;
 /// How far from square a logo may be and still fill its tile, cut at the sides.
 constexpr qreal kSquareEnough = 1.25;
 
@@ -80,6 +85,7 @@ public:
         m_remote.clear();
         m_queue.clear();
         m_fetching = 0;
+        m_open = 0;
         if (logos != nullptr) {
             connect(logos, &model::Logos::fetched, this,
                     [this](const QString& address, const QString& file) { answered(address, file); });
@@ -152,9 +158,21 @@ private:
             None,
         };
         State state = Waiting;
+        /// A fetch that took too long and no longer holds a place among the few at once.
+        bool slow = false;
+        QElapsedTimer since;
         QString file;
         QList<QPointer<QWidget>> askers;
     };
+
+    /// A fetch ends, answered or stopped: its place is free again.
+    void ended(const Remote& remote)
+    {
+        --m_open;
+        if (!remote.slow) {
+            --m_fetching;
+        }
+    }
 
     explicit LogoLoader(QObject* parent)
         : QObject(parent)
@@ -177,7 +195,7 @@ private:
     {
         m_pumpSoon = false;
         model::Logos* logos = m_logos.data();
-        while (logos != nullptr && m_fetching < kFetchesAtOnce && !m_queue.isEmpty()) {
+        while (logos != nullptr && m_fetching < kFetchesAtOnce && m_open < kMostOpen && !m_queue.isEmpty()) {
             const QString address = m_queue.takeLast();
             const auto it = m_remote.find(address);
             if (it == m_remote.end()) {
@@ -189,17 +207,23 @@ private:
                 continue;
             }
             it->state = Remote::Fetching;
+            it->slow = false;
+            it->since.start();
             ++m_fetching;
+            ++m_open;
             logos->fetch(address);
         }
-        if (m_fetching > 0 || !m_queue.isEmpty()) {
-            m_sweep.start();
+        if (m_open > 0 || !m_queue.isEmpty()) {
+            if (!m_sweep.isActive()) {
+                m_sweep.start();
+            }
         } else {
             m_sweep.stop();
         }
     }
 
-    /// Stops the fetches nothing on the screen wants any more.
+    /// Stops the fetches nothing on the screen wants any more, and lets the next ones start beside
+    /// those that are slow to answer.
     void sweep()
     {
         model::Logos* logos = m_logos.data();
@@ -209,9 +233,13 @@ private:
         for (auto it = m_remote.begin(); it != m_remote.end();) {
             if (it->state == Remote::Fetching && !wanted(*it, it.key())) {
                 logos->cancel(it.key());
-                --m_fetching;
+                ended(*it);
                 it = m_remote.erase(it);
             } else {
+                if (it->state == Remote::Fetching && !it->slow && it->since.elapsed() > kSlowMs) {
+                    it->slow = true;
+                    --m_fetching;
+                }
                 ++it;
             }
         }
@@ -225,7 +253,7 @@ private:
             return;
         }
         if (it->state == Remote::Fetching) {
-            --m_fetching;
+            ended(*it);
         }
         it->state = file.isEmpty() ? Remote::None : Remote::Done;
         it->file = file;
@@ -259,7 +287,9 @@ private:
     QPointer<model::Logos> m_logos;
     QHash<QString, Remote> m_remote;
     QStringList m_queue;
+    /// Fetches holding a place, and all those not answered yet.
     int m_fetching = 0;
+    int m_open = 0;
     bool m_pumpSoon = false;
     QTimer m_sweep;
 };

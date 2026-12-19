@@ -81,6 +81,38 @@ void pointerClick(QWidget* widget, const QPoint& at)
 
 /// `pick:<kind>=<key>`: opens a filter's list and chooses `key` in it with the pointer, timed;
 /// `pick:<kind>` only opens it.
+/// Clicks the choice named by `key` (its code, any case of it, or its shown name) in the open
+/// list. The real station list fills the list a moment after it opens: look again for some seconds.
+void pickWhenListed(ui::ChoiceBox* box, const QString& key, const QString& kind, int left)
+{
+    QAbstractItemView* view = box->openList();
+    int at = box->findData(key);
+    if (at < 0) {
+        at = box->findData(key, Qt::UserRole, Qt::MatchFixedString);
+    }
+    if (at < 0) {
+        at = box->findText(key, Qt::MatchFixedString);
+    }
+    if (at < 0) {
+        at = box->findText(key, Qt::MatchStartsWith);
+    }
+    if ((at < 0 || view == nullptr) && left > 0) {
+        QTimer::singleShot(500, box, [box, key, kind, left] { pickWhenListed(box, key, kind, left - 1); });
+        return;
+    }
+    if (at < 0 || view == nullptr) {
+        qWarning("RADIOBIRD_DEBUG_OPEN: no %s \"%s\" among %d", qPrintable(kind), qPrintable(key), box->count());
+        return;
+    }
+    const auto* narrowed = qobject_cast<const QAbstractProxyModel*>(view->model());
+    const QModelIndex index = narrowed->mapFromSource(box->model()->index(at, 0));
+    view->scrollTo(index);
+    QElapsedTimer chosen;
+    chosen.start();
+    pointerClick(view->viewport(), view->visualRect(index).center());
+    qInfo("RADIOBIRD_DEBUG_OPEN: %s chosen in %lld ms", qPrintable(kind), chosen.elapsed());
+}
+
 void pickFilter(MainWindow& window, const QString& rest)
 {
     const QString kind = rest.section(u'=', 0, 0);
@@ -98,21 +130,7 @@ void pickFilter(MainWindow& window, const QString& rest)
     if (key.isEmpty()) {
         return;
     }
-    QTimer::singleShot(800, box, [box, key, kind] {
-        QAbstractItemView* view = box->openList();
-        const int at = box->findData(key);
-        if (at < 0 || view == nullptr) {
-            qWarning("RADIOBIRD_DEBUG_OPEN: no %s \"%s\"", qPrintable(kind), qPrintable(key));
-            return;
-        }
-        const auto* narrowed = qobject_cast<const QAbstractProxyModel*>(view->model());
-        const QModelIndex index = narrowed->mapFromSource(box->model()->index(at, 0));
-        view->scrollTo(index);
-        QElapsedTimer chosen;
-        chosen.start();
-        pointerClick(view->viewport(), view->visualRect(index).center());
-        qInfo("RADIOBIRD_DEBUG_OPEN: %s chosen in %lld ms", qPrintable(kind), chosen.elapsed());
-    });
+    QTimer::singleShot(800, box, [box, key, kind] { pickWhenListed(box, key, kind, 12); });
 }
 
 /// `filter:<kind>=<key>`: country, language, style, quality or format set as if chosen.

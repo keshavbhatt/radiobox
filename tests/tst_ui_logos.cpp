@@ -160,6 +160,49 @@ private Q_SLOTS:
         ui::setLogos(nullptr);
     }
 
+    // A server that does not answer stops holding its place after a moment: the logos after it
+    // are fetched beside it, not after its time runs out. A few more, never many.
+    void aSlowServerDoesNotHoldTheOthers()
+    {
+        HeldLogos logos;
+        ui::setLogos(&logos);
+        ListPage page(u"Logos"_s);
+        auto* list = new ui::RecycleList(
+            [](int /*kind*/, QWidget* parent) { return new ui::StationRow({}, parent); },
+            [](QWidget* row, int index) {
+                ui::model::Station s;
+                s.id = QString::number(index);
+                s.name = u"Station %1"_s.arg(index);
+                s.logoAddress = addressOf(index);
+                static_cast<ui::StationRow*>(row)->setStation(s);
+            },
+            page.widget());
+        page.body()->addWidget(list);
+        list->setCount(kStations);
+        page.resize(1000, 700);
+        page.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&page));
+        QTRY_COMPARE(logos.open.size(), kAtOnce);
+        const QStringList first = logos.open;
+        // None answers: within two seconds the next few have started too.
+        QTRY_VERIFY_WITH_TIMEOUT(logos.open.size() >= kAtOnce * 2, 2500);
+        QVERIFY(logos.open.size() <= 16);
+        for (const QString& address : first) {
+            QVERIFY(logos.open.contains(address));
+        }
+        // The slow one answers at last and is painted like any other.
+        QImage blue(64, 64, QImage::Format_RGB32);
+        blue.fill(Qt::blue);
+        const QString file = m_dir.filePath(u"blue.png"_s);
+        QVERIFY(blue.save(file));
+        logos.answer(first.constFirst(), file);
+        auto* row = qobject_cast<ui::StationRow*>(list->row(indexOf(first.constFirst())));
+        QVERIFY(row != nullptr);
+        auto* art = row->findChild<ui::StationArt*>();
+        QTRY_VERIFY(art->grab().toImage().pixelColor(art->width() / 2, art->height() / 2) == QColor(Qt::blue));
+        ui::setLogos(nullptr);
+    }
+
     void keptOnDiskAndNotAskedAgain()
     {
         app::LogoFetcher fetcher(m_dir.filePath(u"logos"_s));
