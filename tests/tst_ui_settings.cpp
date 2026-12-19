@@ -7,6 +7,7 @@
 #include "app/adapters/options_adapter.h"
 #include "core/settings/settings.h"
 #include "core/settings/settings_keys.h"
+#include "platform/autostart.h"
 #include "services/catalogue/catalogue.h"
 #include "services/library/history.h"
 #include "services/library/library.h"
@@ -24,6 +25,8 @@
 
 #include <QApplication>
 #include <QComboBox>
+#include <QDir>
+#include <QFileInfo>
 #include <QLabel>
 #include <QPushButton>
 #include <QSettings>
@@ -180,6 +183,35 @@ private Q_SLOTS:
 
         m_settings->setTastes({u"jazz"_s, u"lofi"_s});
         QCOMPARE(m_stations->tastes(), (QStringList{u"jazz"_s, u"lofi"_s}));
+    }
+
+    void startWithTheComputerGoesBackOffWhenRefused()
+    {
+        // The entry cannot be written (a folder stands where it goes): the switch goes back
+        // off and the window is told why, as when a Flatpak's portal says no.
+        qunsetenv("FLATPAK_ID");
+        const QString entry = platform::Autostart::entryPath();
+        QVERIFY(!QFileInfo::exists(entry));
+        QVERIFY(QDir().mkpath(entry));
+        tk::ui::SettingsSheet* sheet = ui::settingsSheet(
+            nullptr, ui::SettingsContext{.options = m_options.get(), .catalogue = m_stations.get(), .trayAvailable = true});
+        auto* start = sheet->findChild<tk::ui::Switch*>(u"startWithComputer"_s);
+        QVERIFY(start != nullptr);
+        QSignalSpy problem(m_options.get(), &ui::model::Options::problem);
+        start->click();
+        QVERIFY(!start->isChecked());
+        QVERIFY(!m_settings->startWithComputer());
+        QCOMPARE(problem.size(), 1);
+        QVERIFY(problem.first().first().toString().contains(u"did not allow"_s));
+        QVERIFY(QDir().rmdir(entry));
+        // Written this time.
+        start->click();
+        QVERIFY(start->isChecked());
+        QVERIFY(QFileInfo::exists(entry));
+        QCOMPARE(problem.size(), 1);
+        start->click();
+        QVERIFY(!QFileInfo::exists(entry));
+        delete sheet;
     }
 
     void oldSongsAreForgotten()

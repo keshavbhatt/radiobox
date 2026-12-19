@@ -54,6 +54,8 @@ public:
 private:
     void apply(ui::model::Option option);
     void forgetOldSongs();
+    /// Starting with the computer was refused: the switch goes back off and the window says so.
+    void putBackStartWithComputer();
 
     core::Settings& m_settings;
     services::catalogue::Catalogue& m_catalogue;
@@ -64,6 +66,7 @@ private:
     QHash<QString, ui::model::Option> m_options;
     QTimer m_daily;
     bool m_failed = false;
+    bool m_puttingBack = false;
 };
 
 } // namespace radiobird::app

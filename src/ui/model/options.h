@@ -108,6 +108,9 @@ Q_SIGNALS:
     void stationListChanged();
     void audioOutputsChanged();
     void hiddenStationsChanged();
+    /// A choice could not be carried out and was put back, said in plain words: the window
+    /// shows it as a toast.
+    void problem(const QString& text);
 };
 
 } // namespace radiobird::ui::model

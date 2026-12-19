@@ -1,3 +1,4 @@
+#include "platform/autostart.h"
 #include "platform/media_controls.h"
 #include "platform/mpris/mpris_adaptors.h"
 #include "platform/notices.h"
@@ -7,13 +8,17 @@
 #include <QDBusArgument>
 #include <QDBusConnection>
 #include <QDBusConnectionInterface>
+#include <QDBusContext>
+#include <QDBusError>
 #include <QDBusMessage>
+#include <QDBusObjectPath>
 #include <QDBusPendingCall>
 #include <QDBusVariant>
 #include <QProcess>
 #include <QSignalSpy>
 #include <QStandardPaths>
 #include <QTest>
+#include <QTimer>
 
 using namespace Qt::StringLiterals;
 using namespace radiobird::platform;
@@ -95,6 +100,46 @@ public Q_SLOTS:
     }
 };
 
+/// The Background portal of a Flatpak: answers each request on the path the caller's token
+/// names, with a yes or a no as the test sets.
+class FakeBackgroundPortal : public QObject, protected QDBusContext
+{
+    Q_OBJECT
+    Q_CLASSINFO("D-Bus Interface", "org.freedesktop.portal.Background")
+
+public:
+    uint response = 0;
+    bool grant = true;
+    bool fail = false;
+    QList<QVariantMap> asked;
+
+public Q_SLOTS:
+    QDBusObjectPath RequestBackground(const QString& parent, const QVariantMap& options)
+    {
+        Q_UNUSED(parent)
+        asked << options;
+        if (fail) {
+            sendErrorReply(QDBusError::AccessDenied, u"refused"_s);
+            return {};
+        }
+        QString sender = message().service().mid(1);
+        sender.replace(u'.', u'_');
+        const QString path =
+            u"/org/freedesktop/portal/desktop/request/"_s + sender + u'/' + options.value(u"handle_token"_s).toString();
+        QDBusConnection bus = connection();
+        const uint answer = response;
+        const bool granted = grant;
+        // The answer comes after the reply, as the portal's dialog takes a while.
+        QTimer::singleShot(20, this, [bus, path, answer, granted]() mutable {
+            QDBusMessage signal =
+                QDBusMessage::createSignal(path, u"org.freedesktop.portal.Request"_s, u"Response"_s);
+            signal << answer << QVariantMap{{u"background"_s, granted}, {u"autostart"_s, granted}};
+            bus.send(signal);
+        });
+        return QDBusObjectPath(path);
+    }
+};
+
 /// The desktop's media controls: what MPRIS shows of the controls, what its calls ask of the
 /// app, and the whole service on a private bus; logind's sleep signal for the wake watcher.
 class TestPlayerMpris : public QObject
@@ -127,7 +172,7 @@ private Q_SLOTS:
 
     void cleanupTestCase()
     {
-        for (const QString& name : {u"a"_s, u"b"_s, u"c"_s, u"d"_s, u"n"_s}) {
+        for (const QString& name : {u"a"_s, u"b"_s, u"c"_s, u"d"_s, u"n"_s, u"p"_s}) {
             QDBusConnection::disconnectFromBus(name);
         }
         if (m_daemon.state() != QProcess::NotRunning) {
@@ -429,6 +474,56 @@ private Q_SLOTS:
         QCOMPARE(notifications.replaced.last(), first);
         QVERIFY(server.unregisterService(u"org.freedesktop.Notifications"_s));
         server.unregisterObject(u"/org/freedesktop/Notifications"_s);
+    }
+
+    void theAutostartPortalsNoTurnsItBackOff()
+    {
+        if (m_address.isEmpty()) {
+            QSKIP("no dbus-daemon for a private bus");
+        }
+        FakeBackgroundPortal portal;
+        QDBusConnection server = bus(u"p"_s);
+        QVERIFY(server.registerObject(u"/org/freedesktop/portal/desktop"_s, &portal, QDBusConnection::ExportAllSlots));
+        QVERIFY(server.registerService(u"org.freedesktop.portal.Desktop"_s));
+        qputenv("FLATPAK_ID", "com.ktechpit.radiobird");
+        QObject context;
+        int refused = 0;
+        const auto onRefused = [&refused] { ++refused; };
+
+        // A yes: nothing to put back.
+        QVERIFY(Autostart::set(true, &context, onRefused));
+        QTRY_COMPARE_WITH_TIMEOUT(portal.asked.size(), 1, kWait);
+        QVERIFY(portal.asked.last().value(u"autostart"_s).toBool());
+        QCOMPARE(portal.asked.last().value(u"commandline"_s).toStringList().mid(0, 2),
+                 (QStringList{u"radiobird"_s, u"--autostart"_s}));
+        QTest::qWait(300);
+        QCOMPARE(refused, 0);
+
+        // The user says no in the portal's dialog, or closes it.
+        portal.grant = false;
+        QVERIFY(Autostart::set(true, &context, onRefused));
+        QTRY_COMPARE_WITH_TIMEOUT(refused, 1, kWait);
+        portal.grant = true;
+        portal.response = 1;
+        QVERIFY(Autostart::set(true, &context, onRefused));
+        QTRY_COMPARE_WITH_TIMEOUT(refused, 2, kWait);
+
+        // Turning it off has nothing to put back.
+        portal.response = 0;
+        portal.grant = false;
+        QVERIFY(Autostart::set(false, &context, onRefused));
+        QTRY_COMPARE_WITH_TIMEOUT(portal.asked.size(), 4, kWait);
+        QVERIFY(!portal.asked.last().value(u"autostart"_s).toBool());
+        QTest::qWait(300);
+        QCOMPARE(refused, 2);
+
+        // The portal fails: the same as a no.
+        portal.fail = true;
+        QVERIFY(Autostart::set(true, &context, onRefused));
+        QTRY_COMPARE_WITH_TIMEOUT(refused, 3, kWait);
+        qunsetenv("FLATPAK_ID");
+        QVERIFY(server.unregisterService(u"org.freedesktop.portal.Desktop"_s));
+        server.unregisterObject(u"/org/freedesktop/portal/desktop"_s);
     }
 
     void wakeFromLogind()

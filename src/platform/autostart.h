@@ -1,6 +1,9 @@
 #pragma once
 
+#include <QObject>
 #include <QString>
+
+#include <functional>
 
 namespace radiobird::platform {
 
@@ -17,8 +20,9 @@ public:
     /// The command line argument an automatic start carries.
     static constexpr QStringView kArgument = u"--autostart";
 
-    /// Turns it on or off; false when it could not be written.
-    static bool set(bool on);
+    /// Turns it on or off; false when it could not be written. In a Flatpak the portal may ask
+    /// the user first: `refused` runs later, while `context` lives, if turning it on was refused.
+    static bool set(bool on, QObject* context = nullptr, std::function<void()> refused = {});
     [[nodiscard]] static bool isSet();
     /// The desktop entry written, for the tests.
     [[nodiscard]] static QString entryPath();

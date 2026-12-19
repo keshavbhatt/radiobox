@@ -68,6 +68,13 @@
     </message>
 </context>
 <context>
+    <name>radiobird::app::OptionsAdapter</name>
+    <message>
+        <source>The desktop did not allow Radiobird to start with the computer, so it is off again.</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>radiobird::app::PlayerAdapter</name>
     <message>
         <source>Nothing was saved: no song started from its beginning while recording. To keep a song joined in the middle, turn off &quot;Leave out songs that did not play from their start&quot; in Settings, Recording.</source>

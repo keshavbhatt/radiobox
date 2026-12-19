@@ -354,15 +354,32 @@ void OptionsAdapter::apply(Option option)
             m_artwork.cancelAll();
         }
         break;
-    case Option::StartWithComputer:
-        if (!platform::Autostart::set(m_settings.startWithComputer())) {
+    case Option::StartWithComputer: {
+        if (m_puttingBack) {
+            break;
+        }
+        const bool on = m_settings.startWithComputer();
+        if (!platform::Autostart::set(on, this, [this] { putBackStartWithComputer(); })) {
             qWarning("Radiobird could not change starting with the computer");
+            if (on) {
+                putBackStartWithComputer();
+            }
         }
         break;
+    }
     default:
         // The player and the recorder read the rest themselves, when they change or as they act.
         break;
     }
+}
+
+void OptionsAdapter::putBackStartWithComputer()
+{
+    // Turned off again without asking the desktop a second time: nothing was set.
+    m_puttingBack = true;
+    m_settings.setStartWithComputer(false);
+    m_puttingBack = false;
+    Q_EMIT problem(tr("The desktop did not allow Radiobird to start with the computer, so it is off again."));
 }
 
 void OptionsAdapter::forgetOldSongs()

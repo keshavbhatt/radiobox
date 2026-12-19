@@ -9,9 +9,7 @@
 #include <QStandardPaths>
 
 #ifdef RADIOBIRD_HAVE_DBUS
-#include <QDBusConnection>
-#include <QDBusMessage>
-#include <QVariantMap>
+#include "platform/autostart_portal.h"
 #endif
 
 using namespace Qt::StringLiterals;
@@ -40,22 +38,6 @@ QStringList arguments()
     return list;
 }
 
-#ifdef RADIOBIRD_HAVE_DBUS
-bool askPortal(bool on)
-{
-    QDBusMessage ask = QDBusMessage::createMethodCall(u"org.freedesktop.portal.Desktop"_s,
-                                                      u"/org/freedesktop/portal/desktop"_s,
-                                                      u"org.freedesktop.portal.Background"_s, u"RequestBackground"_s);
-    QVariantMap options;
-    options.insert(u"reason"_s, QCoreApplication::translate("radiobird::platform", "To start with the computer"));
-    options.insert(u"autostart"_s, on);
-    options.insert(u"commandline"_s, QStringList{u"radiobird"_s} + arguments());
-    options.insert(u"dbus-activatable"_s, false);
-    ask << QString() << options;
-    return QDBusConnection::sessionBus().send(ask);
-}
-#endif
-
 } // namespace
 
 QString Autostart::entryPath()
@@ -71,12 +53,15 @@ bool Autostart::isSet()
     return QFile::exists(entryPath());
 }
 
-bool Autostart::set(bool on)
+bool Autostart::set(bool on, QObject* context, std::function<void()> refused)
 {
 #ifdef RADIOBIRD_HAVE_DBUS
     if (qEnvironmentVariableIsSet("FLATPAK_ID")) {
-        return askPortal(on);
+        return AutostartPortal::ask(on, QStringList{u"radiobird"_s} + arguments(), context, std::move(refused));
     }
+#else
+    Q_UNUSED(context)
+    Q_UNUSED(refused)
 #endif
     const QString path = entryPath();
     if (!on) {

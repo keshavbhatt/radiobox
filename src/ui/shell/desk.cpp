@@ -65,6 +65,9 @@ Desk::Desk(MainWindow& window, const Sources& sources)
     m_window.installEventFilter(this);
     setTrayAvailable(Tray::desktopHasTray());
     watchNotices();
+    if (m_options != nullptr) {
+        connect(m_options, &model::Options::problem, &m_window, &MainWindow::showProblem);
+    }
 }
 
 Desk::~Desk() = default;

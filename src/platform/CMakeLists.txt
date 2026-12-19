@@ -21,6 +21,8 @@ target_link_libraries(radiobird_platform PUBLIC radiobird_core Qt6::Network)
 
 if(TARGET Qt6::DBus)
     target_sources(radiobird_platform PRIVATE
+        autostart_portal.cpp
+        autostart_portal.h
         mpris/mpris_adaptors.cpp
         mpris/mpris_adaptors.h
         mpris/mpris_service.cpp
