@@ -43,7 +43,6 @@ private:
 
     bool m_firstStart = false;
     QString m_onlineText;
-    bool m_onlineFound = false;
 };
 
 class FakeLibrary : public Library

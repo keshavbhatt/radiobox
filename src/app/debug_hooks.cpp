@@ -67,6 +67,10 @@ void openFilter(MainWindow& window, const QString& rest)
     }
     box->setCurrentKey(key);
     Q_EMIT box->chosen();
+    // Chosen with the pointer: no keyboard focus ring left behind.
+    if (QWidget* focus = QApplication::focusWidget()) {
+        focus->clearFocus();
+    }
 }
 
 /// `row:hover=<i>` or `row:menu=<i>`: a row of the results under the pointer, or its menu open.
@@ -104,6 +108,10 @@ void open(MainWindow& window, ui::model::FakeData* data, const QString& step)
     } else if (what == u"bar"_s) {
         if (data == nullptr || !data->apply(step)) {
             qWarning("RADIOBIRD_DEBUG_OPEN: no bar state \"%s\"", qPrintable(rest));
+        }
+    } else if (what == u"online"_s) {
+        if (data == nullptr || !data->apply(step)) {
+            qWarning("RADIOBIRD_DEBUG_OPEN: no online state \"%s\"", qPrintable(rest));
         }
     } else if (what == u"settings"_s) {
         window.openSettings();

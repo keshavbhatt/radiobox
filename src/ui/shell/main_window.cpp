@@ -17,6 +17,7 @@
 
 #include <QAbstractButton>
 #include <QAction>
+#include <QApplication>
 #include <QButtonGroup>
 #include <QClipboard>
 #include <QDesktopServices>
@@ -263,6 +264,10 @@ void MainWindow::openPlace(int place)
         if (m_trail.size() > kTrailLength) {
             m_trail.removeFirst();
         }
+    }
+    // Focus in the page going away stays on the pages, not on the next page's first control.
+    if (QWidget* focus = QApplication::focusWidget(); focus != nullptr && m_pages->isAncestorOf(focus)) {
+        m_pages->setFocus(Qt::OtherFocusReason);
     }
     m_pages->setCurrentIndex(place);
     if (place == NowPlaying) {

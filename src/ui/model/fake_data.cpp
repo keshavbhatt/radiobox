@@ -288,9 +288,6 @@ int FakeCatalogue::searchCount(const SearchQuery& query) const
     if (keys == kJazzAac) {
         return kJazzAacCount;
     }
-    if (keys == kJazzHigh && m_onlineFound) {
-        return static_cast<int>(keys.size() + kJazzOnline.size());
-    }
     return static_cast<int>(keys.size());
 }
 
@@ -305,7 +302,6 @@ QStringList FakeCatalogue::suggestions(const QString& text) const
 void FakeCatalogue::searchOnline(const SearchQuery& query)
 {
     m_onlineText = query.text;
-    m_onlineFound = false;
 }
 
 void FakeCatalogue::cancelOnlineSearch()
@@ -326,7 +322,6 @@ void FakeCatalogue::answerOnline(const QString& how)
         for (Station& s : added) {
             s.isNew = true;
         }
-        m_onlineFound = true;
         Q_EMIT onlineSearchFinished(m_onlineText, added);
     } else {
         Q_EMIT onlineSearchUnavailable(m_onlineText);

@@ -1,0 +1,209 @@
+// Browse and the search: typing opens the results with Browse still marked, filters narrow them
+// and say so under the title, what the online list adds goes under the rows already there,
+// nothing found offers the suggestions, emptying the field goes back, and a Browse chip opens
+// its results with the field empty.
+
+#include "tk/ui/style.h"
+#include "tk/ui/surfaces.h"
+#include "tk/ui/testing.h"
+#include "ui/look.h"
+#include "ui/model/fake_data.h"
+#include "ui/model/sources.h"
+#include "ui/pages/browse_page.h"
+#include "ui/pages/results_page.h"
+#include "ui/parts/choice_box.h"
+#include "ui/shell/main_window.h"
+#include "ui/shell/top_bar.h"
+
+#include <QApplication>
+#include <QLineEdit>
+#include <QPushButton>
+#include <QTest>
+
+using namespace Qt::StringLiterals;
+using namespace radiobird::ui;
+
+namespace {
+
+struct Window
+{
+    model::FakeData data;
+    MainWindow window{Sources{*data.catalogue(), *data.library(), *data.player()}};
+
+    Window()
+    {
+        window.resize(1280, 800);
+        window.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&window));
+        QCoreApplication::processEvents();
+    }
+
+    void type(const QString& text)
+    {
+        window.topBar()->search()->setText(text);
+        QCoreApplication::processEvents();
+    }
+
+    [[nodiscard]] ResultsPage* results() const { return window.resultsPage(); }
+
+    void faultless()
+    {
+        QTest::qWait(20);
+        const QStringList faults = tk::ui::testing::allFaults(&window);
+        QVERIFY2(faults.isEmpty(), qPrintable(faults.join(u'\n')));
+    }
+};
+
+void choose(ChoiceBox* box, const QString& key)
+{
+    box->setCurrentKey(key);
+    Q_EMIT box->chosen();
+    QCoreApplication::processEvents();
+}
+
+} // namespace
+
+class TstUiSearch : public QObject
+{
+    Q_OBJECT
+
+private Q_SLOTS:
+    void initTestCase()
+    {
+        tk::ui::init(*qApp, lookConfig());
+        tk::ui::setAnimationsOff(true);
+        tk::ui::setTheme(tk::ui::Theme::Dark);
+    }
+
+    void typingOpensTheResults()
+    {
+        Window w;
+        w.window.openPlace(MainWindow::Browse);
+        w.type(u"jazz"_s);
+        QCOMPARE(w.window.currentPlace(), int(MainWindow::Results));
+        QCOMPARE(w.window.rail()->current(), int(MainWindow::Browse));
+        QCOMPARE(w.results()->titleText(), u"Jazz"_s);
+        QCOMPARE(w.results()->countText(), u"1,284 stations"_s);
+        QCOMPARE(w.results()->rowCount(), 8);
+        QCOMPARE(w.results()->stationAt(0).name, u"Jazz Cellar"_s);
+        QVERIFY(!w.results()->showsNothingFound());
+        w.faultless();
+
+        w.type(u"jazz "_s);
+        QCOMPARE(w.window.currentPlace(), int(MainWindow::Results));
+
+        w.type({});
+        QCOMPARE(w.window.currentPlace(), int(MainWindow::Browse));
+    }
+
+    void filtersNarrowAndSaySo()
+    {
+        Window w;
+        w.type(u"jazz"_s);
+        choose(w.results()->quality(), u"192"_s);
+        QCOMPARE(w.results()->query().minBitrate, 192);
+        QCOMPARE(w.results()->countText(), u"5 stations, 192 kbps or better"_s);
+        QCOMPARE(w.results()->rowCount(), 5);
+
+        choose(w.results()->quality(), {});
+        choose(w.results()->filter(model::ChoiceKind::Format), u"AAC"_s);
+        QCOMPARE(w.results()->countText(), u"312 stations, AAC"_s);
+
+        choose(w.results()->sort(), QString::number(int(model::Sort::Name)));
+        QCOMPARE(w.results()->query().sort, model::Sort::Name);
+        QCOMPARE(w.results()->query().format, u"AAC"_s);
+        w.faultless();
+    }
+
+    void theOnlineListAddsBelow()
+    {
+        Window w;
+        w.type(u"jazz"_s);
+        choose(w.results()->quality(), u"192"_s);
+
+        QVERIFY(w.data.apply(u"online:checking"_s));
+        QCOMPARE(w.results()->online(), ResultsPage::Online::Checking);
+        QCOMPARE(w.results()->countText(), u"5 stations, 192 kbps or better"_s);
+
+        QVERIFY(w.data.apply(u"online:found"_s));
+        QCOMPARE(w.results()->online(), ResultsPage::Online::Found);
+        QCOMPARE(w.results()->countText(), u"8 stations, 192 kbps or better"_s);
+        QCOMPARE(w.results()->rowCount(), 8);
+        QCOMPARE(w.results()->stationAt(0).name, u"Jazz Cellar"_s);
+        QVERIFY(!w.results()->stationAt(4).isNew);
+        QVERIFY(w.results()->stationAt(5).isNew);
+        QCOMPARE(w.results()->stationAt(5).name, u"Blue Note Lisboa"_s);
+        w.faultless();
+
+        choose(w.results()->quality(), {});
+        QCOMPARE(w.results()->online(), ResultsPage::Online::Quiet);
+        QVERIFY(w.data.apply(u"online:offline"_s));
+        QCOMPARE(w.results()->online(), ResultsPage::Online::Offline);
+        QCOMPARE(w.results()->countText(), u"1,284 stations"_s);
+    }
+
+    void anAnswerForAnotherSearchIsIgnored()
+    {
+        Window w;
+        w.type(u"jazz"_s);
+        QVERIFY(w.data.apply(u"online:checking"_s));
+        w.type(u"jazz club"_s);
+        Q_EMIT w.data.catalogue()->onlineSearchFinished(u"jazz"_s, {model::FakeData::station(u"lis"_s)});
+        QCOMPARE(w.results()->online(), ResultsPage::Online::Quiet);
+    }
+
+    void nothingFoundOffersSuggestions()
+    {
+        Window w;
+        int added = 0;
+        connect(w.results(), &ResultsPage::addStationRequested, w.results(), [&added] { ++added; });
+        w.type(u"radio zindgi lucknow"_s);
+        QVERIFY(w.results()->showsNothingFound());
+        QCOMPARE(w.results()->titleText(), u"\u201cradio zindgi lucknow\u201d"_s);
+        QPushButton* suggestion = nullptr;
+        QPushButton* add = nullptr;
+        for (QPushButton* b : w.results()->findChildren<QPushButton*>()) {
+            if (!b->isVisible()) {
+                continue;
+            }
+            if (b->text() == u"radio zindagi") {
+                suggestion = b;
+            } else if (b->text() == u"Add station by address") {
+                add = b;
+            }
+        }
+        QVERIFY(suggestion != nullptr);
+        QVERIFY(add != nullptr);
+        w.faultless();
+        add->click();
+        QCOMPARE(added, 1);
+        suggestion->click();
+        QCoreApplication::processEvents();
+        QCOMPARE(w.window.topBar()->search()->text(), u"radio zindagi"_s);
+    }
+
+    void aBrowseChipOpensItsResults()
+    {
+        Window w;
+        w.window.openPlace(MainWindow::Browse);
+        w.faultless();
+        QPushButton* india = nullptr;
+        for (QPushButton* b : w.window.browsePage()->findChildren<QPushButton*>()) {
+            if (b->text() == u"India 4,180") {
+                india = b;
+            }
+        }
+        QVERIFY(india != nullptr);
+        india->click();
+        QCoreApplication::processEvents();
+        QCOMPARE(w.window.currentPlace(), int(MainWindow::Results));
+        QCOMPARE(w.results()->query().country, u"IN"_s);
+        QCOMPARE(w.results()->titleText(), u"India"_s);
+        QVERIFY(w.window.topBar()->search()->text().isEmpty());
+        w.window.goBack();
+        QCOMPARE(w.window.currentPlace(), int(MainWindow::Browse));
+    }
+};
+
+QTEST_MAIN(TstUiSearch)
+#include "tst_ui_search.moc"

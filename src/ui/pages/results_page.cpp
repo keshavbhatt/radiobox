@@ -148,6 +148,7 @@ ResultsPage::ResultsPage(model::Catalogue& catalogue, model::Library& library, Q
                 showCount();
                 m_list->setCount(rowCount());
                 if (rowCount() > 0 && !m_nothingHolder->isHidden()) {
+                    m_count->parentWidget()->show();
                     m_nothingHolder->hide();
                     m_list->parentWidget()->show();
                     m_filters->show();
@@ -281,6 +282,7 @@ void ResultsPage::run()
     setAccessibleName(titleText());
     showCount();
     const bool nothing = m_localRows == 0 && !m_query.text.trimmed().isEmpty();
+    m_count->parentWidget()->setVisible(!nothing);
     if (nothing) {
         showNothing();
     } else {
@@ -449,7 +451,9 @@ void ResultsPage::showNothing()
         }
         // Between the words and the button, as the mocks place it.
         if (auto* column = qobject_cast<QVBoxLayout*>(m_nothing->layout())) {
-            column->insertWidget(column->count() - 2, row);
+            const int at = column->count() - 2;
+            column->insertWidget(at, row);
+            column->insertSpacing(at, std::max(0, gap::items() - column->spacing()));
         }
     }
     QPushButton* add = button(tr("Add station by address"), tk::ui::Kind::Default, Size::Default, u"plus"_s);
