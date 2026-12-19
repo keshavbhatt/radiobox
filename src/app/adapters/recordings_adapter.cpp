@@ -22,7 +22,10 @@ RecordingsAdapter::RecordingsAdapter(services::RecordingsIndex& index, const cor
     , m_index(index)
     , m_settings(settings)
 {
-    connect(&m_index, &services::RecordingsIndex::changed, this, &RecordingsAdapter::changed);
+    connect(&m_index, &services::RecordingsIndex::changed, this, [this] {
+        m_sorted.reset();
+        Q_EMIT changed();
+    });
 }
 
 RecordingsAdapter::~RecordingsAdapter() = default;
@@ -42,6 +45,9 @@ ui::model::Recording RecordingsAdapter::toModel(const services::RecordingInfo& i
 
 QList<ui::model::Recording> RecordingsAdapter::recordings() const
 {
+    if (m_sorted) {
+        return *m_sorted;
+    }
     QList<ui::model::Recording> out;
     for (const services::RecordingInfo& info : m_index.recordings()) {
         out << toModel(info);
@@ -49,6 +55,7 @@ QList<ui::model::Recording> RecordingsAdapter::recordings() const
     std::stable_sort(out.begin(), out.end(), [](const ui::model::Recording& a, const ui::model::Recording& b) {
         return a.finishedAt > b.finishedAt;
     });
+    m_sorted = out;
     return out;
 }
 

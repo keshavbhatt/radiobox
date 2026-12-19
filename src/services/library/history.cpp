@@ -79,7 +79,7 @@ void History::stoppedPlaying(qint64 entry, const QDateTime& when)
     }
 }
 
-QList<StationPlay> History::stations(const QString& search, const QDateTime& since, int limit) const
+QList<StationPlay> History::stations(const QString& search, const QDateTime& since, int limit, int offset) const
 {
     RADIOBIRD_DB_GUARD();
     QVariantList values;
@@ -89,13 +89,14 @@ QList<StationPlay> History::stations(const QString& search, const QDateTime& sin
         u"SELECT h.id, h.started_at, h.seconds, %1 FROM station_history h JOIN stations s ON s.id = "
         u"h.station_id "
         "LEFT JOIN favourites f ON f.station_id = s.id AND f.removed_at IS NULL "
-        "WHERE h.started_at >= ? AND s.removed_at IS NULL AND %2 ORDER BY h.started_at DESC, h.id DESC LIMIT ?"_s
-            .arg(schema::selectColumns(), match));
+        "WHERE h.started_at >= ? AND s.removed_at IS NULL AND %2 ORDER BY h.started_at DESC, h.id DESC "
+        "LIMIT ? OFFSET ?"_s.arg(schema::selectColumns(), match));
     q.addBindValue(since.isValid() ? since.toSecsSinceEpoch() : 0);
     for (const QVariant& v : values) {
         q.addBindValue(v);
     }
     q.addBindValue(limit);
+    q.addBindValue(offset);
     QList<StationPlay> result;
     if (!run(q)) {
         return result;
@@ -107,6 +108,39 @@ QList<StationPlay> History::stations(const QString& search, const QDateTime& sin
                                   .seconds = q.value(2).toInt()});
     }
     return result;
+}
+
+QList<qint64> History::stationTimes(const QString& search, const QDateTime& since) const
+{
+    RADIOBIRD_DB_GUARD();
+    QVariantList values;
+    const QString match = wordsMatch(u"(' ' || s.name || ' ' || s.country || ' ' || s.tags)", search, values);
+    QSqlQuery q = m_connection.query();
+    q.prepare(u"SELECT h.started_at FROM station_history h JOIN stations s ON s.id = h.station_id "
+              "WHERE h.started_at >= ? AND s.removed_at IS NULL AND %1 ORDER BY h.started_at DESC, h.id DESC"_s.arg(
+                  match));
+    q.addBindValue(since.isValid() ? since.toSecsSinceEpoch() : 0);
+    for (const QVariant& v : values) {
+        q.addBindValue(v);
+    }
+    QList<qint64> result;
+    if (!run(q)) {
+        return result;
+    }
+    while (q.next()) {
+        result.append(q.value(0).toLongLong());
+    }
+    return result;
+}
+
+int History::stationCount(const QDateTime& since) const
+{
+    RADIOBIRD_DB_GUARD();
+    QSqlQuery q = m_connection.query();
+    q.prepare(u"SELECT COUNT(DISTINCT h.station_id) FROM station_history h JOIN stations s ON s.id = h.station_id "
+              "WHERE h.started_at >= ? AND s.removed_at IS NULL"_s);
+    q.addBindValue(since.isValid() ? since.toSecsSinceEpoch() : 0);
+    return run(q) && q.next() ? q.value(0).toInt() : 0;
 }
 
 QList<LibraryStation> History::recentStations(int limit) const
@@ -148,8 +182,10 @@ qint64 History::addSong(qint64 stationId, const QString& stationName, const QStr
         return 0;
     }
     QSqlQuery last = m_connection.query();
-    last.prepare(u"SELECT id, artist, title, played_at FROM song_history WHERE station_name = ? "
+    // Only a song named within the last minutes can be the same play: the time's index finds it.
+    last.prepare(u"SELECT id, artist, title, played_at FROM song_history WHERE played_at >= ? AND station_name = ? "
                  "ORDER BY played_at DESC, id DESC LIMIT 1"_s);
+    last.addBindValue(when.toSecsSinceEpoch() - (qint64{kSameSongMinutes} * 60));
     last.addBindValue(stationName);
     if (run(last) && last.next() && last.value(1).toString() == artist.trimmed() &&
         last.value(2).toString() == title.trimmed() &&
@@ -198,6 +234,28 @@ QList<SongPlay> History::songs(const QString& search, const QDateTime& since, in
                                .artist = q.value(3).toString(),
                                .title = q.value(4).toString(),
                                .playedAt = fromSeconds(q.value(5).toLongLong())});
+    }
+    return result;
+}
+
+QList<qint64> History::songTimes(const QString& search, const QDateTime& since) const
+{
+    RADIOBIRD_DB_GUARD();
+    QVariantList values;
+    const QString match = wordsMatch(u"search_key", search, values);
+    QSqlQuery q = m_connection.query();
+    q.prepare(u"SELECT played_at FROM song_history WHERE played_at >= ? AND %1 ORDER BY played_at DESC, id DESC"_s
+                  .arg(match));
+    q.addBindValue(since.isValid() ? since.toSecsSinceEpoch() : 0);
+    for (const QVariant& v : values) {
+        q.addBindValue(v);
+    }
+    QList<qint64> result;
+    if (!run(q)) {
+        return result;
+    }
+    while (q.next()) {
+        result.append(q.value(0).toLongLong());
     }
     return result;
 }

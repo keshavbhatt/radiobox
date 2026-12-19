@@ -32,8 +32,13 @@ public:
     void stoppedPlaying(qint64 entry, const QDateTime& when = QDateTime::currentDateTimeUtc());
     /// Newest first; `search` matches the station's name, country and tags.
     [[nodiscard]] QList<StationPlay> stations(const QString& search = {}, const QDateTime& since = {},
-                                              int limit = 500) const;
+                                              int limit = 500, int offset = 0) const;
+    /// When each play stations() finds began, newest first, in seconds since 1970 (UTC): all of
+    /// them, for a view that groups them by day before it reads them a page at a time.
+    [[nodiscard]] QList<qint64> stationTimes(const QString& search = {}, const QDateTime& since = {}) const;
     [[nodiscard]] QList<LibraryStation> recentStations(int limit) const;
+    /// How many stations played since `since`, each counted once.
+    [[nodiscard]] int stationCount(const QDateTime& since = {}) const;
     bool clearStations();
 
     /// Adds a song unless it is the one the station named last (a repeated title).
@@ -44,6 +49,8 @@ public:
     [[nodiscard]] QList<SongPlay> songs(const QString& search = {}, const QDateTime& since = {},
                                         int limit = 500, int offset = 0) const;
     [[nodiscard]] int songCount(const QString& search = {}, const QDateTime& since = {}) const;
+    /// When each song songs() finds was played, newest first, in seconds since 1970 (UTC).
+    [[nodiscard]] QList<qint64> songTimes(const QString& search = {}, const QDateTime& since = {}) const;
     bool clearSongs();
     /// "Keep songs for": forgets songs played before `before`.
     int forgetSongsBefore(const QDateTime& before);

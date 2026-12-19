@@ -770,6 +770,41 @@ QList<SongPlay> FakeLibrary::songHistory(const QString& search) const
     return out;
 }
 
+quint64 FakeLibrary::requestHistoryDays(bool songs, const QString& search)
+{
+    const quint64 ticket = ++m_historyTicket;
+    QList<HistoryDay> days;
+    const auto count = [&days](const QDate& day) {
+        if (days.isEmpty() || days.constLast().day != day) {
+            days.append(HistoryDay{day, 0});
+        }
+        ++days.last().count;
+    };
+    if (songs) {
+        for (const SongPlay& play : songHistory(search)) {
+            count(play.playedAt.date());
+        }
+    } else {
+        for (const StationPlay& play : stationHistory(search)) {
+            count(play.startedAt.date());
+        }
+    }
+    QMetaObject::invokeMethod(
+        this, [this, ticket, days] { Q_EMIT historyDaysAnswered(ticket, days); }, Qt::QueuedConnection);
+    return ticket;
+}
+
+quint64 FakeLibrary::requestHistoryPage(bool songs, const QString& search, int offset, int count)
+{
+    const quint64 ticket = ++m_historyTicket;
+    const QList<SongPlay> songPage = songs ? songHistory(search).mid(offset, count) : QList<SongPlay>();
+    const QList<StationPlay> stationPage = songs ? QList<StationPlay>() : stationHistory(search).mid(offset, count);
+    QMetaObject::invokeMethod(
+        this, [this, ticket, songPage, stationPage] { Q_EMIT historyPageAnswered(ticket, songPage, stationPage); },
+        Qt::QueuedConnection);
+    return ticket;
+}
+
 int FakeLibrary::songHistoryCount(const QString& search) const
 {
     if (m_songsCleared) {

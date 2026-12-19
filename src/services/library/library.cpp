@@ -8,6 +8,7 @@
 #include "services/library/logging.h"
 
 #include <QDir>
+#include <QHash>
 #include <QFileInfo>
 #include <QVariant>
 
@@ -63,6 +64,19 @@ bool Library::open(const QString& path)
     m_history = std::make_unique<History>(*m_connection);
     // What was removed in an earlier session can no longer be undone.
     tidy();
+    return true;
+}
+
+bool Library::openToRead(const QString& path)
+{
+    close();
+    m_connection = std::make_unique<Connection>();
+    if (!schema::open(*m_connection, path)) {
+        qCWarning(lcLibrary) << "the library cannot be read at" << path;
+        m_connection.reset();
+        return false;
+    }
+    m_history = std::make_unique<History>(*m_connection);
     return true;
 }
 
@@ -364,20 +378,43 @@ bool Library::setPinned(qint64 id, bool pinned)
 
 QList<qint64> Library::orderedIds(qint64 folderId) const
 {
+    // The ids alone, in favourites()'s order.
+    QSqlQuery q = m_connection->query();
+    q.prepare(u"SELECT f.station_id FROM favourites f JOIN stations s ON s.id = f.station_id "
+              "WHERE f.removed_at IS NULL AND s.removed_at IS NULL AND (? = 0 OR f.folder_id = ?) "
+              "ORDER BY f.pinned DESC, f.position, s.id"_s);
+    q.addBindValue(folderId);
+    q.addBindValue(folderId);
     QList<qint64> ids;
-    for (const LibraryStation& s : favourites(folderId)) {
-        ids.append(s.id);
+    if (run(q)) {
+        while (q.next()) {
+            ids.append(q.value(0).toLongLong());
+        }
     }
     return ids;
 }
 
 bool Library::writeOrder(const QList<qint64>& ids)
 {
+    QHash<qint64, int> was;
+    QSqlQuery now = m_connection->query();
+    if (!now.exec(u"SELECT station_id, position FROM favourites"_s)) {
+        Connection::logError(now);
+        return false;
+    }
+    while (now.next()) {
+        was.insert(now.value(0).toLongLong(), now.value(1).toInt());
+    }
     Transaction transaction(*m_connection);
     QSqlQuery q = m_connection->query();
     q.prepare(u"UPDATE favourites SET position = ? WHERE station_id = ?"_s);
+    // A move changes the places between where the station was and where it goes, no others.
     for (qsizetype i = 0; i < ids.size(); ++i) {
-        q.addBindValue(static_cast<int>(i + 1));
+        const int position = static_cast<int>(i + 1);
+        if (was.value(ids[i], -1) == position) {
+            continue;
+        }
+        q.addBindValue(position);
         q.addBindValue(ids[i]);
         if (!run(q)) {
             return false;

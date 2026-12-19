@@ -4,6 +4,10 @@
 #include "ui/pages/page.h"
 
 #include <QHash>
+#include <QSet>
+
+#include <optional>
+#include <utility>
 
 class QLineEdit;
 class QPushButton;
@@ -47,6 +51,9 @@ public:
     [[nodiscard]] bool isEmpty() const;
     void openMoreMenu();
 
+    /// How many songs or station plays are read at a time.
+    static constexpr int kPage = 200;
+
     /// "21:00 · 15 min", "since 21:15" while it plays, "21:30 · 1 h 10 min".
     [[nodiscard]] static QString playedText(const model::StationPlay& play, bool playing);
     /// "Today", "Yesterday", else the day's name and date.
@@ -64,9 +71,32 @@ Q_SIGNALS:
     void browseRequested();
 
 private:
+    /// What the list shows, row by row: a day's heading, or a song or station played.
+    struct Entry
+    {
+        int kind = 0;
+        int item = -1;
+        QString day;
+    };
+    /// A reading of the list: its rows, and the plays read so far, a page at a time.
+    struct Shown
+    {
+        bool songs = true;
+        QString search;
+        QList<Entry> entries;
+        int count = 0;
+        QHash<int, model::SongPlay> songPlays;
+        QHash<int, model::StationPlay> stationPlays;
+        QSet<int> pagesAsked;
+    };
+
     void rebuild();
-    void fillSongs(const QString& search);
-    void fillStations(const QString& search);
+    void takeDays(quint64 ticket, const QList<model::HistoryDay>& days);
+    void takePage(quint64 ticket, const QList<model::SongPlay>& songs, const QList<model::StationPlay>& stations);
+    void askPage(Shown& shown, int page);
+    void swapIn();
+    void showCount();
+    [[nodiscard]] bool hasItem(int item) const;
     QWidget* makeRow(int kind, QWidget* parent);
     void fillRow(QWidget* row, int index);
     void fitSearch();
@@ -83,16 +113,14 @@ private:
     tk::ui::SegmentBox* m_views;
     QWidget* m_list;
     RecycleList* m_rows;
-    /// What the list shows, row by row: a day's heading, or a song or station of the lists below.
-    struct Entry
-    {
-        int kind = 0;
-        int item = -1;
-        QString day;
-    };
-    QList<Entry> m_entries;
-    QList<model::SongPlay> m_songs;
-    QList<model::StationPlay> m_stations;
+    /// What the list shows, and the next reading while the pages in sight are read for it.
+    Shown m_shown;
+    std::optional<Shown> m_next;
+    quint64 m_daysTicket = 0;
+    /// The pages asked for, by ticket: for the next reading (true) or the one shown.
+    QHash<quint64, std::pair<int, bool>> m_pageTickets;
+    QSet<int> m_nextWaiting;
+    bool m_known = false;
     QHash<const QWidget*, int> m_itemOf;
     tk::ui::EmptyState* m_empty;
 };

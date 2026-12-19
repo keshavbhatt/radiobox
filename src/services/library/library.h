@@ -41,6 +41,9 @@ public:
 
     /// Opens (creating, migrating) the library; default: library.sqlite in the data folder.
     bool open(const QString& path = {});
+    /// Opens a library another Library keeps open, to read it on another thread: nothing is
+    /// tidied, and nothing should be written through this one.
+    bool openToRead(const QString& path);
     void close();
     [[nodiscard]] bool isOpen() const;
     [[nodiscard]] const core::db::Connection& connection() const { return *m_connection; }

@@ -106,7 +106,7 @@ HistoryPage::HistoryPage(model::Library& library, model::Player& player, QWidget
     auto* holder = new QVBoxLayout(m_list);
     holder->setContentsMargins(Shelf::bleed(), 0, Shelf::bleed(), 0);
     holder->addWidget(m_rows);
-    m_rows->setKinds([this](int index) { return m_entries.value(index).kind; });
+    m_rows->setKinds([this](int index) { return m_shown.entries.value(index).kind; });
 
     QPushButton* browse = button(tr("Browse stations"), tk::ui::Kind::Primary, Size::Default, u"compass"_s);
     connect(browse, &QPushButton::clicked, this, &HistoryPage::browseRequested);
@@ -117,13 +117,22 @@ HistoryPage::HistoryPage(model::Library& library, model::Player& player, QWidget
     body()->addWidget(m_empty, 1);
     body()->addStretch(0);
 
+    connect(&m_library, &model::Library::historyDaysAnswered, this, &HistoryPage::takeDays);
+    connect(&m_library, &model::Library::historyPageAnswered, this, &HistoryPage::takePage);
     connect(&m_library, &model::Library::historyChanged, this, &HistoryPage::rebuild);
-    connect(&m_library, &model::Library::favouritesChanged, this, &HistoryPage::rebuild);
-    connect(&m_player, &model::Player::stateChanged, this, [this] {
+    // A heart or the station playing changes the rows in sight, not what the list holds.
+    connect(&m_library, &model::Library::favouritesChanged, this, [this] {
         if (m_view == View::Stations) {
-            rebuild();
+            m_rows->refill();
         }
     });
+    connect(&m_player, &model::Player::stateChanged, this, [this] {
+        if (m_view == View::Stations) {
+            m_rows->refill();
+        }
+    });
+    // Nothing, not "No songs yet", until the history is read.
+    m_empty->hide();
     rebuild();
 }
 
@@ -182,69 +191,143 @@ QString HistoryPage::playedText(const model::StationPlay& play, bool playing)
 
 void HistoryPage::rebuild()
 {
-    m_entries.clear();
-    m_songs.clear();
-    m_stations.clear();
     const QString search = m_search->text().trimmed();
     const bool songs = m_view == View::Songs;
-    m_export->setVisible(songs);
-    m_more->setVisible(songs);
-    m_clear->setVisible(!songs);
-    if (songs) {
-        fillSongs(search);
-        const int count = m_library.songHistoryCount(search);
-        setSubtitle(count == 0 && search.isEmpty() ? QString()
+    m_export->setVisible(songs && !m_none);
+    m_more->setVisible(songs && !m_none);
+    m_clear->setVisible(!songs && !m_none);
+    // The list shown stays until the new one can be shown: its days, and the plays in sight.
+    m_next.reset();
+    m_nextWaiting.clear();
+    m_daysTicket = m_library.requestHistoryDays(songs, search);
+}
+
+void HistoryPage::takeDays(quint64 ticket, const QList<model::HistoryDay>& days)
+{
+    if (ticket != m_daysTicket) {
+        return;
+    }
+    Shown next;
+    next.songs = m_view == View::Songs;
+    next.search = m_search->text().trimmed();
+    const QDate today = QDate::currentDate();
+    for (const model::HistoryDay& day : days) {
+        next.entries.append({next.entries.isEmpty() ? kFirstDay : kDay, -1, dayText(day.day, today)});
+        for (int i = 0; i < day.count; ++i) {
+            next.entries.append({next.songs ? kSong : kStation, next.count++, {}});
+        }
+    }
+    m_next = std::move(next);
+    // The pages the rows in sight will show, read before the list changes, so it does not blink.
+    const QList<int> inSight = m_rows->rowsInSight().keys();
+    int first = 0;
+    int last = std::min(m_next->count, kPage) - 1;
+    if (m_known && m_shown.songs == m_next->songs && m_shown.search == m_next->search && !inSight.isEmpty()) {
+        first = std::max(0, m_shown.entries.value(inSight.constFirst()).item);
+        last = std::max(first, m_shown.entries.value(inSight.constLast()).item);
+    }
+    for (int page = first / kPage; m_next->count > 0 && page <= std::min(last, m_next->count - 1) / kPage; ++page) {
+        m_nextWaiting.insert(page);
+        askPage(*m_next, page);
+    }
+    if (m_nextWaiting.isEmpty()) {
+        swapIn();
+    }
+}
+
+void HistoryPage::askPage(Shown& shown, int page)
+{
+    if (shown.pagesAsked.contains(page)) {
+        return;
+    }
+    shown.pagesAsked.insert(page);
+    const quint64 ticket = m_library.requestHistoryPage(shown.songs, shown.search, page * kPage, kPage);
+    m_pageTickets.insert(ticket, {page, &shown != &m_shown});
+}
+
+void HistoryPage::takePage(quint64 ticket, const QList<model::SongPlay>& songs,
+                           const QList<model::StationPlay>& stations)
+{
+    const auto asked = m_pageTickets.constFind(ticket);
+    if (asked == m_pageTickets.cend()) {
+        return;
+    }
+    const auto [page, forNext] = *asked;
+    m_pageTickets.erase(asked);
+    Shown* into = forNext ? (m_next ? &*m_next : nullptr) : &m_shown;
+    if (into == nullptr || !into->pagesAsked.contains(page)) {
+        return;
+    }
+    const int from = page * kPage;
+    for (int i = 0; i < songs.size(); ++i) {
+        into->songPlays.insert(from + i, songs.at(i));
+    }
+    for (int i = 0; i < stations.size(); ++i) {
+        into->stationPlays.insert(from + i, stations.at(i));
+    }
+    if (forNext) {
+        m_nextWaiting.remove(page);
+        if (m_nextWaiting.isEmpty()) {
+            swapIn();
+        }
+        return;
+    }
+    for (auto it = m_rows->rowsInSight().cbegin(); it != m_rows->rowsInSight().cend(); ++it) {
+        if (const int item = m_shown.entries.value(it.key()).item; item >= from && item < from + kPage) {
+            fillRow(it.value(), it.key());
+        }
+    }
+}
+
+void HistoryPage::swapIn()
+{
+    if (!m_next) {
+        return;
+    }
+    m_shown = std::move(*m_next);
+    m_next.reset();
+    // Tickets for the reading that was shown are dropped; those of this one are now its own.
+    for (auto it = m_pageTickets.begin(); it != m_pageTickets.end();) {
+        if (!it->second) {
+            it = m_pageTickets.erase(it);
+        } else {
+            it->second = false;
+            ++it;
+        }
+    }
+    m_known = true;
+    m_rows->setCount(static_cast<int>(m_shown.entries.size()));
+    showCount();
+    const bool none = m_shown.entries.isEmpty() && m_shown.search.isEmpty();
+    m_empty->setVisible(none);
+    m_list->setVisible(!none);
+    // With nothing kept there is nothing to search, save or clear.
+    m_none = none;
+    const bool songs = m_shown.songs;
+    m_export->setVisible(songs && !none);
+    m_more->setVisible(songs && !none);
+    m_clear->setVisible(!songs && !none);
+    fitSearch();
+}
+
+void HistoryPage::showCount()
+{
+    if (m_shown.songs) {
+        const int count = m_shown.count;
+        setSubtitle(count == 0 && m_shown.search.isEmpty() ? QString()
                     : count == 1 ? tr("1 song in the last %1 days").arg(model::kHistoryDays)
                                  : tr("%1 songs in the last %2 days").arg(count).arg(model::kHistoryDays));
     } else {
-        fillStations(search);
         const int count = m_library.stationHistoryCount();
         setSubtitle(count == 0 ? QString()
                     : count == 1 ? tr("1 station in the last %1 days").arg(model::kHistoryDays)
                                  : tr("%1 stations in the last %2 days").arg(count).arg(model::kHistoryDays));
     }
-    m_rows->setCount(static_cast<int>(m_entries.size()));
-    const bool none = m_entries.isEmpty() && search.isEmpty();
-    m_empty->setVisible(none);
-    m_list->setVisible(!none);
-    // With nothing kept there is nothing to search, save or clear.
-    m_none = none;
-    if (none) {
-        m_export->hide();
-        m_more->hide();
-        m_clear->hide();
-    }
-    fitSearch();
 }
 
-void HistoryPage::fillSongs(const QString& search)
+bool HistoryPage::hasItem(int item) const
 {
-    const QDate today = QDate::currentDate();
-    m_songs = m_library.songHistory(search);
-    QDate day;
-    for (int i = 0; i < m_songs.size(); ++i) {
-        const QDate on = m_songs.at(i).playedAt.date();
-        if (i == 0 || on != day) {
-            day = on;
-            m_entries.append({i == 0 ? kFirstDay : kDay, -1, dayText(day, today)});
-        }
-        m_entries.append({kSong, i, {}});
-    }
-}
-
-void HistoryPage::fillStations(const QString& search)
-{
-    const QDate today = QDate::currentDate();
-    m_stations = m_library.stationHistory(search);
-    QDate day;
-    for (int i = 0; i < m_stations.size(); ++i) {
-        const QDate on = m_stations.at(i).startedAt.date();
-        if (i == 0 || on != day) {
-            day = on;
-            m_entries.append({i == 0 ? kFirstDay : kDay, -1, dayText(day, today)});
-        }
-        m_entries.append({kStation, i, {}});
-    }
+    return m_shown.songs ? m_shown.songPlays.contains(item) : m_shown.stationPlays.contains(item);
 }
 
 QWidget* HistoryPage::makeRow(int kind, QWidget* parent)
@@ -264,7 +347,7 @@ QWidget* HistoryPage::makeRow(int kind, QWidget* parent)
         shape.station = u" "_s;
         shape.time = u" "_s;
         auto* row = new SongRow({}, shape, parent);
-        const auto play = [this, row] { return m_songs.value(m_itemOf.value(row, -1)); };
+        const auto play = [this, row] { return m_shown.songPlays.value(m_itemOf.value(row, -1)); };
         connect(row, &SongRow::copyRequested, this, [this, play] { Q_EMIT copyRequested(play().song); });
         connect(row, &SongRow::searchRequested, this, [this, play] { Q_EMIT searchWebRequested(play().song); });
         connect(row, &SongRow::playRequested, this, [this, play] { Q_EMIT playRequested(play().station); });
@@ -287,7 +370,14 @@ QWidget* HistoryPage::makeRow(int kind, QWidget* parent)
 
 void HistoryPage::fillRow(QWidget* row, int index)
 {
-    const Entry entry = m_entries.value(index);
+    const Entry entry = m_shown.entries.value(index);
+    if (entry.kind == kSong || entry.kind == kStation) {
+        m_itemOf.insert(row, entry.item);
+        if (!hasItem(entry.item)) {
+            // Blank until its page is read.
+            askPage(m_shown, entry.item / kPage);
+        }
+    }
     switch (entry.kind) {
     case kFirstDay:
     case kDay:
@@ -296,27 +386,27 @@ void HistoryPage::fillRow(QWidget* row, int index)
         }
         return;
     case kSong: {
-        const model::SongPlay play = m_songs.value(entry.item);
+        const model::SongPlay play = m_shown.songPlays.value(entry.item);
         SongRow::Options options;
         options.station = play.station.name;
         options.hue = hueOf(play.station);
-        options.time = QLocale().toString(play.playedAt.time(), u"HH:mm"_s);
+        options.time = play.playedAt.isValid() ? QLocale().toString(play.playedAt.time(), u"HH:mm"_s) : QString();
         options.playAction = play.station.isValid();
-        m_itemOf.insert(row, entry.item);
         static_cast<SongRow*>(row)->setSong(play.song, options);
         return;
     }
     default:
         break;
     }
-    const model::StationPlay play = m_stations.value(entry.item);
+    const model::StationPlay play = m_shown.stationPlays.value(entry.item);
     const model::PlayingState now = m_player.state();
-    const bool playing = play.seconds == 0 && now.isActive() && now.station.id == play.station.id;
+    const bool playing = play.seconds == 0 && play.station.isValid() && now.isActive() &&
+                         now.station.id == play.station.id;
     auto* stationRow = static_cast<StationRow*>(row);
     stationRow->setStation(play.station);
-    stationRow->setFavourite(m_library.isFavourite(play.station.id));
+    stationRow->setFavourite(play.station.isValid() && m_library.isFavourite(play.station.id));
     stationRow->setPlaying(playing);
-    stationRow->setMeta(playedText(play, playing));
+    stationRow->setMeta(play.station.isValid() ? playedText(play, playing) : QString());
 }
 
 QList<SongRow*> HistoryPage::songRows() const

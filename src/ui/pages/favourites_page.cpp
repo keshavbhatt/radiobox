@@ -8,6 +8,8 @@
 #include "tk/ui/surfaces.h"
 #include "tk/ui/text.h"
 #include "ui/model/sources.h"
+#include "ui/parts/recycle_grid.h"
+#include "ui/parts/recycle_list.h"
 #include "ui/parts/rows.h"
 #include "ui/parts/shelf.h"
 #include "ui/parts/station_card.h"
@@ -24,6 +26,7 @@
 #include <QHBoxLayout>
 #include <QMenu>
 #include <QPushButton>
+#include <QScrollArea>
 #include <QScrollBar>
 #include <QToolButton>
 #include <QSignalBlocker>
@@ -41,9 +44,65 @@ constexpr int kColumnsNarrow = 5;
 /// The gap between cards, as on the shelves of Home.
 constexpr int kCardGap = 4;
 constexpr int kMoreMenuWidth = 230;
+/// Marks a grip that drags its station.
+constexpr char kGrip[] = "dragsStation";
 
 /// What a drag of a favourite carries: its id.
 const QString kStationMime = u"application/x-radiobird-station"_s;
+
+/// The folders' segments in a strip as wide as the room left beside them: with more folders than
+/// fit, it scrolls sideways instead of widening the page.
+class FolderStrip : public QScrollArea
+{
+public:
+    explicit FolderStrip(QWidget* parent)
+        : QScrollArea(parent)
+    {
+        setObjectName(u"folderStrip"_s);
+        setFrameShape(QFrame::NoFrame);
+        setWidgetResizable(false);
+        setHorizontalScrollBarPolicy(Qt::ScrollBarAsNeeded);
+        setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+        // As wide as the segments when there is room, narrower when there is not.
+        setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed);
+        viewport()->setAutoFillBackground(false);
+        setAutoFillBackground(false);
+    }
+
+    void hold(QWidget* segments)
+    {
+        setWidget(segments);
+        segments->adjustSize();
+        fit();
+    }
+
+    [[nodiscard]] QSize sizeHint() const override
+    {
+        return widget() == nullptr ? QSize() : widget()->sizeHint();
+    }
+    [[nodiscard]] QSize minimumSizeHint() const override { return {0, height()}; }
+
+protected:
+    void resizeEvent(QResizeEvent* event) override
+    {
+        QScrollArea::resizeEvent(event);
+        fit();
+    }
+
+private:
+    void fit()
+    {
+        if (widget() == nullptr) {
+            return;
+        }
+        const QSize wanted = widget()->sizeHint();
+        const bool over = wanted.width() > width();
+        const int high = wanted.height() + (over ? horizontalScrollBar()->sizeHint().height() : 0);
+        if (high != height()) {
+            setFixedHeight(high);
+        }
+    }
+};
 
 QString countText(int count)
 {
@@ -61,9 +120,11 @@ FavouritesPage::FavouritesPage(model::Library& library, QWidget* parent)
     , m_newFolder(button(tr("New folder"), tk::ui::Kind::Flat, Size::Default, u"folder-plus"_s, m_bar))
     , m_views(new SegmentBox({tr("Cards"), tr("List")}, 0, nullptr, m_bar, SegmentFit::Content,
                              {u"layout-grid"_s, u"list"_s}))
-    , m_cards(new EvenRow(kCardGap, widget()))
+    , m_cards(new RecycleGrid([this](QWidget* holder) { return makeCard(holder); },
+                              [this](QWidget* card, int index) { fillCard(card, index); }, kCardGap, widget()))
     , m_listHolder(new QWidget(widget()))
-    , m_list(new LongList([this](int index) { return makeRow(index); }, m_listHolder))
+    , m_list(new RecycleList([this](int /*kind*/, QWidget* holder) { return makeRow(holder); },
+                             [this](QWidget* row, int index) { fillRow(row, index); }, m_listHolder))
     , m_hint(new StatusLine(State::Note,
                             tr("Drag a station, or use Move up and Move down in its menu, to change the order. "
                                "Pinned stations stay first. The first nine are the presets: Ctrl+1 to Ctrl+9."),
@@ -148,9 +209,13 @@ void FavouritesPage::rebuildFolders()
     delete m_folders;
     delete m_folderGroup;
     m_folderGroup = new QButtonGroup(this);
-    m_folders = new SegmentBox(names, static_cast<int>(m_folderIds.indexOf(m_folder)), m_folderGroup, m_bar);
+    if (m_folderStrip == nullptr) {
+        m_folderStrip = new FolderStrip(m_bar);
+        m_barRow->insertWidget(0, m_folderStrip);
+    }
+    m_folders = new SegmentBox(names, static_cast<int>(m_folderIds.indexOf(m_folder)), m_folderGroup, nullptr);
     m_folders->setAccessibleName(tr("Folders"));
-    m_barRow->insertWidget(0, m_folders);
+    static_cast<FolderStrip*>(m_folderStrip)->hold(m_folders);
     connect(m_folders, &SegmentBox::currentChanged, this, [this](int index) {
         if (index >= 0 && index < m_folderIds.size()) {
             m_folder = m_folderIds.at(index);
@@ -197,51 +262,49 @@ bool FavouritesPage::isEmpty() const
 void FavouritesPage::rebuild()
 {
     m_shown = m_library.favouritesIn(m_folder);
-    const bool empty = isEmpty();
-    setSubtitle(empty ? QString() : countText(m_library.favouriteCount({})));
-    m_more->setVisible(!empty);
-    m_bar->setVisible(!empty);
+    // Until the favourites are read the page shows nothing, not that there are none.
+    const bool known = m_library.favouritesKnown();
+    const bool empty = known && isEmpty();
+    setSubtitle(!known || empty ? QString() : countText(m_library.favouriteCount({})));
+    m_more->setVisible(known && !empty);
+    m_bar->setVisible(known && !empty);
     m_empty->setVisible(empty);
-    m_cards->setVisible(!empty && m_view == View::Cards);
-    m_listHolder->setVisible(!empty && m_view == View::List);
-    if (m_view == View::Cards) {
-        fillCards();
-        m_list->setCount(0);
-    } else {
-        m_cards->clear();
-        m_list->setCount(empty ? 0 : static_cast<int>(m_shown.size()));
-    }
-}
-
-void FavouritesPage::fillCards()
-{
-    m_cards->clear();
-    m_grips.clear();
+    m_cards->setVisible(known && !empty && m_view == View::Cards);
+    m_listHolder->setVisible(known && !empty && m_view == View::List);
+    const int count = known && !empty ? static_cast<int>(m_shown.size()) : 0;
     m_cards->setColumns(columns());
-    m_cards->setRows(0);
-    for (const model::Station& station : std::as_const(m_shown)) {
-        auto* card = new StationCard(station, m_cards);
-        card->setPinShown(true);
-        card->setGripShown(true);
-        card->setPlaying(station.id == m_playing);
-        dragFrom(card->gripButton(), station);
-        connect(card, &StationCard::clicked, this, [this, card] { Q_EMIT playRequested(card->station()); });
-        connect(card, &StationCard::menuRequested, this, [this, card](QWidget* anchor, const QPoint& at) {
-            Q_EMIT stationMenuRequested(card->station(), anchor, at);
-        });
-        m_cards->addPart(card);
-    }
+    m_cards->setCount(m_view == View::Cards ? count : 0);
+    m_list->setCount(m_view == View::List ? count : 0);
 }
 
-QWidget* FavouritesPage::makeRow(int index)
+QWidget* FavouritesPage::makeCard(QWidget* parent)
 {
+    auto* card = new StationCard({}, parent);
+    card->setPinShown(true);
+    card->setGripShown(true);
+    dragFrom(card->gripButton());
+    connect(card, &StationCard::clicked, this, [this, card] { Q_EMIT playRequested(card->station()); });
+    connect(card, &StationCard::menuRequested, this, [this, card](QWidget* anchor, const QPoint& at) {
+        Q_EMIT stationMenuRequested(card->station(), anchor, at);
+    });
+    return card;
+}
+
+void FavouritesPage::fillCard(QWidget* widget, int index)
+{
+    auto* card = static_cast<StationCard*>(widget);
     const model::Station station = m_shown.value(index);
-    auto* row = new StationRow(station, m_list);
+    card->setStation(station);
+    card->setPlaying(!m_playing.isEmpty() && station.id == m_playing);
+}
+
+QWidget* FavouritesPage::makeRow(QWidget* parent)
+{
+    auto* row = new StationRow({}, parent);
     row->setGripShown(true);
-    dragFrom(row->grip(), station);
+    dragFrom(row->grip());
     row->setPinShown(true);
     row->setFavourite(true);
-    row->setPlaying(!m_playing.isEmpty() && station.id == m_playing);
     connect(row, &StationRow::clicked, this, [this, row] { Q_EMIT playRequested(row->station()); });
     connect(row, &StationRow::menuRequested, this, [this, row](QWidget* anchor, const QPoint& at) {
         Q_EMIT stationMenuRequested(row->station(), anchor, at);
@@ -251,13 +314,30 @@ QWidget* FavouritesPage::makeRow(int index)
     return row;
 }
 
+void FavouritesPage::fillRow(QWidget* widget, int index)
+{
+    auto* row = static_cast<StationRow*>(widget);
+    const model::Station station = m_shown.value(index);
+    row->setStation(station);
+    row->setFavourite(true);
+    row->setPlaying(!m_playing.isEmpty() && station.id == m_playing);
+}
+
+int FavouritesPage::indexOf(const QString& stationId) const
+{
+    for (int i = 0; i < m_shown.size(); ++i) {
+        if (m_shown.at(i).id == stationId) {
+            return i;
+        }
+    }
+    return -1;
+}
+
 QList<StationCard*> FavouritesPage::cards() const
 {
     QList<StationCard*> out;
-    for (QWidget* part : m_cards->parts()) {
-        if (auto* card = qobject_cast<StationCard*>(part)) {
-            out << card;
-        }
+    for (QWidget* part : m_cards->cardsInSight()) {
+        out << static_cast<StationCard*>(part);
     }
     return out;
 }
@@ -279,16 +359,11 @@ StationRow* FavouritesPage::row(int index) const
 
 void FavouritesPage::reveal(const QString& stationId)
 {
+    const int index = indexOf(stationId);
     if (m_view == View::List) {
-        for (int i = 0; i < m_shown.size(); ++i) {
-            if (m_shown.at(i).id == stationId) {
-                m_list->reveal(i);
-            }
-        }
-        return;
-    }
-    if (StationCard* c = card(stationId)) {
-        ensureWidgetVisible(c);
+        m_list->reveal(index);
+    } else {
+        m_cards->reveal(index);
     }
 }
 
@@ -299,26 +374,39 @@ void FavouritesPage::setPlaying(const QString& stationId)
     }
     m_playing = stationId;
     for (StationCard* c : cards()) {
-        c->setPlaying(c->station().id == stationId);
+        c->setPlaying(!stationId.isEmpty() && c->station().id == stationId);
     }
-    m_list->refresh();
+    for (QWidget* widget : m_list->rowsInSight()) {
+        auto* row = static_cast<StationRow*>(widget);
+        row->setPlaying(!stationId.isEmpty() && row->station().id == stationId);
+    }
 }
 
 void FavouritesPage::setNarrow(bool narrow)
 {
-    const bool changed = narrow != isNarrow();
     Page::setNarrow(narrow);
-    if (changed && m_view == View::Cards) {
-        m_cards->setColumns(columns());
-    }
+    m_cards->setColumns(columns());
 }
 
-void FavouritesPage::dragFrom(QWidget* grip, const model::Station& station)
+model::Station FavouritesPage::stationOf(const QObject* grip)
+{
+    for (const QObject* up = grip; up != nullptr; up = up->parent()) {
+        if (const auto* card = qobject_cast<const StationCard*>(up)) {
+            return card->station();
+        }
+        if (const auto* row = qobject_cast<const StationRow*>(up)) {
+            return row->station();
+        }
+    }
+    return {};
+}
+
+void FavouritesPage::dragFrom(QWidget* grip)
 {
     if (grip == nullptr) {
         return;
     }
-    m_grips.insert(grip, station);
+    grip->setProperty(kGrip, true);
     grip->installEventFilter(this);
     if (auto* button = qobject_cast<QAbstractButton*>(grip)) {
         // Pressed alone it does nothing; held and moved it carries the station.
@@ -329,15 +417,14 @@ void FavouritesPage::dragFrom(QWidget* grip, const model::Station& station)
 
 bool FavouritesPage::eventFilter(QObject* watched, QEvent* event)
 {
-    const auto at = m_grips.constFind(watched);
-    if (at != m_grips.cend()) {
+    if (watched->property(kGrip).toBool()) {
         if (event->type() == QEvent::MouseButtonPress) {
             m_pressedAt = static_cast<QMouseEvent*>(event)->position().toPoint();
         } else if (event->type() == QEvent::MouseMove) {
             const auto* move = static_cast<QMouseEvent*>(event);
             if ((move->buttons() & Qt::LeftButton) != 0 &&
                 (move->position().toPoint() - m_pressedAt).manhattanLength() >= QApplication::startDragDistance()) {
-                const model::Station station = *at;
+                const model::Station station = stationOf(watched);
                 if (auto* button = qobject_cast<QAbstractButton*>(watched)) {
                     button->setDown(false);
                 }
@@ -356,10 +443,8 @@ void FavouritesPage::startDrag(const model::Station& station)
     carried->setData(kStationMime, station.id.toUtf8());
     drag->setMimeData(carried);
     QWidget* source = card(station.id);
-    for (int i = 0; i < m_shown.size() && source == nullptr; ++i) {
-        if (m_shown.at(i).id == station.id) {
-            source = m_list->row(i);
-        }
+    if (source == nullptr) {
+        source = m_list->row(indexOf(station.id));
     }
     if (source != nullptr) {
         drag->setPixmap(source->grab());
@@ -383,14 +468,7 @@ int FavouritesPage::dropIndex(const QPoint& pos, QString* folder) const
         }
     }
     if (m_view == View::Cards) {
-        const QList<StationCard*> all = cards();
-        for (int i = 0; i < all.size(); ++i) {
-            const QRect box(all.at(i)->mapTo(widget(), QPoint()), all.at(i)->size());
-            if (box.contains(pos)) {
-                return i;
-            }
-        }
-        return -1;
+        return m_cards->indexAt(m_cards->mapFrom(widget(), pos));
     }
     const QPoint inList = m_list->mapFrom(widget(), pos);
     for (int i = 0; i < m_shown.size(); ++i) {

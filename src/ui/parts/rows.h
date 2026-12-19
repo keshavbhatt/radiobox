@@ -194,6 +194,8 @@ public:
 
     [[nodiscard]] bool isLive() const { return m_live; }
     void setLine(const QString& line);
+    /// Shows another file, for a list that fills its rows again as they scroll.
+    void setFile(const QString& name, const QString& line, int hue, const QString& size);
 
 Q_SIGNALS:
     void playRequested();
@@ -205,7 +207,10 @@ private:
     void build(const QString& name, const QString& line);
 
     bool m_live;
+    Line* m_title = nullptr;
     QLabel* m_line = nullptr;
+    StationArt* m_art = nullptr;
+    QLabel* m_size = nullptr;
 };
 
 } // namespace radiobird::ui

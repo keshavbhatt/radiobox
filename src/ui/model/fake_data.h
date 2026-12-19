@@ -92,6 +92,8 @@ public:
     void clearSongHistory() override;
     void clearStationHistory() override;
     TransferResult exportSongs(const QString& path, bool csv) override;
+    quint64 requestHistoryDays(bool songs, const QString& search) override;
+    quint64 requestHistoryPage(bool songs, const QString& search, int offset, int count) override;
 
     /// Address checks wait for answerCheck(), for pictures of a check under way.
     void setChecksHeld(bool held) { m_checksHeld = held; }
@@ -123,6 +125,7 @@ private:
     QStringList m_recent;
     bool m_songsCleared = false;
     bool m_stationsCleared = false;
+    quint64 m_historyTicket = 0;
 };
 
 class FakePlayer : public Player

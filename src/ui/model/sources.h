@@ -178,6 +178,13 @@ struct StationPlay
 /// How far back History looks, as its subtitle says.
 inline constexpr int kHistoryDays = 30;
 
+/// How many songs, or station plays, of History fall on a day.
+struct HistoryDay
+{
+    QDate day;
+    int count = 0;
+};
+
 enum class FavouriteOrder
 {
     Name,
@@ -193,6 +200,9 @@ public:
     using QObject::QObject;
     ~Library() override = default;
 
+    /// False until the favourites and folders are first read: a place shows nothing until then,
+    /// not "No favourites yet".
+    [[nodiscard]] virtual bool favouritesKnown() const { return true; }
     /// Every favourite in the user's order, pinned ones first.
     [[nodiscard]] virtual Stations favourites() const = 0;
     /// The favourites in a folder, in the same order; an empty id: all of them.
@@ -256,11 +266,23 @@ public:
     /// The songs as text ("21:42  Artist - Title  (Station)") or CSV.
     virtual TransferResult exportSongs(const QString& path, bool csv) = 0;
 
+    /// Asks how many of the songs (`songs`), or of the station plays, of the last kHistoryDays that
+    /// `search` finds fall on each day, newest first, without waiting: historyDaysAnswered() brings
+    /// them with the number returned here. History reads its rows this way, a page at a time.
+    virtual quint64 requestHistoryDays(bool songs, const QString& search) = 0;
+    /// Asks for `count` of them from `offset`: historyPageAnswered() brings them.
+    virtual quint64 requestHistoryPage(bool songs, const QString& search, int offset, int count) = 0;
+
 Q_SIGNALS:
     void favouritesChanged();
     void foldersChanged();
     void addressChecked(const radiobird::ui::model::AddressCheck& check);
     void historyChanged();
+    /// The answer to requestHistoryDays() number `ticket`.
+    void historyDaysAnswered(quint64 ticket, const QList<radiobird::ui::model::HistoryDay>& days);
+    /// The answer to requestHistoryPage() number `ticket`: songs or station plays, as asked.
+    void historyPageAnswered(quint64 ticket, const QList<radiobird::ui::model::SongPlay>& songs,
+                             const QList<radiobird::ui::model::StationPlay>& stations);
 };
 
 /// The player, as far as the playing bar and the places see it.

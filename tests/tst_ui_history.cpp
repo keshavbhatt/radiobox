@@ -104,15 +104,16 @@ private Q_SLOTS:
         Window w;
         w.window.openPlace(MainWindow::History);
         HistoryPage* page = w.window.historyPage();
-        QCOMPARE(page->songRows().size(), w.data.library()->songHistory().size());
+        // The history is read without holding the window: it shows once the answer is in.
+        QTRY_COMPARE(page->songRows().size(), w.data.library()->songHistory().size());
         w.faultless();
 
         page->searchBox()->setText(u"marea"_s);
-        QCOMPARE(page->songRows().size(), 2);
+        QTRY_COMPARE(page->songRows().size(), 2);
         page->searchBox()->clear();
 
         page->setView(HistoryPage::View::Stations);
-        QCOMPARE(page->stationRows().size(), w.data.library()->stationHistory().size());
+        QTRY_COMPARE(page->stationRows().size(), w.data.library()->stationHistory().size());
         w.faultless();
     }
 
@@ -134,7 +135,7 @@ private Q_SLOTS:
         ask->primaryButton()->click();
         QCoreApplication::processEvents();
         QVERIFY(w.data.library()->songHistory().isEmpty());
-        QVERIFY(page->isEmpty());
+        QTRY_VERIFY(page->isEmpty());
         QVERIFY(!page->searchBox()->isVisible());
         w.faultless();
     }

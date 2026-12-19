@@ -5,6 +5,7 @@
 #include "tk/ui/style.h"
 #include "tk/ui/surfaces.h"
 #include "tk/ui/text.h"
+#include "ui/parts/recycle_list.h"
 #include "ui/parts/rows.h"
 #include "ui/parts/shelf.h"
 #include "ui/parts/station_art.h"
@@ -36,6 +37,8 @@ RecordingsPage::RecordingsPage(model::Recordings* recordings, model::Player& pla
     , m_openFolder(button(tr("Open folder"), tk::ui::Kind::Default, Size::Default, u"folder-open"_s, this))
     , m_list(new QWidget(widget()))
     , m_listColumn(new QVBoxLayout(m_list))
+    , m_files(new RecycleList([this](int /*kind*/, QWidget* holder) { return makeRow(holder); },
+                              [this](QWidget* row, int index) { fillRow(row, index); }, m_list))
     , m_path(new PathLine({}, widget()))
     , m_empty(new EmptyState(u"disc-3"_s, tr("Nothing recorded yet"),
                              tr("Press Record while a station plays. Radiobird saves the sound exactly as the "
@@ -57,6 +60,7 @@ RecordingsPage::RecordingsPage(model::Recordings* recordings, model::Player& pla
 
     m_listColumn->setContentsMargins(Shelf::bleed(), 0, Shelf::bleed(), 0);
     m_listColumn->setSpacing(gap::tight());
+    m_listColumn->addWidget(m_files);
 
     QPushButton* settings = button(tr("Recording settings"), tk::ui::Kind::Default, Size::Default, u"settings"_s);
     connect(settings, &QPushButton::clicked, this, &RecordingsPage::settingsRequested);
@@ -129,31 +133,16 @@ QString RecordingsPage::fileLine(const model::Recording& recording, const QDate&
 
 void RecordingsPage::rebuild()
 {
-    if (m_files != nullptr) {
-        m_files->hide();
-        m_files->setParent(nullptr);
-        m_files->deleteLater();
-    }
-    m_files = new QWidget(m_list);
-    auto* column = new QVBoxLayout(m_files);
-    column->setContentsMargins(0, 0, 0, 0);
-    column->setSpacing(gap::tight());
-    m_listColumn->addWidget(m_files);
-
     const QList<model::Recording> all = m_recordings != nullptr ? m_recordings->recordings() : QList<model::Recording>();
-    const QDate today = QDate::currentDate();
+    m_anyFiles = !all.isEmpty();
+    m_today = QDate::currentDate();
+    m_shown.clear();
     for (const model::Recording& recording : all) {
-        if (recording.whole == m_songs) {
-            continue;
+        if (recording.whole != m_songs) {
+            m_shown << recording;
         }
-        auto* row = new RecordingRow(QFileInfo(recording.path).fileName(), fileLine(recording, today),
-                                     hueOf(recording.station), sizeText(recording.bytes), m_files);
-        const QString path = recording.path;
-        connect(row, &RecordingRow::playRequested, this, [this, path] { Q_EMIT playRequested(path); });
-        connect(row, &RecordingRow::showRequested, this, [this, path] { Q_EMIT showRequested(path); });
-        connect(row, &RecordingRow::removeRequested, this, [this, path] { Q_EMIT removeRequested(path); });
-        column->addWidget(row);
     }
+    m_files->setCount(static_cast<int>(m_shown.size()));
     const bool none = all.isEmpty();
     setSubtitle(none ? QString()
                      : tr("%1 · %2")
@@ -164,6 +153,25 @@ void RecordingsPage::rebuild()
     m_openFolder->setVisible(!none);
     m_path->setVisible(!none);
     refreshLive();
+}
+
+QWidget* RecordingsPage::makeRow(QWidget* parent)
+{
+    auto* row = new RecordingRow({}, {}, 0, {}, parent);
+    const auto path = [row] { return row->property("path").toString(); };
+    connect(row, &RecordingRow::playRequested, this, [this, path] { Q_EMIT playRequested(path()); });
+    connect(row, &RecordingRow::showRequested, this, [this, path] { Q_EMIT showRequested(path()); });
+    connect(row, &RecordingRow::removeRequested, this, [this, path] { Q_EMIT removeRequested(path()); });
+    return row;
+}
+
+void RecordingsPage::fillRow(QWidget* widget, int index)
+{
+    auto* row = static_cast<RecordingRow*>(widget);
+    const model::Recording& recording = m_shown.at(index);
+    row->setProperty("path", recording.path);
+    row->setFile(QFileInfo(recording.path).fileName(), fileLine(recording, m_today), hueOf(recording.station),
+                 sizeText(recording.bytes));
 }
 
 void RecordingsPage::refreshLive()
@@ -202,15 +210,22 @@ void RecordingsPage::refreshLive()
     } else {
         static_cast<RecordingRow*>(m_live)->setLine(line);
     }
-    const bool none = m_live == nullptr && (m_recordings == nullptr || m_recordings->recordings().isEmpty());
+    const bool none = m_live == nullptr && !m_anyFiles;
     m_empty->setVisible(none);
     m_list->setVisible(!none);
-    m_path->setVisible(!none && m_recordings != nullptr && !m_recordings->recordings().isEmpty());
+    m_path->setVisible(!none && m_anyFiles);
 }
 
 QList<RowFrame*> RecordingsPage::rows() const
 {
-    return m_list->findChildren<RowFrame*>();
+    QList<RowFrame*> out;
+    if (m_live != nullptr) {
+        out << m_live;
+    }
+    for (QWidget* row : m_files->rowsInSight()) {
+        out << static_cast<RowFrame*>(row);
+    }
+    return out;
 }
 
 bool RecordingsPage::isEmpty() const

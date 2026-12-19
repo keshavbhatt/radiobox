@@ -7,6 +7,7 @@
 #include "app/adapters/player_tools_adapter.h"
 #include "app/adapters/recordings_adapter.h"
 #include "core/app_paths.h"
+#include "core/db/connection.h"
 #include "core/settings/settings.h"
 #include "services/catalogue/catalogue.h"
 #include "services/library/history.h"
@@ -43,7 +44,6 @@ RealData::RealData(core::Settings& settings)
     , m_wake(std::make_unique<platform::WakeWatcher>())
 {
     m_library->open();
-    m_recordings->load();
     const QString name = QCoreApplication::applicationName();
     const QString version = QCoreApplication::applicationVersion();
     m_player->setClientName(name, version);
@@ -65,7 +65,8 @@ RealData::RealData(core::Settings& settings)
     m_catalogueAdapter = std::make_unique<CatalogueAdapter>(*m_catalogue);
     // The same file the catalogue opens by default.
     m_catalogueAdapter->setSearchFile(QDir(core::paths::dataDir()).filePath(u"catalogue.sqlite"_s));
-    m_libraryAdapter = std::make_unique<LibraryAdapter>(*m_library, *m_catalogue);
+    m_libraryAdapter = std::make_unique<LibraryAdapter>(
+        *m_library, *m_catalogue, m_library->isOpen() ? m_library->connection().path() : QString());
     m_playerAdapter = std::make_unique<PlayerAdapter>(*m_player, *m_recorder, *m_catalogue, *m_libraryAdapter, settings);
     m_recordingsAdapter = std::make_unique<RecordingsAdapter>(*m_recordings, settings);
     m_playerAdapter->setArtwork(artwork);
@@ -74,7 +75,11 @@ RealData::RealData(core::Settings& settings)
     // Settings and the welcome; the catalogue takes their rules before it starts.
     m_optionsAdapter = std::make_unique<OptionsAdapter>(settings, *m_catalogue, *m_catalogueAdapter, *m_player,
                                                         m_library->history(), *m_artwork);
-    m_playerAdapter->restoreLast(settings.playLastStation());
+    // The last station is known once the history has been read, off the window's thread.
+    const bool playLast = settings.playLastStation();
+    QObject::connect(
+        m_libraryAdapter.get(), &ui::model::Library::historyChanged, m_playerAdapter.get(),
+        [player = m_playerAdapter.get(), playLast] { player->restoreLast(playLast); }, Qt::SingleShotConnection);
 
     // After sleep, or when the network is back, the stream that played is fetched again (P3).
     PlayerAdapter* player = m_playerAdapter.get();

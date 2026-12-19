@@ -222,6 +222,20 @@ void openFavourites(MainWindow& window, ui::model::FakeData* data, const QString
     }
 }
 
+constexpr int kHoverTries = 100;
+
+void hoverHistoryRow(ui::HistoryPage* page, int at, int triesLeft)
+{
+    ui::RowFrame* row = page->view() == ui::HistoryPage::View::Songs
+                            ? static_cast<ui::RowFrame*>(page->songRows().value(at))
+                            : static_cast<ui::RowFrame*>(page->stationRows().value(at));
+    if (row != nullptr) {
+        row->setForcedHover(true);
+    } else if (triesLeft > 0) {
+        QTimer::singleShot(10, page, [page, at, triesLeft] { hoverHistoryRow(page, at, triesLeft - 1); });
+    }
+}
+
 /// `hist:<what>`: songs, stations, hover=<index>, empty.
 void openHistory(MainWindow& window, ui::model::FakeData* data, const QString& rest)
 {
@@ -234,14 +248,8 @@ void openHistory(MainWindow& window, ui::model::FakeData* data, const QString& r
     } else if (what == u"stations"_s) {
         page->setView(ui::HistoryPage::View::Stations);
     } else if (what == u"hover"_s) {
-        const int at = arg.toInt();
-        if (page->view() == ui::HistoryPage::View::Songs) {
-            if (ui::SongRow* row = page->songRows().value(at)) {
-                row->setForcedHover(true);
-            }
-        } else if (ui::StationRow* row = page->stationRows().value(at)) {
-            row->setForcedHover(true);
-        }
+        // The history is read off the window's thread: the rows come a moment later.
+        hoverHistoryRow(page, arg.toInt(), kHoverTries);
     } else if (data == nullptr || !data->apply(u"hist:"_s + rest)) {
         qWarning("RADIOBIRD_DEBUG_OPEN: nothing called \"hist:%s\"", qPrintable(rest));
     }

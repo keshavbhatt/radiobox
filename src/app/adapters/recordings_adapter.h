@@ -4,6 +4,8 @@
 
 #include <QJsonObject>
 
+#include <optional>
+
 namespace radiobird::core {
 class Settings;
 }
@@ -43,6 +45,8 @@ private:
         QJsonObject info;
     };
     QList<Removed> m_removed;
+    /// The recordings newest first, made again after each change to the index.
+    mutable std::optional<QList<ui::model::Recording>> m_sorted;
 };
 
 } // namespace radiobird::app

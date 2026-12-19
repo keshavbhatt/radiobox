@@ -14,6 +14,7 @@ class SegmentBox;
 
 namespace radiobird::ui {
 
+class RecycleList;
 class RowFrame;
 
 /// Recordings: the one being made, then the files, newest first, songs or whole recordings, and
@@ -30,7 +31,9 @@ public:
 
     /// Songs (true) or whole recordings.
     void setSongs(bool songs);
+    /// The one being made and the files in sight (only those are made).
     [[nodiscard]] QList<RowFrame*> rows() const;
+    [[nodiscard]] RecycleList* files() const { return m_files; }
     [[nodiscard]] RowFrame* liveRow() const { return m_live; }
     [[nodiscard]] bool isEmpty() const;
 
@@ -54,6 +57,8 @@ Q_SIGNALS:
 private:
     void rebuild();
     void refreshLive();
+    QWidget* makeRow(QWidget* parent);
+    void fillRow(QWidget* widget, int index);
 
     model::Recordings* m_recordings;
     model::Player& m_player;
@@ -63,7 +68,11 @@ private:
     QWidget* m_list;
     QVBoxLayout* m_listColumn;
     RowFrame* m_live = nullptr;
-    QWidget* m_files = nullptr;
+    RecycleList* m_files;
+    /// The files shown, and whether there are any of either kind.
+    QList<model::Recording> m_shown;
+    bool m_anyFiles = false;
+    QDate m_today;
     tk::ui::PathLine* m_path;
     tk::ui::EmptyState* m_empty;
 };

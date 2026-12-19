@@ -8,6 +8,7 @@
 #include <QPoint>
 
 class QButtonGroup;
+class QScrollArea;
 class QHBoxLayout;
 class QMenu;
 class QPushButton;
@@ -15,7 +16,6 @@ class QToolButton;
 
 namespace tk::ui {
 class EmptyState;
-class LongList;
 class SegmentBox;
 class StatusLine;
 } // namespace tk::ui
@@ -27,7 +27,8 @@ class Library;
 struct Folder;
 } // namespace model
 
-class EvenRow;
+class RecycleGrid;
+class RecycleList;
 class StationCard;
 class StationRow;
 
@@ -59,8 +60,11 @@ public:
     /// Scrolls until the station is in sight.
     void reveal(const QString& stationId);
 
+    /// The cards in sight (only those are made).
     [[nodiscard]] QList<StationCard*> cards() const;
     [[nodiscard]] StationCard* card(const QString& stationId) const;
+    [[nodiscard]] RecycleGrid* grid() const { return m_cards; }
+    [[nodiscard]] RecycleList* list() const { return m_list; }
     /// The row at `index` while it is in sight, else null.
     [[nodiscard]] StationRow* row(int index) const;
     [[nodiscard]] QToolButton* moreButton() const { return m_more; }
@@ -87,16 +91,21 @@ protected:
     void dropEvent(QDropEvent* event) override;
 
 private:
-    /// Lets the station be dragged by `grip`, to another place in the order or onto a folder.
-    void dragFrom(QWidget* grip, const model::Station& station);
+    /// Lets the station of the card or row `grip` is in be dragged by it, to another place in the
+    /// order or onto a folder.
+    void dragFrom(QWidget* grip);
+    [[nodiscard]] static model::Station stationOf(const QObject* grip);
     void startDrag(const model::Station& station);
     /// Where a drop at `pos` (in the page's widget) puts the station: a folder's id in `folder`,
     /// or an index in the order; -1 for neither.
     [[nodiscard]] int dropIndex(const QPoint& pos, QString* folder) const;
     void rebuildFolders();
     void rebuild();
-    void fillCards();
-    QWidget* makeRow(int index);
+    QWidget* makeCard(QWidget* parent);
+    void fillCard(QWidget* widget, int index);
+    QWidget* makeRow(QWidget* parent);
+    void fillRow(QWidget* widget, int index);
+    [[nodiscard]] int indexOf(const QString& stationId) const;
     [[nodiscard]] int columns() const;
 
     model::Library& m_library;
@@ -104,20 +113,20 @@ private:
     View m_view = View::Cards;
     QString m_playing;
     model::Stations m_shown;
-    QHash<QObject*, model::Station> m_grips;
     QPoint m_pressedAt;
 
     QToolButton* m_more;
     QWidget* m_bar;
     QHBoxLayout* m_barRow;
     tk::ui::SegmentBox* m_folders = nullptr;
+    QScrollArea* m_folderStrip = nullptr;
     QButtonGroup* m_folderGroup = nullptr;
     QList<QString> m_folderIds;
     QPushButton* m_newFolder;
     tk::ui::SegmentBox* m_views;
-    EvenRow* m_cards;
+    RecycleGrid* m_cards;
     QWidget* m_listHolder;
-    tk::ui::LongList* m_list;
+    RecycleList* m_list;
     tk::ui::StatusLine* m_hint;
     tk::ui::EmptyState* m_empty;
 };

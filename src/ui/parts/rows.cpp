@@ -470,15 +470,16 @@ RecordingRow::RecordingRow(const QString& name, const QString& line, int hue, co
     : RowFrame(parent)
     , m_live(false)
 {
-    auto* art = new StationArt(kArt, this);
+    m_art = new StationArt(kArt, this);
     model::Station tint;
     tint.hue = hue;
-    art->setStation(tint);
-    art->setSong(true);
-    row()->addWidget(art);
+    m_art->setStation(tint);
+    m_art->setSong(true);
+    row()->addWidget(m_art);
     row()->addSpacing(scaled(kArtAfter));
     build(name, line);
-    row()->addWidget(meta(size, this));
+    m_size = meta(size, this);
+    row()->addWidget(m_size);
     auto* actions = new QHBoxLayout;
     actions->setSpacing(gap::small());
     QToolButton* play = iconButton(u"play"_s, tr("Play"), {}, tk::ui::Kind::Flat, Size::Small, this);
@@ -514,11 +515,11 @@ void RecordingRow::build(const QString& name, const QString& line)
 {
     setObjectName(m_live ? u"liveRecordingRow"_s : u"recordingRow"_s);
     setAccessibleName(name);
-    auto* title = new Line(name, Role::BodyStrong, Tone::Text, leading::kBody, this);
-    title->setToolTip(name);
+    m_title = new Line(name, Role::BodyStrong, Tone::Text, leading::kBody, this);
+    m_title->setToolTip(name);
     m_line = label(line, Role::Small, m_live ? Tone::Danger : Tone::Muted, this);
     m_line->setFont(numeric(m_line->font()));
-    QVBoxLayout* lines = words(title, m_line);
+    QVBoxLayout* lines = words(m_title, m_line);
     row()->addLayout(lines, 1);
     row()->setAlignment(lines, Qt::AlignVCenter);
 }
@@ -526,6 +527,22 @@ void RecordingRow::build(const QString& name, const QString& line)
 void RecordingRow::setLine(const QString& line)
 {
     m_line->setText(line);
+}
+
+void RecordingRow::setFile(const QString& name, const QString& line, int hue, const QString& size)
+{
+    setAccessibleName(name);
+    m_title->setText(name);
+    m_title->setToolTip(name);
+    m_line->setText(line);
+    if (m_art != nullptr) {
+        model::Station tint;
+        tint.hue = hue;
+        m_art->setStation(tint);
+    }
+    if (m_size != nullptr) {
+        m_size->setText(size);
+    }
 }
 
 } // namespace radiobird::ui

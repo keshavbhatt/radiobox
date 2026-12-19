@@ -14,6 +14,10 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QSaveFile>
+#include <QThread>
+
+#include <limits>
+#include <utility>
 
 namespace radiobird::app {
 
@@ -21,7 +25,8 @@ namespace lib = services::library;
 using namespace Qt::StringLiterals;
 using ui::model::Stations;
 
-LibraryAdapter::LibraryAdapter(lib::Library& library, services::catalogue::Catalogue& catalogue, QObject* parent)
+LibraryAdapter::LibraryAdapter(lib::Library& library, services::catalogue::Catalogue& catalogue,
+                               const QString& readerFile, QObject* parent)
     : ui::model::Library(parent)
     , m_library(library)
     , m_catalogue(catalogue)
@@ -44,31 +49,154 @@ LibraryAdapter::LibraryAdapter(lib::Library& library, services::catalogue::Catal
         }
     });
     connect(m_checker, &AddressChecker::checked, this, &LibraryAdapter::addressChecked);
-    connect(&m_library, &lib::Library::favouritesChanged, this, [this] {
-        readFavourites();
-        Q_EMIT favouritesChanged();
-        Q_EMIT foldersChanged();
-    });
-    connect(&m_library, &lib::Library::foldersChanged, this, &LibraryAdapter::foldersChanged);
-    connect(&m_library, &lib::Library::stationChanged, this, &LibraryAdapter::favouritesChanged);
+    // Each change is read again, and the views hear of it once it is read.
+    connect(&m_library, &lib::Library::favouritesChanged, this, &LibraryAdapter::refreshKept);
+    connect(&m_library, &lib::Library::foldersChanged, this, &LibraryAdapter::refreshKept);
+    connect(&m_library, &lib::Library::stationChanged, this, &LibraryAdapter::refreshKept);
     if (m_library.isOpen()) {
-        connect(&m_library.history(), &lib::History::stationsChanged, this, &LibraryAdapter::historyChanged);
-        connect(&m_library.history(), &lib::History::songsChanged, this, &LibraryAdapter::historyChanged);
+        connect(&m_library.history(), &lib::History::stationsChanged, this, &LibraryAdapter::refreshPlayed);
+        connect(&m_library.history(), &lib::History::songsChanged, this, &LibraryAdapter::refreshPlayed);
     }
-    readFavourites();
+    if (m_library.isOpen()) {
+        startReader(readerFile);
+    }
+    refreshKept();
+    refreshPlayed();
 }
 
-LibraryAdapter::~LibraryAdapter() = default;
-
-void LibraryAdapter::readFavourites()
+/// The reader's own connection to the library, used on its thread alone.
+struct LibraryAdapter::Reader
 {
-    m_favouriteIds.clear();
+    std::unique_ptr<lib::Library> library;
+};
+
+LibraryAdapter::~LibraryAdapter()
+{
+    if (m_readerThread != nullptr) {
+        QMetaObject::invokeMethod(
+            m_readerContext, [reader = m_reader] { reader->library.reset(); }, Qt::QueuedConnection);
+        m_readerThread->quit();
+        m_readerThread->wait();
+    }
+}
+
+void LibraryAdapter::startReader(const QString& file)
+{
+    if (m_readerThread != nullptr || file.isEmpty()) {
+        return;
+    }
+    m_reader = std::make_shared<Reader>();
+    m_readerThread = new QThread(this);
+    m_readerThread->setObjectName(u"library"_s);
+    m_readerContext = new QObject;
+    m_readerContext->moveToThread(m_readerThread);
+    connect(m_readerThread, &QThread::finished, m_readerContext, &QObject::deleteLater);
+    m_readerThread->start(QThread::LowPriority);
+    QMetaObject::invokeMethod(
+        m_readerContext,
+        [reader = m_reader, file] {
+            auto library = std::make_unique<lib::Library>();
+            if (library->openToRead(file)) {
+                reader->library = std::move(library);
+            }
+        },
+        Qt::QueuedConnection);
+}
+
+void LibraryAdapter::onReader(std::function<void(const lib::Library&)> work)
+{
+    const auto here = [this, work] {
+        if (m_library.isOpen()) {
+            work(m_library);
+        }
+    };
+    if (m_readerContext == nullptr) {
+        QMetaObject::invokeMethod(this, here, Qt::QueuedConnection);
+        return;
+    }
+    QMetaObject::invokeMethod(
+        m_readerContext,
+        [this, reader = m_reader, work, here] {
+            if (reader->library) {
+                work(*reader->library);
+            } else {
+                // The thread could not open the file: this thread's library, after its turn.
+                QMetaObject::invokeMethod(this, here, Qt::QueuedConnection);
+            }
+        },
+        Qt::QueuedConnection);
+}
+
+void LibraryAdapter::refreshKept()
+{
     if (!m_library.isOpen()) {
         return;
     }
-    for (const lib::LibraryStation& s : m_library.favourites()) {
-        m_favouriteIds.insert(convert::toModel(s).id);
+    if (m_readerContext == nullptr) {
+        takeKept(std::make_shared<const Kept>(readKept(m_library)));
+        return;
     }
+    if (m_keptBusy) {
+        m_keptAgain = true;
+        return;
+    }
+    m_keptBusy = true;
+    onReader([this](const lib::Library& library) {
+        auto kept = std::make_shared<const Kept>(readKept(library));
+        QMetaObject::invokeMethod(
+            this,
+            [this, kept] {
+                m_keptBusy = false;
+                if (std::exchange(m_keptAgain, false)) {
+                    refreshKept();
+                }
+                takeKept(kept);
+            },
+            Qt::QueuedConnection);
+    });
+}
+
+void LibraryAdapter::refreshPlayed()
+{
+    if (!m_library.isOpen()) {
+        return;
+    }
+    if (m_readerContext == nullptr) {
+        takePlayed(std::make_shared<const Played>(readPlayed(m_library)));
+        return;
+    }
+    if (m_playedBusy) {
+        m_playedAgain = true;
+        return;
+    }
+    m_playedBusy = true;
+    onReader([this](const lib::Library& library) {
+        auto played = std::make_shared<const Played>(readPlayed(library));
+        QMetaObject::invokeMethod(
+            this,
+            [this, played] {
+                m_playedBusy = false;
+                if (std::exchange(m_playedAgain, false)) {
+                    refreshPlayed();
+                }
+                takePlayed(played);
+            },
+            Qt::QueuedConnection);
+    });
+}
+
+void LibraryAdapter::takeKept(const std::shared_ptr<const Kept>& kept)
+{
+    m_kept = kept;
+    m_favouriteIds = kept->ids;
+    Q_EMIT favouritesChanged();
+    Q_EMIT foldersChanged();
+}
+
+void LibraryAdapter::takePlayed(const std::shared_ptr<const Played>& played)
+{
+    m_played = played;
+    Q_EMIT historyChanged();
 }
 
 namespace {
@@ -85,29 +213,43 @@ qint64 folderOf(const QString& folderId)
 
 Stations LibraryAdapter::favourites() const
 {
-    return favouritesIn({});
+    return m_kept ? m_kept->favourites : Stations();
 }
 
 Stations LibraryAdapter::favouritesIn(const QString& folderId) const
 {
-    Stations out;
-    if (!m_library.isOpen()) {
-        return out;
+    if (!m_kept) {
+        return {};
     }
-    for (const lib::LibraryStation& s : m_library.favourites(folderOf(folderId))) {
-        out << convert::toModel(s);
-    }
-    return out;
+    return folderId.isEmpty() ? m_kept->favourites : m_kept->byFolder.value(folderId);
 }
 
 int LibraryAdapter::favouriteCount(const QString& folderId) const
 {
-    return m_library.isOpen() ? m_library.favouriteCount(folderOf(folderId)) : 0;
+    return static_cast<int>(favouritesIn(folderId).size());
+}
+
+LibraryAdapter::Kept LibraryAdapter::readKept(const lib::Library& library)
+{
+    Kept kept;
+    for (const lib::LibraryStation& s : library.favourites()) {
+        const ui::model::Station station = convert::toModel(s);
+        kept.favourites << station;
+        kept.ids.insert(station.id);
+        if (!station.folderId.isEmpty()) {
+            kept.byFolder[station.folderId] << station;
+        }
+    }
+    for (const lib::Folder& f : library.folders()) {
+        kept.folders << ui::model::Folder{QString::number(f.id), f.name, f.stations};
+    }
+    return kept;
 }
 
 void LibraryAdapter::undoRemove(const ui::model::Station& station)
 {
     if (const qint64 id = libraryId(station.id); id != 0) {
+        m_favouriteIds.insert(station.id);
         m_library.undoRemove(id);
     }
 }
@@ -143,14 +285,7 @@ void LibraryAdapter::sortFavourites(ui::model::FavouriteOrder order)
 
 QList<ui::model::Folder> LibraryAdapter::folders() const
 {
-    QList<ui::model::Folder> out;
-    if (!m_library.isOpen()) {
-        return out;
-    }
-    for (const lib::Folder& f : m_library.folders()) {
-        out << ui::model::Folder{QString::number(f.id), f.name, f.stations};
-    }
-    return out;
+    return m_kept ? m_kept->folders : QList<ui::model::Folder>();
 }
 
 QString LibraryAdapter::addFolder(const QString& name)
@@ -218,11 +353,14 @@ void LibraryAdapter::setFavourite(const ui::model::Station& station, bool favour
     if (!m_library.isOpen() || favourite == isFavourite(station.id)) {
         return;
     }
+    // The heart answers at once; the lists follow when they are read again.
     if (favourite) {
         if (const qint64 id = remember(station); id != 0) {
+            m_favouriteIds.insert(station.id);
             m_library.addFavourite(id);
         }
     } else if (const qint64 id = libraryId(station.id); id != 0) {
+        m_favouriteIds.remove(station.id);
         m_library.removeFavourite(id);
     }
 }
@@ -448,18 +586,15 @@ QString csvField(const QString& text)
 
 } // namespace
 
-QList<ui::model::SongPlay> LibraryAdapter::songHistory(const QString& search) const
+QList<ui::model::SongPlay> LibraryAdapter::songPlays(const lib::Library& library, const QList<lib::SongPlay>& songs)
 {
     QList<ui::model::SongPlay> out;
-    if (!m_library.isOpen()) {
-        return out;
-    }
     QHash<qint64, ui::model::Station> stations;
-    for (const lib::SongPlay& song : m_library.history().songs(search, historyStart())) {
+    for (const lib::SongPlay& song : songs) {
         ui::model::SongPlay play;
         play.song = ui::model::Song{.artist = song.artist, .title = song.title, .coverFile = {}};
         if (song.stationId != 0 && !stations.contains(song.stationId)) {
-            const auto kept = m_library.station(song.stationId);
+            const auto kept = library.station(song.stationId);
             stations.insert(song.stationId, kept ? convert::toModel(*kept) : ui::model::Station{});
         }
         play.station = stations.value(song.stationId);
@@ -472,8 +607,34 @@ QList<ui::model::SongPlay> LibraryAdapter::songHistory(const QString& search) co
     return out;
 }
 
+LibraryAdapter::Played LibraryAdapter::readPlayed(const lib::Library& library)
+{
+    Played played;
+    for (const lib::LibraryStation& s : library.history().recentStations(kRecentKept)) {
+        played.recent << convert::toModel(s);
+    }
+    played.songs = songPlays(library, library.history().songs({}, historyStart(), kSongsKept));
+    played.songCount = library.history().songCount({}, historyStart());
+    played.stationCount = library.history().stationCount(historyStart());
+    return played;
+}
+
+QList<ui::model::SongPlay> LibraryAdapter::songHistory(const QString& search) const
+{
+    if (search.isEmpty() && m_played) {
+        return m_played->songs;
+    }
+    if (!m_library.isOpen()) {
+        return {};
+    }
+    return songPlays(m_library, m_library.history().songs(search, historyStart()));
+}
+
 int LibraryAdapter::songHistoryCount(const QString& search) const
 {
+    if (search.isEmpty() && m_played) {
+        return m_played->songCount;
+    }
     return m_library.isOpen() ? m_library.history().songCount(search, historyStart()) : 0;
 }
 
@@ -491,13 +652,49 @@ QList<ui::model::StationPlay> LibraryAdapter::stationHistory(const QString& sear
 
 int LibraryAdapter::stationHistoryCount() const
 {
-    QSet<qint64> seen;
-    if (m_library.isOpen()) {
-        for (const lib::StationPlay& play : m_library.history().stations({}, historyStart())) {
-            seen.insert(play.station.id);
+    return m_played ? m_played->stationCount : 0;
+}
+
+quint64 LibraryAdapter::requestHistoryDays(bool songs, const QString& search)
+{
+    const quint64 ticket = ++m_historyTicket;
+    onReader([this, ticket, songs, search, since = historyStart()](const lib::Library& library) {
+        const QList<qint64> times =
+            songs ? library.history().songTimes(search, since) : library.history().stationTimes(search, since);
+        QList<ui::model::HistoryDay> days;
+        for (const qint64 at : times) {
+            const QDate day = QDateTime::fromSecsSinceEpoch(at).date();
+            if (days.isEmpty() || days.constLast().day != day) {
+                days.append(ui::model::HistoryDay{day, 0});
+            }
+            ++days.last().count;
         }
-    }
-    return static_cast<int>(seen.size());
+        QMetaObject::invokeMethod(
+            this, [this, ticket, days] { Q_EMIT historyDaysAnswered(ticket, days); }, Qt::QueuedConnection);
+    });
+    return ticket;
+}
+
+quint64 LibraryAdapter::requestHistoryPage(bool songs, const QString& search, int offset, int count)
+{
+    const quint64 ticket = ++m_historyTicket;
+    onReader([this, ticket, songs, search, offset, count, since = historyStart()](const lib::Library& library) {
+        QList<ui::model::SongPlay> songPage;
+        QList<ui::model::StationPlay> stationPage;
+        if (songs) {
+            songPage = songPlays(library, library.history().songs(search, since, count, offset));
+        } else {
+            for (const lib::StationPlay& play : library.history().stations(search, since, count, offset)) {
+                stationPage << ui::model::StationPlay{convert::toModel(play.station), play.startedAt.toLocalTime(),
+                                                      play.seconds};
+            }
+        }
+        QMetaObject::invokeMethod(
+            this,
+            [this, ticket, songPage, stationPage] { Q_EMIT historyPageAnswered(ticket, songPage, stationPage); },
+            Qt::QueuedConnection);
+    });
+    return ticket;
 }
 
 void LibraryAdapter::clearSongHistory()
@@ -533,7 +730,11 @@ QByteArray LibraryAdapter::songsText(const QList<ui::model::SongPlay>& songs, bo
 
 ui::model::TransferResult LibraryAdapter::exportSongs(const QString& path, bool csv)
 {
-    const QList<ui::model::SongPlay> songs = songHistory();
+    // Every song of the history, not only those read ahead.
+    const QList<ui::model::SongPlay> songs =
+        m_library.isOpen()
+            ? songPlays(m_library, m_library.history().songs({}, historyStart(), std::numeric_limits<int>::max()))
+            : QList<ui::model::SongPlay>();
     ui::model::TransferResult result;
     result.error = save(path, songsText(songs, csv));
     result.count = static_cast<int>(songs.size());
@@ -542,8 +743,11 @@ ui::model::TransferResult LibraryAdapter::exportSongs(const QString& path, bool 
 
 Stations LibraryAdapter::recentlyPlayed(int count) const
 {
+    if (m_played && count <= kRecentKept) {
+        return m_played->recent.mid(0, count);
+    }
     Stations out;
-    if (!m_library.isOpen()) {
+    if (!m_library.isOpen() || m_readerContext != nullptr) {
         return out;
     }
     for (const lib::LibraryStation& s : m_library.history().recentStations(count)) {

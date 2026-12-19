@@ -7,7 +7,11 @@
 #include <QHash>
 #include <QSet>
 
+#include <functional>
+#include <memory>
 #include <optional>
+
+class QThread;
 
 namespace radiobird::services::catalogue {
 class Catalogue;
@@ -17,6 +21,7 @@ struct Station;
 namespace radiobird::services::library {
 class Library;
 struct LibraryStation;
+struct SongPlay;
 } // namespace radiobird::services::library
 
 namespace radiobird::app {
@@ -31,10 +36,15 @@ class LibraryAdapter : public ui::model::Library
     Q_DISABLE_COPY_MOVE(LibraryAdapter)
 
 public:
+    /// With `readerFile` (the library's file), the favourites, folders and histories are read on
+    /// a thread of their own with their own connection: the getters answer from what was read
+    /// last, and the change signals follow each new reading. Without it they are read on this
+    /// thread at each change.
     LibraryAdapter(services::library::Library& library, services::catalogue::Catalogue& catalogue,
-                   QObject* parent = nullptr);
+                   const QString& readerFile = {}, QObject* parent = nullptr);
     ~LibraryAdapter() override;
 
+    [[nodiscard]] bool favouritesKnown() const override { return m_kept != nullptr; }
     [[nodiscard]] ui::model::Stations favourites() const override;
     [[nodiscard]] ui::model::Stations favouritesIn(const QString& folderId) const override;
     [[nodiscard]] int favouriteCount(const QString& folderId) const override;
@@ -66,6 +76,8 @@ public:
     void clearSongHistory() override;
     void clearStationHistory() override;
     ui::model::TransferResult exportSongs(const QString& path, bool csv) override;
+    quint64 requestHistoryDays(bool songs, const QString& search) override;
+    quint64 requestHistoryPage(bool songs, const QString& search, int offset, int count) override;
     /// The songs as exportSongs() writes them.
     [[nodiscard]] static QByteArray songsText(const QList<ui::model::SongPlay>& songs, bool csv);
     /// Where the pictures of a restored backup go.
@@ -81,12 +93,55 @@ public:
     [[nodiscard]] std::optional<services::catalogue::Station> serviceStation(const QString& stationId) const;
     [[nodiscard]] services::library::Library& library() const { return m_library; }
 
+    /// How many stations played lately and songs of the history are kept read ahead.
+    static constexpr int kRecentKept = 50;
+    static constexpr int kSongsKept = 500;
+
 private:
-    void readFavourites();
+    /// The favourites and folders as last read.
+    struct Kept
+    {
+        ui::model::Stations favourites;
+        QHash<QString, ui::model::Stations> byFolder;
+        QList<ui::model::Folder> folders;
+        QSet<QString> ids;
+    };
+    /// What was played, as last read.
+    struct Played
+    {
+        ui::model::Stations recent;
+        QList<ui::model::SongPlay> songs;
+        int songCount = 0;
+        int stationCount = 0;
+    };
+    struct Reader;
+    void startReader(const QString& file);
+    [[nodiscard]] static Kept readKept(const services::library::Library& library);
+    [[nodiscard]] static Played readPlayed(const services::library::Library& library);
+    [[nodiscard]] static QList<ui::model::SongPlay> songPlays(const services::library::Library& library,
+                                                             const QList<services::library::SongPlay>& songs);
+    /// Runs `work` with the reader's library on its thread, or with this one after the event
+    /// loop's turn when there is no reader.
+    void onReader(std::function<void(const services::library::Library&)> work);
+    void refreshKept();
+    void refreshPlayed();
+    void takeKept(const std::shared_ptr<const Kept>& kept);
+    void takePlayed(const std::shared_ptr<const Played>& played);
 
     services::library::Library& m_library;
     services::catalogue::Catalogue& m_catalogue;
     QSet<QString> m_favouriteIds;
+    std::shared_ptr<const Kept> m_kept;
+    std::shared_ptr<const Played> m_played;
+    /// A reading under way, and whether another must follow it.
+    bool m_keptBusy = false;
+    bool m_keptAgain = false;
+    bool m_playedBusy = false;
+    bool m_playedAgain = false;
+    QThread* m_readerThread = nullptr;
+    QObject* m_readerContext = nullptr;
+    std::shared_ptr<Reader> m_reader;
+    quint64 m_historyTicket = 0;
     AddressChecker* m_checker;
     /// What readImport() read: stations, or a backup's bytes.
     QList<services::library::formats::ImportedStation> m_pending;
