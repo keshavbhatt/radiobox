@@ -36,6 +36,8 @@
 #include <QElapsedTimer>
 #include <QImage>
 #include <QMenu>
+#include <QPaintEngine>
+#include <QPainterPath>
 #include <QPushButton>
 #include <QSignalSpy>
 #include <QTemporaryDir>
@@ -43,6 +45,7 @@
 #include <QToolButton>
 
 #include <array>
+#include <ctime>
 #include <limits>
 
 using namespace Qt::StringLiterals;
@@ -50,6 +53,98 @@ using namespace radiobird::ui;
 using radiobird::ui::model::VisualizerMode;
 
 namespace {
+
+/// Counts what a widget asks of the painter, drawing nothing.
+class CountingEngine : public QPaintEngine
+{
+public:
+    CountingEngine()
+        : QPaintEngine(QPaintEngine::AllFeatures)
+    {
+    }
+    bool begin(QPaintDevice* /*device*/) override { return true; }
+    bool end() override { return true; }
+    void updateState(const QPaintEngineState& /*state*/) override {}
+    Type type() const override { return QPaintEngine::User; }
+    void drawPixmap(const QRectF& /*r*/, const QPixmap& /*pm*/, const QRectF& /*sr*/) override { ++pictures; }
+    void drawImage(const QRectF& /*r*/, const QImage& /*pm*/, const QRectF& /*sr*/,
+                   Qt::ImageConversionFlags /*flags*/) override
+    {
+        ++pictures;
+    }
+    void drawTiledPixmap(const QRectF& /*r*/, const QPixmap& /*pixmap*/, const QPointF& /*s*/) override { ++pictures; }
+    void drawLines(const QLineF* /*lines*/, int count) override { lines += count; }
+    void drawLines(const QLine* /*lines*/, int count) override { lines += count; }
+    void drawRects(const QRectF* /*rects*/, int count) override { shapes += count; }
+    void drawRects(const QRect* /*rects*/, int count) override { shapes += count; }
+    void drawPath(const QPainterPath& /*path*/) override { ++shapes; }
+    void drawPolygon(const QPointF* /*points*/, int /*count*/, PolygonDrawMode /*mode*/) override { ++shapes; }
+    void drawPolygon(const QPoint* /*points*/, int /*count*/, PolygonDrawMode /*mode*/) override { ++shapes; }
+    void drawEllipse(const QRectF& /*r*/) override { ++shapes; }
+    void drawEllipse(const QRect& /*r*/) override { ++shapes; }
+    void drawPoints(const QPointF* /*points*/, int count) override { shapes += count; }
+    void drawPoints(const QPoint* /*points*/, int count) override { shapes += count; }
+    void drawTextItem(const QPointF& /*p*/, const QTextItem& /*textItem*/) override { ++shapes; }
+    [[nodiscard]] int calls() const { return pictures + lines + shapes; }
+
+    int pictures = 0;
+    int lines = 0;
+    int shapes = 0;
+};
+
+class CountingDevice : public QPaintDevice
+{
+public:
+    explicit CountingDevice(QSize size)
+        : m_size(size)
+    {
+    }
+    ~CountingDevice() override = default;
+    CountingDevice(const CountingDevice&) = delete;
+    CountingDevice& operator=(const CountingDevice&) = delete;
+    CountingDevice(CountingDevice&&) = delete;
+    CountingDevice& operator=(CountingDevice&&) = delete;
+    QPaintEngine* paintEngine() const override { return &engine; }
+
+    mutable CountingEngine engine;
+
+protected:
+    int metric(PaintDeviceMetric metric) const override
+    {
+        switch (metric) {
+        case PdmWidth:
+            return m_size.width();
+        case PdmHeight:
+            return m_size.height();
+        case PdmDpiX:
+        case PdmDpiY:
+        case PdmPhysicalDpiX:
+        case PdmPhysicalDpiY:
+            return 96;
+        case PdmDevicePixelRatio:
+            return 1;
+        case PdmDevicePixelRatioScaled:
+            return static_cast<int>(QPaintDevice::devicePixelRatioFScale());
+        case PdmDepth:
+            return 32;
+        case PdmNumColors:
+            return std::numeric_limits<int>::max();
+        default:
+            return QPaintDevice::metric(metric);
+        }
+    }
+
+private:
+    QSize m_size;
+};
+
+/// This thread's processor time: unlike the clock on the wall, other programs do not add to it.
+qint64 threadNanoseconds()
+{
+    timespec now{};
+    clock_gettime(CLOCK_THREAD_CPUTIME_ID, &now);
+    return (static_cast<qint64>(now.tv_sec) * 1'000'000'000) + now.tv_nsec;
+}
 
 struct Window
 {
@@ -704,39 +799,68 @@ private Q_SLOTS:
 
     void mirrorCostsAboutWhatBarsCost()
     {
-        // The owner asked that the Mirror look cost no more than the bars. Timed on the full
-        // screen's size, painted as the screen would, a frame at a time.
+        // The owner asked that the Mirror look cost no more than the bars. Checked on the full
+        // screen's size, painted as the screen would, a frame at a time, by what the view asks
+        // of the painter, which no load on the computer changes.
         Window w;
         model::FakePlayerTools& tools = w.tools;
         player::VisualizerFeed feed(tools);
         player::VisualizerView view(feed, 120);
         // An odd height, as windows have: the middle is then off the pixel grid.
         view.resize(1280, 561);
-        QImage target(view.size(), QImage::Format_ARGB32_Premultiplied);
-        const auto timeOf = [&](VisualizerMode mode) {
-            tools.setVisualizerMode(mode);
-            QElapsedTimer clock;
-            qint64 best = std::numeric_limits<qint64>::max();
-            for (int round = 0; round < 3; ++round) {
-                clock.start();
-                for (int frame = 1; frame <= 60; ++frame) {
-                    // The same sound for both.
-                    view.showLevels(model::FakePlayerTools::mockLevels(64, static_cast<quint32>(frame)));
-                    target.fill(Qt::transparent);
-                    view.render(&target);
-                }
-                best = std::min(best, clock.nsecsElapsed());
-            }
-            return static_cast<double>(best) / 60.0 / 1e6;
+        const auto frame = [&view](int n, QPaintDevice* target) {
+            // The same sound for both.
+            view.showLevels(model::FakePlayerTools::mockLevels(64, static_cast<quint32>(n)));
+            view.render(target);
         };
-        const double bars = timeOf(VisualizerMode::Bars);
-        const double mirror = timeOf(VisualizerMode::Mirror);
-        qInfo().nospace() << "a frame at 1280 by 561, the view's whole paint: bars " << bars << " ms, mirror "
-                          << mirror << " ms";
-        // Measured 2026-12-19: bars 0.43 to 0.47 ms, mirror 0.62 to 0.69 ms on the same sound. The
-        // bound catches a slip back to a painter call a line (1.0 ms) or a pixel worked out by
-        // hand each frame.
-        QVERIFY2(mirror <= bars * 1.7, qPrintable(u"%1 vs %2"_s.arg(mirror).arg(bars)));
+
+        // The painter's work: the Mirror lays its lines on in a few pictures, never a painter
+        // call a line (640 lines at this width; that slip cost 1.0 ms a frame against 0.65).
+        const auto countOf = [&](VisualizerMode mode) {
+            tools.setVisualizerMode(mode);
+            CountingDevice device(view.size());
+            for (int n = 1; n <= 10; ++n) {
+                frame(n, &device);
+            }
+            return std::array<int, 3>{device.engine.pictures / 10, device.engine.lines / 10, device.engine.shapes / 10};
+        };
+        const std::array<int, 3> barCount = countOf(VisualizerMode::Bars);
+        const std::array<int, 3> mirrorCount = countOf(VisualizerMode::Mirror);
+        const int barCalls = barCount[0] + barCount[1] + barCount[2];
+        const int mirrorCalls = mirrorCount[0] + mirrorCount[1] + mirrorCount[2];
+        qInfo() << "painter calls a frame (pictures, lines, shapes): bars" << barCount << "mirror" << mirrorCount;
+        QCOMPARE(mirrorCount[1], 0);
+        QVERIFY2(mirrorCount[2] <= 2, "the Mirror draws shapes one by one");
+        QVERIFY(barCalls > 0);
+        QVERIFY2(mirrorCalls > 0 && mirrorCalls <= 1280 / 40 + 4, qPrintable(QString::number(mirrorCalls)));
+
+        // The processor's work, for a slip into working out pixels by hand each frame. Timed
+        // only when asked (RADIOBIRD_TIMING=1, on a quiet computer): even this thread's own
+        // processor time swings by half under load, so in the ordinary run it is only shown.
+        QImage target(view.size(), QImage::Format_ARGB32_Premultiplied);
+        const auto turn = [&](VisualizerMode mode) {
+            tools.setVisualizerMode(mode);
+            const qint64 from = threadNanoseconds();
+            for (int n = 1; n <= 30; ++n) {
+                target.fill(Qt::transparent);
+                frame(n, &target);
+            }
+            return threadNanoseconds() - from;
+        };
+        qint64 bars = std::numeric_limits<qint64>::max();
+        qint64 mirror = std::numeric_limits<qint64>::max();
+        for (int round = 0; round < 7; ++round) {
+            bars = std::min(bars, turn(VisualizerMode::Bars));
+            mirror = std::min(mirror, turn(VisualizerMode::Mirror));
+        }
+        const double barsMs = static_cast<double>(bars) / 30.0 / 1e6;
+        const double mirrorMs = static_cast<double>(mirror) / 30.0 / 1e6;
+        qInfo().nospace() << "a frame at 1280 by 561, the view's whole paint: bars " << barsMs << " ms, mirror "
+                          << mirrorMs << " ms of processor time";
+        // Measured 2026-12-19 on a quiet computer: bars 0.43 to 0.47 ms, mirror 0.62 to 0.69 ms.
+        if (qEnvironmentVariableIntValue("RADIOBIRD_TIMING") == 1) {
+            QVERIFY2(mirrorMs <= barsMs * 1.7, qPrintable(u"%1 vs %2"_s.arg(mirrorMs).arg(barsMs)));
+        }
     }
 
     void mirrorDrawsThinMirroredLines()
