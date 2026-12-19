@@ -10,6 +10,7 @@
 #include <QStringDecoder>
 #include <QTemporaryDir>
 #include <QTest>
+#include <QThreadPool>
 
 #include "player_fake_station.h"
 
@@ -108,6 +109,10 @@ private Q_SLOTS:
     {
         m_player.reset();
         m_station.reset();
+        // The player's mpv ends on a thread of its own. FFmpeg's messages (an HTTP error, an HLS
+        // piece not found) go to one mpv at a time, the first made: the next test's must not
+        // start before this one has ended (an HLS player takes a moment longer).
+        QVERIFY(QThreadPool::globalInstance()->waitForDone(10000));
     }
 
     void playsWithTitlesAndFacts()
