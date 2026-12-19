@@ -336,6 +336,11 @@ QString CatalogueReader::correctedWord(const QString& word) const
             continue;
         }
         const int distance = text::editDistance(word, term, limit);
+        if (distance > limit) {
+            // Too far to be a typo; without this check the commonest far word won ties with
+            // "too far" and "zzqqx" offered "zambia".
+            continue;
+        }
         const int docs = q.value(1).toInt();
         if (distance < bestDistance || (distance == bestDistance && docs > bestDocs)) {
             best = term;

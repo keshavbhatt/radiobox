@@ -271,6 +271,11 @@ private Q_SLOTS:
         QCOMPARE(s.reader->count(q), 0);
         const QStringList offered = s.reader->suggestions(q.text);
         QVERIFY2(offered.contains(u"radio zindagi"_s), qPrintable(offered.join(u" | ")));
+        // Letters typed at random are no typo of anything: nothing is offered.
+        q.text = u"zzqqx"_s;
+        QCOMPARE(s.reader->suggestions(q.text), QStringList());
+        q.text = u"rqqqx"_s;
+        QCOMPARE(s.reader->suggestions(q.text), QStringList());
     }
 
     void replaceKeepsLocalMarks()
