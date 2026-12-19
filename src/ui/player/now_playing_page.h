@@ -7,6 +7,7 @@ class QHBoxLayout;
 class QLabel;
 class QMenu;
 class QPushButton;
+class QSpacerItem;
 class QToolButton;
 class QVBoxLayout;
 
@@ -112,6 +113,8 @@ private:
     tk::ui::StatusLine* m_noEarlier = nullptr;
     VisualizerView* m_viz = nullptr;
     QWidget* m_vizHolder = nullptr;
+    QSpacerItem* m_vizAbove = nullptr;
+    QSpacerItem* m_vizBelow = nullptr;
     QHBoxLayout* m_columns = nullptr;
     QVBoxLayout* m_upper = nullptr;
     QVBoxLayout* m_right = nullptr;

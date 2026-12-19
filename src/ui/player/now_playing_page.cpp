@@ -49,6 +49,9 @@ constexpr int kVizMost = 160;
 /// In a tall window the visualizer may take this share of the window's height, so a large
 /// screen is not left empty under it.
 constexpr qreal kVizShare = 0.3;
+/// The visualizer takes the page's spare height first, up to its highest; the spaces round it
+/// get the rest.
+constexpr int kVizStretch = 1000;
 /// Below this many px of window height at the user's text size the picture is smaller and one
 /// earlier song is listed; below the second the page scrolls and the earlier songs go under the
 /// visualizer.
@@ -97,9 +100,13 @@ NowPlayingPage::NowPlayingPage(model::Player& player, model::Library& library, m
     m_viz = new VisualizerView(feed, kBars, m_vizHolder);
     m_viz->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
     vizRow->addWidget(m_viz);
-    body()->addWidget(m_vizHolder, 1);
-    // Past its highest, the visualizer leaves the rest of the page empty under it.
-    body()->addStretch(0);
+    // Past its highest, the visualizer leaves the rest of the page empty: above it for the looks
+    // that stand on a base (Bars and Glow stand on the playing bar), around it for the others.
+    m_vizAbove = new QSpacerItem(0, 0, QSizePolicy::Minimum, QSizePolicy::Expanding);
+    m_vizBelow = new QSpacerItem(0, 0, QSizePolicy::Minimum, QSizePolicy::Expanding);
+    body()->addSpacerItem(m_vizAbove);
+    body()->addWidget(m_vizHolder, kVizStretch);
+    body()->addSpacerItem(m_vizBelow);
     // A Back flat button stands out by its own padding, so its arrow lines up with the page.
     connect(notifier(), &StyleNotifier::scaleChanged, this, &NowPlayingPage::fitHead);
     fitHead();
@@ -306,6 +313,10 @@ void NowPlayingPage::fit()
     m_choice->setSmall(narrow);
     m_fullScreen->setVisible(!off);
     m_vizHolder->setVisible(!off);
+    const bool standing = m_tools.visualizerMode() == model::VisualizerMode::Bars ||
+                          m_tools.visualizerMode() == model::VisualizerMode::Glow;
+    body()->setStretch(body()->indexOf(m_vizAbove), 1);
+    body()->setStretch(body()->indexOf(m_vizBelow), standing || off ? 0 : 1);
     m_viz->setBars(narrow ? kBarsNarrow : kBars);
     const bool shortWindow = high < kShortBelow;
     if (shortWindow) {

@@ -248,9 +248,9 @@ void FakePlayerTools::frame()
 
 QList<float> FakePlayerTools::mirrorLevels(int count, quint32 seed)
 {
-    // As music looks in the constant-Q spectrum: a few notes and their overtones, each a narrow
-    // peak, under a slope that falls from the low notes to the high ones, with a floor of
-    // small ones between.
+    // As music looks in the constant-Q spectrum, tilted towards the treble: a few notes and
+    // their overtones, each a narrow peak, under a gentle slope from the low notes to the high
+    // ones, with a floor of small ones between.
     quint32 h = 2166136261U ^ (seed * 2654435761U);
     const auto next = [&h] {
         h = (h ^ (h >> 15U)) * 2246822507U;
@@ -258,16 +258,16 @@ QList<float> FakePlayerTools::mirrorLevels(int count, quint32 seed)
         return static_cast<double>(h % 1000U) / 1000.0;
     };
     QList<float> out(count, 0.0F);
-    // Columns per octave, as the real spectrum's ten octaves over its width.
-    const double octave = count / 10.0;
+    // Columns per octave, as the real spectrum's eight and a half octaves over its width.
+    const double octave = count / 8.55;
     constexpr std::array<double, 4> kNotes{1.4, 2.3, 3.1, 3.75};
-    constexpr int kOvertones = 9;
+    constexpr int kOvertones = 14;
     constexpr double kWidth = 0.018;
     for (const double note : kNotes) {
         const double strength = 0.55 + (0.3 * next());
         for (int k = 1; k <= kOvertones; ++k) {
             const double at = (note + std::log2(k)) * octave;
-            const double peak = strength * std::pow(0.82, k - 1) * (0.75 + (0.25 * next()));
+            const double peak = strength * std::pow(0.9, k - 1) * (0.75 + (0.25 * next()));
             // Wider in the bass, as the transform's window is.
             const double width = kWidth * count * (1.6 - (at / count));
             for (int i = std::max(0, static_cast<int>(at - (4 * width)));
@@ -278,8 +278,8 @@ QList<float> FakePlayerTools::mirrorLevels(int count, quint32 seed)
         }
     }
     for (int i = 0; i < count; ++i) {
-        const double slope = std::exp(-1.6 * i / count);
-        out[i] = static_cast<float>((static_cast<double>(out.at(i)) * slope) + (0.06 * slope * next()));
+        const double slope = std::exp(-0.5 * i / count);
+        out[i] = static_cast<float>((static_cast<double>(out.at(i)) * slope) + (0.08 * slope * next()));
     }
     return out;
 }

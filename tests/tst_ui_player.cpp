@@ -391,6 +391,43 @@ private Q_SLOTS:
         w.faultless();
     }
 
+    // In a tall window Bars and Glow stand on the playing bar, as on a base; Wave and Mirror,
+    // which have none, sit in the middle of the room left (owner, 2026-12-19).
+    void tallWindowStandsTheBarsOnThePlayingBar()
+    {
+        Window w;
+        w.openNowPlaying();
+        w.window.resize(1280, 1200);
+        QCoreApplication::processEvents();
+        auto* viz = w.page().findChild<QWidget*>(u"visualizerHolder"_s);
+        auto* bar = w.window.findChild<QWidget*>(u"playingBar"_s);
+        auto* earlier = w.page().findChild<QWidget*>(u"earlier"_s);
+        QVERIFY(viz != nullptr && bar != nullptr && earlier != nullptr);
+        const auto top = [](const QWidget* part) { return part->mapTo(part->window(), QPoint()).y(); };
+        const auto bottom = [&top](const QWidget* part) { return top(part) + part->height(); };
+        const auto look = [&w](int index) {
+            w.page().visualizerChoice()->setCurrent(index);
+            QCoreApplication::processEvents();
+        };
+        look(0);
+        QCOMPARE(w.tools.visualizerMode(), VisualizerMode::Bars);
+        // Room to spare: the picture is at its highest and leaves some of the page.
+        auto* song = w.page().findChild<QWidget*>(u"nowMain"_s);
+        QVERIFY(song != nullptr);
+        const int above = top(viz) - bottom(song);
+        QVERIFY2(above > viz->height() / 4, qPrintable(QString::number(above)));
+        QVERIFY2(top(bar) - bottom(viz) < 40, qPrintable(u"%1 %2"_s.arg(top(bar)).arg(bottom(viz))));
+        look(3);
+        QCOMPARE(w.tools.visualizerMode(), VisualizerMode::Glow);
+        QVERIFY(top(bar) - bottom(viz) < 40);
+        look(2);
+        QCOMPARE(w.tools.visualizerMode(), VisualizerMode::Mirror);
+        const int below = top(bar) - bottom(viz);
+        const int over = top(viz) - bottom(song);
+        QVERIFY2(below > viz->height() / 8 && std::abs(below - over) < 60, qPrintable(u"%1 %2"_s.arg(over).arg(below)));
+        w.faultless();
+    }
+
     void aVeryLongTitleKeepsTheLayout()
     {
         Window w;
@@ -1002,15 +1039,18 @@ private Q_SLOTS:
         qInfo() << "hues: low notes" << low << "middle" << middle;
         QVERIFY(low >= 0 && middle >= 0);
         QVERIFY(std::abs(low - middle) > 40);
-        // The bars are thin lines a third of their cell wide; the light round their tips fills
-        // the gaps between them, so across the low and middle notes most pixels of a row just
-        // under the tips are lit.
+        // The bars are thin lines a third of their cell wide, with a light round each tip that
+        // the short view keeps small (owner, 2026-12-19: in a window the lights ran into each
+        // other in one band): across the low and middle notes a row near the foot shows the
+        // bars with dark gaps between them.
         const int row = picture.height() * 3 / 4;
         int glowing = 0;
         for (int x = 0; x < picture.width() / 2; ++x) {
             glowing += picture.pixelColor(x, row) != ground ? 1 : 0;
         }
-        QVERIFY2(glowing > picture.width() / 4, qPrintable(u"%1 of %2"_s.arg(glowing).arg(picture.width() / 2)));
+        const QByteArray lit = u"%1 of %2"_s.arg(glowing).arg(picture.width() / 2).toUtf8();
+        QVERIFY2(glowing > picture.width() / 10, lit.constData());
+        QVERIFY2(glowing < picture.width() * 2 / 5, lit.constData());
         w.faultless(&w.window);
     }
 

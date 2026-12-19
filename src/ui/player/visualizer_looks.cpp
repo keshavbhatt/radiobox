@@ -47,11 +47,20 @@ constexpr double kFollow = 8;
 constexpr double kTrail = 3;
 constexpr double kReach = 2.0 / 3.0;
 constexpr double kTipGlow = 4;
+/// The glow at a tip is also kept to this share of the height: in the short view of Now playing
+/// glows four bars wide ran into each other in one band; full screen they stand apart.
+constexpr double kTipGlowOfHeight = 0.07;
 constexpr double kTrailWidth = 2.5;
-constexpr int kSprite = 48;
+constexpr int kSprite = 64;
 constexpr double kSpriteCore = 0.12;
 constexpr double kSpriteFall = 3;
 constexpr int kTrailSprite = 16;
+// Mirror: a column is at full strength from this height up, fainter below it, so that the band
+// in the middle is bright only where there is sound and not one hard-edged strip; and the
+// picture fades in and out over this share of its width at each end.
+constexpr float kMirrorFullAt = 0.25F;
+constexpr double kMirrorEnds = 0.04;
+
 /// The rainbow stops short of coming back to red.
 constexpr double kHueSpan = 300.0 / 360.0;
 
@@ -229,9 +238,9 @@ void WaveLook::paint(QPainter& painter, const QRect& box, const VisualizerFrame&
     }
     // Drawn with hairlines only, a few times over with small offsets: the painter draws a
     // hairline about twenty times quicker than a wider line, which on a tall zigzag took
-    // several milliseconds a paint. Four faint ones round it give the soft light; two strong
-    // ones close together, the line itself. The cost grows with the line's length: about 4 ms
-    // a paint full screen on busy music.
+    // several milliseconds a paint. Two faint ones on either side of it, across, give the soft
+    // light (four, one on each side, cost a third more for a light that looked the same); two
+    // strong ones close together, the line itself. The cost grows with the line's length.
     const QColor accent = tokens().accent;
     const qreal px = 1.0 / (painter.device() != nullptr ? painter.device()->devicePixelRatioF() : 1.0);
     const qreal reach = scaled(kWaveGlow) * 0.2;
@@ -247,10 +256,8 @@ void WaveLook::paint(QPainter& painter, const QRect& box, const VisualizerFrame&
         painter.translate(-dx, -dy);
     };
     painter.setPen(pen);
-    at(-reach, 0);
-    at(reach, 0);
-    at(0, -reach);
-    at(0, reach);
+    at(-reach, -reach);
+    at(reach, reach);
     pen.setColor(accent);
     painter.setPen(pen);
     const qreal line = std::max(px, static_cast<qreal>(scaled(kWaveLine)) - px);
@@ -312,7 +319,14 @@ void MirrorLook::paint(QPainter& painter, const QRect& box, const VisualizerFram
         } else {
             r = g = b = std::min(1.0F, 0.3F + level);
         }
-        const float strength = std::max({r, g, b});
+        // Fainter where quiet, and at the two ends of the picture.
+        const double edge = std::min(x + 0.5, width - x - 0.5) / (width * kMirrorEnds);
+        const auto ends = static_cast<float>(std::min(1.0, edge));
+        const float presence = std::sqrt(std::min(1.0F, m_heights[x] / kMirrorFullAt)) * ends * ends;
+        const float strength = std::max({r, g, b}) * presence;
+        r *= presence;
+        g *= presence;
+        b *= presence;
         float* ink = &m_inks[qsizetype(x) * 4];
         ink[0] = strength * 255;
         if (dark) {
@@ -453,7 +467,6 @@ void GlowLook::paint(QPainter& painter, const QRect& box, const VisualizerFrame&
     // so lights that overlap grow brighter. Laid on a half-size layer and stretched instead,
     // the stretching of the whole box cost more than the lights.
     painter.save();
-    painter.setRenderHint(QPainter::SmoothPixmapTransform);
     if (dark) {
         painter.setCompositionMode(QPainter::CompositionMode_Plus);
     }
@@ -466,7 +479,7 @@ void GlowLook::paint(QPainter& painter, const QRect& box, const VisualizerFrame&
         if (std::abs(tail - tip) > 1 && across > 1) {
             painter.drawImage(QRectF(x - (across / 2), std::min(tip, tail), across, std::abs(tail - tip)), m_trails.at(i));
         }
-        const double radius = cell * kTipGlow * strength;
+        const double radius = std::min(cell * kTipGlow, box.height() * kTipGlowOfHeight) * strength;
         if (radius > 1) {
             painter.drawImage(QRectF(x - radius, tip - radius, 2 * radius, 2 * radius), m_sprites.at(i));
         }

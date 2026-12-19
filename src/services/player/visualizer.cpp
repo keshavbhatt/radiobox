@@ -66,8 +66,11 @@ bool Visualizer::isAvailable() const
 QString Visualizer::graph()
 {
     const QString rate = QString::number(kRate);
-    // The spectrum: FFmpeg's constant-Q transform. A-weighted first (the
-    // ear's own curve: the lowest bass and the highest treble count for less), then bars at a
+    // The spectrum: FFmpeg's constant-Q transform, from 40 Hz to 15 kHz, which is what streams
+    // carry (an MP3 at 128 kbps stops near 16 kHz) and where music is. Tilted first, 3.6 dB more
+    // an octave up: music has less in each octave than in the one below, and drawn as it is the
+    // right third of the picture stayed nearly empty on every station measured (four streams,
+    // 2026-12-19); tilted, each part of the width moves about as much. Then bars at a
     // musical scale whose time window is long for the bass and short for the treble (tlength),
     // with a quick attack. Under the bars FFmpeg draws each column's full colour in rows of
     // their own (the axis, without its labels), which is where the colour is read. It is drawn
@@ -90,12 +93,13 @@ QString Visualizer::graph()
     // early, it falls on the sound's end. The view shows the sound one picture behind as it
     // moves between pictures, which this early stamp makes up for.
     return u"[aid1]asplit[ao][rbv];[rbv]aformat=channel_layouts=stereo,asplit[rbc][rbw];"
-           "[rbc]firequalizer=gain='1.4884e8*f*f*f/(f*f+424.36)/(f*f+1.4884e8)/sqrt(f*f+25122.25)'"
+           "[rbc]firequalizer=gain='pow(f/1000,0.6)'"
            ":scale=linlin:wfunc=tukey:zero_phase=on:fft2=on,"
            "showcqt=fps="_s +
            rate + u":size="_s + QString::number(kWide) + u'x' + QString::number(kSpectrumRows) +
            u":bar_h="_s + QString::number(kBarRows) + u":axis_h="_s + QString::number(kColourRows) +
-           u":sono_h=0:axis=0:count=1:fcount=1:bar_g=2:bar_v=9:sono_g=4:sono_v=17:tc=0.33:attack=0.033"
+           u":sono_h=0:axis=0:count=1:fcount=1:bar_g=2:bar_v=20:sono_g=4:sono_v=17:tc=0.33:attack=0.033"
+           ":basefreq=40:endfreq=15000"
            ":tlength='st(0,0.17);384*tc/(384/ld(0)+tc*f/(1-ld(0)))+384*tc/(tc*f/ld(0)+384/(1-ld(0)))',"
            "setpts=PTS-1,pad="_s +
            QString::number(kWide) + u':' + QString::number(kTall) +

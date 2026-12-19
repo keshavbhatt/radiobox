@@ -19,8 +19,8 @@ class MpvHandle;
 /// Sound levels for the visualizer, from the player itself: an FFmpeg graph splits the sound,
 /// one branch plays, the other is drawn by FFmpeg as a small picture that mpv times to the sound.
 /// The picture holds both kinds of data: on top a constant-Q spectrum (showcqt: a musical
-/// frequency scale, A-weighted, each column coloured by how much of it is in the left and the
-/// right channel), under it the wave (showwaves). It is read through mpv's software render
+/// frequency scale, tilted towards the treble, each column coloured by how much of it is in the
+/// left and the right channel), under it the wave (showwaves). It is read through mpv's software render
 /// call and turned into numbers, and the app draws its own picture from them.
 ///
 /// The graph never changes while a station plays: mpv rebuilds the whole sound path when
@@ -44,7 +44,7 @@ public:
     };
     Q_ENUM(Mode)
 
-    /// The spectrum's columns, low to high, 20 Hz to 20 kHz on a musical scale: one value each.
+    /// The spectrum's columns, low to high, 40 Hz to 15 kHz on a musical scale: one value each.
     static constexpr int kColumns = 512;
     /// The rows its bars are drawn in, and under them the rows that hold each column's colour.
     static constexpr int kBarRows = 64;
