@@ -2,10 +2,13 @@
 
 #include "ui/model/player_tools.h"
 
+#include <QColor>
 #include <QImage>
 #include <QList>
 #include <QPointer>
 #include <QWidget>
+
+#include <array>
 
 namespace radiobird::ui::player {
 
@@ -54,6 +57,8 @@ public:
     /// Covered by another view (the full screen over Now playing): it asks for no frames.
     void setCovered(bool covered);
     [[nodiscard]] const QList<float>& levels() const { return m_levels; }
+    /// Takes a frame whether shown or not, for tests and timing.
+    void showLevels(const QList<float>& levels);
 
 protected:
     void paintEvent(QPaintEvent* event) override;
@@ -64,6 +69,9 @@ protected:
 private:
     void setLevels(const QList<float>& levels);
     [[nodiscard]] float levelAt(int bar) const;
+    /// The Mirror look: thin lines mirrored about the middle, one every two pixels, their
+    /// heights from the spectrum smoothed in time (quick to rise, slower to fall).
+    void paintMirror(QPainter& painter);
     void watchWindow();
 
     VisualizerFeed& m_feed;
@@ -73,6 +81,13 @@ private:
     bool m_covered = false;
     QImage m_strip;
     QColor m_stripColour;
+    QList<float> m_smooth;
+    /// The Mirror's line at each of 16 strengths.
+    std::array<QImage, 16> m_inks;
+    QColor m_inkColour;
+    QImage m_band;
+    QList<int> m_halves;
+    QList<int> m_strengths;
 };
 
 } // namespace radiobird::ui::player

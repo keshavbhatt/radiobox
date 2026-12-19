@@ -209,6 +209,10 @@ void FakePlayerTools::setVisualizerMode(VisualizerMode mode)
     }
     m_mode = mode;
     Q_EMIT visualizerModeChanged();
+    // The new look gets its frame at once, as the real player's next frame would bring it.
+    if (m_running && mode != VisualizerMode::Off) {
+        frame();
+    }
 }
 
 void FakePlayerTools::setVisualizerRunning(bool running)
@@ -232,7 +236,21 @@ void FakePlayerTools::frame()
 {
     ++m_frames;
     const quint32 seed = m_frameTick.isActive() ? static_cast<quint32>(m_frames) : 0U;
-    Q_EMIT levelsChanged(mockLevels(kColumns, seed));
+    Q_EMIT levelsChanged(m_mode == VisualizerMode::Mirror ? mirrorLevels(kColumns, seed) : mockLevels(kColumns, seed));
+}
+
+QList<float> FakePlayerTools::mirrorLevels(int count, quint32 seed)
+{
+    // As music looks in the spectrum: strong low down, thinning out to the top, in lumps.
+    QList<float> out = mockLevels(count, seed);
+    constexpr double kTop = 0.95;
+    constexpr double kSlope = 2.2;
+    constexpr double kLump = 0.35;
+    for (int i = 0; i < count; ++i) {
+        const double fall = kTop * std::exp(-kSlope * i / count);
+        out[i] = static_cast<float>(fall * ((1 - kLump) + (kLump * static_cast<double>(out.at(i)))));
+    }
+    return out;
 }
 
 QList<float> FakePlayerTools::mockLevels(int count, quint32 seed)

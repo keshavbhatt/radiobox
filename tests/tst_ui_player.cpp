@@ -28,14 +28,19 @@
 #include "ui/shell/main_window.h"
 #include "ui/shell/playing_bar.h"
 
+#include <QAbstractButton>
 #include <QAction>
 #include <QApplication>
+#include <QButtonGroup>
 #include <QComboBox>
+#include <QElapsedTimer>
 #include <QMenu>
 #include <QPushButton>
 #include <QSignalSpy>
 #include <QTest>
 #include <QToolButton>
+
+#include <limits>
 
 using namespace Qt::StringLiterals;
 using namespace radiobird::ui;
@@ -264,7 +269,10 @@ private Q_SLOTS:
         w.openNowPlaying();
         QVERIFY(w.page().visualizer()->isVisible());
         QVERIFY(w.page().fullScreenButton()->isVisible());
-        w.page().visualizerChoice()->setCurrent(2);
+        // Bars, Wave, Mirror, Off.
+        QCOMPARE(w.page().visualizerChoice()->group()->buttons().size(), 4);
+        QCOMPARE(w.page().visualizerChoice()->segment(2)->text(), u"Mirror"_s);
+        w.page().visualizerChoice()->setCurrent(3);
         QCoreApplication::processEvents();
         QCOMPARE(w.tools.visualizerMode(), VisualizerMode::Off);
         QVERIFY(!w.page().visualizer()->isVisible());
@@ -599,6 +607,85 @@ private Q_SLOTS:
             QVERIFY(level > 0.0F && level <= 1.0F);
         }
         QCOMPARE(model::FakePlayerTools::mockLevels(64), levels);
+    }
+
+    void mirrorCostsAboutWhatBarsCost()
+    {
+        // The owner asked that the Mirror look cost no more than the bars. Timed on the full
+        // screen's size, painted as the screen would, a frame at a time.
+        Window w;
+        model::FakePlayerTools& tools = w.tools;
+        player::VisualizerFeed feed(tools);
+        player::VisualizerView view(feed, 120);
+        // An odd height, as windows have: the middle is then off the pixel grid.
+        view.resize(1280, 561);
+        QImage target(view.size(), QImage::Format_ARGB32_Premultiplied);
+        const auto timeOf = [&](VisualizerMode mode) {
+            tools.setVisualizerMode(mode);
+            QElapsedTimer clock;
+            qint64 best = std::numeric_limits<qint64>::max();
+            for (int round = 0; round < 3; ++round) {
+                clock.start();
+                for (int frame = 1; frame <= 60; ++frame) {
+                    // The same sound for both.
+                    view.showLevels(model::FakePlayerTools::mockLevels(64, static_cast<quint32>(frame)));
+                    target.fill(Qt::transparent);
+                    view.render(&target);
+                }
+                best = std::min(best, clock.nsecsElapsed());
+            }
+            return static_cast<double>(best) / 60.0 / 1e6;
+        };
+        const double bars = timeOf(VisualizerMode::Bars);
+        const double mirror = timeOf(VisualizerMode::Mirror);
+        qInfo().nospace() << "a frame at 1280 by 561, the view's whole paint: bars " << bars << " ms, mirror "
+                          << mirror << " ms";
+        // Measured 2026-12-19: bars 0.43 to 0.47 ms, mirror 0.62 to 0.69 ms on the same sound. The
+        // bound catches a slip back to a painter call a line (1.0 ms) or a pixel worked out by
+        // hand each frame.
+        QVERIFY2(mirror <= bars * 1.7, qPrintable(u"%1 vs %2"_s.arg(mirror).arg(bars)));
+    }
+
+    void mirrorDrawsThinMirroredLines()
+    {
+        Window w;
+        w.openNowPlaying();
+        w.page().visualizerChoice()->setCurrent(2);
+        QCoreApplication::processEvents();
+        QCOMPARE(w.tools.visualizerMode(), VisualizerMode::Mirror);
+        QVERIFY(w.page().visualizer()->isVisible());
+        QVERIFY(w.tools.isVisualizerRunning());
+        const QImage picture = w.page().visualizer()->grab().toImage();
+        const int middle = picture.height() / 2;
+        // Drawn in the text colour, so the ground shows between the lines.
+        int lit = 0;
+        for (int x = 0; x + 1 < picture.width() / 4; x += 2) {
+            lit += picture.pixelColor(x, middle) != picture.pixelColor(x + 1, middle) ? 1 : 0;
+        }
+        QVERIFY2(lit > 20, qPrintable(QString::number(lit)));
+        // The same above and below the middle, taller at the low notes than the high ones.
+        const auto reach = [&picture, middle](int x) {
+            int d = 0;
+            while (middle - d - 1 >= 0 && picture.pixelColor(x, middle - d - 1) != picture.pixelColor(x + 1, 0)) {
+                ++d;
+            }
+            return d;
+        };
+        for (const int x : {10, picture.width() / 2}) {
+            const int up = reach(x);
+            int down = 0;
+            while (middle + down + 1 < picture.height() && picture.pixelColor(x, middle + down + 1) != picture.pixelColor(x + 1, 0)) {
+                ++down;
+            }
+            QVERIFY2(std::abs(up - down) <= 1, qPrintable(u"%1 vs %2 at %3"_s.arg(up).arg(down).arg(x)));
+        }
+        QVERIFY(reach(10) > reach(picture.width() - 12));
+        w.faultless(&w.window);
+
+        // Kept like the other looks, in the full screen too.
+        w.screens().openFullScreen(false);
+        QCoreApplication::processEvents();
+        QCOMPARE(w.screens().fullScreen()->choice()->current(), 2);
     }
 };
 

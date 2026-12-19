@@ -48,14 +48,17 @@ bool openPlayerStep(ui::MainWindow& window, const QString& what)
     if (what.startsWith(u"play-id:"_s)) {
         // A station of the list by its id, for measuring the real player.
         ui::model::Station station;
-        station.id = what.section(u':', 1);
-        station.name = station.id;
+        station.id = what.section(u':', 1, 1);
+        // play-id:<id>:<name>, so the bar shows a name and not the id.
+        station.name = what.section(u':', 2).isEmpty() ? station.id : what.section(u':', 2);
         screens->player().setVolume(kQuiet);
         screens->player().play(station);
     } else if (what == u"viz-bars"_s) {
         tools.setVisualizerMode(ui::model::VisualizerMode::Bars);
     } else if (what == u"viz-wave"_s) {
         tools.setVisualizerMode(ui::model::VisualizerMode::Wave);
+    } else if (what == u"viz-mirror"_s) {
+        tools.setVisualizerMode(ui::model::VisualizerMode::Mirror);
     } else if (what == u"viz-off"_s) {
         tools.setVisualizerMode(ui::model::VisualizerMode::Off);
     } else if (what == u"nosong"_s && fake != nullptr) {

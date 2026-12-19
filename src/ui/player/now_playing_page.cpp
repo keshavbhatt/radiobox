@@ -142,7 +142,7 @@ void NowPlayingPage::buildHead()
     connect(back, &QPushButton::clicked, this, &NowPlayingPage::backRequested);
 
     m_choiceLabel = label(tr("Visualizer"), Role::Small, Tone::Muted, this);
-    m_choice = segmentBox({tr("Bars"), tr("Wave"), tr("Off")}, static_cast<int>(m_tools.visualizerMode()), nullptr, this);
+    m_choice = segmentBox({tr("Bars"), tr("Wave"), tr("Mirror"), tr("Off")}, static_cast<int>(m_tools.visualizerMode()), nullptr, this);
     m_choice->setObjectName(u"visualizerChoice"_s);
     m_choice->setAccessibleName(tr("Visualizer"));
     m_fullScreen = iconButton(u"audio-waveform"_s, tr("Visualizer full screen"), QKeySequence(Qt::Key_F11),
@@ -295,6 +295,8 @@ void NowPlayingPage::fit()
     const bool off = m_tools.visualizerMode() == model::VisualizerMode::Off;
     m_art->setSide(low ? kArtLow : kArt);
     m_choiceLabel->setVisible(!narrow);
+    // Four looks: in a narrow window the choice is the small one, so the title keeps its room.
+    m_choice->setSmall(narrow);
     m_fullScreen->setVisible(!off);
     m_vizHolder->setVisible(!off);
     m_viz->setBars(narrow ? kBarsNarrow : kBars);

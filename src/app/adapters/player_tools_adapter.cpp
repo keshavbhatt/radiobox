@@ -342,9 +342,10 @@ void PlayerToolsAdapter::chooseStream(int index)
 ui::model::VisualizerMode PlayerToolsAdapter::visualizerMode() const
 {
     const QString mode = m_settings.visualizer();
-    return mode == u"wave"  ? ui::model::VisualizerMode::Wave
-           : mode == u"off" ? ui::model::VisualizerMode::Off
-                            : ui::model::VisualizerMode::Bars;
+    return mode == u"wave"     ? ui::model::VisualizerMode::Wave
+           : mode == u"mirror" ? ui::model::VisualizerMode::Mirror
+           : mode == u"off"    ? ui::model::VisualizerMode::Off
+                               : ui::model::VisualizerMode::Bars;
 }
 
 void PlayerToolsAdapter::setVisualizerMode(ui::model::VisualizerMode mode)
@@ -352,9 +353,10 @@ void PlayerToolsAdapter::setVisualizerMode(ui::model::VisualizerMode mode)
     if (mode == visualizerMode()) {
         return;
     }
-    m_settings.setVisualizer(mode == ui::model::VisualizerMode::Wave  ? u"wave"_s
-                             : mode == ui::model::VisualizerMode::Off ? u"off"_s
-                                                                      : u"bars"_s);
+    m_settings.setVisualizer(mode == ui::model::VisualizerMode::Wave     ? u"wave"_s
+                             : mode == ui::model::VisualizerMode::Mirror ? u"mirror"_s
+                             : mode == ui::model::VisualizerMode::Off    ? u"off"_s
+                                                                         : u"bars"_s);
     // With Off chosen the next station loads without the visualizer's graph, which saves its
     // cost; the station playing now keeps what it has, as changing it would stop the sound.
     m_player.setVisualizerGraph(mode != ui::model::VisualizerMode::Off);
@@ -384,6 +386,7 @@ void PlayerToolsAdapter::runVisualizer()
         connect(m_visualizer, &services::Visualizer::levelsChanged, this, &PlayerToolsAdapter::levelsChanged);
     }
     // Only which numbers come, if any: the player's graph and its sound are never touched.
+    // Mirror is drawn from the spectrum, as the bars are.
     m_visualizer->setMode(!wanted                                       ? services::Visualizer::Mode::Off
                           : mode == ui::model::VisualizerMode::Wave ? services::Visualizer::Mode::Wave
                                                                     : services::Visualizer::Mode::Bars);

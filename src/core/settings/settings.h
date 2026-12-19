@@ -80,7 +80,7 @@ public:
     /// before the listener first touches it. A backup can carry it as it is.
     [[nodiscard]] QByteArray equalizer() const;
     void setEqualizer(const QByteArray& json);
-    /// The visualizer: "bars", "wave" or "off".
+    /// The visualizer: "bars", "wave", "mirror" or "off".
     [[nodiscard]] QString visualizer() const;
     void setVisualizer(const QString& mode);
     /// The minutes the sleep timer was last started with, 1 to a day.

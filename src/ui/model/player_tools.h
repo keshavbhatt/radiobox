@@ -78,10 +78,13 @@ struct StationFacts
     QList<StreamChoice> streams;
 };
 
+/// In the order the choice shows them.
 enum class VisualizerMode
 {
     Bars,
     Wave,
+    /// Thin lines mirrored about the middle, from the spectrum (the owner's Olivia look).
+    Mirror,
     Off,
 };
 
