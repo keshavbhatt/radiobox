@@ -496,6 +496,33 @@ private Q_SLOTS:
         QVERIFY(sheet->primaryButton()->isEnabled());
     }
 
+    // Ctrl+R before a station plays says why nothing is recorded.
+    void recordKeyBeforeTheStationPlaysSaysWhy()
+    {
+        Window w;
+        const auto shown = [&w] {
+            QStringList out;
+            for (const tk::ui::Toast* toast : w.window.findChildren<tk::ui::Toast*>()) {
+                if (toast->isVisible()) {
+                    out << toast->text();
+                }
+            }
+            return out;
+        };
+        model::PlayingState state;
+        state.phase = model::PlayingState::Phase::Connecting;
+        state.station = model::FakeData::station(u"jazz"_s);
+        w.data.player()->setState(state);
+        w.desk().run(shortcuts::Command::Record);
+        QCoreApplication::processEvents();
+        QVERIFY(!w.data.player()->state().recording);
+        QVERIFY2(shown().contains(u"Recording can start once the station plays."_s), qPrintable(shown().join(u", ")));
+        state.phase = model::PlayingState::Phase::Playing;
+        w.data.player()->setState(state);
+        w.desk().run(shortcuts::Command::Record);
+        QVERIFY(w.data.player()->state().recording);
+    }
+
     // Record is in a station's menu only for the station that plays, and it works.
     void stationMenuRecordsOnlyThePlayingStation()
     {

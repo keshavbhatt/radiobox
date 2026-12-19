@@ -373,6 +373,14 @@
         </translation>
     </message>
     <message>
+        <source>Recording can start once the station plays.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Play a station to record it.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Radiobox keeps playing</source>
         <translation type="unfinished"></translation>
     </message>

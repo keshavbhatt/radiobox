@@ -161,8 +161,14 @@ void Desk::run(shortcuts::Command command, int index)
         m_player.setMuted(!state.muted);
         break;
     case Command::Record:
-        if (state.hasStation()) {
+        if (state.recording || state.phase == model::PlayingState::Phase::Playing ||
+            state.phase == model::PlayingState::Phase::Reconnecting) {
             m_player.setRecording(!state.recording);
+        } else {
+            // The key does what the grey button would not: it says why, not nothing.
+            m_window.toast(state.phase == model::PlayingState::Phase::Connecting
+                               ? tr("Recording can start once the station plays.")
+                               : tr("Play a station to record it."));
         }
         break;
     case Command::Equalizer:
