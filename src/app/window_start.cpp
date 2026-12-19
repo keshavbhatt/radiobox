@@ -4,6 +4,7 @@
 #include "app/adapters/library_adapter.h"
 #include "app/adapters/media_link.h"
 #include "app/adapters/player_adapter.h"
+#include "app/adapters/player_tools_adapter.h"
 #include "app/adapters/recordings_adapter.h"
 #include "app/adapters/real_data.h"
 #include "app/debug_hooks.h"
@@ -81,7 +82,8 @@ int runWindow(QApplication& app, bool demo)
             ui::Sources{*fake->catalogue(), *fake->library(), *fake->player(), fake->recordings(), fakeTools.get()});
     } else {
         real = std::make_unique<RealData>(settings);
-        window = std::make_unique<ui::MainWindow>(ui::Sources{*real->catalogue(), *real->library(), *real->player(), real->recordings()});
+        window = std::make_unique<ui::MainWindow>(
+            ui::Sources{*real->catalogue(), *real->library(), *real->player(), real->recordings(), real->tools()});
     }
     window->resize(kStartWidth, kStartHeight);
     // Favourites open as they were last shown, as cards or as a list.

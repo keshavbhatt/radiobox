@@ -295,7 +295,6 @@ AlarmSheet* PlayerScreens::openAlarm(const model::Station& station)
     });
     connect(sheet, &AlarmSheet::turnedOff, this, [this] { m_window.toast(tr("The alarm is off.")); });
     sheet->open(&m_window);
-    sheet->hour()->setFocus(Qt::OtherFocusReason);
     return sheet;
 }
 

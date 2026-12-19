@@ -21,6 +21,10 @@ namespace {
 // As the mocks draw them: 24:10 left of a 30 minute timer, 04:12 recorded.
 constexpr int kSleepLeft = (24 * 60) + 10;
 constexpr int kSleepMinutes = 30;
+/// Measurements play at this volume, to be heard hardly at all.
+constexpr int kQuiet = 5;
+/// The band the mock of a band moved by hand shows.
+constexpr int kHandMoved = -5;
 
 ui::model::AlarmState mockAlarm(ui::model::PlayerTools& tools)
 {
@@ -41,7 +45,14 @@ bool openPlayerStep(ui::MainWindow& window, const QString& what)
     }
     ui::model::PlayerTools& tools = screens->tools();
     auto* fake = qobject_cast<ui::model::FakePlayerTools*>(&tools);
-    if (what == u"viz-bars"_s) {
+    if (what.startsWith(u"play-id:"_s)) {
+        // A station of the list by its id, for measuring the real player.
+        ui::model::Station station;
+        station.id = what.section(u':', 1);
+        station.name = station.id;
+        screens->player().setVolume(kQuiet);
+        screens->player().play(station);
+    } else if (what == u"viz-bars"_s) {
         tools.setVisualizerMode(ui::model::VisualizerMode::Bars);
     } else if (what == u"viz-wave"_s) {
         tools.setVisualizerMode(ui::model::VisualizerMode::Wave);
@@ -63,6 +74,10 @@ bool openPlayerStep(ui::MainWindow& window, const QString& what)
         screens->fullScreen()->rest();
     } else if (what == u"eq"_s) {
         tools.setEqualizerOn(true);
+        screens->openEqualizer();
+    } else if (what == u"eq-custom"_s) {
+        tools.setEqualizerOn(true);
+        tools.setBand(1, kHandMoved);
         screens->openEqualizer();
     } else if (what == u"eq-off"_s) {
         tools.setEqualizerOn(false);

@@ -411,15 +411,16 @@ void grab(MainWindow& window, const QString& file)
     }
     // RADIOBIRD_DEBUG_GRAB_SCREEN takes what the window last put on the screen, painting faults
     // and all, where grab() paints the window afresh.
+    QWidget* target = playerGrabTarget(window);
     QPixmap picture = qEnvironmentVariableIsSet("RADIOBIRD_DEBUG_GRAB_SCREEN")
-                          ? window.screen()->grabWindow(window.winId())
-                          : window.grab();
+                          ? window.screen()->grabWindow(target->winId())
+                          : target->grab();
     QPainter p(&picture);
     // A menu is a window of its own (with its shadow, the window holding it): drawn over the
     // window where it stands.
     for (QWidget* top : QApplication::topLevelWidgets()) {
         if (top != &window && top->isVisible() && top->windowType() == Qt::Popup) {
-            p.drawPixmap(window.mapFromGlobal(top->mapToGlobal(QPoint())), top->grab());
+            p.drawPixmap(target->mapFromGlobal(top->mapToGlobal(QPoint())), top->grab());
         }
     }
     p.end();

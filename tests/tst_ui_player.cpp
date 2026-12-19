@@ -1,0 +1,565 @@
+// The player's screens on the fake player: Now playing from the player's state, the visualizer
+// asking for frames only while one is on screen, the equalizer's bands to the player's tools and
+// the bar, the sleep timer and the alarm with their words, the full screen and the small player.
+
+#include "app/adapters/player_tools_adapter.h"
+#include "tk/ui/choices.h"
+#include "tk/ui/overlays.h"
+#include "tk/ui/style.h"
+#include "tk/ui/testing.h"
+#include "ui/look.h"
+#include "ui/model/fake_data.h"
+#include "ui/model/fake_player_tools.h"
+#include "ui/model/sources.h"
+#include "ui/parts/controls.h"
+#include "ui/parts/menus.h"
+#include "ui/parts/station_art.h"
+#include "ui/parts/text_lines.h"
+#include "ui/player/alarm_sheet.h"
+#include "ui/player/equalizer_panel.h"
+#include "ui/player/full_visualizer.h"
+#include "ui/player/now_playing_page.h"
+#include "ui/player/player_parts.h"
+#include "ui/player/player_screens.h"
+#include "ui/player/player_text.h"
+#include "ui/player/sleep_menu.h"
+#include "ui/player/small_player.h"
+#include "ui/player/visualizer_view.h"
+#include "ui/shell/main_window.h"
+#include "ui/shell/playing_bar.h"
+
+#include <QAction>
+#include <QApplication>
+#include <QComboBox>
+#include <QMenu>
+#include <QPushButton>
+#include <QTest>
+#include <QToolButton>
+
+using namespace Qt::StringLiterals;
+using namespace radiobird::ui;
+using radiobird::ui::model::VisualizerMode;
+
+namespace {
+
+struct Window
+{
+    model::FakeData data;
+    model::FakePlayerTools tools{*data.player()};
+    MainWindow window{Sources{*data.catalogue(), *data.library(), *data.player(), data.recordings(), &tools}};
+
+    Window()
+    {
+        window.resize(1280, 800);
+        window.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&window));
+        data.apply(u"bar:playing"_s);
+        QCoreApplication::processEvents();
+    }
+
+    [[nodiscard]] player::PlayerScreens& screens() const { return *window.playerScreens(); }
+    [[nodiscard]] player::NowPlayingPage& page() const { return *screens().nowPlayingPage(); }
+
+    void openNowPlaying()
+    {
+        window.openPlace(MainWindow::NowPlaying);
+        QCoreApplication::processEvents();
+    }
+
+    [[nodiscard]] QStringList toasts() const
+    {
+        QStringList out;
+        for (const tk::ui::Toast* toast : window.findChildren<tk::ui::Toast*>()) {
+            if (toast->isVisible()) {
+                out << toast->text();
+            }
+        }
+        return out;
+    }
+
+    [[nodiscard]] QStringList shownLines(const QWidget* in) const
+    {
+        QStringList out;
+        for (const Line* line : in->findChildren<Line*>()) {
+            if (line->isVisibleTo(in) && !line->text().isEmpty()) {
+                out << line->text();
+            }
+        }
+        return out;
+    }
+
+    void faultless(QWidget* root = nullptr)
+    {
+        QTest::qWait(20);
+        const QStringList faults = tk::ui::testing::allFaults(root != nullptr ? root : &window);
+        QVERIFY2(faults.isEmpty(), qPrintable(faults.join(u'\n')));
+    }
+};
+
+QAction* actionNamed(const QMenu* menu, const QString& name)
+{
+    for (QAction* action : menu->actions()) {
+        if (action->objectName() == name) {
+            return action;
+        }
+    }
+    return nullptr;
+}
+
+} // namespace
+
+class TstUiPlayer : public QObject
+{
+    Q_OBJECT
+
+private Q_SLOTS:
+    void initTestCase()
+    {
+        tk::ui::init(*qApp, lookConfig());
+        tk::ui::setAnimationsOff(true);
+        tk::ui::setTheme(tk::ui::Theme::Dark);
+    }
+
+    void cleanup()
+    {
+        tk::ui::setAnimationsOff(true);
+    }
+
+    void words()
+    {
+        QCOMPARE(player::clockText(24 * 60 + 10), u"24:10"_s);
+        QCOMPARE(player::clockText(65 * 60), u"1:05:00"_s);
+        QCOMPARE(player::clockText(0), u"00:00"_s);
+        QCOMPARE(player::minutesText(15), u"15 minutes"_s);
+        QCOMPARE(player::minutesText(60), u"1 hour"_s);
+        QCOMPARE(player::minutesText(120), u"2 hours"_s);
+        QCOMPARE(player::minutesText(90), u"90 minutes"_s);
+        QCOMPARE(player::daysText(0x1F), u"weekdays"_s);
+        QCOMPARE(player::daysText(0x60), u"weekends"_s);
+        QCOMPARE(player::daysText(0x7F), u"every day"_s);
+        QCOMPARE(player::daysText(0x15), u"Monday, Wednesday and Friday"_s);
+        QCOMPARE(player::daysText(0x01), u"Monday"_s);
+        QCOMPARE(player::daysText(0), QString());
+        QCOMPARE(player::bandText(32), u"32"_s);
+        QCOMPARE(player::bandText(1000), u"1k"_s);
+        QCOMPARE(player::bandText(16000), u"16k"_s);
+        QCOMPARE(player::gainText(3), u"+3"_s);
+        QCOMPARE(player::gainText(0), u"0"_s);
+        QCOMPARE(player::gainText(-1), u"-1"_s);
+
+        model::AlarmState alarm;
+        alarm.enabled = true;
+        alarm.station = model::FakeData::station(u"sunr"_s);
+        QCOMPARE(player::alarmSetText(alarm), u"Alarm set: Sunrise Bhakti at 06:30 on weekdays."_s);
+        QCOMPARE(player::alarmMenuText(alarm), u"Alarm 06:30, weekdays"_s);
+        alarm.days = 0x7F;
+        QCOMPARE(player::alarmSetText(alarm), u"Alarm set: Sunrise Bhakti at 06:30 every day."_s);
+    }
+
+    void nextRing()
+    {
+        model::AlarmState alarm;
+        alarm.enabled = true;
+        // Friday 2026-12-18 at 07:00: the next weekday ring is Monday at 06:30.
+        const QDateTime friday(QDate(2026, 12, 18), QTime(7, 0));
+        QCOMPARE(player::nextRing(alarm, friday), QDateTime(QDate(2026, 12, 21), QTime(6, 30)));
+        const QDateTime early(QDate(2026, 12, 18), QTime(5, 0));
+        QCOMPARE(player::nextRing(alarm, early), QDateTime(QDate(2026, 12, 18), QTime(6, 30)));
+        alarm.enabled = false;
+        QVERIFY(!player::nextRing(alarm, friday).isValid());
+        alarm.enabled = true;
+        alarm.days = 0;
+        QVERIFY(!player::nextRing(alarm, friday).isValid());
+    }
+
+    void streamWords()
+    {
+        radiobird::services::StreamFacts facts;
+        facts.codec = u"AAC"_s;
+        facts.bitrateKbps = 192;
+        facts.sampleRateHz = 44100;
+        facts.channels = 2;
+        using radiobird::app::PlayerToolsAdapter;
+        QCOMPARE(PlayerToolsAdapter::streamText(facts, true), u"AAC · 192 kbps · 44.1 kHz stereo"_s);
+        QCOMPARE(PlayerToolsAdapter::streamText(facts, false), u"AAC · 192 kbps · stereo"_s);
+        facts.sampleRateHz = 48000;
+        facts.channels = 1;
+        QCOMPARE(PlayerToolsAdapter::streamText(facts, true), u"AAC · 192 kbps · 48 kHz mono"_s);
+        QCOMPARE(PlayerToolsAdapter::streamText({}, true), QString());
+        QCOMPARE(PlayerToolsAdapter::stylesText(u"jazz,Bebop, vocal jazz,swing,jazz"_s), u"Jazz, bebop, vocal jazz"_s);
+        QCOMPARE(PlayerToolsAdapter::stylesText({}), QString());
+    }
+
+    void nowPlayingShowsTheSong()
+    {
+        Window w;
+        w.openNowPlaying();
+        const QStringList lines = w.shownLines(&w.page());
+        QVERIFY2(lines.contains(u"Blue Hour in Lyon"_s), qPrintable(lines.join(u", ")));
+        QVERIFY(lines.contains(u"Camille Darcy Trio"_s));
+        QVERIFY(lines.contains(u"Jazz Cellar"_s));
+        QVERIFY(lines.contains(u"Lyon, France"_s));
+        QVERIFY(lines.contains(u"French"_s));
+        QCOMPARE(w.page().streamButton()->text(), u"AAC · 192 kbps · 44.1 kHz stereo"_s);
+        QVERIFY(w.page().streamButton()->isEnabled());
+        QCOMPARE(w.page().earlierCount(), 2);
+        QCOMPARE(w.page().recordButton()->text(), u"Record"_s);
+        w.faultless();
+    }
+
+    void nowPlayingWithoutASong()
+    {
+        Window w;
+        w.openNowPlaying();
+        model::PlayingState state = w.data.player()->state();
+        state.song = {};
+        w.data.player()->setState(state);
+        w.data.library()->clearSongHistory();
+        QCoreApplication::processEvents();
+        const QStringList lines = w.shownLines(&w.page());
+        QVERIFY2(lines.contains(u"This station does not say what it plays"_s), qPrintable(lines.join(u", ")));
+        QVERIFY(!lines.contains(u"Blue Hour in Lyon"_s));
+        QCOMPARE(w.page().earlierCount(), 0);
+        // No song to copy or look up: those buttons go.
+        for (const QPushButton* button : w.page().findChildren<QPushButton*>()) {
+            if (button->text() == u"Copy song"_s || button->text() == u"Search the web"_s) {
+                QVERIFY(!button->isVisible());
+            }
+        }
+        w.page().recordButton()->click();
+        QCoreApplication::processEvents();
+        QVERIFY(w.data.player()->state().recording);
+        QCOMPARE(w.page().recordButton()->text(), u"Stop recording"_s);
+        w.faultless();
+    }
+
+    void streamsMenu()
+    {
+        Window w;
+        w.openNowPlaying();
+        QMenu* menu = w.page().openStreams();
+        QVERIFY(menu != nullptr);
+        QStringList items;
+        QAction* checked = nullptr;
+        for (QAction* action : menu->actions()) {
+            if (action->isCheckable()) {
+                items << action->text();
+                if (action->isChecked()) {
+                    checked = action;
+                }
+            }
+        }
+        QCOMPARE(items, (QStringList{u"AAC · 192 kbps · stereo"_s, u"MP3 · 128 kbps"_s, u"AAC · 48 kbps · for slow internet"_s}));
+        QVERIFY(checked != nullptr && checked->text().startsWith(u"AAC · 192"_s));
+        menu->actions().at(menu->actions().indexOf(checked) + 1)->trigger();
+        menu->close();
+        QCoreApplication::processEvents();
+        QVERIFY(w.page().streamButton()->text().startsWith(u"MP3 · 128 kbps"_s));
+    }
+
+    void visualizerChoiceIsKept()
+    {
+        Window w;
+        w.openNowPlaying();
+        QVERIFY(w.page().visualizer()->isVisible());
+        QVERIFY(w.page().fullScreenButton()->isVisible());
+        w.page().visualizerChoice()->setCurrent(2);
+        QCoreApplication::processEvents();
+        QCOMPARE(w.tools.visualizerMode(), VisualizerMode::Off);
+        QVERIFY(!w.page().visualizer()->isVisible());
+        QVERIFY(!w.page().fullScreenButton()->isVisible());
+        w.tools.setVisualizerMode(VisualizerMode::Wave);
+        QCoreApplication::processEvents();
+        QCOMPARE(w.page().visualizerChoice()->current(), 1);
+        QVERIFY(w.page().visualizer()->isVisible());
+    }
+
+    void visualizerStopsWhenHidden()
+    {
+        tk::ui::setAnimationsOff(false);
+        Window w;
+        QVERIFY(!w.tools.isVisualizerRunning());
+        w.openNowPlaying();
+        QVERIFY(w.tools.isVisualizerRunning());
+        QTRY_VERIFY(w.tools.framesSent() > 2);
+        QVERIFY(!w.page().visualizer()->levels().isEmpty());
+
+        // Another place: nothing shows the bars, no frames come.
+        w.window.openPlace(MainWindow::Home);
+        QCoreApplication::processEvents();
+        QVERIFY(!w.tools.isVisualizerRunning());
+        const int frames = w.tools.framesSent();
+        QTest::qWait(150);
+        QCOMPARE(w.tools.framesSent(), frames);
+
+        // Back, then switched off.
+        w.openNowPlaying();
+        QVERIFY(w.tools.isVisualizerRunning());
+        w.tools.setVisualizerMode(VisualizerMode::Off);
+        QCoreApplication::processEvents();
+        QVERIFY(!w.tools.isVisualizerRunning());
+        w.tools.setVisualizerMode(VisualizerMode::Bars);
+        QCoreApplication::processEvents();
+        QVERIFY(w.tools.isVisualizerRunning());
+
+        // Minimised.
+        w.window.setWindowState(Qt::WindowMinimized);
+        QCoreApplication::processEvents();
+        QVERIFY(!w.tools.isVisualizerRunning());
+        w.window.setWindowState(Qt::WindowNoState);
+        w.window.show();
+        QCoreApplication::processEvents();
+        QVERIFY(w.tools.isVisualizerRunning());
+
+        // The full screen over Now playing: one view asks, the covered one does not draw.
+        w.screens().openFullScreen(false);
+        QCoreApplication::processEvents();
+        QVERIFY(w.tools.isVisualizerRunning());
+        QVERIFY(w.screens().fullScreen()->view()->wantsFrames());
+        QVERIFY(!w.page().visualizer()->wantsFrames());
+        w.screens().closeFullScreen();
+        QCoreApplication::processEvents();
+        QVERIFY(w.page().visualizer()->wantsFrames());
+    }
+
+    void fullScreenAndItsKeys()
+    {
+        Window w;
+        w.openNowPlaying();
+        QTest::keyClick(&w.window, Qt::Key_F11);
+        QCoreApplication::processEvents();
+        QVERIFY(w.screens().isFullScreen());
+        QVERIFY(w.window.windowState().testFlag(Qt::WindowFullScreen));
+        player::FullVisualizer* full = w.screens().fullScreen();
+        QCOMPARE(full->geometry(), w.window.rect());
+        QVERIFY(w.shownLines(full).contains(u"Blue Hour in Lyon"_s));
+        QVERIFY(w.shownLines(full).contains(u"Camille Darcy Trio · Jazz Cellar"_s));
+
+        // At rest the top and the pointer go; a move brings them back.
+        full->rest();
+        QVERIFY(full->isAtRest());
+        QVERIFY(!full->backButton()->isVisible());
+        QTest::mouseMove(full, QPoint(50, 50));
+        QCoreApplication::processEvents();
+        QVERIFY(!full->isAtRest());
+        QVERIFY(full->backButton()->isVisible());
+
+        // Esc leaves the full screen only, not Now playing.
+        QTest::keyClick(full, Qt::Key_Escape);
+        QCoreApplication::processEvents();
+        QVERIFY(!w.screens().isFullScreen());
+        QVERIFY(!w.window.windowState().testFlag(Qt::WindowFullScreen));
+        QCOMPARE(w.window.currentPlace(), int(MainWindow::NowPlaying));
+
+        // The choice made there holds in Now playing too.
+        w.screens().openFullScreen(false);
+        full->choice()->setCurrent(1);
+        QCOMPARE(w.tools.visualizerMode(), VisualizerMode::Wave);
+        full->backButton()->click();
+        QVERIFY(!w.screens().isFullScreen());
+        QCOMPARE(w.page().visualizerChoice()->current(), 1);
+        w.faultless();
+    }
+
+    void equalizerActsAtOnce()
+    {
+        Window w;
+        QToolButton* button = w.window.playingBar()->equalizerButton();
+        button->click();
+        QCoreApplication::processEvents();
+        player::EqualizerPanel* panel = w.screens().equalizer();
+        QVERIFY(panel != nullptr && panel->isVisible());
+        QVERIFY(button->isDown());
+        // Off, it sounds flat and says so.
+        QCOMPARE(panel->presets()->currentText(), u"Flat"_s);
+        QVERIFY(!panel->presets()->isEnabled());
+
+        w.tools.setEqualizerOn(true);
+        QCoreApplication::processEvents();
+        QCOMPARE(panel->presets()->currentText(), u"Jazz"_s);
+        QVERIFY(w.data.player()->state().equalizerOn);
+        QVERIFY(panel->band(0)->isEnabled());
+        QCOMPARE(panel->band(1)->value(), 4);
+
+        // A band moved by hand: the preset says Custom.
+        panel->band(1)->setValue(-5);
+        QCOMPARE(w.tools.equalizer().bands.at(1), -5);
+        QVERIFY(w.tools.equalizer().preset.isEmpty());
+        QCOMPARE(panel->presets()->currentIndex(), -1);
+
+        panel->presets()->setCurrentIndex(panel->presets()->findText(u"Flat"_s));
+        Q_EMIT panel->presets()->activated(panel->presets()->currentIndex());
+        QCOMPARE(w.tools.equalizer().preset, u"Flat"_s);
+        QCOMPARE(panel->band(1)->value(), 0);
+
+        panel->resetButton()->click();
+        QCOMPARE(w.tools.equalizer().bands, (std::array<int, model::kBandCount>{}));
+
+        // Off: the bar and the bands say so; the bands show flat.
+        panel->onSwitch()->click();
+        QCoreApplication::processEvents();
+        QVERIFY(!w.tools.equalizer().on);
+        QVERIFY(!w.data.player()->state().equalizerOn);
+        QVERIFY(!panel->band(0)->isEnabled());
+
+        panel->loudnessSwitch()->click();
+        QVERIFY(!w.tools.equalizer().sameLoudness);
+
+        QTest::keyClick(panel, Qt::Key_Escape);
+        QCoreApplication::processEvents();
+        QVERIFY(w.screens().equalizer() == nullptr || !w.screens().equalizer()->isVisible());
+        QVERIFY(!button->isDown());
+    }
+
+    void sleepTimer()
+    {
+        Window w;
+        QMenu* menu = w.screens().openSleepMenu();
+        QVERIFY(menu->isVisible());
+        QVERIFY(actionNamed(menu, u"sleepOff"_s) == nullptr);
+        QAction* thirty = actionNamed(menu, u"sleep30"_s);
+        QVERIFY(thirty != nullptr && !thirty->isChecked());
+        QCOMPARE(thirty->text(), u"30 minutes"_s);
+        thirty->trigger();
+        menu->close();
+        QCoreApplication::processEvents();
+        QCOMPARE(w.tools.sleepSecondsLeft(), 30 * 60);
+        QCOMPARE(w.data.player()->state().sleepSecondsLeft, 30 * 60);
+        QVERIFY(w.window.playingBar()->sleepButton()->text().contains(u"30:00"_s));
+
+        // Open again: the time chosen is ticked, and it can be turned off.
+        menu = w.screens().openSleepMenu();
+        QVERIFY(actionNamed(menu, u"sleep30"_s)->isChecked());
+        QAction* off = actionNamed(menu, u"sleepOff"_s);
+        QVERIFY(off != nullptr);
+        QCOMPARE(off->text(), u"Turn the timer off"_s);
+        off->trigger();
+        menu->close();
+        QCoreApplication::processEvents();
+        QCOMPARE(w.tools.sleepSecondsLeft(), -1);
+        QCOMPARE(w.data.player()->state().sleepSecondsLeft, -1);
+
+        // Another time.
+        player::SleepTimeSheet* sheet = w.screens().openSleepTime();
+        sheet->minutes()->setValue(25);
+        sheet->primaryButton()->click();
+        QCoreApplication::processEvents();
+        QCOMPARE(w.tools.sleepSecondsLeft(), 25 * 60);
+        QCOMPARE(w.tools.sleepMinutes(), 25);
+    }
+
+    void sleepTimerStopsThePlayer()
+    {
+        tk::ui::setAnimationsOff(false);
+        Window w;
+        w.tools.startSleep(1);
+        w.tools.setSleepSecondsLeft(1);
+        QTRY_COMPARE(w.tools.sleepSecondsLeft(), -1);
+        QCOMPARE(w.data.player()->state().phase, model::PlayingState::Phase::Stopped);
+    }
+
+    void alarmSetChangedAndOff()
+    {
+        Window w;
+        player::AlarmSheet* sheet = w.screens().openAlarm();
+        QCOMPARE(sheet->primaryButton()->text(), u"Set alarm"_s);
+        QVERIFY(sheet->turnOff() == nullptr);
+        QCOMPARE(sheet->hour()->text(), u"06"_s);
+        QCOMPARE(sheet->station()->currentText(), u"Sunrise Bhakti"_s);
+        sheet->hour()->setValue(7);
+        sheet->minute()->setValue(5);
+        sheet->primaryButton()->click();
+        QCoreApplication::processEvents();
+        const model::AlarmState alarm = w.tools.alarm();
+        QVERIFY(alarm.enabled);
+        QCOMPARE(alarm.time, QTime(7, 5));
+        QCOMPARE(alarm.days, quint8(0x1F));
+        QCOMPARE(alarm.station.name, u"Sunrise Bhakti"_s);
+        QVERIFY(w.toasts().contains(u"Alarm set: Sunrise Bhakti at 07:05 on weekdays."_s));
+        QVERIFY(w.tools.nextAlarm().isValid());
+
+        // The main menu says it.
+        QMenu* menu = w.window.openMainMenu();
+        QCOMPARE(menuAction(menu, u"alarm"_s)->text(), u"Alarm 07:05, weekdays"_s);
+        menu->close();
+
+        // Changing: Save and Turn off.
+        sheet = w.screens().openAlarm();
+        QCOMPARE(sheet->primaryButton()->text(), u"Save"_s);
+        QVERIFY(sheet->turnOff() != nullptr);
+        QCOMPARE(sheet->hour()->text(), u"07"_s);
+        // No day: it cannot be set.
+        sheet->days()->setDays(0);
+        QVERIFY(!sheet->primaryButton()->isEnabled());
+        sheet->days()->setDays(0x60);
+        QVERIFY(sheet->primaryButton()->isEnabled());
+        sheet->turnOff()->click();
+        QCoreApplication::processEvents();
+        QVERIFY(!w.tools.alarm().enabled);
+        QVERIFY(!w.tools.nextAlarm().isValid());
+    }
+
+    void wakeWithThisStation()
+    {
+        Window w;
+        player::AlarmSheet* sheet = w.screens().openAlarm(model::FakeData::station(u"gold"_s));
+        QCOMPARE(sheet->station()->currentText(), u"Bollywood Gold"_s);
+        QCOMPARE(sheet->chosen().station.id, model::FakeData::station(u"gold"_s).id);
+        sheet->finish(false);
+    }
+
+    void smallPlayerStandsInForTheWindow()
+    {
+        Window w;
+        Q_EMIT w.window.playingBar()->smallPlayerRequested();
+        QCoreApplication::processEvents();
+        player::SmallPlayer* small = w.screens().smallPlayer();
+        QVERIFY(small != nullptr && small->isVisible());
+        QVERIFY(!w.window.isVisible());
+        QVERIFY(small->windowFlags().testFlag(Qt::WindowStaysOnTopHint));
+        QCOMPARE(small->subLine()->text(), u"Camille Darcy Trio - Blue Hour in Lyon"_s);
+
+        // It plays and stops the one player.
+        small->playButton()->click();
+        QCoreApplication::processEvents();
+        QCOMPARE(w.data.player()->state().phase, model::PlayingState::Phase::Stopped);
+        w.data.apply(u"bar:connecting"_s);
+        QCoreApplication::processEvents();
+        QCOMPARE(small->subLine()->text(), u"Connecting..."_s);
+        w.faultless(small);
+
+        small->backButton()->click();
+        QCoreApplication::processEvents();
+        QVERIFY(!small->isVisible());
+        QVERIFY(w.window.isVisible());
+
+        // Closing it returns too.
+        w.screens().openSmallPlayer();
+        small->close();
+        QCoreApplication::processEvents();
+        QVERIFY(w.window.isVisible());
+    }
+
+    void barPictureOpensNowPlaying()
+    {
+        Window w;
+        auto* art = w.window.playingBar()->findChild<StationArt*>();
+        QVERIFY(art != nullptr);
+        QTest::mouseClick(art, Qt::LeftButton);
+        QCoreApplication::processEvents();
+        QCOMPARE(w.window.currentPlace(), int(MainWindow::NowPlaying));
+    }
+
+    void mockLevelsLookLikeTheMock()
+    {
+        const QList<float> levels = model::FakePlayerTools::mockLevels(64);
+        QCOMPARE(levels.size(), 64);
+        for (const float level : levels) {
+            QVERIFY(level > 0.0F && level <= 1.0F);
+        }
+        QCOMPARE(model::FakePlayerTools::mockLevels(64), levels);
+    }
+};
+
+QTEST_MAIN(TstUiPlayer)
+#include "tst_ui_player.moc"

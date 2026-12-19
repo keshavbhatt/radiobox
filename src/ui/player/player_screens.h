@@ -48,6 +48,7 @@ public:
     NowPlayingPage* nowPlaying(QWidget* pages);
     [[nodiscard]] NowPlayingPage* nowPlayingPage() const { return m_nowPlaying; }
     [[nodiscard]] model::PlayerTools& tools() const { return *m_tools; }
+    [[nodiscard]] model::Player& player() const { return m_player; }
 
     /// The alarm's entry of the main menu: its time and days while set; it and Small player act.
     void dressMainMenu(QMenu* menu);

@@ -27,6 +27,7 @@ namespace radiobird::app {
 class CatalogueAdapter;
 class LibraryAdapter;
 class PlayerAdapter;
+class PlayerToolsAdapter;
 class RecordingsAdapter;
 
 /// The services the window shows: the station list, the user's library and the player, started
@@ -45,6 +46,7 @@ public:
     [[nodiscard]] LibraryAdapter* library() const { return m_libraryAdapter.get(); }
     [[nodiscard]] PlayerAdapter* player() const { return m_playerAdapter.get(); }
     [[nodiscard]] RecordingsAdapter* recordings() const { return m_recordingsAdapter.get(); }
+    [[nodiscard]] PlayerToolsAdapter* tools() const { return m_toolsAdapter.get(); }
 
 private:
     std::unique_ptr<services::catalogue::Catalogue> m_catalogue;
@@ -58,6 +60,7 @@ private:
     std::unique_ptr<LibraryAdapter> m_libraryAdapter;
     std::unique_ptr<PlayerAdapter> m_playerAdapter;
     std::unique_ptr<RecordingsAdapter> m_recordingsAdapter;
+    std::unique_ptr<PlayerToolsAdapter> m_toolsAdapter;
 };
 
 } // namespace radiobird::app

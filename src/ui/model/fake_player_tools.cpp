@@ -136,7 +136,10 @@ void FakePlayerTools::startSleep(int minutes)
 {
     m_sleepMinutes = minutes;
     setSleepSecondsLeft(minutes * kSecondsInMinute);
-    m_sleepTick.start();
+    // Pictures (animations off) hold the time still, as the mocks draw it.
+    if (tk::ui::duration(1000) > 0) {
+        m_sleepTick.start();
+    }
 }
 
 void FakePlayerTools::stopSleep()

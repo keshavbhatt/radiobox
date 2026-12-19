@@ -3,6 +3,7 @@
 #include "app/adapters/catalogue_adapter.h"
 #include "app/adapters/library_adapter.h"
 #include "app/adapters/player_adapter.h"
+#include "app/adapters/player_tools_adapter.h"
 #include "app/adapters/recordings_adapter.h"
 #include "core/app_paths.h"
 #include "core/settings/settings.h"
@@ -66,6 +67,8 @@ RealData::RealData(core::Settings& settings)
     m_playerAdapter = std::make_unique<PlayerAdapter>(*m_player, *m_recorder, *m_catalogue, *m_libraryAdapter, settings);
     m_recordingsAdapter = std::make_unique<RecordingsAdapter>(*m_recordings, settings);
     m_playerAdapter->setArtwork(artwork);
+    m_toolsAdapter =
+        std::make_unique<PlayerToolsAdapter>(*m_player, *m_playerAdapter, *m_catalogue, *m_libraryAdapter, settings);
     m_playerAdapter->restoreLast(settings.playLastStation());
 
     // After sleep, or when the network is back, the stream that played is fetched again (P3).

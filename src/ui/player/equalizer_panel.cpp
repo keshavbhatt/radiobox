@@ -126,6 +126,12 @@ void EqualizerPanel::fitMargins()
     layout()->setContentsMargins(shadow.left() + pad, shadow.top() + pad, shadow.right() + pad, shadow.bottom() + pad);
     setFixedWidth(scaled(kWidth) + shadow.left() + shadow.right());
     m_presets->setFixedWidth(scaled(kPresetWidth));
+    // A switch asks for the height its words take at its present width: it is given the one it
+    // will have before the panel is first laid out.
+    const int inner = scaled(kWidth) - (2 * pad);
+    for (Switch* option : {m_on, m_loudness}) {
+        option->resize(inner, option->heightForWidth(inner));
+    }
 }
 
 void EqualizerPanel::refresh()
@@ -149,7 +155,6 @@ void EqualizerPanel::refresh()
         m_loudness->setChecked(eq.sameLoudness);
     }
     m_presets->setEnabled(eq.on);
-    m_reset->setEnabled(eq.on);
     for (int i = 0; i < m_bands.size(); ++i) {
         // Off, the bands show flat, as they sound.
         const int db = eq.on ? eq.bands.at(static_cast<size_t>(i)) : 0;
@@ -167,11 +172,19 @@ void EqualizerPanel::refresh()
 
 void EqualizerPanel::popUp(QWidget* window, int right)
 {
-    adjustSize();
-    const QMargins shadow = shadowMargins();
-    const QPoint foot = window->mapToGlobal(QPoint(window->width() - scaled(right), window->height() - scaled(kAboveFoot)));
-    move(foot.x() - width() + shadow.right(), foot.y() - height() + shadow.bottom());
+    // As high as its parts need at its width (the notes wrap), asked again once it stands on the
+    // screen, where every part knows its width; then it is placed by its foot.
+    const auto fit = [this, window, right] {
+        layout()->activate();
+        setFixedHeight(layout()->totalHeightForWidth(width()));
+        const QMargins shadow = shadowMargins();
+        const QPoint foot =
+            window->mapToGlobal(QPoint(window->width() - scaled(right), window->height() - scaled(kAboveFoot)));
+        move(foot.x() - width() + shadow.right(), foot.y() - height() + shadow.bottom());
+    };
+    fit();
     show();
+    fit();
     m_on->setFocus(Qt::PopupFocusReason);
 }
 

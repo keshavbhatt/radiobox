@@ -33,6 +33,8 @@ const std::array<Default, keys::kAll.size()>& defaults()
         Default{.key = keys::kAudioDevice, .value = u"auto"_s},
         Default{.key = keys::kLoudnessLevelling, .value = true},
         Default{.key = keys::kEqualizer, .value = QByteArray()},
+        Default{.key = keys::kVisualizer, .value = u"bars"_s},
+        Default{.key = keys::kSleepMinutes, .value = 30},
         Default{.key = keys::kRecordingFolder, .value = QString()},
         Default{.key = keys::kRecordingPerSong, .value = true},
         Default{.key = keys::kRecordingNamePattern, .value = u"{artist} - {title}"_s},
@@ -227,6 +229,29 @@ void Settings::setPreferLightStream(bool prefer)
     if (writeBool(keys::kPreferLightStream, prefer)) {
         Q_EMIT preferLightStreamChanged(prefer);
     }
+}
+
+QString Settings::visualizer() const
+{
+    const QString mode = read(keys::kVisualizer).toString();
+    return mode == u"wave" || mode == u"off" ? mode : u"bars"_s;
+}
+
+void Settings::setVisualizer(const QString& mode)
+{
+    write(keys::kVisualizer, mode == u"wave" || mode == u"off" ? mode : u"bars"_s);
+}
+
+int Settings::sleepMinutes() const
+{
+    bool ok = false;
+    const int stored = read(keys::kSleepMinutes).toInt(&ok);
+    return ok && stored > 0 ? std::min(stored, kMostSleepMinutes) : defaultValue(keys::kSleepMinutes).toInt();
+}
+
+void Settings::setSleepMinutes(int minutes)
+{
+    write(keys::kSleepMinutes, std::clamp(minutes, 1, kMostSleepMinutes));
 }
 
 QString Settings::audioDevice() const

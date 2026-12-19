@@ -112,6 +112,16 @@ PlayerAdapter::~PlayerAdapter()
     endHistory();
 }
 
+void PlayerAdapter::showTools(int sleepSecondsLeft, bool equalizerOn)
+{
+    if (m_state.sleepSecondsLeft == sleepSecondsLeft && m_state.equalizerOn == equalizerOn) {
+        return;
+    }
+    m_state.sleepSecondsLeft = sleepSecondsLeft;
+    m_state.equalizerOn = equalizerOn;
+    publish();
+}
+
 void PlayerAdapter::publish()
 {
     Q_EMIT stateChanged();

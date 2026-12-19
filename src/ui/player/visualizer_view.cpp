@@ -25,6 +25,8 @@ constexpr int kWaveLine = 2;
 constexpr float kFoot = 0.22F;
 /// A bar never quite vanishes, so silence still shows where the bars stand.
 constexpr float kLeast = 0.03F;
+/// Rows of the bars' colour run, stretched over each bar.
+constexpr int kStripRows = 128;
 
 } // namespace
 
@@ -153,28 +155,35 @@ void VisualizerView::paintEvent(QPaintEvent* /*event*/)
     if (bar <= 0) {
         return;
     }
-    QColor foot = accent;
-    foot.setAlphaF(kFoot);
-    // Each bar runs from the faint foot to the full colour at its own top, as the mocks draw it.
-    QLinearGradient fill(0, 1, 0, 0);
-    fill.setCoordinateMode(QGradient::ObjectMode);
-    fill.setColorAt(0, foot);
-    fill.setColorAt(1, accent);
+    // Each bar runs from the faint foot to the full colour at its own top, as the mocks draw it:
+    // one strip of that run, made once, is stretched over each bar, which costs far less than a
+    // gradient filled thirty times a second.
+    if (m_strip.isNull() || m_stripColour != accent) {
+        QColor foot = accent;
+        foot.setAlphaF(kFoot);
+        m_strip = QImage(1, kStripRows, QImage::Format_ARGB32_Premultiplied);
+        QPainter strip(&m_strip);
+        strip.setCompositionMode(QPainter::CompositionMode_Source);
+        QLinearGradient run(0, kStripRows, 0, 0);
+        run.setColorAt(0, foot);
+        run.setColorAt(1, accent);
+        strip.fillRect(m_strip.rect(), run);
+        m_stripColour = accent;
+    }
+    p.setRenderHint(QPainter::Antialiasing, false);
     const qreal corner = std::min<qreal>(scaled(kCorner), bar / 2);
-    p.setPen(Qt::NoPen);
-    p.setBrush(fill);
     for (int i = 0; i < m_bars; ++i) {
         const float level = std::clamp(levelAt(i), kLeast, 1.0F);
         const qreal high = std::round(static_cast<qreal>(level) * height());
         const QRectF box(static_cast<qreal>(i) * (bar + gap), height() - high, bar, high);
-        // Round at the top only.
-        QPainterPath shape;
-        shape.setFillRule(Qt::WindingFill);
-        shape.addRoundedRect(box, corner, corner);
-        if (high > corner) {
-            shape.addRect(box.adjusted(0, corner, 0, 0));
+        if (high <= corner) {
+            p.drawImage(box, m_strip);
+            continue;
         }
-        p.drawPath(shape);
+        // The top rounded by a step in from each side over the corner's height.
+        const qreal cap = kStripRows * corner / high;
+        p.drawImage(box.adjusted(0, corner, 0, 0), m_strip, QRectF(0, cap, 1, kStripRows - cap));
+        p.drawImage(box.adjusted(corner / 2, 0, -corner / 2, -(high - corner)), m_strip, QRectF(0, 0, 1, cap));
     }
 }
 

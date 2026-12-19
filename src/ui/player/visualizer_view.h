@@ -2,6 +2,7 @@
 
 #include "ui/model/player_tools.h"
 
+#include <QImage>
 #include <QList>
 #include <QPointer>
 #include <QWidget>
@@ -70,6 +71,8 @@ private:
     QList<float> m_levels;
     QPointer<QWidget> m_window;
     bool m_covered = false;
+    QImage m_strip;
+    QColor m_stripColour;
 };
 
 } // namespace radiobird::ui::player

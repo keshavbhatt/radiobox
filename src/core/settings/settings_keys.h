@@ -18,6 +18,8 @@ inline constexpr QStringView kPreferLightStream = u"player/preferLightStream";
 inline constexpr QStringView kAudioDevice = u"player/audioDevice";
 inline constexpr QStringView kLoudnessLevelling = u"sound/loudnessLevelling";
 inline constexpr QStringView kEqualizer = u"sound/equalizer";
+inline constexpr QStringView kVisualizer = u"sound/visualizer";
+inline constexpr QStringView kSleepMinutes = u"player/sleepMinutes";
 inline constexpr QStringView kRecordingFolder = u"recording/folder";
 inline constexpr QStringView kRecordingPerSong = u"recording/perSong";
 inline constexpr QStringView kRecordingNamePattern = u"recording/namePattern";
@@ -39,6 +41,8 @@ inline constexpr std::array kAll{kTheme,
                                  kAudioDevice,
                                  kLoudnessLevelling,
                                  kEqualizer,
+                                 kVisualizer,
+                                 kSleepMinutes,
                                  kRecordingFolder,
                                  kRecordingPerSong,
                                  kRecordingNamePattern,
