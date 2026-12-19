@@ -2,6 +2,8 @@
 #include "services/player/player.h"
 #include "services/player/visualizer.h"
 
+#include <QFile>
+#include <QRegularExpression>
 #include <QSignalSpy>
 #include <QTest>
 
@@ -101,6 +103,25 @@ private Q_SLOTS:
         // be seen to end.
         QVERIFY(!graph.contains(u"fps="_s));
         QVERIFY(graph.contains(u"eof_action=endall"_s));
+
+        // Every filter the graph names is in the packages' own FFmpeg, which has no others: a
+        // missing one makes FFmpeg refuse the whole graph, and no picture ever comes.
+        QFile recipe(QStringLiteral(RADIOBIRD_LIBMPV_RECIPE));
+        QVERIFY(recipe.open(QIODevice::ReadOnly | QIODevice::Text));
+        static const QRegularExpression kEnabled(u"--enable-filter=([a-z0-9_,]+)"_s);
+        const QRegularExpressionMatch enabled = kEnabled.match(QString::fromUtf8(recipe.readAll()));
+        QVERIFY(enabled.hasMatch());
+        const QStringList packaged = enabled.captured(1).split(u',');
+        static const QRegularExpression kFilter(u"(?:^|[;,\\]])([a-z_0-9]+)(?=[=,\\[@]|$)"_s);
+        QStringList used;
+        for (QRegularExpressionMatchIterator it = kFilter.globalMatch(graph); it.hasNext();) {
+            used.append(it.next().captured(1));
+        }
+        used.removeDuplicates();
+        QVERIFY(used.contains(u"overlay"_s));
+        for (const QString& filter : std::as_const(used)) {
+            QVERIFY2(packaged.contains(filter), qPrintable(filter + u" is not in the packages' FFmpeg"_s));
+        }
     }
 
     void barsPeakWhereTheToneIs()

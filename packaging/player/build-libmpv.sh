@@ -40,7 +40,7 @@ ffmpeg_flags() {
         --enable-bsf=aac_adtstoasc,null
         # The equalizer, the loudness meter, the visualizer's graphs, and what lavfi inserts to
         # convert between them.
-        --enable-filter=aformat,anull,aresample,asplit,ebur128,equalizer,format,fps,null,scale,showfreqs,showwaves
+        --enable-filter=aformat,anull,aresample,asplit,ebur128,equalizer,format,fps,null,overlay,pad,scale,showfreqs,showwaves
     )
     case "$platform" in
         linux) flags+=(--enable-gnutls --enable-zlib) ;;

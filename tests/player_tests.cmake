@@ -23,9 +23,17 @@ foreach(test IN LISTS RADIOBIRD_PLAYER_TESTS)
     radiobird_add_test(${test} radiobird_player radiobird_player_testing)
     set_tests_properties(${test} PROPERTIES SKIP_REGULAR_EXPRESSION "SKIP   : ")
 endforeach()
+target_compile_definitions(tst_player_visualizer PRIVATE
+    RADIOBIRD_LIBMPV_RECIPE="${PROJECT_SOURCE_DIR}/packaging/player/build-libmpv.sh")
 set_tests_properties(tst_player_state tst_player_recorder tst_player_visualizer tst_player_uninterrupted
     tst_player_network
     PROPERTIES TIMEOUT 240)
+
+# A sweep over real stations by hand (tests/player_probe.cpp); never run by ctest.
+qt_add_executable(player_probe player_probe.cpp)
+radiobird_set_warnings(player_probe)
+set_target_properties(player_probe PROPERTIES CXX_CLANG_TIDY "")
+target_link_libraries(player_probe PRIVATE radiobird_player radiobird_player_testing)
 
 # The desktop's media controls (MPRIS) and wake watching, from radiobird_platform. With
 # dbus-daemon installed they also run against a private bus of their own.

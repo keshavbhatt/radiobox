@@ -59,16 +59,20 @@ QString Visualizer::graph()
     // 31 at 48 kHz (14 at the rare 22 kHz), never more than the stream's packets.
     // minamp is left at FFmpeg's default (1e-6, also its largest allowed value): a larger one
     // makes FFmpeg refuse the whole graph and no picture comes.
-    return u"[aid1]asplit[ao][rbv];[rbv]asplit[rbf][rbw];"
+    // What keeps it cheap while nobody looks (it runs all the time): both looks are drawn from
+    // one mono mix (the spectrum of two channels cost four times as much), the wave from that
+    // mix at 8 kHz (showwaves draws every sample it gets, and 64 columns show no more), and the
+    // pictures stay in FFmpeg's own RGBA until the one conversion at the end.
+    return u"[aid1]asplit[ao][rbv];[rbv]aformat=channel_layouts=mono,asplit[rbf][rbw];"
            "[rbf]showfreqs=s="_s +
            size +
-           u":mode=bar:ascale=log:fscale=log:cmode=combined:win_size=2048:overlap=0.25:averaging=2:colors=white,"
-           "format=rgb0,pad="_s +
+           u":mode=bar:ascale=log:fscale=log:win_size=2048:overlap=0.25:averaging=2:colors=white,"
+           "pad="_s +
            QString::number(kWide) + u':' + QString::number(kRows) +
-           u"[rbfv];[rbw]aformat=channel_layouts=mono,showwaves=s="_s + size +
+           u"[rbfv];[rbw]aformat=sample_rates=8000,showwaves=s="_s + size +
            u":mode=line:colors=white:rate="_s + QString::number(kWaveRate) +
-           u",format=rgb0[rbwv];[rbfv][rbwv]overlay=x="_s + QString::number(kColumns) +
-           u":y=0:format=rgb:eof_action=endall,format=rgb0[vo]"_s;
+           u"[rbwv];[rbfv][rbwv]overlay=x="_s + QString::number(kColumns) +
+           u":y=0:format=auto:eof_action=endall,format=rgb0[vo]"_s;
 }
 
 void Visualizer::setMode(Mode mode)
@@ -157,23 +161,24 @@ void Visualizer::renderFrame()
     if ((api.renderUpdate(m_context) & MPV_RENDER_UPDATE_FRAME) == 0) {
         return;
     }
-    if (m_mode == Mode::Off) {
-        return;
-    }
     std::array<int, 2> size{kWide, kRows};
     char format[] = "rgb0";
     size_t stride = kStride;
     int noBlock = 0;
+    // Every frame is taken, drawn or not: mpv holds its video thread up to 200 ms on a frame
+    // nobody takes, which delays the first sound of every station by that much.
+    int skip = m_mode == Mode::Off ? 1 : 0;
     void* target = const_cast<uint32_t*>(surface());
-    std::array<mpv_render_param, 6> params{{
+    std::array<mpv_render_param, 7> params{{
         {MPV_RENDER_PARAM_SW_SIZE, size.data()},
         {MPV_RENDER_PARAM_SW_FORMAT, static_cast<void*>(format)},
         {MPV_RENDER_PARAM_SW_STRIDE, &stride},
         {MPV_RENDER_PARAM_SW_POINTER, target},
         {MPV_RENDER_PARAM_BLOCK_FOR_TARGET_TIME, &noBlock},
+        {MPV_RENDER_PARAM_SKIP_RENDERING, &skip},
         {MPV_RENDER_PARAM_INVALID, nullptr},
     }};
-    if (api.renderRender(m_context, params.data()) < 0) {
+    if (api.renderRender(m_context, params.data()) < 0 || skip != 0) {
         return;
     }
     if (m_mode == Mode::Bars) {
