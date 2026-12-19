@@ -299,6 +299,19 @@ private Q_SLOTS:
         delete other;
     }
 
+    // A name is marked where the search matched it, case and accents aside, as the search
+    // finds it ("cafe del mar" in "Café del Mar Radio" was found but not marked).
+    void matchesAreMarkedAsTheyAreFound()
+    {
+        QCOMPARE(matchIn(u"Café del Mar Radio"_s, u"cafe del mar"_s), (std::pair<qsizetype, qsizetype>{0, 12}));
+        QCOMPARE(matchIn(u"MC2 Cafè Del Mar"_s, u"CAFE"_s), (std::pair<qsizetype, qsizetype>{4, 8}));
+        QCOMPARE(matchIn(u"Radio Rock"_s, u"rock"_s), (std::pair<qsizetype, qsizetype>{6, 10}));
+        QCOMPARE(matchIn(u"Jazz"_s, u"rock"_s), (std::pair<qsizetype, qsizetype>{-1, -1}));
+        QCOMPARE(matchIn(u"Jazz"_s, QString()), (std::pair<qsizetype, qsizetype>{-1, -1}));
+        // A name written with combining accents keeps them inside the mark.
+        QCOMPARE(matchIn(u"Cafe\u0301 Noir"_s, u"cafe"_s), (std::pair<qsizetype, qsizetype>{0, 5}));
+    }
+
     void parts()
     {
         model::Station dead = model::FakeData::station(u"rock"_s);

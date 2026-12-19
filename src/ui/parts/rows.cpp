@@ -205,7 +205,7 @@ void MarkedName::paintEvent(QPaintEvent* /*event*/)
     if (toolTip() != tip) {
         setToolTip(tip);
     }
-    const qsizetype at = m_match.isEmpty() ? -1 : m_name.indexOf(m_match, 0, Qt::CaseInsensitive);
+    const auto [at, end] = matchIn(m_name, m_match);
     // The words up to the cut keep their places, so the marked part is drawn where it stands.
     const qsizetype kept = shown == m_name ? m_name.size() : std::max<qsizetype>(0, shown.size() - 1);
     qreal x = box.left();
@@ -228,7 +228,6 @@ void MarkedName::paintEvent(QPaintEvent* /*event*/)
     if (at < 0) {
         draw(0, kept, t.text);
     } else {
-        const qsizetype end = at + m_match.size();
         draw(0, std::min(at, kept), t.text);
         draw(std::min(at, kept), std::min(end, kept), t.accent);
         draw(std::min(end, kept), kept, t.text);
@@ -585,6 +584,40 @@ void RecordingRow::setFile(const QString& name, const QString& line, int hue, co
     if (m_size != nullptr) {
         m_size->setText(size);
     }
+}
+
+std::pair<qsizetype, qsizetype> matchIn(const QString& name, const QString& match)
+{
+    // Each letter folded on its own, so every folded letter knows the letter it came from.
+    const auto fold = [](const QString& text, QList<qsizetype>* from) {
+        QString out;
+        for (qsizetype i = 0; i < text.size(); ++i) {
+            const QString one = QString(text.at(i)).normalized(QString::NormalizationForm_D).toCaseFolded();
+            for (const QChar c : one) {
+                if (c.category() == QChar::Mark_NonSpacing) {
+                    continue;
+                }
+                out += c;
+                if (from != nullptr) {
+                    from->append(i);
+                }
+            }
+        }
+        return out;
+    };
+    QList<qsizetype> from;
+    const QString folded = fold(name, &from);
+    const QString wanted = fold(match, nullptr);
+    const qsizetype at = wanted.isEmpty() ? -1 : folded.indexOf(wanted);
+    if (at < 0) {
+        return {-1, -1};
+    }
+    // An accent written after its letter stays with it.
+    qsizetype end = from.at(at + wanted.size() - 1) + 1;
+    while (end < name.size() && name.at(end).category() == QChar::Mark_NonSpacing) {
+        ++end;
+    }
+    return {from.at(at), end};
 }
 
 } // namespace radiobox::ui

@@ -4,6 +4,8 @@
 
 #include <QAbstractButton>
 
+#include <utility>
+
 class QHBoxLayout;
 class QLabel;
 class QPushButton;
@@ -18,6 +20,10 @@ namespace radiobox::ui {
 
 class Line;
 class StationArt;
+
+/// Where `match` stands in `name`, case and accents aside as the search finds it ("cafe" in
+/// "Café del Mar"): its first letter and the one after its last, in `name`; {-1, -1} when not.
+[[nodiscard]] std::pair<qsizetype, qsizetype> matchIn(const QString& name, const QString& match);
 
 /// The ground of a row in a list: room at its sides, a shade under the pointer, the app's soft
 /// colour while it is the one in use. One click acts; Enter and Space too.

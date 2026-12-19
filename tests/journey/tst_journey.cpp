@@ -106,6 +106,20 @@ QList<QWidget*> cards()
     return stations(false);
 }
 
+/// Whether one of the first rows names `wanted`, case and accents aside: the rows of the new
+/// search, not the last one's, which stay a moment under the new words.
+bool rowsName(const QString& wanted)
+{
+    const auto folded = [](const QString& text) {
+        QString out = text.normalized(QString::NormalizationForm_D).toCaseFolded();
+        out.removeIf([](QChar c) { return c.category() == QChar::Mark_NonSpacing; });
+        return out;
+    };
+    const QList<QWidget*> shown = rows().mid(0, 5);
+    return std::any_of(shown.begin(), shown.end(),
+                       [&](const QWidget* row) { return folded(Journey::nameOf(row)).contains(folded(wanted)); });
+}
+
 QString playingName(const Journey& j)
 {
     QWidget* bar = j.find(u"Playing"_s);
@@ -289,7 +303,8 @@ private Q_SLOTS:
                 STEP(j.use(wanted.toLower()), u"the suggestion can be taken"_s);
                 STEP(j.waitFor(wanted, 8000), u"the suggestion finds \""_s + wanted + u'"');
             }
-            STEP(QTest::qWaitFor([] { return !rows().isEmpty(); }, 8000), u"the results for \""_s + typed + u"\" are rows of stations"_s);
+            STEP(QTest::qWaitFor([&wanted] { return rowsName(wanted); }, 8000),
+                 u"the results for \""_s + typed + u"\" are rows of stations named \""_s + wanted + u'"');
             j.shot(u"results " + typed);
         }
         // Filters: a country, then a language; then the sort.
