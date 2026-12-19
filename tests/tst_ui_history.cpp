@@ -11,11 +11,14 @@
 #include "ui/pages/history_page.h"
 #include "ui/pages/recordings_page.h"
 #include "ui/parts/rows.h"
+#include "ui/parts/station_art.h"
 #include "ui/shell/main_window.h"
 
 #include <QApplication>
 #include <QLineEdit>
 #include <QPushButton>
+#include <QTemporaryDir>
+#include <QImage>
 #include <QTest>
 
 using namespace Qt::StringLiterals;
@@ -122,6 +125,31 @@ private Q_SLOTS:
         page->setView(HistoryPage::View::Stations);
         QTRY_COMPARE(page->stationRows().size(), w.data.library()->stationHistory().size());
         w.faultless();
+    }
+
+    // A song whose cover was found when it played shows it (owner, 2026-12-20: covers where
+    // the made-up song picture stood).
+    void songsShowTheirKeptCovers()
+    {
+        QTemporaryDir dir;
+        const QString file = dir.filePath(u"cover.png"_s);
+        QImage cover(500, 500, QImage::Format_RGB32);
+        cover.fill(QColor(30, 180, 220));
+        QVERIFY(cover.save(file));
+        Window w;
+        const model::Song first = w.data.library()->songHistory().constFirst().song;
+        w.data.library()->setCoverFile(first, file);
+        w.window.openPlace(MainWindow::History);
+        HistoryPage* page = w.window.historyPage();
+        QTRY_VERIFY(!page->songRows().isEmpty());
+        int withCover = 0;
+        for (const SongRow* row : page->songRows()) {
+            const QImage drawn = row->art()->grab().toImage();
+            const bool blue = drawn.pixelColor(drawn.width() / 2, drawn.height() / 2).rgb() == QColor(30, 180, 220).rgb();
+            QCOMPARE(blue, row->song().line() == first.line());
+            withCover += blue ? 1 : 0;
+        }
+        QVERIFY(withCover >= 1);
     }
 
     void clearingAsksFirst()

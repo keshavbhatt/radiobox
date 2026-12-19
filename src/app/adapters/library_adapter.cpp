@@ -10,6 +10,7 @@
 #include "services/library/importer.h"
 #include "services/library/library.h"
 #include "services/library/other_apps.h"
+#include "services/player/song_artwork.h"
 
 #include <QDateTime>
 #include <QDir>
@@ -725,6 +726,11 @@ QString csvField(const QString& text)
 }
 
 } // namespace
+
+QString LibraryAdapter::coverFile(const ui::model::Song& song) const
+{
+    return services::SongArtwork::savedCover(m_coverFolder, services::SongInfo{.artist = song.artist, .title = song.title, .raw = {}});
+}
 
 QList<ui::model::SongPlay> LibraryAdapter::songPlays(const lib::Library& library, const QList<lib::SongPlay>& songs)
 {

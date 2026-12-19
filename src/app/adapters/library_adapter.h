@@ -80,6 +80,9 @@ public:
     ui::model::TransferResult backUp(const QString& path) override;
     [[nodiscard]] QList<ui::model::SongPlay> songHistory(const QString& search = {}) const override;
     [[nodiscard]] int songHistoryCount(const QString& search = {}) const override;
+    [[nodiscard]] QString coverFile(const ui::model::Song& song) const override;
+    /// Where song covers are saved (SongArtwork::setCacheFolder()), for History's pictures.
+    void setCoverFolder(const QString& folder) { m_coverFolder = folder; }
     [[nodiscard]] QList<ui::model::StationPlay> stationHistory(const QString& search = {}) const override;
     [[nodiscard]] int stationHistoryCount() const override;
     void clearSongHistory() override;
@@ -160,6 +163,7 @@ private:
     QList<services::library::formats::ImportedStation> m_pending;
     QByteArray m_pendingBackup;
     QString m_pictureFolder;
+    QString m_coverFolder;
     /// The folder deleted last, for Undo: its name, its place and its stations.
     struct RemovedFolder
     {

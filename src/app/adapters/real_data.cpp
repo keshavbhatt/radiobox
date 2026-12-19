@@ -107,8 +107,8 @@ RealData::RealData(core::Settings& settings)
     // Song covers (P5) are asked for (MusicBrainz, then iTunes and Deezer) only while "Get covers for songs" is on, for the bar
     // and for the recorded files (R2).
     m_artwork->setUserAgent(u"%1/%2 ( %3 )"_s.arg(name, version, kContact).toUtf8());
-    m_artwork->setCacheFolder(
-        QDir(QStandardPaths::writableLocation(QStandardPaths::CacheLocation)).filePath(u"covers"_s));
+    const QString covers = QDir(QStandardPaths::writableLocation(QStandardPaths::CacheLocation)).filePath(u"covers"_s);
+    m_artwork->setCacheFolder(covers);
     services::SongArtwork* artwork = m_artwork.get();
     services::Recorder* recorder = m_recorder.get();
     recorder->setArtwork(settings.songCovers() ? artwork : nullptr);
@@ -125,6 +125,7 @@ RealData::RealData(core::Settings& settings)
         *m_library, *m_catalogue, m_library->isOpen() ? m_library->connection().path() : QString());
     m_libraryAdapter->setSettings(&settings);
     m_libraryAdapter->setPictureFolder(QDir(core::paths::dataDir()).filePath(u"pictures"_s));
+    m_libraryAdapter->setCoverFolder(covers);
     m_playerAdapter = std::make_unique<PlayerAdapter>(*m_player, *m_recorder, *m_catalogue, *m_libraryAdapter, settings);
     m_recordingsAdapter = std::make_unique<RecordingsAdapter>(*m_recordings, settings);
     m_playerAdapter->setArtwork(artwork);

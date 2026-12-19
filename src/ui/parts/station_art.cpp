@@ -698,13 +698,20 @@ void StationArt::paintEvent(QPaintEvent* /*event*/)
         const qreal dpr = devicePixelRatioF();
         const QSize want = (box.size() * dpr).toSize();
         if (m_scaledFrom != m_cover || m_scaledFor != want) {
-            // Read at the size drawn: a 500 px cover in a 48 px tile.
-            QImageReader reader(m_cover);
-            const QSize full = reader.size();
-            if (full.isValid()) {
-                reader.setScaledSize(full.scaled(want, Qt::KeepAspectRatioByExpanding));
+            // Read at the size drawn (a 500 px cover in a 48 px tile), once for every tile of
+            // that size: a list's rows show the same covers again as they scroll.
+            const QString key = u"cover:%1:%2x%3"_s.arg(m_cover).arg(want.width()).arg(want.height());
+            if (!QPixmapCache::find(key, &m_scaled)) {
+                QImageReader reader(m_cover);
+                const QSize full = reader.size();
+                if (full.isValid()) {
+                    reader.setScaledSize(full.scaled(want, Qt::KeepAspectRatioByExpanding));
+                }
+                m_scaled = QPixmap::fromImage(reader.read());
+                if (!m_scaled.isNull()) {
+                    QPixmapCache::insert(key, m_scaled);
+                }
             }
-            m_scaled = reader.read();
             m_scaledFrom = m_cover;
             m_scaledFor = want;
             m_scaled.setDevicePixelRatio(dpr);
@@ -717,8 +724,8 @@ void StationArt::paintEvent(QPaintEvent* /*event*/)
             p.setClipPath(shape);
             // Cut to a square from the middle.
             const QSizeF shown = m_scaled.deviceIndependentSize();
-            p.drawImage(QPointF(box.center().x() - (shown.width() / 2), box.center().y() - (shown.height() / 2)),
-                        m_scaled);
+            p.drawPixmap(QPointF(box.center().x() - (shown.width() / 2), box.center().y() - (shown.height() / 2)),
+                         m_scaled);
             return;
         }
     }

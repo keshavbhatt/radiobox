@@ -160,6 +160,8 @@ public:
     ~SongRow() override;
 
     [[nodiscard]] const model::Song& song() const { return m_song; }
+    /// The song's picture; null in a list without pictures.
+    [[nodiscard]] StationArt* art() const { return m_art; }
     /// Shows another song, as a list reusing its rows does. The parts the row was made without
     /// (the picture, the station's column, the time) stay out.
     void setSong(const model::Song& song, const Options& options);

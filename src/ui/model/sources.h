@@ -286,6 +286,12 @@ public:
     /// artist, title or station.
     [[nodiscard]] virtual QList<SongPlay> songHistory(const QString& search = {}) const = 0;
     [[nodiscard]] virtual int songHistoryCount(const QString& search = {}) const = 0;
+    /// The cover kept on this computer for a song, a picture file, or empty.
+    [[nodiscard]] virtual QString coverFile(const Song& song) const
+    {
+        Q_UNUSED(song)
+        return {};
+    }
     /// The stations played in the last kHistoryDays, newest first.
     [[nodiscard]] virtual QList<StationPlay> stationHistory(const QString& search = {}) const = 0;
     /// How many stations, each counted once.

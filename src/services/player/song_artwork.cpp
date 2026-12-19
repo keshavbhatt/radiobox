@@ -453,6 +453,22 @@ void SongArtwork::onOtherImage(QNetworkReply* reply, Source source)
     deliver(data, type, reply->url(), source == Source::ITunes ? u"iTunes"_s : u"Deezer"_s);
 }
 
+QString SongArtwork::savedCover(const QString& folder, const SongInfo& song)
+{
+    if (folder.isEmpty() || song.artist.isEmpty()) {
+        return {};
+    }
+    const QString name = QString::fromLatin1(
+        QCryptographicHash::hash(keyOf(song).toUtf8(), QCryptographicHash::Sha1).toHex());
+    const QDir dir(folder);
+    for (const QString& file : QStringList{name + u".jpg"_s, name + u".png"_s}) {
+        if (QFileInfo::exists(dir.filePath(file))) {
+            return dir.filePath(file);
+        }
+    }
+    return {};
+}
+
 void SongArtwork::deliver(const QByteArray& data, const QByteArray& type, const QUrl& from, const QString& source)
 {
     Art art{.song = m_job.song, .url = from, .image = data, .mimeType = type, .source = source};

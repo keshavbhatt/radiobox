@@ -98,6 +98,9 @@ public:
     [[nodiscard]] Stations recentlyPlayed(int count) const override;
     [[nodiscard]] QList<SongPlay> songHistory(const QString& search = {}) const override;
     [[nodiscard]] int songHistoryCount(const QString& search = {}) const override;
+    [[nodiscard]] QString coverFile(const Song& song) const override { return m_covers.value(song.line()); }
+    /// A cover kept for a song, for tests.
+    void setCoverFile(const Song& song, const QString& file) { m_covers.insert(song.line(), file); }
     [[nodiscard]] QList<StationPlay> stationHistory(const QString& search = {}) const override;
     [[nodiscard]] int stationHistoryCount() const override;
     void clearSongHistory() override;
@@ -136,6 +139,7 @@ private:
     QHash<QString, Station> m_own;
     QHash<QString, int> m_loudness;
     QStringList m_recent;
+    QHash<QString, QString> m_covers;
     bool m_songsCleared = false;
     bool m_stationsCleared = false;
     quint64 m_historyTicket = 0;

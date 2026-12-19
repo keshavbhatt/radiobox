@@ -401,7 +401,11 @@ void HistoryPage::fillRow(QWidget* row, int index)
         }
         return;
     case kSong: {
-        const model::SongPlay play = m_shown.songPlays.value(entry.item);
+        model::SongPlay play = m_shown.songPlays.value(entry.item);
+        // The cover kept from when it played, looked for only for the rows in sight.
+        if (play.song.coverFile.isEmpty()) {
+            play.song.coverFile = m_library.coverFile(play.song);
+        }
         SongRow::Options options;
         options.station = play.station.name;
         options.hue = hueOf(play.station);

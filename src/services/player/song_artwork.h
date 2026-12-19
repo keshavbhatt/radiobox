@@ -83,6 +83,8 @@ public:
     /// The answer already known for a song, if any.
     [[nodiscard]] const Art* known(const SongInfo& song) const;
 
+    /// The cover saved for a song in `folder` by an earlier look-up, or empty.
+    [[nodiscard]] static QString savedCover(const QString& folder, const SongInfo& song);
     /// The key songs are known by: artist and title, case and spaces ignored.
     [[nodiscard]] static QString keyOf(const SongInfo& song);
     /// MusicBrainz's search for a song.

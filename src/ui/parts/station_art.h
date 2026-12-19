@@ -4,6 +4,7 @@
 
 #include <QColor>
 #include <QImage>
+#include <QPixmap>
 #include <QLinearGradient>
 #include <QWidget>
 
@@ -119,7 +120,7 @@ private:
     bool m_faded = false;
     QString m_cover;
     /// The cover read and scaled for the last paint, read again only when it or the size changes.
-    QImage m_scaled;
+    QPixmap m_scaled;
     QString m_scaledFrom;
     QSize m_scaledFor;
 };

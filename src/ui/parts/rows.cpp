@@ -437,6 +437,7 @@ void SongRow::setSong(const model::Song& song, const Options& options)
         model::Station tint;
         tint.hue = options.hue;
         m_art->setStation(tint);
+        m_art->setCover(song.coverFile);
     }
     if (m_station != nullptr) {
         m_station->setText(options.station);
