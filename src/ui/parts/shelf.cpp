@@ -66,6 +66,17 @@ void EvenRow::clear()
     updateGeometry();
 }
 
+void EvenRow::truncate(int count)
+{
+    while (m_parts.size() > std::max(0, count)) {
+        QWidget* part = m_parts.takeLast();
+        part->hide();
+        part->deleteLater();
+    }
+    updateGeometry();
+    place();
+}
+
 void EvenRow::setColumns(int columns)
 {
     if (columns != m_columns) {
@@ -253,15 +264,30 @@ void Shelf::setTitle(const QString& title)
 
 void Shelf::setStations(const model::Stations& stations)
 {
-    m_row->clear();
-    for (const model::Station& station : stations) {
-        auto* card = new StationCard(station, m_row);
-        card->setPlaying(station.id == m_playing);
-        connect(card, &StationCard::clicked, this, [this, card] { Q_EMIT stationClicked(card->station()); });
-        connect(card, &StationCard::menuRequested, this, [this, card](QWidget* anchor, const QPoint& at) {
-            Q_EMIT stationMenuRequested(card->station(), anchor, at);
-        });
-        m_row->addPart(card);
+    m_stations = stations;
+    showStations();
+}
+
+void Shelf::showStations()
+{
+    const auto all = static_cast<int>(m_stations.size());
+    const int shown = m_row->rows() == 0 ? all : std::min(all, m_row->columns() * m_row->rows());
+    const QList<StationCard*> made = cards();
+    m_row->truncate(shown);
+    for (int i = 0; i < shown; ++i) {
+        const model::Station& station = m_stations.at(i);
+        StationCard* card = made.value(i);
+        if (card == nullptr) {
+            card = new StationCard(station, m_row);
+            connect(card, &StationCard::clicked, this, [this, card] { Q_EMIT stationClicked(card->station()); });
+            connect(card, &StationCard::menuRequested, this, [this, card](QWidget* anchor, const QPoint& at) {
+                Q_EMIT stationMenuRequested(card->station(), anchor, at);
+            });
+            m_row->addPart(card);
+        } else {
+            card->setStation(station);
+        }
+        card->setPlaying(!m_playing.isEmpty() && station.id == m_playing);
     }
 }
 
@@ -286,11 +312,17 @@ void Shelf::setPlaying(const QString& stationId)
 void Shelf::setColumns(int columns)
 {
     m_row->setColumns(columns);
+    if (m_kind == Kind::Stations) {
+        showStations();
+    }
 }
 
 void Shelf::setRows(int rows)
 {
     m_row->setRows(rows);
+    if (m_kind == Kind::Stations) {
+        showStations();
+    }
 }
 
 QList<StationCard*> Shelf::cards() const

@@ -26,10 +26,13 @@ public:
 
     void addPart(QWidget* part);
     void clear();
+    /// Deletes the parts after the first `count`.
+    void truncate(int count);
     void setColumns(int columns);
     [[nodiscard]] int columns() const { return m_columns; }
     /// How many rows show; 0 for as many as the parts need.
     void setRows(int rows);
+    [[nodiscard]] int rows() const { return m_rows; }
     [[nodiscard]] const QList<QWidget*>& parts() const { return m_parts; }
 
     [[nodiscard]] int heightForWidth(int width) const override;
@@ -109,11 +112,16 @@ Q_SIGNALS:
     void linkClicked();
 
 private:
+    /// Cards for the stations that show at these columns and rows, filled again when there are
+    /// already some, so a new list makes no widgets.
+    void showStations();
+
     Kind m_kind;
     QWidget* m_title;
     QPushButton* m_link = nullptr;
     EvenRow* m_row;
     QString m_playing;
+    model::Stations m_stations;
 };
 
 } // namespace radiobird::ui

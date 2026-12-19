@@ -1,5 +1,7 @@
 #pragma once
 
+#include <QHash>
+
 #include "ui/model/station.h"
 #include "ui/pages/page.h"
 
@@ -40,12 +42,14 @@ Q_SIGNALS:
 
 private:
     void rebuild();
-    [[nodiscard]] Shelf* addShelf(const QString& title, const QString& link);
+    /// The shelf for `key`, made the first time, at its place among the shelves shown.
+    [[nodiscard]] Shelf* shelfFor(const QString& key, const QString& title, const QString& link);
     [[nodiscard]] int columns() const;
 
     model::Catalogue& m_catalogue;
     model::Library& m_library;
     QList<Shelf*> m_shelves;
+    QHash<QString, Shelf*> m_byKey;
     QString m_playing;
     bool m_firstStart = false;
 };

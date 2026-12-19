@@ -62,69 +62,84 @@ QList<Shelf*> HomePage::shelves() const
     return m_shelves;
 }
 
-Shelf* HomePage::addShelf(const QString& title, const QString& link)
+Shelf* HomePage::shelfFor(const QString& key, const QString& title, const QString& link)
 {
-    auto* shelf = new Shelf(title, link, Shelf::Kind::Stations, widget());
-    shelf->setColumns(columns());
-    shelf->setPlaying(m_playing);
-    connect(shelf, &Shelf::stationClicked, this, &HomePage::playRequested);
-    connect(shelf, &Shelf::stationMenuRequested, this, &HomePage::stationMenuRequested);
-    body()->insertWidget(body()->count() - 1, shelf);
+    Shelf* shelf = m_byKey.value(key);
+    if (shelf == nullptr) {
+        const bool styles = key == u"styles"_s;
+        shelf = new Shelf(title, link, styles ? Shelf::Kind::Styles : Shelf::Kind::Stations, widget());
+        shelf->setColumns(columns());
+        if (styles) {
+            connect(shelf, &Shelf::styleClicked, this, &HomePage::styleRequested);
+            connect(shelf, &Shelf::linkClicked, this, &HomePage::browseRequested);
+        } else {
+            shelf->setPlaying(m_playing);
+            connect(shelf, &Shelf::stationClicked, this, &HomePage::playRequested);
+            connect(shelf, &Shelf::stationMenuRequested, this, &HomePage::stationMenuRequested);
+            if (key == u"favourites"_s) {
+                connect(shelf, &Shelf::linkClicked, this, &HomePage::favouritesRequested);
+            } else if (key == u"recent"_s) {
+                connect(shelf, &Shelf::linkClicked, this, &HomePage::historyRequested);
+            } else {
+                connect(shelf, &Shelf::linkClicked, this, &HomePage::browseRequested);
+            }
+        }
+        m_byKey.insert(key, shelf);
+    }
+    shelf->setTitle(title);
+    // In the order they are asked for this time.
+    body()->removeWidget(shelf);
+    body()->insertWidget(static_cast<int>(m_shelves.size()), shelf);
+    shelf->show();
     m_shelves << shelf;
     return shelf;
 }
 
 void HomePage::rebuild()
 {
-    // A card that goes away must not hand the focus on as Tab would, ringing a part elsewhere: the
-    // first new card takes it, the ring only if the old one showed it.
-    QWidget* focus = QApplication::focusWidget();
-    const bool hadFocus = focus != nullptr && widget()->isAncestorOf(focus);
-    const bool ringed = hadFocus && tk::ui::showsFocusRing(focus);
-    if (hadFocus) {
-        focus->clearFocus();
-    }
-    for (Shelf* shelf : std::as_const(m_shelves)) {
-        shelf->hide();
-        shelf->deleteLater();
-    }
-    m_shelves.clear();
     if (body()->count() == 0) {
         body()->addStretch(1);
     }
+    // The shelves stay and their cards are filled again; only a shelf no longer wanted goes.
+    const QList<Shelf*> before = m_shelves;
+    m_shelves.clear();
     const model::Stations favourites = m_library.favourites();
     const model::Stations recent = m_library.recentlyPlayed(kShelfStations);
     m_firstStart = favourites.isEmpty() && recent.isEmpty();
     const QString country = m_catalogue.homeCountry();
     if (!favourites.isEmpty()) {
-        Shelf* shelf = addShelf(tr("Favourites"), tr("Show all"));
-        shelf->setStations(favourites);
-        connect(shelf, &Shelf::linkClicked, this, &HomePage::favouritesRequested);
+        shelfFor(u"favourites"_s, tr("Favourites"), tr("Show all"))->setStations(favourites.mid(0, kShelfStations));
     }
     if (!recent.isEmpty()) {
-        Shelf* shelf = addShelf(tr("Recently played"), tr("Show all"));
-        shelf->setStations(recent);
-        connect(shelf, &Shelf::linkClicked, this, &HomePage::historyRequested);
+        shelfFor(u"recent"_s, tr("Recently played"), tr("Show all"))->setStations(recent);
     }
     if (!country.isEmpty()) {
-        Shelf* shelf = addShelf(tr("Popular in %1").arg(country), tr("Show all"));
-        shelf->setStations(m_catalogue.popularIn(country, kShelfStations));
-        connect(shelf, &Shelf::linkClicked, this, &HomePage::browseRequested);
+        shelfFor(u"popular"_s, tr("Popular in %1").arg(country), tr("Show all"))
+            ->setStations(m_catalogue.popularIn(country, kShelfStations));
     }
-    Shelf* trending = addShelf(tr("Trending worldwide"), tr("Show all"));
-    trending->setStations(m_catalogue.trending(kShelfStations));
-    connect(trending, &Shelf::linkClicked, this, &HomePage::browseRequested);
+    shelfFor(u"trending"_s, tr("Trending worldwide"), tr("Show all"))
+        ->setStations(m_catalogue.trending(kShelfStations));
     if (m_firstStart) {
-        auto* styles = new Shelf(tr("By style"), tr("All styles"), Shelf::Kind::Styles, widget());
-        styles->setColumns(columns());
-        styles->setStyles(m_catalogue.topStyles(kShelfStations));
-        connect(styles, &Shelf::styleClicked, this, &HomePage::styleRequested);
-        connect(styles, &Shelf::linkClicked, this, &HomePage::browseRequested);
-        body()->insertWidget(body()->count() - 1, styles);
-        m_shelves << styles;
+        shelfFor(u"styles"_s, tr("By style"), tr("All styles"))->setStyles(m_catalogue.topStyles(kShelfStations));
     }
-    if (hadFocus && !m_shelves.isEmpty() && !m_shelves.constFirst()->cards().isEmpty()) {
-        m_shelves.constFirst()->cards().constFirst()->setFocus(ringed ? Qt::TabFocusReason : Qt::OtherFocusReason);
+    for (Shelf* gone : before) {
+        if (m_shelves.contains(gone)) {
+            continue;
+        }
+        // A card that goes away must not hand the focus on as Tab would, ringing a part
+        // elsewhere: the first card takes it, the ring only if the old one showed it.
+        QWidget* focus = QApplication::focusWidget();
+        if (focus != nullptr && gone->isAncestorOf(focus)) {
+            const bool ringed = tk::ui::showsFocusRing(focus);
+            focus->clearFocus();
+            if (!m_shelves.isEmpty() && !m_shelves.constFirst()->cards().isEmpty()) {
+                m_shelves.constFirst()->cards().constFirst()->setFocus(ringed ? Qt::TabFocusReason
+                                                                               : Qt::OtherFocusReason);
+            }
+        }
+        m_byKey.remove(m_byKey.key(gone));
+        gone->hide();
+        gone->deleteLater();
     }
 }
 

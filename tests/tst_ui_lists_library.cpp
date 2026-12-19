@@ -22,8 +22,10 @@
 #include "ui/model/fake_data.h"
 #include "ui/pages/favourites_page.h"
 #include "ui/pages/history_page.h"
+#include "ui/pages/home_page.h"
 #include "ui/pages/recordings_page.h"
 #include "ui/parts/rows.h"
+#include "ui/parts/shelf.h"
 #include "ui/parts/station_card.h"
 
 #include <QApplication>
@@ -36,6 +38,7 @@
 #include <QRegularExpression>
 #include <QScrollBar>
 #include <QSet>
+#include <QSignalSpy>
 #include <QSqlQuery>
 #include <QStandardPaths>
 #include <QTemporaryDir>
@@ -445,6 +448,33 @@ private Q_SLOTS:
             pinned = !pinned;
             m_adapter->setPinned(some, pinned);
         });
+    }
+
+    void homeShelves()
+    {
+        // 2,000 favourites and 50 stations played lately: each shelf makes only the cards that show.
+        ui::model::FakeCatalogue catalogue;
+        auto page = std::make_unique<ui::HomePage>(catalogue, *m_adapter);
+        page->resize(1280, 800);
+        page->show();
+        QTRY_VERIFY(!page->shelves().isEmpty() && !page->shelves().constFirst()->cards().isEmpty());
+        const auto cards = [&page] { return page->findChildren<ui::StationCard*>().size(); };
+        const qsizetype first = cards();
+        for (const ui::Shelf* shelf : page->shelves()) {
+            QVERIFY2(shelf->cards().size() <= 6, qPrintable(u"%1 cards on a shelf"_s.arg(shelf->cards().size())));
+        }
+        // Ten changes to the favourites fill the same cards again.
+        QElapsedTimer clock;
+        clock.start();
+        const ui::model::Station some = m_adapter->favourites().value(3);
+        QSignalSpy changes(m_adapter.get(), &ui::model::Library::favouritesChanged);
+        for (int i = 0; i < 10; ++i) {
+            m_adapter->setPinned(some, i % 2 == 0);
+        }
+        QTRY_VERIFY(!changes.isEmpty());
+        qInfo("Home: %lld cards on %lld shelves, %lld after ten changes (%lld ms)", static_cast<qint64>(first),
+              static_cast<qint64>(page->shelves().size()), static_cast<qint64>(cards()), clock.elapsed());
+        QCOMPARE(cards(), first);
     }
 
     void historyOfSongs()
