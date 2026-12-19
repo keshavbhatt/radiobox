@@ -2,6 +2,7 @@
 
 #include "tk/ui/icons.h"
 #include "tk/ui/style.h"
+#include "ui/model/sources.h"
 #include "ui/parts/text_lines.h"
 
 #include <QApplication>
@@ -9,12 +10,15 @@
 #include <QPainter>
 #include <QPainterPath>
 #include <QPixmapCache>
+#include <QPointer>
 #include <QRadialGradient>
 #include <QRegularExpression>
 #include <QSet>
 #include <QThreadPool>
+#include <QTimer>
 #include <QWidget>
 
+#include <algorithm>
 #include <cmath>
 #include <numbers>
 
@@ -45,9 +49,19 @@ constexpr int kPillAlpha = 184;
 constexpr int kButtonAlpha = 158;
 constexpr int kShadowAlpha = 102;
 
+/// What a part paints the logo of: the address it wants, so a fetch nothing on the screen still
+/// wants can stop.
+constexpr char kWantsLogo[] = "rbWantsLogo";
+/// Logos fetched at once, and how often the fetches are checked against what is on the screen.
+constexpr int kFetchesAtOnce = 4;
+constexpr int kSweepMs = 400;
+/// How far from square a logo may be and still fill its tile, cut at the sides.
+constexpr qreal kSquareEnough = 1.25;
+
 /// Reads the pictures of stations away from the window's thread. A picture not read yet is
 /// asked for and the station's tile shows meanwhile; once read, it is kept in the pixmap cache
-/// (which has a bound of its own) and the windows paint again.
+/// (which has a bound of its own) and the parts that asked paint again. A logo the station list
+/// names by its address is fetched first, through the Logos set, a few at a time.
 class LogoLoader : public QObject
 {
 public:
@@ -57,8 +71,28 @@ public:
         return *loader;
     }
 
-    void ask(const QString& key, const QString& file, const QSize& pixels)
+    void setLogos(model::Logos* logos)
     {
+        if (m_logos != nullptr) {
+            m_logos->disconnect(this);
+        }
+        m_logos = logos;
+        m_remote.clear();
+        m_queue.clear();
+        m_fetching = 0;
+        if (logos != nullptr) {
+            connect(logos, &model::Logos::fetched, this,
+                    [this](const QString& address, const QString& file) { answered(address, file); });
+            connect(logos, &model::Logos::failed, this, [this](const QString& address) { answered(address, {}); });
+        }
+    }
+
+    void ask(const QString& key, const QString& file, const QSize& pixels, QWidget* asker)
+    {
+        QList<QPointer<QWidget>>& askers = m_askers[key];
+        if (asker != nullptr && !askers.contains(asker)) {
+            askers.append(asker);
+        }
         if (m_asked.contains(key)) {
             return;
         }
@@ -68,47 +102,205 @@ public:
             reader.setAutoTransform(true);
             QImage image = reader.read();
             if (!image.isNull()) {
-                image = image.scaled(pixels, Qt::KeepAspectRatioByExpanding, Qt::SmoothTransformation);
+                // A square-ish logo fills the tile; a wide or tall one shows whole across it.
+                const qreal shape = static_cast<qreal>(image.width()) / std::max(1, image.height());
+                const bool square = shape > 1 / kSquareEnough && shape < kSquareEnough;
+                image = image.scaled(pixels, square ? Qt::KeepAspectRatioByExpanding : Qt::KeepAspectRatio,
+                                     Qt::SmoothTransformation);
             }
             QMetaObject::invokeMethod(this, [this, key, image] { take(key, image); }, Qt::QueuedConnection);
         });
     }
 
+    /// The file the logo at `address` is kept in, once fetched; until then empty, and asked for
+    /// on behalf of `asker`.
+    QString remoteFile(const QString& address, QWidget* asker)
+    {
+        if (m_logos == nullptr) {
+            return {};
+        }
+        auto it = m_remote.find(address);
+        if (it != m_remote.end() && (it->state == Remote::Done || it->state == Remote::None)) {
+            return it->file;
+        }
+        if (it == m_remote.end()) {
+            it = m_remote.insert(address, Remote{});
+        }
+        if (asker != nullptr && !it->askers.contains(asker)) {
+            it->askers.append(asker);
+        }
+        if (it->state == Remote::Waiting) {
+            // The one asked for last goes first.
+            m_queue.removeOne(address);
+            m_queue.append(address);
+        }
+        if (!m_pumpSoon) {
+            m_pumpSoon = true;
+            QMetaObject::invokeMethod(this, [this] { pump(); }, Qt::QueuedConnection);
+        }
+        return {};
+    }
+
 private:
-    using QObject::QObject;
+    struct Remote
+    {
+        enum State : std::uint8_t
+        {
+            Waiting,
+            Fetching,
+            Done,
+            None,
+        };
+        State state = Waiting;
+        QString file;
+        QList<QPointer<QWidget>> askers;
+    };
+
+    explicit LogoLoader(QObject* parent)
+        : QObject(parent)
+    {
+        m_sweep.setInterval(kSweepMs);
+        connect(&m_sweep, &QTimer::timeout, this, &LogoLoader::sweep);
+    }
+
+    /// Whether a part on the screen still shows the station whose logo is at `address`.
+    [[nodiscard]] bool wanted(const Remote& remote, const QString& address) const
+    {
+        return std::ranges::any_of(remote.askers, [&address](const QPointer<QWidget>& asker) {
+            const QWidget* part = asker.data();
+            return part != nullptr && part->isVisible() && part->property(kWantsLogo).toString() == address &&
+                   !part->visibleRegion().isEmpty();
+        });
+    }
+
+    void pump()
+    {
+        m_pumpSoon = false;
+        model::Logos* logos = m_logos.data();
+        while (logos != nullptr && m_fetching < kFetchesAtOnce && !m_queue.isEmpty()) {
+            const QString address = m_queue.takeLast();
+            const auto it = m_remote.find(address);
+            if (it == m_remote.end()) {
+                continue;
+            }
+            if (!wanted(*it, address)) {
+                // Asked again when a part paints it.
+                m_remote.erase(it);
+                continue;
+            }
+            it->state = Remote::Fetching;
+            ++m_fetching;
+            logos->fetch(address);
+        }
+        if (m_fetching > 0 || !m_queue.isEmpty()) {
+            m_sweep.start();
+        } else {
+            m_sweep.stop();
+        }
+    }
+
+    /// Stops the fetches nothing on the screen wants any more.
+    void sweep()
+    {
+        model::Logos* logos = m_logos.data();
+        if (logos == nullptr) {
+            return;
+        }
+        for (auto it = m_remote.begin(); it != m_remote.end();) {
+            if (it->state == Remote::Fetching && !wanted(*it, it.key())) {
+                logos->cancel(it.key());
+                --m_fetching;
+                it = m_remote.erase(it);
+            } else {
+                ++it;
+            }
+        }
+        pump();
+    }
+
+    void answered(const QString& address, const QString& file)
+    {
+        const auto it = m_remote.find(address);
+        if (it == m_remote.end()) {
+            return;
+        }
+        if (it->state == Remote::Fetching) {
+            --m_fetching;
+        }
+        it->state = file.isEmpty() ? Remote::None : Remote::Done;
+        it->file = file;
+        for (const QPointer<QWidget>& asker : std::as_const(it->askers)) {
+            if (QWidget* part = asker.data()) {
+                part->update();
+            }
+        }
+        it->askers.clear();
+        pump();
+    }
 
     void take(const QString& key, const QImage& image)
     {
+        const QList<QPointer<QWidget>> askers = m_askers.take(key);
         if (image.isNull()) {
             return;
         }
         QPixmapCache::insert(key, QPixmap::fromImage(image));
         // Read again when the cache lets it go.
         m_asked.remove(key);
-        for (QWidget* window : QApplication::topLevelWidgets()) {
-            if (window->isVisible()) {
-                window->update();
+        for (const QPointer<QWidget>& asker : askers) {
+            if (QWidget* part = asker.data()) {
+                part->update();
             }
         }
     }
 
     QSet<QString> m_asked;
+    QHash<QString, QList<QPointer<QWidget>>> m_askers;
+    QPointer<model::Logos> m_logos;
+    QHash<QString, Remote> m_remote;
+    QStringList m_queue;
+    int m_fetching = 0;
+    bool m_pumpSoon = false;
+    QTimer m_sweep;
 };
 
-QPixmap logoPixmap(const QString& file, const QSizeF& size, qreal ratio)
+QPixmap logoPixmap(const QString& file, const QSizeF& size, qreal ratio, QWidget* asker)
 {
     const QSize pixels = (size * ratio).toSize();
     const QString key = u"rb-logo:"_s + file + u':' + QString::number(pixels.width());
     QPixmap out;
     if (!QPixmapCache::find(key, &out)) {
-        LogoLoader::instance().ask(key, file, pixels);
+        LogoLoader::instance().ask(key, file, pixels, asker);
         return {};
     }
     out.setDevicePixelRatio(ratio);
     return out;
 }
 
+/// The logo to paint for `station`, if it has one ready; asks for it otherwise.
+QPixmap logoOf(QPainter* painter, const model::Station& station, const QSizeF& size)
+{
+    auto* asker = dynamic_cast<QWidget*>(painter->device());
+    if (asker != nullptr && asker->property(kWantsLogo).toString() != station.logoAddress) {
+        asker->setProperty(kWantsLogo, station.logoAddress);
+    }
+    const qreal ratio = painter->device()->devicePixelRatioF();
+    if (!station.logoFile.isEmpty()) {
+        return logoPixmap(station.logoFile, size, ratio, asker);
+    }
+    if (station.logoAddress.isEmpty()) {
+        return {};
+    }
+    const QString file = LogoLoader::instance().remoteFile(station.logoAddress, asker);
+    return file.isEmpty() ? QPixmap() : logoPixmap(file, size, ratio, asker);
+}
+
 } // namespace
+
+void setLogos(model::Logos* logos)
+{
+    LogoLoader::instance().setLogos(logos);
+}
 
 QColor hueColor(int hue, qreal saturation, qreal lightness)
 {
@@ -193,9 +385,7 @@ void paintStationArt(QPainter* painter, const QRectF& box, const model::Station&
     shape.addRoundedRect(box, corner, corner);
     painter->setClipPath(shape);
     const int hue = hueOf(station);
-    const QPixmap logo = look.song || station.logoFile.isEmpty()
-                             ? QPixmap()
-                             : logoPixmap(station.logoFile, box.size(), painter->device()->devicePixelRatioF());
+    const QPixmap logo = look.song ? QPixmap() : logoOf(painter, station, box.size());
     if (!logo.isNull()) {
         painter->fillPath(shape, tk::ui::tokens().panel);
         const QSizeF shown = logo.deviceIndependentSize();

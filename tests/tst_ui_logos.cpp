@@ -1,0 +1,194 @@
+// Stations' logos: fetched a few at a time, the ones in sight only, stopped when they scroll away,
+// kept on disk, and a logo that cannot be had not asked for again.
+
+#include "app/adapters/logo_fetcher.h"
+#include "tk/ui/style.h"
+#include "ui/look.h"
+#include "ui/model/sources.h"
+#include "ui/pages/page.h"
+#include "ui/parts/recycle_list.h"
+#include "ui/parts/rows.h"
+#include "ui/parts/station_art.h"
+
+#include <QFile>
+#include <QImage>
+#include <QScrollBar>
+#include <QSignalSpy>
+#include <QTemporaryDir>
+#include <QTest>
+#include <QVBoxLayout>
+
+#include <algorithm>
+#include <memory>
+
+using namespace Qt::StringLiterals;
+using namespace radiobird;
+
+namespace {
+
+constexpr int kStations = 500;
+constexpr int kAtOnce = 4;
+
+QString addressOf(int index)
+{
+    return u"https://logo.example/%1.png"_s.arg(index);
+}
+
+/// Logos that answer only when told to, and remember what was asked.
+class HeldLogos : public ui::model::Logos
+{
+public:
+    using Logos::Logos;
+
+    void fetch(const QString& address) override
+    {
+        asked << address;
+        open << address;
+        most = std::max(most, static_cast<int>(open.size()));
+    }
+    void cancel(const QString& address) override
+    {
+        cancelled << address;
+        open.removeAll(address);
+    }
+    void answer(const QString& address, const QString& file)
+    {
+        open.removeAll(address);
+        if (file.isEmpty()) {
+            Q_EMIT failed(address);
+        } else {
+            Q_EMIT fetched(address, file);
+        }
+    }
+
+    QStringList asked;
+    QStringList open;
+    QStringList cancelled;
+    int most = 0;
+};
+
+/// A page to hold a list of rows.
+class ListPage : public ui::Page
+{
+public:
+    using Page::body;
+    using Page::Page;
+};
+
+/// The station index whose logo an address is.
+int indexOf(const QString& address)
+{
+    return address.section(u'/', -1).section(u'.', 0, 0).toInt();
+}
+
+} // namespace
+
+class TstUiLogos : public QObject
+{
+    Q_OBJECT
+
+    QTemporaryDir m_dir;
+
+private Q_SLOTS:
+    void initTestCase()
+    {
+        tk::ui::init(*qApp, ui::lookConfig());
+        tk::ui::setAnimationsOff(true);
+        QVERIFY(m_dir.isValid());
+    }
+
+    void aFewAtATimeAndOnlyThoseInSight()
+    {
+        HeldLogos logos;
+        ui::setLogos(&logos);
+        ListPage page(u"Logos"_s);
+        auto* list = new ui::RecycleList(
+            [](int /*kind*/, QWidget* parent) { return new ui::StationRow({}, parent); },
+            [](QWidget* row, int index) {
+                ui::model::Station s;
+                s.id = QString::number(index);
+                s.name = u"Station %1"_s.arg(index);
+                s.logoAddress = addressOf(index);
+                static_cast<ui::StationRow*>(row)->setStation(s);
+            },
+            page.widget());
+        page.body()->addWidget(list);
+        list->setCount(kStations);
+        page.resize(1000, 700);
+        page.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&page));
+
+        // The first rows ask; no more than a few are fetched at once.
+        QTRY_COMPARE(logos.open.size(), kAtOnce);
+        QTest::qWait(50);
+        QCOMPARE(logos.most, kAtOnce);
+        const QMap<int, QWidget*> inSight = list->rowsInSight();
+        const int firstInSight = inSight.keys().value(0);
+        const auto outOfSight = std::ranges::count_if(
+            logos.asked, [&inSight](const QString& address) { return !inSight.contains(indexOf(address)); });
+        QCOMPARE(outOfSight, 0);
+
+        // Far down, the fetches for rows gone from sight stop, and those in sight start.
+        page.verticalScrollBar()->setValue(page.verticalScrollBar()->maximum() / 2);
+        QTRY_VERIFY(logos.cancelled.size() == kAtOnce);
+        QTRY_VERIFY(logos.open.size() == kAtOnce &&
+                    std::ranges::all_of(logos.open, [list](const QString& address) {
+                        return list->rowsInSight().contains(indexOf(address));
+                    }));
+        QVERIFY(std::ranges::all_of(logos.open, [firstInSight](const QString& address) {
+            return indexOf(address) > firstInSight + 50;
+        }));
+
+        // A logo that arrives is painted; one that cannot be had is not asked for again.
+        QImage red(64, 64, QImage::Format_RGB32);
+        red.fill(Qt::red);
+        const QString file = m_dir.filePath(u"red.png"_s);
+        QVERIFY(red.save(file));
+        const QString shown = logos.open.constFirst();
+        const QString none = logos.open.constLast();
+        logos.answer(shown, file);
+        logos.answer(none, {});
+        auto* row = qobject_cast<ui::StationRow*>(list->row(indexOf(shown)));
+        QVERIFY(row != nullptr);
+        auto* art = row->findChild<ui::StationArt*>();
+        QVERIFY(art != nullptr);
+        QTRY_VERIFY(art->grab().toImage().pixelColor(art->width() / 2, art->height() / 2) == QColor(Qt::red));
+        const auto askedBefore = logos.asked.count(none);
+        list->refill();
+        QTest::qWait(50);
+        QCOMPARE(logos.asked.count(none), askedBefore);
+        ui::setLogos(nullptr);
+    }
+
+    void keptOnDiskAndNotAskedAgain()
+    {
+        app::LogoFetcher fetcher(m_dir.filePath(u"logos"_s));
+        QSignalSpy fetched(&fetcher, &ui::model::Logos::fetched);
+        QSignalSpy failed(&fetcher, &ui::model::Logos::failed);
+
+        // Only http and https.
+        fetcher.fetch(u"file:///etc/hostname"_s);
+        QTRY_COMPARE(failed.size(), 1);
+
+        // A kept logo answers from the folder.
+        const QString kept = u"https://logo.example/kept.png"_s;
+        QTRY_VERIFY(QFileInfo::exists(m_dir.filePath(u"logos"_s)));
+        QImage blue(64, 64, QImage::Format_RGB32);
+        blue.fill(Qt::blue);
+        QVERIFY(blue.save(fetcher.fileOf(kept)));
+        fetcher.fetch(kept);
+        QTRY_COMPARE(fetched.size(), 1);
+        QCOMPARE(fetched.constFirst().value(1).toString(), fetcher.fileOf(kept));
+
+        // One known not to be had is not fetched again for a while.
+        const QString gone = u"https://logo.example/gone.png"_s;
+        QFile mark(QString(fetcher.fileOf(gone)).replace(u".png"_s, u".none"_s));
+        QVERIFY(mark.open(QIODevice::WriteOnly));
+        mark.close();
+        fetcher.fetch(gone);
+        QTRY_COMPARE(failed.size(), 2);
+    }
+};
+
+QTEST_MAIN(TstUiLogos)
+#include "tst_ui_logos.moc"

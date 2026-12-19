@@ -298,6 +298,27 @@ struct Recording
     bool whole = false;
 };
 
+/// Stations' logos fetched from the addresses the station list gives, kept on this computer.
+class Logos : public QObject
+{
+    Q_OBJECT
+    Q_DISABLE_COPY_MOVE(Logos)
+
+public:
+    using QObject::QObject;
+    ~Logos() override = default;
+
+    /// Asks for the logo at `address`, without waiting: fetched() brings the file it is kept in,
+    /// failed() says there is none to show. A logo kept already answers without going online.
+    virtual void fetch(const QString& address) = 0;
+    /// Stops fetching it: nothing on the screen wants it any more.
+    virtual void cancel(const QString& address) = 0;
+
+Q_SIGNALS:
+    void fetched(const QString& address, const QString& file);
+    void failed(const QString& address);
+};
+
 /// The recordings made, as the Recordings place shows them.
 class Recordings : public QObject
 {

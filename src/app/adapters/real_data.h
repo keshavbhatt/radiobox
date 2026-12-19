@@ -26,6 +26,7 @@ namespace radiobird::app {
 
 class CatalogueAdapter;
 class LibraryAdapter;
+class LogoFetcher;
 class OptionsAdapter;
 class PlayerAdapter;
 class PlayerToolsAdapter;
@@ -64,6 +65,7 @@ private:
     std::unique_ptr<RecordingsAdapter> m_recordingsAdapter;
     std::unique_ptr<PlayerToolsAdapter> m_toolsAdapter;
     std::unique_ptr<OptionsAdapter> m_optionsAdapter;
+    std::unique_ptr<LogoFetcher> m_logos;
 };
 
 } // namespace radiobird::app

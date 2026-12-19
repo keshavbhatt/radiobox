@@ -83,7 +83,8 @@ void addSends(SettingsPage* page, model::Options& options)
                        "Archive."));
     auto* also = label(tr("Also sent: the station list and its daily update come from radio-browser.info, and a vote "
                           "you give goes there. Playing, recording or adding a station connects to that station's "
-                          "own server. More apps from Ktechpit asks ktechpit.com for its list and pictures once you "
+                          "own server. A station's logo is fetched from the address the station list gives for it, "
+                          "often the station's own site, and kept on this computer. More apps from Ktechpit asks ktechpit.com for its list and pictures once you "
                           "open it. Each request names Radiobird and adds nothing about you."),
                        Role::Small, Tone::Muted, sends);
     also->setObjectName(u"alsoSent"_s);

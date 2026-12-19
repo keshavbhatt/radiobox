@@ -2,6 +2,7 @@
 
 #include "app/adapters/catalogue_adapter.h"
 #include "app/adapters/library_adapter.h"
+#include "app/adapters/logo_fetcher.h"
 #include "app/adapters/options_adapter.h"
 #include "app/adapters/player_adapter.h"
 #include "app/adapters/player_tools_adapter.h"
@@ -18,6 +19,7 @@
 
 #include "platform/wake_watcher.h"
 #include "services/player/song_artwork.h"
+#include "ui/parts/station_art.h"
 
 #include <QCoreApplication>
 #include <QDir>
@@ -65,6 +67,9 @@ RealData::RealData(core::Settings& settings)
     m_catalogueAdapter = std::make_unique<CatalogueAdapter>(*m_catalogue);
     // The same file the catalogue opens by default.
     m_catalogueAdapter->setSearchFile(QDir(core::paths::dataDir()).filePath(u"catalogue.sqlite"_s));
+    // Stations' logos, from the addresses the station list gives, kept in the cache.
+    m_logos = std::make_unique<LogoFetcher>(QDir(core::paths::cacheDir()).filePath(u"logos"_s));
+    ui::setLogos(m_logos.get());
     m_libraryAdapter = std::make_unique<LibraryAdapter>(
         *m_library, *m_catalogue, m_library->isOpen() ? m_library->connection().path() : QString());
     m_playerAdapter = std::make_unique<PlayerAdapter>(*m_player, *m_recorder, *m_catalogue, *m_libraryAdapter, settings);
@@ -91,6 +96,7 @@ RealData::RealData(core::Settings& settings)
 
 RealData::~RealData()
 {
+    ui::setLogos(nullptr);
     m_playerAdapter->stop();
     m_recorder->stop();
     m_catalogue->stop();

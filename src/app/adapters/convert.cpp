@@ -108,6 +108,7 @@ ui::model::Station toModel(const services::catalogue::Station& s)
     out.codec = codecName(s.codec);
     out.bitrate = s.bitrate;
     out.answering = !s.notAnswering;
+    out.logoAddress = s.favicon;
     out.address = s.url;
     out.homepage = s.homepage;
     return out;
@@ -123,6 +124,7 @@ ui::model::Station toModel(const services::library::LibraryStation& s)
     out.codec = codecName(s.codec);
     out.bitrate = s.bitrate;
     out.logoFile = s.picture;
+    out.logoAddress = s.favicon;
     out.pinned = s.pinned;
     out.address = s.url;
     out.homepage = s.homepage;

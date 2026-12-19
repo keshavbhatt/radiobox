@@ -9,7 +9,16 @@
 class QPainter;
 class QRectF;
 
+namespace radiobird::ui::model {
+class Logos;
+}
+
 namespace radiobird::ui {
+
+/// Where stations' logos come from when the station list names an address for one; without it
+/// only logo files on this computer show. At most a few are fetched at a time, the ones asked for
+/// last first, and only while a part on the screen shows the station.
+void setLogos(model::Logos* logos);
 
 /// Colours drawn over a station's picture, the same in light and dark because the picture under
 /// them is: the "Playing" pill and the round buttons on a card.

@@ -25,6 +25,9 @@ struct Station
     /// A picture file on this computer with the station's logo; empty when it has none (then a
     /// tile is drawn from its name).
     QString logoFile;
+    /// Where the station list says its logo is (an http or https address), fetched when there is
+    /// no logoFile; empty when it names none.
+    QString logoAddress;
     /// The hue (0 to 359) of the tile drawn when there is no logo. -1: worked out from the name,
     /// which is what a real station uses; a set value is for invented stations only.
     int hue = -1;
