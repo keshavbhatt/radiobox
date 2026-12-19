@@ -154,7 +154,7 @@ public:
         const int room = m_edit->contentsRect().width() - margins.left() - margins.right() - (2 * fieldPadX());
         const bool cut = m_edit->echoMode() == QLineEdit::Normal &&
                          m_edit->fontMetrics().horizontalAdvance(m_edit->text()) > room;
-        m_edit->setToolTip(cut ? m_edit->text() : QString());
+        m_edit->setToolTip(cut ? plainTip(m_edit->text()) : QString());
     }
 
 protected:
@@ -559,7 +559,7 @@ public:
     {
         const int room = m_combo->width() - (2 * fieldPadX()) - scaled(22);
         const bool cut = m_combo->fontMetrics().horizontalAdvance(m_combo->currentText()) > room;
-        m_combo->setToolTip(cut ? m_combo->currentText() : QString());
+        m_combo->setToolTip(cut ? plainTip(m_combo->currentText()) : QString());
     }
 
 protected:

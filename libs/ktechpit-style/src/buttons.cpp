@@ -81,7 +81,7 @@ QString keyText(const QKeySequence& key)
 
 QString tipWithKey(const QString& name, const QKeySequence& key)
 {
-    return key.isEmpty() ? name : name + u" ("_s + keyText(key) + u')';
+    return plainTip(key.isEmpty() ? name : name + u" ("_s + keyText(key) + u')');
 }
 
 QList<QKeySequence> keySequences(const QString& keys)
@@ -108,7 +108,7 @@ QString keysInWords(const QString& keys)
 
 QString tipWithKeys(const QString& name, const QString& keys)
 {
-    return keys.isEmpty() ? name : name + u" ("_s + keysInWords(keys) + u')';
+    return plainTip(keys.isEmpty() ? name : name + u" ("_s + keysInWords(keys) + u')');
 }
 
 QPushButton* button(const QString& text, Kind kind, Size size, const QString& icon, QWidget* parent)

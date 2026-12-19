@@ -2,6 +2,13 @@
 
 ## 0.2.0 (unreleased)
 
+- Words from outside an app are shown as written: label(), ElidedLabel, list notes, toasts and menu
+  headings no longer guess rich text, so a station or song name with tags in it is neither drawn
+  bold nor turned into a link or a picture. Markup the app wrote itself still goes through
+  Paragraph, NoteBox or setTextFormat(Qt::RichText). New plainTip() for tooltips, which guess rich
+  text too; tipWithKey, tipWithKeys and the module's own tooltips use it.
+- ui_lint fails on a QLabel made in place whose text format is never set, and on a tooltip given
+  anything but fixed words without plainTip().
 - More apps and Keyboard shortcuts no longer take the keyboard as they are made, before they open; a
   sheet takes it when it opens and gives it back on closing to the control that had it.
 - A toast whose Undo or Close is used from the keyboard (reached with F6) gives the keyboard back, with

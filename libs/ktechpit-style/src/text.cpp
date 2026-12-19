@@ -31,9 +31,19 @@ using namespace Qt::StringLiterals;
 
 namespace tk::ui {
 
+QString plainTip(const QString& text)
+{
+    if (!Qt::mightBeRichText(text)) {
+        return text;
+    }
+    return u"<p style=\"white-space:pre\">"_s + text.toHtmlEscaped() + u"</p>"_s;
+}
+
 QLabel* label(const QString& text, Role role, Tone tone, QWidget* parent)
 {
-    auto* l = new QLabel(text, parent);
+    auto* l = new QLabel(parent);
+    l->setTextFormat(Qt::PlainText);
+    l->setText(text);
     setRole(l, role);
     if (tone != Tone::Text || role == Role::Label) {
         setTone(l, tone);
@@ -76,8 +86,11 @@ QFrame* hairline(QWidget* parent, bool vertical)
 // ---- ElidedLabel ----
 
 ElidedLabel::ElidedLabel(const QString& text, QWidget* parent)
-    : QLabel(text, parent)
+    : QLabel(parent)
 {
+    // Painted as written; the whole name in the tooltip too.
+    setTextFormat(Qt::PlainText);
+    setText(text);
     setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
 }
 
@@ -107,7 +120,7 @@ void ElidedLabel::paintEvent(QPaintEvent* /*event*/)
     style()->drawPrimitive(QStyle::PE_Widget, &option, &painter, this);
     const QRect area = contentsRect();
     const QString shown = shownText(area.width());
-    const QString tip = shown != text() ? text() : QString();
+    const QString tip = shown != text() ? plainTip(text()) : QString();
     if (toolTip() != tip) {
         setToolTip(tip);
     }

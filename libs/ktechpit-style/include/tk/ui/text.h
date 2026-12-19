@@ -27,7 +27,15 @@ enum class State
     Busy,
 };
 
-/// A plain label in a text role and tone.
+/// Text for a tooltip that shows it as it is written. Tooltips guess rich text, so a station
+/// name or a song title such as "<b>Hits</b>" would be drawn bold or as a link: such text comes
+/// back escaped inside a paragraph that keeps its spaces and lines; text with no tag is returned
+/// as it is. Use it for every tooltip that shows text from outside the app.
+[[nodiscard]] QString plainTip(const QString& text);
+
+/// A plain label in a text role and tone. Its words are shown as they are written, never read as
+/// rich text, so a name from outside the app cannot bring in bold, links or pictures; for markup
+/// the app wrote itself use Paragraph, or setTextFormat(Qt::RichText) on purpose.
 QLabel* label(const QString& text, Role role = Role::Body, Tone tone = Tone::Text, QWidget* parent = nullptr);
 /// The heading of a group of controls ("How small", "Save"): small, strong, muted, sentence case.
 QLabel* sectionLabel(const QString& text, QWidget* parent = nullptr);

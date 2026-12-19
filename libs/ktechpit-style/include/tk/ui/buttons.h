@@ -39,7 +39,8 @@ enum class Size
 [[nodiscard]] QString buttonText(QString text);
 /// A key as it is written on the keyboard: "Ctrl+P", "Enter", "Delete".
 [[nodiscard]] QString keyText(const QKeySequence& key);
-/// "Print (Ctrl+P)": an action's name and its key, as tooltips write it.
+/// "Print (Ctrl+P)": an action's name and its key, as tooltips write it, shown as written
+/// (plainTip).
 [[nodiscard]] QString tipWithKey(const QString& name, const QKeySequence& key);
 
 /// Keys written in portable text ("Ctrl+Shift+Z"), where '|' separates two keys that do the

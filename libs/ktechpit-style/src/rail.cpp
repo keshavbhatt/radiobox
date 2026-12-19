@@ -252,7 +252,7 @@ QAbstractButton* Rail::addPlace(const QString& icon, const QString& name)
 QAbstractButton* Rail::addAction(const QString& icon, const QString& name)
 {
     auto* item = new RailItem(icon, name, this);
-    item->setToolTip(name);
+    item->setToolTip(plainTip(name));
     item->setAccessibleName(name);
     item->setFolded(m_folded);
     m_buttons.append(item);
