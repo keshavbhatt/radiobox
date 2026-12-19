@@ -249,6 +249,7 @@ void NowPlayingPage::buildBody()
     m_copy = action(tr("Copy song"), u"copy"_s, actions);
     m_searchWeb = action(tr("Search the web"), u"search"_s, actions);
     m_website = action(tr("Website"), u"external-link"_s, actions);
+    m_website->setObjectName(u"website"_s);
     m_more = iconButton(u"ellipsis"_s, tr("More"), {}, tk::ui::Kind::Default, Size::Default, actions);
     m_more->setObjectName(u"more"_s);
     for (QWidget* w : std::initializer_list<QWidget*>{m_record, m_copy, m_searchWeb, m_website, m_more}) {
@@ -433,8 +434,14 @@ void NowPlayingPage::refresh()
     const bool web = site.isValid() && (site.scheme() == u"https" || site.scheme() == u"http");
     m_website->setVisible(!narrow);
     m_website->setEnabled(web);
-    m_website->setToolTip(web ? tk::ui::plainTip(site.host()) : tr("This station has no website"));
-    m_more->setToolTip(narrow ? tr("More: search the web, the station's website") : tr("More"));
+    // With no station at all, the grey buttons wait for one rather than blame it.
+    const bool none = !s.hasStation();
+    m_website->setToolTip(web    ? tk::ui::plainTip(site.host())
+                          : none ? tr("Website, once a station plays")
+                                 : tr("This station has no website"));
+    m_more->setToolTip(none     ? tr("More, once a station plays")
+                       : narrow ? tr("More: search the web, the station's website")
+                                : tr("More"));
     m_more->setAccessibleName(m_more->toolTip());
     m_more->setEnabled(s.hasStation());
     refreshFacts();

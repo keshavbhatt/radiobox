@@ -340,6 +340,11 @@ private Q_SLOTS:
         w.data.apply(u"bar:nothing"_s);
         QCoreApplication::processEvents();
         QVERIFY(w.page().recordButton()->toolTip().contains(u"Record, once a station plays"_s));
+        auto* website = w.page().findChild<QAbstractButton*>(u"website"_s);
+        auto* more = w.page().findChild<QAbstractButton*>(u"more"_s);
+        QVERIFY(website != nullptr && more != nullptr);
+        QCOMPARE(website->toolTip(), u"Website, once a station plays"_s);
+        QCOMPARE(more->toolTip(), u"More, once a station plays"_s);
         w.faultless();
     }
 

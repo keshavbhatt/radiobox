@@ -2367,7 +2367,15 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Website, once a station plays</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>This station has no website</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>More, once a station plays</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
