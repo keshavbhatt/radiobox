@@ -87,6 +87,8 @@ private:
     QWidget* buildFilters();
     QWidget* buildHeadLine();
     void fillChoices();
+    /// The filters of the query shown chosen in their boxes, each under the key its box knows it by.
+    void adoptChosen();
     void run();
     void readFilters();
     void showCount();

@@ -225,6 +225,29 @@ void ResultsPage::fillChoices()
     fill(m_language, model::ChoiceKind::Language, tr("Any language"));
     fill(m_style, model::ChoiceKind::Style, tr("Any style"));
     fill(m_format, model::ChoiceKind::Format, tr("Any format"));
+    adoptChosen();
+}
+
+void ResultsPage::adoptChosen()
+{
+    // A filter asked for by the name it shows (a style's tile on Home or Browse), or before its
+    // list came, is shown chosen and kept under its own key: a second filter chosen after it
+    // must not drop it unseen.
+    const std::array<std::pair<ChoiceBox*, QString*>, 4> filters{{{m_country, &m_query.country},
+                                                                  {m_language, &m_query.language},
+                                                                  {m_style, &m_query.style},
+                                                                  {m_format, &m_query.format}}};
+    for (const auto& [box, key] : filters) {
+        if (key->isEmpty()) {
+            continue;
+        }
+        if (box->currentKey().isEmpty()) {
+            box->setCurrentKey(*key);
+        }
+        if (!box->currentKey().isEmpty()) {
+            *key = box->currentKey();
+        }
+    }
 }
 
 void ResultsPage::setQuery(const model::SearchQuery& query)
@@ -236,6 +259,7 @@ void ResultsPage::setQuery(const model::SearchQuery& query)
     m_quality->setCurrentKey(query.minBitrate > 0 ? QString::number(query.minBitrate) : QString());
     m_format->setCurrentKey(query.format);
     m_sort->setCurrentKey(QString::number(static_cast<int>(query.sort)));
+    adoptChosen();
     run();
 }
 

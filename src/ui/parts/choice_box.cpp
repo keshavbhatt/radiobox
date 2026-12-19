@@ -245,7 +245,12 @@ QString ChoiceBox::currentKey() const
 void ChoiceBox::setCurrentKey(const QString& key)
 {
     const QSignalBlocker block(this);
-    setCurrentIndex(std::max(0, findData(key)));
+    int at = findData(key);
+    if (at < 0 && !key.isEmpty()) {
+        // Asked for by the name it shows ("lo-fi" for Lo-fi, whose key is "lo fi").
+        at = findText(key, Qt::MatchFixedString);
+    }
+    setCurrentIndex(std::max(0, at));
     setToolTip(tk::ui::plainTip(currentText()));
     updateGeometry();
 }
