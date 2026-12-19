@@ -49,6 +49,7 @@ namespace {
 
 constexpr int kSettleMs = 1500;
 constexpr int kStepMs = 350;
+constexpr qint64 kFrameMs = 16; // one frame at 60 Hz
 
 using ui::MainWindow;
 
@@ -424,6 +425,8 @@ void open(MainWindow& window, ui::model::FakeData* data, const QString& step)
         // `scroll:<steps>`: the results scrolled down by wheel-sized steps, each timed.
         QScrollBar* bar = window.resultsPage()->verticalScrollBar();
         qint64 worst = 0;
+        int worstAt = 0;
+        int over = 0;
         QElapsedTimer all;
         all.start();
         const int steps = rest.toInt();
@@ -432,11 +435,17 @@ void open(MainWindow& window, ui::model::FakeData* data, const QString& step)
             one.start();
             bar->setValue(bar->value() + (bar->singleStep() * 3));
             QCoreApplication::sendPostedEvents();
-            worst = std::max(worst, one.elapsed());
+            const qint64 took = one.elapsed();
+            over += took > kFrameMs ? 1 : 0;
+            if (took > worst) {
+                worst = took;
+                worstAt = i;
+            }
         }
         const QList<ui::StationRow*> rows = window.resultsPage()->findChildren<ui::StationRow*>();
-        qInfo("RADIOBOX_DEBUG_OPEN: scrolled to %d of %d in %lld ms, worst step %lld ms, %lld rows",
-              bar->value(), bar->maximum(), all.elapsed(), worst, static_cast<long long>(rows.size()));
+        qInfo("RADIOBOX_DEBUG_OPEN: scrolled to %d of %d in %lld ms, worst step %lld ms (step %d), %d steps over "
+              "a frame, %lld rows",
+              bar->value(), bar->maximum(), all.elapsed(), worst, worstAt, over, static_cast<long long>(rows.size()));
     } else if (what == u"sort"_s && rest == u"open"_s) {
         window.resultsPage()->sort()->showPopup();
     } else if (what == u"row"_s) {
