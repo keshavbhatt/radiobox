@@ -1,3 +1,4 @@
+#include "app/command_line.h"
 #include "app/quit_signals.h"
 #include "app/start_watch.h"
 #include "app/version.h"
@@ -12,6 +13,7 @@
 #include <QCommandLineOption>
 #include <QCommandLineParser>
 #include <QCoreApplication>
+#include <QDir>
 #include <QJsonObject>
 #include <QLocale>
 #include <QLoggingCategory>
@@ -74,10 +76,20 @@ int main(int argc, char* argv[])
     const QCommandLineOption autostartOption(
         u"autostart"_s,
         words(QT_TRANSLATE_NOOP("main", "Started with the computer: stay in the tray if Settings say so.")));
+    const QCommandLineOption playStopOption(
+        u"play-stop"_s, words(QT_TRANSLATE_NOOP("main", "Stop what plays, or play the last station again.")));
+    const QCommandLineOption nextOption(u"next"_s, words(QT_TRANSLATE_NOOP("main", "Play the next favourite.")));
+    parser.addPositionalArgument(
+        //: The free argument's name in the help; keep it one word.
+        words(QT_TRANSLATE_NOOP("main", "station")),
+        words(QT_TRANSLATE_NOOP("main", "A station's address to add, a playlist file to import, or words to look for.")),
+        //: How the free argument is shown in the help's first line.
+        words(QT_TRANSLATE_NOOP("main", "[station]")));
     // For the packages' CI: loads libmpv as a run would and starts a player that sends no sound.
     QCommandLineOption checkPlayerOption(u"check-player"_s, u"Load the player library and exit."_s);
     checkPlayerOption.setFlags(QCommandLineOption::HiddenFromHelp);
-    parser.addOptions({versionOption, profileOption, demoOption, autostartOption, checkPlayerOption});
+    parser.addOptions(
+        {versionOption, profileOption, demoOption, autostartOption, playStopOption, nextOption, checkPlayerOption});
     parser.process(app);
 
     if (parser.isSet(versionOption)) {
@@ -105,13 +117,15 @@ int main(int argc, char* argv[])
     QCoreApplication::setApplicationName(
         core::applicationNameFor(QString::fromLatin1(app::version::kApplicationName), profile));
 
+    const app::Command command = app::Command::parse(parser.isSet(playStopOption), parser.isSet(nextOption),
+                                                     parser.positionalArguments(), QDir::currentPath());
     const core::SingleInstance instance(core::instanceKeyFor(QCoreApplication::applicationName()));
     if (instance.isSecondary()) {
         // A start with the computer finds Radiobird already open: nothing to bring forward.
         if (parser.isSet(autostartOption)) {
             return 0;
         }
-        return instance.sendToPrimary(QJsonObject{{u"command"_s, u"activate"_s}}) ? 0 : 1;
+        return instance.sendToPrimary(command.toJson()) ? 0 : 1;
     }
 
     quitOnSignals(app);
@@ -120,7 +134,7 @@ int main(int argc, char* argv[])
     services.start();
     qCDebug(lcApp) << "settings in" << settings.fileName();
     const bool demo = parser.isSet(demoOption) || qEnvironmentVariableIntValue("RADIOBIRD_DEMO") == 1;
-    const int code = app::runWindow(app, demo, &instance, parser.isSet(autostartOption));
+    const int code = app::runWindow(app, demo, &instance, parser.isSet(autostartOption), command);
     services.stop();
     return code;
 }

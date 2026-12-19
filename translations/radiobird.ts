@@ -30,6 +30,28 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Stop what plays, or play the last station again.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Play the next favourite.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>station</source>
+        <extracomment>The free argument&apos;s name in the help; keep it one word.</extracomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>A station&apos;s address to add, a playlist file to import, or words to look for.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>[station]</source>
+        <extracomment>How the free argument is shown in the help&apos;s first line.</extracomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>A profile name is 1 to 64 letters, digits, - or _.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -330,7 +352,15 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Radiobird is in the tray</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>The window is closed, and the station plays on. Radiobird is in the tray, by the clock: click the radio to bring the window back or to stop.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The window is closed. Radiobird is in the tray, by the clock: click the radio to bring the window back.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

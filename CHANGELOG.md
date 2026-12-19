@@ -12,6 +12,9 @@ The first version of Radiobird, in development.
 
 - **Start from the command line**: `radiobird --version` shows the version, and
   `radiobird --profile <name>` keeps settings and data apart from the usual ones.
+  `radiobird --play-stop` and `radiobird --next` play, stop or change to the next favourite
+  (also from the launcher's menu), and `radiobird <address, playlist file or words>` adds the
+  station, imports the list or looks for the words. Playlist files open with Radiobird.
 - **A welcome at the first start**: where you are and what you listen to, for Home, and the
   stations of another radio app found on this computer, to bring in.
 - **Settings** for playing, recording, the station list, the desktop and the look, each kept

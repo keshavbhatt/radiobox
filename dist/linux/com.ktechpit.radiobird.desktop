@@ -3,10 +3,20 @@ Name=Radiobird
 GenericName=Internet Radio
 Comment=Play stations worldwide
 Icon=com.ktechpit.radiobird
-Exec=radiobird
+Exec=radiobird %U
 Terminal=false
 Type=Application
 Categories=AudioVideo;Audio;Player;
 Keywords=Radio;Internet Radio;Online Radio;Web Radio;FM;Stations;Stream;Music;Player;
+MimeType=audio/x-mpegurl;audio/mpegurl;application/vnd.apple.mpegurl;audio/x-scpls;
 StartupWMClass=com.ktechpit.radiobird
 StartupNotify=true
+Actions=PlayStop;NextFavourite;
+
+[Desktop Action PlayStop]
+Name=Play or stop
+Exec=radiobird --play-stop
+
+[Desktop Action NextFavourite]
+Name=Next favourite
+Exec=radiobird --next

@@ -9,6 +9,8 @@ qt_add_library(radiobird_adapters STATIC
     adapters/catalogue_adapter.h
     adapters/choice_lists.cpp
     adapters/choice_lists.h
+    command_line.cpp
+    command_line.h
     adapters/convert.cpp
     adapters/convert.h
     adapters/library_adapter.cpp

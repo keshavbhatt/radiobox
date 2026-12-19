@@ -80,7 +80,7 @@ QString changelog()
 
 } // namespace
 
-int runWindow(QApplication& app, bool demo, const core::SingleInstance* instance, bool autostart)
+int runWindow(QApplication& app, bool demo, const core::SingleInstance* instance, bool autostart, const Command& command)
 {
     markStart("window code");
     core::Settings settings;
@@ -153,17 +153,20 @@ int runWindow(QApplication& app, bool demo, const core::SingleInstance* instance
             },
         .changelog = changelog(),
         .version = QString::fromLatin1(version::kVersion)});
-    // A second start brings this window back.
+    // A second start brings this window back, or does what its command line asks.
+    ui::model::Player& player = real ? static_cast<ui::model::Player&>(*real->player()) : *fake->player();
     if (instance != nullptr) {
-        QObject::connect(instance, &core::SingleInstance::commandReceived, desk, [desk](const QJsonObject& command) {
-            if (command.value(u"command"_s).toString() == u"activate") {
-                desk->raiseWindow();
-            }
-        });
+        QObject::connect(instance, &core::SingleInstance::commandReceived, desk,
+                         [shown = window.get(), &player](const QJsonObject& json) {
+                             runCommand(Command::fromJson(json), *shown, player);
+                         });
     }
     installDebugHooks(*window, fake.get());
     if (!(autostart && desk->startsInTray())) {
         window->show();
+    }
+    if (!command.isActivate()) {
+        QTimer::singleShot(0, desk, [command, shown = window.get(), &player] { runCommand(command, *shown, player); });
     }
     if (!demo) {
         // The welcome once per profile; after it, What's new when the version changed.
