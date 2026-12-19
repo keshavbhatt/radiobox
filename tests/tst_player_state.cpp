@@ -368,6 +368,23 @@ private Q_SLOTS:
         QCOMPARE(m_player->streams(), QList<QUrl>{m_station->url()});
     }
 
+    // SomaFM's way: the station's own address is refused, and its playlist names that address again
+    // before the ones that play. Skipping the repeat must not push the next one past the end of the
+    // list (it crashed the app: QList::insert out of range).
+    void aPlaylistRepeatingAFailedAddress()
+    {
+        const QUrl refused = m_station->url(u"/refused"_s);
+        m_station->servePlaylist(u"/refused"_s, {}, "gone");
+        const QByteArray stream = m_station->url().toEncoded();
+        m_station->servePlaylist(u"/soma.pls"_s,
+                                 "[playlist]\nNumberOfEntries=4\nFile1=" + refused.toEncoded() + "\nFile2=" + stream
+                                     + "\nFile3=" + stream + "\nFile4=" + refused.toEncoded() + "\n",
+                                 "audio/x-scpls");
+        m_player->play(stationOf({refused, m_station->url(u"/soma.pls"_s)}));
+        QVERIFY(reaches(*m_player, Player::State::Playing));
+        QCOMPARE(m_player->streams(), (QList<QUrl>{refused, m_station->url()}));
+    }
+
     void addressesThatAreNoStreamAreNeverOpened()
     {
         // A file of this computer as a station's address, then a stream: the stream plays.

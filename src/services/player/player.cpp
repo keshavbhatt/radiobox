@@ -94,9 +94,12 @@ Player::Player(QObject* parent)
             return;
         }
         m_candidates.removeAt(at);
-        for (qsizetype i = 0; i < streams.size(); ++i) {
-            if (!m_candidates.contains(streams.at(i))) {
-                m_candidates.insert(at + i, streams.at(i));
+        // Addresses already among the candidates (the one that just failed, or one named twice)
+        // are skipped and take no place, so the next goes right after the last one put in.
+        qsizetype into = at;
+        for (const QUrl& stream : streams) {
+            if (!m_candidates.contains(stream)) {
+                m_candidates.insert(into++, stream);
             }
         }
         if (m_streamIndex < m_candidates.size()) {
