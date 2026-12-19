@@ -69,13 +69,14 @@ SoundChain::SoundChain(MpvHandle* mpv, Equalizer* equalizer, QObject* parent)
         }
     });
 
-    connect(m_equalizer, &Equalizer::enabledChanged, this, &SoundChain::applyFilters);
-    connect(m_equalizer, &Equalizer::gainChanged, this, &SoundChain::sendBand);
-    connect(m_equalizer, &Equalizer::gainsChanged, this, [this] {
+    const auto sendAll = [this] {
         for (int band = 0; band < Equalizer::kBandCount; ++band) {
             sendBand(band, m_equalizer->gain(band));
         }
-    });
+    };
+    connect(m_equalizer, &Equalizer::enabledChanged, this, sendAll);
+    connect(m_equalizer, &Equalizer::gainChanged, this, &SoundChain::sendBand);
+    connect(m_equalizer, &Equalizer::gainsChanged, this, sendAll);
     connect(m_mpv, &MpvHandle::propertyChanged, this, [this](const QString& name, const QVariant& value) {
         if (name == QLatin1StringView(kMeterProperty) && value.isValid()) {
             measure(value);
@@ -99,33 +100,37 @@ bool SoundChain::bandFits(int band, int sampleRateHz)
     return double(Equalizer::kFrequencies.at(static_cast<size_t>(band))) < 0.45 * double(rate);
 }
 
-QString SoundChain::filterChain(bool equalizer, const Equalizer::Gains& gains, bool levelling, int sampleRateHz)
+QString SoundChain::filterChain(const Equalizer::Gains& gains, int sampleRateHz)
 {
-    QStringList parts;
+    QStringList bands;
+    for (int band = 0; band < Equalizer::kBandCount; ++band) {
+        const bool fits = bandFits(band, sampleRateHz);
+        const int hz = fits ? Equalizer::kFrequencies.at(static_cast<size_t>(band)) : kParkedHz;
+        bands.append(u"equalizer@rbeq"_s + QString::number(band) + u"=f="_s + QString::number(hz) + u":t=o:w=1:g="_s +
+                     number(fits ? gains.at(static_cast<size_t>(band)) : 0.0));
+    }
     // The meter comes first, so it hears the station and not the listener's equalizer.
-    if (levelling) {
-        parts.append(QLatin1StringView("@") + QLatin1StringView(kMeterLabel) +
-                     u":lavfi=[ebur128=metadata=1:peak=none]"_s);
+    return QLatin1StringView("@") + QLatin1StringView(kMeterLabel) + u":lavfi=[ebur128=metadata=1:peak=none],@"_s +
+           QLatin1StringView(kEqLabel) + u":lavfi=["_s + bands.join(u',') + u']';
+}
+
+double SoundChain::effectiveGain(int band) const
+{
+    return m_equalizer->isEnabled() ? m_equalizer->gain(band) : 0.0;
+}
+
+Equalizer::Gains SoundChain::effectiveGains() const
+{
+    Equalizer::Gains gains{};
+    for (int band = 0; band < Equalizer::kBandCount; ++band) {
+        gains.at(static_cast<size_t>(band)) = effectiveGain(band);
     }
-    if (equalizer) {
-        QStringList bands;
-        for (int band = 0; band < Equalizer::kBandCount; ++band) {
-            if (!bandFits(band, sampleRateHz)) {
-                continue;
-            }
-            bands.append(u"equalizer@rbeq"_s + QString::number(band) + u"=f="_s +
-                         QString::number(Equalizer::kFrequencies.at(static_cast<size_t>(band))) +
-                         u":t=o:w=1:g="_s + number(gains.at(static_cast<size_t>(band))));
-        }
-        parts.append(QLatin1StringView("@") + QLatin1StringView(kEqLabel) + u":lavfi=["_s + bands.join(u',') +
-                     u']');
-    }
-    return parts.join(u',');
+    return gains;
 }
 
 void SoundChain::applyFilters()
 {
-    const QString chain = filterChain(m_equalizer->isEnabled(), m_equalizer->gains(), m_levelling, m_sampleRate);
+    const QString chain = filterChain(effectiveGains(), m_sampleRate);
     if (chain == m_appliedChain) {
         return;
     }
@@ -134,17 +139,23 @@ void SoundChain::applyFilters()
     m_mpv->setProperty("af", chain);
 }
 
-void SoundChain::sendBand(int band, double db)
+void SoundChain::prepareStream()
 {
-    if (!m_equalizer->isEnabled()) {
-        return;
-    }
-    // Keep the text in step, so a later chain change starts from these gains.
-    m_appliedChain = filterChain(true, m_equalizer->gains(), m_levelling, m_sampleRate);
+    m_sampleRate = 0;
+    // mpv makes the filters again from this text for each stream, so commands sent since the
+    // last one are written into it: always set, even when it reads the same.
+    m_appliedChain = filterChain(effectiveGains(), 0);
+    m_mpv->setProperty("af", m_appliedChain);
+}
+
+void SoundChain::sendBand(int band, double /*db*/)
+{
     if (!bandFits(band, m_sampleRate)) {
+        // Parked at 0 dB until the rate allows it; it joins with its gain then.
         return;
     }
-    m_mpv->command({u"af-command"_s, QString::fromLatin1(kEqLabel), u"g"_s, number(db), bandTarget(band)});
+    m_mpv->command(
+        {u"af-command"_s, QString::fromLatin1(kEqLabel), u"g"_s, number(effectiveGain(band)), bandTarget(band)});
 }
 
 void SoundChain::setVolume(int volume)
@@ -169,11 +180,11 @@ void SoundChain::setLevelling(bool on)
     if (on == m_levelling) {
         return;
     }
+    // The meter stays in the chain either way: taking it out would rebuild mpv's filters.
     m_levelling = on;
     if (!on) {
         m_leveller.start();
     }
-    applyFilters();
     applyGain();
 }
 
@@ -198,11 +209,30 @@ void SoundChain::startStation(double knownLufs)
 
 void SoundChain::setSampleRate(int hz)
 {
+    hz = std::max(hz, 0);
     if (hz == m_sampleRate) {
         return;
     }
-    m_sampleRate = std::max(hz, 0);
-    applyFilters();
+    const int before = m_sampleRate;
+    m_sampleRate = hz;
+    for (int band = 0; band < Equalizer::kBandCount; ++band) {
+        const bool fitted = bandFits(band, before);
+        const bool fits = bandFits(band, hz);
+        if (fits == fitted) {
+            continue;
+        }
+        // To its own frequency first, then its gain; or back to the parking place at 0 dB.
+        const QString target = bandTarget(band);
+        const int frequency = fits ? Equalizer::kFrequencies.at(static_cast<size_t>(band)) : kParkedHz;
+        if (!fits) {
+            m_mpv->command({u"af-command"_s, QString::fromLatin1(kEqLabel), u"g"_s, number(0.0), target});
+        }
+        m_mpv->command(
+            {u"af-command"_s, QString::fromLatin1(kEqLabel), u"f"_s, QString::number(frequency), target});
+        if (fits) {
+            m_mpv->command({u"af-command"_s, QString::fromLatin1(kEqLabel), u"g"_s, number(effectiveGain(band)), target});
+        }
+    }
 }
 
 void SoundChain::setSounding(bool sounding)

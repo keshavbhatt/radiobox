@@ -33,6 +33,7 @@
 #include <QComboBox>
 #include <QMenu>
 #include <QPushButton>
+#include <QSignalSpy>
 #include <QTest>
 #include <QToolButton>
 
@@ -538,6 +539,46 @@ private Q_SLOTS:
         small->close();
         QCoreApplication::processEvents();
         QVERIFY(w.window.isVisible());
+    }
+
+    void navigatingNeverTouchesTheSound()
+    {
+        // Owner's report: switching the visualizer, choosing Off, leaving full screen and the
+        // small player all stopped the sound. Nothing the listener does to look around may.
+        Window w;
+        const model::PlayingState before = w.data.player()->state();
+        QCOMPARE(before.phase, model::PlayingState::Phase::Playing);
+        QSignalSpy sound(w.data.player(), &model::Player::stateChanged);
+        const auto settle = [] { QCoreApplication::processEvents(); };
+        w.openNowPlaying();
+        for (const model::VisualizerMode mode : {model::VisualizerMode::Wave, model::VisualizerMode::Off,
+                                                 model::VisualizerMode::Bars, model::VisualizerMode::Off,
+                                                 model::VisualizerMode::Bars}) {
+            w.tools.setVisualizerMode(mode);
+            settle();
+        }
+        QTest::keyClick(&w.window, Qt::Key_F11);
+        settle();
+        QTest::keyClick(w.screens().fullScreen(), Qt::Key_Escape);
+        settle();
+        w.window.showMinimized();
+        settle();
+        w.window.showNormal();
+        settle();
+        w.window.openPlace(MainWindow::Home);
+        settle();
+        w.openNowPlaying();
+        w.screens().openSmallPlayer();
+        settle();
+        w.screens().smallPlayer()->backButton()->click();
+        settle();
+        w.screens().openSmallPlayer();
+        settle();
+        w.screens().smallPlayer()->close();
+        settle();
+        QCOMPARE(sound.count(), 0);
+        QCOMPARE(w.data.player()->state().phase, model::PlayingState::Phase::Playing);
+        QCOMPARE(w.data.player()->state().station.id, before.station.id);
     }
 
     void barPictureOpensNowPlaying()

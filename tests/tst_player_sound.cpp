@@ -141,23 +141,23 @@ private Q_SLOTS:
         Equalizer::Gains gains{};
         gains.at(0) = 3.0;
         gains.at(9) = -2.5;
-        QCOMPARE(SoundChain::filterChain(false, gains, false), QString());
-        QCOMPARE(SoundChain::filterChain(false, gains, true), u"@rbmeter:lavfi=[ebur128=metadata=1:peak=none]"_s);
-        const QString eq = SoundChain::filterChain(true, gains, false, 44100);
-        QVERIFY(eq.startsWith(u"@rbeq:lavfi=[equalizer@rbeq0=f=32:t=o:w=1:g=3.0,"_s));
-        QVERIFY(eq.endsWith(u"equalizer@rbeq9=f=16000:t=o:w=1:g=-2.5]"_s));
-        QCOMPARE(eq.count(u"equalizer@"_s), 10);
-        // Bands the sample rate cannot carry are left out: FFmpeg refuses them.
-        QCOMPARE(SoundChain::filterChain(true, gains, false, 32000).count(u"equalizer@"_s), 9);
-        const QString low = SoundChain::filterChain(true, gains, false, 22050);
-        QCOMPARE(low.count(u"equalizer@"_s), 9);
-        QVERIFY(low.endsWith(u"equalizer@rbeq8=f=8000:t=o:w=1:g=0.0]"_s));
-        // Not known yet: only what 16 kHz carries.
-        QCOMPARE(SoundChain::filterChain(true, gains, false).count(u"equalizer@"_s), 8);
+        const QString chain = SoundChain::filterChain(gains, 44100);
+        // The meter hears the station before the equalizer; both are always there, so the
+        // chain never has to change while a stream plays.
+        QVERIFY(chain.startsWith(u"@rbmeter:lavfi=[ebur128=metadata=1:peak=none],@rbeq:lavfi=[equalizer@rbeq0=f=32:t=o:w=1:g=3.0,"_s));
+        QVERIFY(chain.endsWith(u"equalizer@rbeq9=f=16000:t=o:w=1:g=-2.5]"_s));
+        QCOMPARE(chain.count(u"equalizer@"_s), 10);
+        // A band the sample rate cannot carry waits below it at 0 dB: FFmpeg refuses it at its own.
+        const QString low = SoundChain::filterChain(gains, 22050);
+        QCOMPARE(low.count(u"equalizer@"_s), 10);
+        QVERIFY(low.contains(u"equalizer@rbeq8=f=8000:t=o:w=1:g=0.0,"_s));
+        QVERIFY(low.endsWith(u"equalizer@rbeq9=f=6400:t=o:w=1:g=0.0]"_s));
+        // Not known yet: only what 16 kHz carries sits at its own frequency.
+        const QString unknown = SoundChain::filterChain(gains);
+        QCOMPARE(unknown.count(u"=f=6400:"_s), 2);
         QVERIFY(SoundChain::bandFits(9, 48000));
         QVERIFY(!SoundChain::bandFits(9, 0));
-        // The meter hears the station before the equalizer.
-        QVERIFY(SoundChain::filterChain(true, gains, true).startsWith(u"@rbmeter"_s));
+        QVERIFY(SoundChain::kParkedHz < 0.45 * 16000);
     }
 
     void levelling()

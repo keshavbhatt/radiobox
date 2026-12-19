@@ -92,11 +92,15 @@ private Q_SLOTS:
 
     void graphs()
     {
-        QCOMPARE(Visualizer::graph(Visualizer::Mode::Off, 30), QString());
-        const QString bars = Visualizer::graph(Visualizer::Mode::Bars, 30);
-        QVERIFY(bars.startsWith(u"[aid1]asplit[ao][rbv];[rbv]showfreqs=s=64x64"_s));
-        QVERIFY(bars.endsWith(u"fps=30[vo]"_s));
-        QVERIFY(Visualizer::graph(Visualizer::Mode::Wave, 60).contains(u"showwaves=s=64x64"_s));
+        const QString graph = Visualizer::graph();
+        QVERIFY(graph.startsWith(u"[aid1]asplit[ao][rbv];"_s));
+        QVERIFY(graph.contains(u"showfreqs=s=64x64"_s));
+        QVERIFY(graph.contains(u"showwaves=s=64x64"_s));
+        QVERIFY(graph.endsWith(u"[vo]"_s));
+        // An fps filter keeps making pictures after the sound ends: an ended stream would never
+        // be seen to end.
+        QVERIFY(!graph.contains(u"fps="_s));
+        QVERIFY(graph.contains(u"eof_action=endall"_s));
     }
 
     void barsPeakWhereTheToneIs()
@@ -120,8 +124,9 @@ private Q_SLOTS:
         // Frames come at about the asked rate.
         frames.clear();
         QTest::qWait(2000);
-        qInfo() << "frames in 2 s at 30 fps:" << frames.count();
-        QVERIFY(frames.count() > 40);
+        // The spectrum follows the stream's packets: 22 kHz MP3 sends about 19 a second.
+        qInfo() << "frames in 2 s:" << frames.count();
+        QVERIFY(frames.count() > 25);
 
         cleanup();
         playTone(u"tone-3k.mp3"_s);
@@ -155,21 +160,48 @@ private Q_SLOTS:
 
     void cost()
     {
-        playTone(u"tone-1k.mp3"_s);
+        // Without the graph at all, for comparison.
+        m_station = std::make_unique<FakeStation>();
+        m_station->setAudio(playerTestFile(u"tone-1k.mp3"_s), "audio/mpeg", 4000);
+        QVERIFY(m_station->listen());
+        m_player = std::make_unique<Player>();
+        m_player->setAudioOutput(u"null"_s);
+        m_player->setLoudnessLevelling(false);
+        m_player->setVisualizerGraph(false);
+        m_player->play(stationOf(m_station->url()));
+        QTRY_COMPARE_WITH_TIMEOUT(m_player->state(), Player::State::Playing, kWait);
+        QVERIFY(!m_player->hasVisualizerGraph());
         QTest::qWait(1500);
-        const double without = cpuPercentWhile([] { QTest::qWait(4000); });
+        const double none = cpuPercentWhile([] { QTest::qWait(4000); });
+        cleanup();
+
+        playTone(u"tone-1k.mp3"_s);
+        QVERIFY(m_player->hasVisualizerGraph());
+        QTest::qWait(1500);
+        const double unread = cpuPercentWhile([] { QTest::qWait(4000); });
         m_player->visualizer()->setMode(Visualizer::Mode::Bars);
         QTest::qWait(1000);
         const double bars = cpuPercentWhile([] { QTest::qWait(4000); });
-        m_player->visualizer()->setFrameRate(60);
+        m_player->visualizer()->setMode(Visualizer::Mode::Wave);
         QTest::qWait(1000);
-        const double bars60 = cpuPercentWhile([] { QTest::qWait(4000); });
+        const double wave = cpuPercentWhile([] { QTest::qWait(4000); });
         m_player->visualizer()->setMode(Visualizer::Mode::Off);
         QTest::qWait(1000);
         const double off = cpuPercentWhile([] { QTest::qWait(4000); });
-        qInfo().nospace() << "CPU of one core, 22 kHz mono test stream: playing " << without << "%, bars at 30 fps "
-                          << bars << "%, at 60 fps " << bars60 << "%, after turning it off " << off << "%";
+        qInfo().nospace() << "CPU of one core, 22 kHz mono test stream: no graph " << none << "%, graph unread "
+                          << unread << "%, bars " << bars << "%, wave " << wave << "%, off again " << off << "%";
         QCOMPARE(m_player->state(), Player::State::Playing);
+    }
+
+    void endedStreamIsSeenWithTheGraph()
+    {
+        // The station stops sending: with the old graph's fps filter mpv never ended the file.
+        playTone(u"tone-1k.mp3"_s);
+        QSignalSpy states(m_player.get(), &Player::stateChanged);
+        m_station->setRefusing(true);
+        m_station->dropAll();
+        QTRY_VERIFY_WITH_TIMEOUT(m_player->state() != Player::State::Playing, kWait);
+        qInfo() << "after the drop:" << m_player->state();
     }
 };
 

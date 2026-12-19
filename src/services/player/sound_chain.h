@@ -44,8 +44,14 @@ private:
 
 /// What happens to the sound between the stream and the speakers, on one player: the
 /// equalizer, loudness levelling, the station's own volume, the listener's volume and mute,
-/// and fades. The equalizer and the loudness meter are FFmpeg filters in mpv's audio chain;
-/// moving a band is a command to the running filter, so the sound does not stop.
+/// and fades. The equalizer and the loudness meter are FFmpeg filters in mpv's audio chain.
+///
+/// The chain's text ("af") is set only as a stream loads (prepareStream()), never while one
+/// plays: mpv rebuilds its filters when "af" changes and skips about a third of a second of
+/// sound. So both filters are always there; everything after is a command to the running
+/// filters: a band moved, the equalizer off (every band at 0 dB, which is no change at all),
+/// a band joining once the sample rate allows it. Levelling off only stops listening to the
+/// meter, which leaves the sound as it is.
 class SoundChain : public QObject
 {
     Q_OBJECT
@@ -55,14 +61,19 @@ public:
     SoundChain(MpvHandle* mpv, Equalizer* equalizer, QObject* parent = nullptr);
     ~SoundChain() override;
 
-    /// The filter text for mpv's "af" for these settings (empty for none). FFmpeg refuses a
-    /// band at or above half the sample rate, and mpv was seen to crash on a command sent to
-    /// such a band, so bands too high for sampleRateHz are left out; 0 means not known yet,
-    /// taken as 16 kHz, the lowest rate radio streams use.
-    [[nodiscard]] static QString filterChain(bool equalizer, const Equalizer::Gains& gains, bool levelling,
-                                             int sampleRateHz = 0);
-    /// Whether filterChain() keeps the band at this sample rate.
+    /// The filter text for mpv's "af": the meter, then the equalizer at these gains. FFmpeg
+    /// refuses a band at or above half the sample rate, and mpv was seen to crash on a command
+    /// sent to such a band, so a band too high for sampleRateHz waits at kParkedHz and 0 dB,
+    /// where it changes nothing; 0 means not known yet, taken as 16 kHz, the lowest rate radio
+    /// streams use.
+    [[nodiscard]] static QString filterChain(const Equalizer::Gains& gains, int sampleRateHz = 0);
+    /// Whether a band can sit at its own frequency at this sample rate.
     [[nodiscard]] static bool bandFits(int band, int sampleRateHz);
+    /// Where a band waits while the rate cannot carry it: below what 16 kHz carries.
+    static constexpr int kParkedHz = 6400;
+    /// A stream is about to load: the chain is set again with the gains now, every band the
+    /// lowest rate cannot carry parked until setSampleRate() says more.
+    void prepareStream();
 
     [[nodiscard]] int volume() const { return m_volume; }
     void setVolume(int volume);
@@ -78,8 +89,8 @@ public:
     void startStation(double knownLufs);
     /// Sound is coming out (levelling measures only then).
     void setSounding(bool sounding);
-    /// The stream's sample rate, once known (0 while a stream loads): the highest bands
-    /// join the equalizer only when the rate allows them.
+    /// The stream's sample rate, once known: the highest bands move to their own frequency
+    /// when the rate allows them, by command.
     void setSampleRate(int hz);
     [[nodiscard]] double measuredLufs() const { return m_leveller.measuredLufs(); }
 
@@ -95,6 +106,8 @@ Q_SIGNALS:
 
 private:
     void applyFilters();
+    [[nodiscard]] double effectiveGain(int band) const;
+    [[nodiscard]] Equalizer::Gains effectiveGains() const;
     void applyVolume();
     void applyGain();
     void sendBand(int band, double db);

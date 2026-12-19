@@ -120,8 +120,12 @@ public:
     void setStationVolumeOffset(double db);
 
     [[nodiscard]] Equalizer* equalizer() const { return m_equalizer; }
-    /// The visualizer's data source, made on first use.
+    /// The visualizer's data source, made with the player.
     [[nodiscard]] Visualizer* visualizer();
+    /// Whether streams load with the visualizer's graph (default on). Takes effect at the next
+    /// load, never on a stream already playing.
+    void setVisualizerGraph(bool on);
+    [[nodiscard]] bool hasVisualizerGraph() const { return !m_graph.isEmpty(); }
 
     [[nodiscard]] QList<AudioDevice> audioDevices() const { return m_devices; }
     [[nodiscard]] QString audioDevice() const { return m_device; }
@@ -188,6 +192,10 @@ private:
     SoundChain* m_sound = nullptr;
     StreamResolver* m_resolver = nullptr;
     Visualizer* m_visualizer = nullptr;
+    /// The lavfi-complex mpv has; changed only as a stream loads (ADR-008).
+    QString m_graph;
+    bool m_graphWanted = true;
+    bool m_coreIdle = true;
     std::unique_ptr<RepeatedTitleFilter> m_filler;
     QString m_error;
     bool m_started = false;

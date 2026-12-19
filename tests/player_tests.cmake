@@ -9,6 +9,7 @@ set(RADIOBIRD_PLAYER_TESTS
     tst_player_state
     tst_player_recorder
     tst_player_visualizer
+    tst_player_uninterrupted
     tst_player_network
 )
 # The fake station and the test sounds, shared by the tests.
@@ -22,7 +23,8 @@ foreach(test IN LISTS RADIOBIRD_PLAYER_TESTS)
     radiobird_add_test(${test} radiobird_player radiobird_player_testing)
     set_tests_properties(${test} PROPERTIES SKIP_REGULAR_EXPRESSION "SKIP   : ")
 endforeach()
-set_tests_properties(tst_player_state tst_player_recorder tst_player_visualizer tst_player_network
+set_tests_properties(tst_player_state tst_player_recorder tst_player_visualizer tst_player_uninterrupted
+    tst_player_network
     PROPERTIES TIMEOUT 240)
 
 # The desktop's media controls (MPRIS) and wake watching, from radiobird_platform. With

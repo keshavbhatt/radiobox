@@ -12,7 +12,9 @@ namespace radiobird::services {
 
 namespace {
 
-constexpr int kStride = Visualizer::kColumns * 4;
+/// Both halves side by side.
+constexpr int kWide = Visualizer::kColumns * 2;
+constexpr int kStride = kWide * 4;
 // mpv wants the surface and its lines on 64-byte boundaries.
 constexpr size_t kAlign = 64;
 
@@ -32,7 +34,7 @@ Visualizer::Visualizer(MpvHandle* mpv, QObject* parent)
     , m_levels(kColumns, 0.0F)
 {
     // Room to start the surface on an aligned address.
-    m_pixels.resize(size_t(kColumns) * kRows + kAlign / sizeof(uint32_t));
+    m_pixels.resize(size_t(kWide) * kRows + kAlign / sizeof(uint32_t));
 }
 
 Visualizer::~Visualizer()
@@ -45,37 +47,28 @@ bool Visualizer::isAvailable() const
     return m_mpv != nullptr && m_mpv->isValid() && m_mpv->library()->api().hasRender();
 }
 
-QString Visualizer::graph(Mode mode, int fps)
+QString Visualizer::graph()
 {
     const QString size = QString::number(kColumns) + u'x' + QString::number(kRows);
-    const QString rate = QString::number(fps);
-    switch (mode) {
-    case Mode::Bars:
-        return u"[aid1]asplit[ao][rbv];[rbv]showfreqs=s="_s + size +
-               // minamp is left at FFmpeg's default (1e-6, also its largest allowed value): a
-               // larger one makes FFmpeg refuse the whole graph and no picture comes.
-               u":mode=bar:ascale=log:fscale=log:cmode=combined:win_size=2048:averaging=2:"
-               "colors=white,fps="_s +
-               rate + u"[vo]"_s;
-    case Mode::Wave:
-        return u"[aid1]asplit[ao][rbv];[rbv]aformat=channel_layouts=mono,showwaves=s="_s + size +
-               u":mode=line:colors=white:rate="_s + rate + u"[vo]"_s;
-    case Mode::Off:
-        break;
-    }
-    return {};
-}
-
-void Visualizer::setFrameRate(int fps)
-{
-    fps = std::clamp(fps, 1, 60);
-    if (fps == m_fps) {
-        return;
-    }
-    m_fps = fps;
-    if (m_mode != Mode::Off && m_mpv != nullptr) {
-        m_mpv->setProperty("lavfi-complex", graph(m_mode, m_fps));
-    }
+    // Each look is drawn by its own filter and the two are laid side by side. The spectrum is
+    // the main input of the overlay: its frames start with the sound, so mpv, which starts the
+    // sound with the first picture, cuts none of it (with the wave as main it cut 66 ms). No
+    // fps filter: it keeps making pictures after the sound ends, and then a stream that ends
+    // is never seen to end. eof_action=endall ends the pictures with the sound.
+    // overlap=0.25 moves the window 1536 samples a picture: about 29 a second at 44.1 kHz and
+    // 31 at 48 kHz (14 at the rare 22 kHz), never more than the stream's packets.
+    // minamp is left at FFmpeg's default (1e-6, also its largest allowed value): a larger one
+    // makes FFmpeg refuse the whole graph and no picture comes.
+    return u"[aid1]asplit[ao][rbv];[rbv]asplit[rbf][rbw];"
+           "[rbf]showfreqs=s="_s +
+           size +
+           u":mode=bar:ascale=log:fscale=log:cmode=combined:win_size=2048:overlap=0.25:averaging=2:colors=white,"
+           "format=rgb0,pad="_s +
+           QString::number(kWide) + u':' + QString::number(kRows) +
+           u"[rbfv];[rbw]aformat=channel_layouts=mono,showwaves=s="_s + size +
+           u":mode=line:colors=white:rate="_s + QString::number(kWaveRate) +
+           u",format=rgb0[rbwv];[rbfv][rbwv]overlay=x="_s + QString::number(kColumns) +
+           u":y=0:format=rgb:eof_action=endall,format=rgb0[vo]"_s;
 }
 
 void Visualizer::setMode(Mode mode)
@@ -83,20 +76,18 @@ void Visualizer::setMode(Mode mode)
     if (mode == m_mode) {
         return;
     }
-    if (mode != Mode::Off && !ensureContext()) {
-        Q_EMIT failed(u"the player library cannot hand over pictures"_s);
-        return;
-    }
     m_mode = mode;
     qCDebug(lcVisualizer) << "mode" << mode;
-    if (m_mpv != nullptr) {
-        m_mpv->setProperty("lavfi-complex", graph(mode, m_fps));
-    }
     if (mode == Mode::Off) {
         std::ranges::fill(m_levels, 0.0F);
         Q_EMIT levelsChanged(m_levels);
     }
     Q_EMIT modeChanged(mode);
+}
+
+bool Visualizer::prepare()
+{
+    return !m_refused && ensureContext();
 }
 
 bool Visualizer::ensureContext()
@@ -124,11 +115,11 @@ bool Visualizer::ensureContext()
     // without it: no picture would ever come.
     connect(m_mpv, &MpvHandle::logMessage, this,
             [this](const QString& level, const QString& prefix, const QString& text) {
-                if (m_mode != Mode::Off && prefix == u"lavfi" && (level == u"error" || level == u"fatal")) {
+                if (!m_refused && prefix == u"lavfi" && (level == u"error" || level == u"fatal")) {
+                    // Not taken out now: that would stop the sound. The next load goes
+                    // without it.
                     qCWarning(lcVisualizer) << "the player refused the graph:" << text;
-                    m_mode = Mode::Off;
-                    m_mpv->setProperty("lavfi-complex", QString());
-                    Q_EMIT modeChanged(m_mode);
+                    m_refused = true;
                     Q_EMIT failed(u"the player refused the visualizer: "_s + text);
                 }
             });
@@ -141,7 +132,6 @@ void Visualizer::freeContext()
         return;
     }
     if (m_mpv != nullptr) {
-        m_mpv->setProperty("lavfi-complex", QString());
         const MpvLibrary::Api& api = m_mpv->library()->api();
         api.renderSetUpdateCallback(m_context, nullptr, nullptr);
         api.renderFree(m_context);
@@ -164,20 +154,22 @@ void Visualizer::renderFrame()
         return;
     }
     const MpvLibrary::Api& api = m_mpv->library()->api();
-    if ((api.renderUpdate(m_context) & MPV_RENDER_UPDATE_FRAME) == 0 || m_mode == Mode::Off) {
+    if ((api.renderUpdate(m_context) & MPV_RENDER_UPDATE_FRAME) == 0) {
         return;
     }
-    std::array<int, 2> size{kColumns, kRows};
+    if (m_mode == Mode::Off) {
+        return;
+    }
+    std::array<int, 2> size{kWide, kRows};
     char format[] = "rgb0";
     size_t stride = kStride;
     int noBlock = 0;
-    const auto address = reinterpret_cast<uintptr_t>(m_pixels.data());
-    void* surface = reinterpret_cast<void*>((address + kAlign - 1) & ~(uintptr_t(kAlign) - 1));
+    void* target = const_cast<uint32_t*>(surface());
     std::array<mpv_render_param, 6> params{{
         {MPV_RENDER_PARAM_SW_SIZE, size.data()},
         {MPV_RENDER_PARAM_SW_FORMAT, static_cast<void*>(format)},
         {MPV_RENDER_PARAM_SW_STRIDE, &stride},
-        {MPV_RENDER_PARAM_SW_POINTER, surface},
+        {MPV_RENDER_PARAM_SW_POINTER, target},
         {MPV_RENDER_PARAM_BLOCK_FOR_TARGET_TIME, &noBlock},
         {MPV_RENDER_PARAM_INVALID, nullptr},
     }};
@@ -192,14 +184,19 @@ void Visualizer::renderFrame()
     Q_EMIT levelsChanged(m_levels);
 }
 
-void Visualizer::readBars()
+const uint32_t* Visualizer::surface() const
 {
     const auto address = reinterpret_cast<uintptr_t>(m_pixels.data());
-    const auto* surface = reinterpret_cast<const uint32_t*>((address + kAlign - 1) & ~(uintptr_t(kAlign) - 1));
+    return reinterpret_cast<const uint32_t*>((address + kAlign - 1) & ~(uintptr_t(kAlign) - 1));
+}
+
+void Visualizer::readBars()
+{
+    const uint32_t* pixels = surface();
     for (int x = 0; x < kColumns; ++x) {
         int top = kRows;
         for (int y = 0; y < kRows; ++y) {
-            if (lit(surface[(y * kColumns) + x])) {
+            if (lit(pixels[(y * kWide) + x])) {
                 top = y;
                 break;
             }
@@ -210,13 +207,12 @@ void Visualizer::readBars()
 
 void Visualizer::readWave()
 {
-    const auto address = reinterpret_cast<uintptr_t>(m_pixels.data());
-    const auto* surface = reinterpret_cast<const uint32_t*>((address + kAlign - 1) & ~(uintptr_t(kAlign) - 1));
+    const uint32_t* pixels = surface();
     for (int x = 0; x < kColumns; ++x) {
         int sum = 0;
         int count = 0;
         for (int y = 0; y < kRows; ++y) {
-            if (lit(surface[(y * kColumns) + x])) {
+            if (lit(pixels[(y * kWide) + kColumns + x])) {
                 sum += y;
                 ++count;
             }

@@ -252,26 +252,26 @@ private Q_SLOTS:
         m_player->setLoudnessLevelling(false);
         m_player->play(stationOf({m_station->url()}));
         QVERIFY(reaches(*m_player, Player::State::Playing));
-        QCOMPARE(readProperty(*m_player, "af").toList().size(), 0);
+        // The meter and the equalizer are both there from the start, and stay.
+        QCOMPARE(readProperty(*m_player, "af").toList().size(), 2);
 
         Equalizer* eq = m_player->equalizer();
+        QSignalSpy states(m_player.get(), &Player::stateChanged);
+        QSignalSpy restarts(m_player->mpv(), &MpvHandle::playbackRestarted);
         eq->applyPreset(u"Rock"_s);
         eq->setEnabled(true);
-        QTRY_COMPARE_WITH_TIMEOUT(readProperty(*m_player, "af").toList().size(), 1, 5000);
-        QSignalSpy states(m_player.get(), &Player::stateChanged);
         QSignalSpy finished(m_player->mpv(), &MpvHandle::commandFinished);
         eq->setGain(5, 6.0);
         QVERIFY(finished.wait(5000));
         QCOMPARE(finished.last().at(1).toInt(), 0);
         eq->applyPreset(u"Jazz"_s);
-        QTest::qWait(500);
-        QVERIFY(states.isEmpty());
-
-        // Levelling adds its meter in front of the equalizer.
         m_player->setLoudnessLevelling(true);
-        QTRY_COMPARE_WITH_TIMEOUT(readProperty(*m_player, "af").toList().size(), 2, 5000);
         eq->setEnabled(false);
-        QTRY_COMPARE_WITH_TIMEOUT(readProperty(*m_player, "af").toList().size(), 1, 5000);
+        QTest::qWait(500);
+        QCOMPARE(readProperty(*m_player, "af").toList().size(), 2);
+        // Every change was a command to the running filters: nothing restarted.
+        QVERIFY(states.isEmpty());
+        QVERIFY(restarts.isEmpty());
         QCOMPARE(m_player->state(), Player::State::Playing);
     }
 };

@@ -22,7 +22,7 @@ namespace {
 constexpr int kSleepLeft = (24 * 60) + 10;
 constexpr int kSleepMinutes = 30;
 /// Measurements play at this volume, to be heard hardly at all.
-constexpr int kQuiet = 5;
+constexpr int kQuiet = 8;
 /// The band the mock of a band moved by hand shows.
 constexpr int kHandMoved = -5;
 
@@ -105,6 +105,14 @@ bool openPlayerStep(ui::MainWindow& window, const QString& what)
         screens->openAlarm();
     } else if (what == u"small"_s) {
         screens->openSmallPlayer();
+    } else if (what == u"small-back"_s) {
+        screens->backToWindow();
+    } else if (what == u"full-leave"_s) {
+        screens->closeFullScreen();
+    } else if (what == u"minimise"_s) {
+        window.showMinimized();
+    } else if (what == u"restore"_s) {
+        window.showNormal();
     } else {
         return false;
     }

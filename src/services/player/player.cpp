@@ -180,9 +180,17 @@ void Player::ensureStarted()
     });
     m_mpv->requestLog("warn");
     for (const char* name : {"metadata", "current-tracks/audio", "audio-params", "audio-bitrate", "paused-for-cache",
-                             "audio-device-list"}) {
+                             "audio-device-list", "core-idle", "idle-active"}) {
         m_mpv->observe(name, qstrcmp(name, "metadata") == 0);
     }
+    // The visualizer's render context must exist before a file with its graph loads.
+    m_visualizer = new Visualizer(m_mpv, this);
+    m_visualizer->prepare();
+}
+
+void Player::setVisualizerGraph(bool on)
+{
+    m_graphWanted = on;
 }
 
 bool Player::isAvailable() const
@@ -214,8 +222,8 @@ void Player::setBuffer(Buffer buffer)
 
 Visualizer* Player::visualizer()
 {
+    ensureStarted();
     if (m_visualizer == nullptr) {
-        ensureStarted();
         m_visualizer = new Visualizer(m_mpv, this);
     }
     return m_visualizer;
@@ -370,8 +378,17 @@ void Player::load(const QUrl& url)
 {
     qCDebug(lcPlayer) << "loading" << url;
     m_mpvQueued = 0;
-    // Another stream may have another sample rate: the equalizer's top bands wait for it.
-    m_sound->setSampleRate(0);
+    // The filters are set for this stream now, never while it plays; another stream may have
+    // another sample rate, and the equalizer's top bands wait for it.
+    m_sound->prepareStream();
+    // The visualizer's graph changes only here, as a stream loads, never while one plays:
+    // mpv rebuilds the sound path when it changes, and clearing it leaves no sound (ADR-008).
+    const QString graph = m_graphWanted && m_visualizer != nullptr && m_visualizer->prepare() ? Visualizer::graph()
+                                                                                              : QString();
+    if (graph != m_graph) {
+        m_graph = graph;
+        m_mpv->setProperty("lavfi-complex", m_graph);
+    }
     m_mpv->command({u"loadfile"_s, url.toString(QUrl::FullyEncoded), u"replace"_s});
 }
 
@@ -395,6 +412,10 @@ void Player::onPlaybackRestarted()
         m_sound->rampFade(1.0, kStationFadeInMs);
     }
     setState(State::Playing);
+    if (m_coreIdle) {
+        // Started but not moving yet: if it never moves, that is a stall.
+        m_stallTimer.start(m_retry.stallMs);
+    }
 }
 
 void Player::attemptFailed(const QString& reason)
@@ -434,6 +455,27 @@ void Player::onProperty(const QString& name, const QVariant& value)
         onMetadata(value.toMap());
     } else if (name == u"current-tracks/audio") {
         onTrack(value.toMap());
+        if (m_state == State::Playing && value.toMap().isEmpty()) {
+            // The sound's track went away under a playing stream: never left showing Playing.
+            attemptFailed(u"the sound stopped"_s);
+        }
+    } else if (name == u"idle-active") {
+        if (m_state == State::Playing && value.toBool()) {
+            attemptFailed(u"the player stopped"_s);
+        }
+    } else if (name == u"core-idle") {
+        // mpv is not moving: buffering, or stuck. Playing that long without moving is a stall,
+        // the same as waiting for the cache.
+        m_coreIdle = value.toBool();
+        if (m_coreIdle && m_state == State::Playing) {
+            m_stallTimer.start(m_retry.stallMs);
+        } else if (!m_coreIdle) {
+            m_stallTimer.stop();
+            if (m_state == State::Reconnecting && m_streamPlayed) {
+                m_connectTimer.stop();
+                setState(State::Playing);
+            }
+        }
     } else if (name == u"audio-params") {
         const QVariantMap params = value.toMap();
         StreamFacts facts = m_facts;
@@ -456,7 +498,7 @@ void Player::onProperty(const QString& name, const QVariant& value)
     } else if (name == u"paused-for-cache") {
         if (value.toBool() && m_state == State::Playing) {
             m_stallTimer.start(m_retry.stallMs);
-        } else if (!value.toBool()) {
+        } else if (!value.toBool() && !m_coreIdle) {
             m_stallTimer.stop();
             if (m_state == State::Reconnecting && m_streamPlayed) {
                 m_connectTimer.stop();
