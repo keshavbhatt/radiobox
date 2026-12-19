@@ -96,7 +96,8 @@ QString SongArtwork::keyOf(const SongInfo& song)
 
 QString SongArtwork::queryFor(const SongInfo& song)
 {
-    return u"recording:"_s + quoted(song.title.simplified()) + u" AND artist:"_s + quoted(song.artist.simplified());
+    return u"recording:"_s + quoted(song.title.simplified()) + u" AND artist:"_s +
+           quoted(song.artist.simplified());
 }
 
 QStringList SongArtwork::releaseGroups(const QByteArray& json, int limit)
@@ -188,7 +189,8 @@ void SongArtwork::askMusicBrainz()
                  u"&fmt=json&limit=5"_s);
     m_lastMusicBrainz.start();
     m_reply = get(url);
-    connect(m_reply, &QNetworkReply::finished, this, [this, reply = m_reply.data()] { onMusicBrainz(reply); });
+    connect(m_reply, &QNetworkReply::finished, this,
+            [this, reply = m_reply.data()] { onMusicBrainz(reply); });
 }
 
 void SongArtwork::onMusicBrainz(QNetworkReply* reply)
@@ -233,7 +235,8 @@ void SongArtwork::onCoverArt(QNetworkReply* reply)
     }
     Art art{.song = m_job.song, .url = reply->url(), .image = data, .mimeType = type};
     if (!m_folder.isEmpty() && QDir().mkpath(m_folder)) {
-        const QByteArray hash = QCryptographicHash::hash(m_job.key.toUtf8(), QCryptographicHash::Sha1).toHex();
+        const QByteArray hash =
+            QCryptographicHash::hash(m_job.key.toUtf8(), QCryptographicHash::Sha1).toHex();
         const QString path = QDir(m_folder).filePath(QString::fromLatin1(hash) +
                                                      (type == "image/png" ? u".png"_s : u".jpg"_s));
         QSaveFile file(path);

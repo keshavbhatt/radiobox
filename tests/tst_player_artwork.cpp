@@ -1,3 +1,5 @@
+#include "catalogue_fake_directory.h"
+#include "player_fake_station.h"
 #include "services/player/recording_file.h"
 #include "services/player/song_artwork.h"
 
@@ -12,9 +14,6 @@
 #include <QStandardPaths>
 #include <QTemporaryDir>
 #include <QTest>
-
-#include "catalogue_fake_directory.h"
-#include "player_fake_station.h"
 
 using namespace Qt::StringLiterals;
 using namespace radiobird::services;
@@ -60,7 +59,8 @@ class TestPlayerArtwork : public QObject
 private Q_SLOTS:
     void query()
     {
-        QCOMPARE(SongArtwork::queryFor(SongInfo{.artist = u" AC/DC "_s, .title = u"Back \"in\" Black"_s, .raw = {}}),
+        QCOMPARE(SongArtwork::queryFor(
+                     SongInfo{.artist = u" AC/DC "_s, .title = u"Back \"in\" Black"_s, .raw = {}}),
                  u"recording:\"Back \\\"in\\\" Black\" AND artist:\"AC/DC\""_s);
         QCOMPARE(SongArtwork::keyOf(SongInfo{.artist = u"ABBA"_s, .title = u"Waterloo  "_s, .raw = {}}),
                  SongArtwork::keyOf(SongInfo{.artist = u"abba"_s, .title = u"waterloo"_s, .raw = {}}));
@@ -72,14 +72,15 @@ private Q_SLOTS:
         // the compilation and the bootleg.
         const QByteArray json = answer({
             {60, QJsonArray{release(u"weak"_s, u"Album"_s)}},
-            {100, QJsonArray{release(u"hits"_s, u"Album"_s, {u"Compilation"_s}),
-                             release(u"boot"_s, u"Album"_s, {}, u"Bootleg"_s),
-                             release(u"album"_s, u"Album"_s), release(u"album"_s, u"Album"_s),
-                             release(u"other"_s, u"Other"_s)}},
+            {100,
+             QJsonArray{release(u"hits"_s, u"Album"_s, {u"Compilation"_s}),
+                        release(u"boot"_s, u"Album"_s, {}, u"Bootleg"_s), release(u"album"_s, u"Album"_s),
+                        release(u"album"_s, u"Album"_s), release(u"other"_s, u"Other"_s)}},
         });
         QCOMPARE(SongArtwork::releaseGroups(json), (QStringList{u"album"_s, u"boot"_s, u"hits"_s}));
         QCOMPARE(SongArtwork::releaseGroups(json, 5).size(), 4);
-        QVERIFY(SongArtwork::releaseGroups(answer({{80, QJsonArray{release(u"x"_s, u"Album"_s)}}})).isEmpty());
+        QVERIFY(
+            SongArtwork::releaseGroups(answer({{80, QJsonArray{release(u"x"_s, u"Album"_s)}}})).isEmpty());
         QVERIFY(SongArtwork::releaseGroups("not json").isEmpty());
     }
 
@@ -97,9 +98,11 @@ private Q_SLOTS:
                                  .neverAnswer = false};
             }
             if (request.path == u"/release-group/single/front-250") {
-                return FakeReply{.status = 200, .body = jpeg, .delayMs = 0, .cutShort = false, .neverAnswer = false};
+                return FakeReply{
+                    .status = 200, .body = jpeg, .delayMs = 0, .cutShort = false, .neverAnswer = false};
             }
-            return FakeReply{.status = 404, .body = {}, .delayMs = 0, .cutShort = false, .neverAnswer = false};
+            return FakeReply{
+                .status = 404, .body = {}, .delayMs = 0, .cutShort = false, .neverAnswer = false};
         });
         QTemporaryDir folder;
         SongArtwork artwork;
@@ -151,7 +154,8 @@ private Q_SLOTS:
                                  .cutShort = false,
                                  .neverAnswer = false};
             }
-            return FakeReply{.status = 404, .body = {}, .delayMs = 0, .cutShort = false, .neverAnswer = false};
+            return FakeReply{
+                .status = 404, .body = {}, .delayMs = 0, .cutShort = false, .neverAnswer = false};
         });
         SongArtwork artwork;
         artwork.setServers(server.url(), server.url());
@@ -177,7 +181,8 @@ private Q_SLOTS:
         int searches = 0;
         FakeDirectory server([&searches](const FakeRequest&) {
             ++searches;
-            return FakeReply{.status = 503, .body = {}, .delayMs = 0, .cutShort = false, .neverAnswer = false};
+            return FakeReply{
+                .status = 503, .body = {}, .delayMs = 0, .cutShort = false, .neverAnswer = false};
         });
         SongArtwork artwork;
         artwork.setServers(server.url(), server.url());
@@ -213,9 +218,10 @@ private Q_SLOTS:
         QVERIFY(recordingfile::writeTags(path, info, playerTestFile(u"cover.jpg"_s)));
 
         QProcess ffprobe;
-        ffprobe.start(u"ffprobe"_s, {u"-v"_s, u"error"_s, u"-show_entries"_s,
-                                     u"stream=codec_name,codec_type:stream_disposition=attached_pic:format_tags"_s,
-                                     u"-of"_s, u"json"_s, path});
+        ffprobe.start(u"ffprobe"_s,
+                      {u"-v"_s, u"error"_s, u"-show_entries"_s,
+                       u"stream=codec_name,codec_type:stream_disposition=attached_pic:format_tags"_s,
+                       u"-of"_s, u"json"_s, path});
         QVERIFY(ffprobe.waitForFinished(20000));
         const QJsonObject root = QJsonDocument::fromJson(ffprobe.readAllStandardOutput()).object();
         const QJsonArray streams = root.value(u"streams").toArray();
