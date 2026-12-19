@@ -119,6 +119,8 @@ private:
     void onDumpFinished(quint64 id);
     void finishSegment(Segment segment);
     void tagInBackground(RecordingInfo info, bool tags, const QByteArray& cover);
+    /// A song's file stops waiting for its cover: tagged with `cover` (none when empty).
+    void endCoverWait(QObject* wait, const QByteArray& cover);
     void onDropped();
     void finishStop();
     void maybeStopped();
@@ -155,6 +157,8 @@ private:
     quint64 m_dump = 0;
     Segment m_current;
     QHash<quint64, Segment> m_running;
+    /// Songs' files waiting for their covers, by the object that waits.
+    QHash<QObject*, RecordingInfo> m_coverWaits;
 };
 
 } // namespace radiobird::services

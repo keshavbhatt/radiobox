@@ -393,23 +393,27 @@ void Recorder::finishSegment(Segment segment)
     // The cover is looked up (the player has usually done it already); the file waits for it
     // a little, then is tagged without one.
     auto* wait = new QObject(this);
-    auto done = std::make_shared<bool>(false);
+    m_coverWaits.insert(wait, info);
     const QString key = SongArtwork::keyOf(segment.song);
-    connect(m_artwork, &SongArtwork::found, wait, [this, wait, done, key, info](const SongArtwork::Art& art) {
-        if (*done || SongArtwork::keyOf(art.song) != key) {
-            return;
-        }
-        *done = true;
-        wait->deleteLater();
-        tagInBackground(info, true, art.image);
-    });
-    QTimer::singleShot(kCoverWaitMs, wait, [this, wait, done, info] {
-        if (!std::exchange(*done, true)) {
-            wait->deleteLater();
-            tagInBackground(info, true, {});
+    connect(m_artwork, &SongArtwork::found, wait, [this, wait, key](const SongArtwork::Art& art) {
+        if (SongArtwork::keyOf(art.song) == key) {
+            endCoverWait(wait, art.image);
         }
     });
+    QTimer::singleShot(kCoverWaitMs, wait, [this, wait] { endCoverWait(wait, {}); });
     m_artwork->lookUp(segment.song);
+}
+
+void Recorder::endCoverWait(QObject* wait, const QByteArray& cover)
+{
+    const auto it = m_coverWaits.find(wait);
+    if (it == m_coverWaits.end()) {
+        return;
+    }
+    const RecordingInfo info = it.value();
+    m_coverWaits.erase(it);
+    wait->deleteLater();
+    tagInBackground(info, true, cover);
 }
 
 void Recorder::tagInBackground(RecordingInfo info, bool tags, const QByteArray& cover)
@@ -474,8 +478,16 @@ void Recorder::stop()
 bool Recorder::stopAndWait(int milliseconds)
 {
     m_quitting = true;
+    // Songs waiting for their covers are tagged without them now, and handed over.
+    for (QObject* const wait : m_coverWaits.keys()) {
+        endCoverWait(wait, {});
+    }
     if (m_state == State::Idle && !m_stopPending && m_tagging == 0) {
         return true;
+    }
+    if (m_state == State::Idle) {
+        // Stopped already, only tagging left: stopped() comes when it is done.
+        m_stopPending = true;
     }
     QEventLoop loop;
     bool done = false;

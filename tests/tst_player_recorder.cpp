@@ -11,6 +11,8 @@
 #include <QProcess>
 #include <QSignalSpy>
 #include <QStandardPaths>
+#include <QTcpServer>
+#include <QTcpSocket>
 #include <QElapsedTimer>
 #include <QTemporaryDir>
 #include <QTest>
@@ -307,6 +309,51 @@ private Q_SLOTS:
         if (m_probe) {
             QVERIFY(probe(folder.filePath(files.first())).ok);
         }
+    }
+
+    void quittingWhileASongWaitsForItsCover()
+    {
+        // A cover server that takes the question and never answers.
+        QTcpServer silent;
+        QList<QTcpSocket*> held;
+        connect(&silent, &QTcpServer::newConnection, this, [&silent, &held] {
+            while (QTcpSocket* socket = silent.nextPendingConnection()) {
+                held << socket;
+            }
+        });
+        QVERIFY(silent.listen(QHostAddress::LocalHost));
+        const QUrl hanging(u"http://127.0.0.1:%1"_s.arg(silent.serverPort()));
+        SongArtwork artwork;
+        artwork.setServers(hanging, hanging);
+
+        FakeStation station;
+        station.setAudio(playerTestFile(u"tone-1k.mp3"_s), "audio/mpeg", 4000);
+        station.setTitle("Artist A - Song A");
+        QVERIFY(station.listen());
+        QTemporaryDir folder;
+        Recorder recorder;
+        recorder.setArtwork(&artwork);
+        QSignalSpy finished(&recorder, &Recorder::recordingFinished);
+        QVERIFY(recorder.start(stationOf(station.url(), u"Test FM"_s), options(folder.path())));
+        QTRY_COMPARE_WITH_TIMEOUT(recorder.state(), Recorder::State::Recording, kWait);
+        station.setTitle("Artist B - Song B");
+        QTRY_COMPARE_WITH_TIMEOUT(recorder.song().artist, u"Artist B"_s, kWait);
+        QTest::qWait(3000);
+        station.setTitle("Artist C - Song C");
+        // Song B's file is done and waits for its cover.
+        QTRY_VERIFY_WITH_TIMEOUT(QDir(folder.path()).exists(u"Artist B - Song B.mp3"_s), kWait);
+        QTest::qWait(300);
+        QCOMPARE(finished.count(), 0);
+
+        QElapsedTimer clock;
+        clock.start();
+        QVERIFY(recorder.stopAndWait(5000));
+        QVERIFY2(clock.elapsed() < 3000, qPrintable(QString::number(clock.elapsed())));
+        // Tagged without the cover and handed over, for Recordings to list.
+        QVERIFY(std::ranges::any_of(finished, [](const QList<QVariant>& args) {
+            return args.first().value<RecordingInfo>().title == u"Song B";
+        }));
+        qDeleteAll(held);
     }
 
     void wholeRecording()
