@@ -221,6 +221,11 @@ bool openPerfStep(ui::MainWindow& window, const QString& what)
                      : value == u"trending"_s ? ui::model::Sort::Trending
                      : value == u"name"_s     ? ui::model::Sort::Name
                                               : ui::model::Sort::Popular;
+        if (value.startsWith(u"country:"_s)) {
+            // A country's stations, most played first, as Home's Show all beside Popular in opens them.
+            query.country = value.section(u':', 1);
+            query.sort = ui::model::Sort::Popular;
+        }
         auto started = std::make_shared<QElapsedTimer>();
         started->start();
         window.openResults(query);

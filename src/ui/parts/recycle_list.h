@@ -89,6 +89,10 @@ private:
     int m_count = 0;
     int m_made = 0;
     bool m_placing = false;
+    /// The page the list is on, watched: it moves under the list when the list's height changes,
+    /// which tells the list nothing.
+    QPointer<QWidget> m_content;
+    bool m_placeQueued = false;
 };
 
 } // namespace radiobox::ui

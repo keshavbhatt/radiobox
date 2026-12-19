@@ -175,7 +175,17 @@ void RecycleList::attach()
         m_area->viewport()->removeEventFilter(this);
         disconnect(m_area->verticalScrollBar(), nullptr, this, nullptr);
     }
+    if (m_content != nullptr) {
+        m_content->removeEventFilter(this);
+    }
     m_area = area;
+    m_content = area != nullptr ? area->widget() : nullptr;
+    if (m_content != nullptr) {
+        // A new count makes the page shorter or taller a moment later, and it may settle at
+        // another place in the view than the one the rows were placed for (owner, 2026-12-20:
+        // a country's 721 stations after all 64,969 showed one row until the sort was changed).
+        m_content->installEventFilter(this);
+    }
     if (m_area != nullptr) {
         m_area->viewport()->installEventFilter(this);
         connect(m_area->verticalScrollBar(), &QScrollBar::valueChanged, this, &RecycleList::place);
@@ -323,8 +333,16 @@ void RecycleList::changeEvent(QEvent* event)
 
 bool RecycleList::eventFilter(QObject* watched, QEvent* event)
 {
-    if (event->type() == QEvent::Resize) {
-        QMetaObject::invokeMethod(this, &RecycleList::place, Qt::QueuedConnection);
+    if ((event->type() == QEvent::Resize || (event->type() == QEvent::Move && watched == m_content)) &&
+        !m_placeQueued) {
+        m_placeQueued = true;
+        QMetaObject::invokeMethod(
+            this,
+            [this] {
+                m_placeQueued = false;
+                place();
+            },
+            Qt::QueuedConnection);
     }
     return QWidget::eventFilter(watched, event);
 }

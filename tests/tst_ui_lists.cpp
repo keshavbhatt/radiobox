@@ -254,6 +254,25 @@ private Q_SLOTS:
         checkOneWidgetPerRow();
     }
 
+    // Owner, 2026-12-20: Show all beside Popular in India, after the whole list, showed one row
+    // of 721 until the sort was changed. The page settles shorter a moment after the count.
+    void aShorterListFillsTheView()
+    {
+        ui::model::SearchQuery all;
+        m_page->setQuery(all);
+        waitForRows();
+        const ui::model::Choice first = m_adapter->choices(ui::model::ChoiceKind::Country).constFirst();
+        ui::model::SearchQuery country;
+        country.country = first.key;
+        m_page->setQuery(country);
+        waitForRows();
+        QVERIFY(m_page->rowCount() < kStations);
+        const int fits = std::min(m_page->rowCount(), sightRows() - 2);
+        QTRY_VERIFY2(m_page->list()->rowsInSight().size() >= fits,
+                     qPrintable(u"%1 rows in sight, %2 fit"_s.arg(m_page->list()->rowsInSight().size()).arg(fits)));
+        checkOneWidgetPerRow();
+    }
+
     void aPlayTouchesTwoRows()
     {
         QSignalSpy asked(m_page.get(), &ui::ResultsPage::playRequested);
