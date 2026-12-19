@@ -31,6 +31,18 @@ using namespace Qt::StringLiterals;
 
 namespace tk::ui {
 
+QString leftToRightRun(const QString& text)
+{
+    // LEFT-TO-RIGHT ISOLATE ... POP DIRECTIONAL ISOLATE: drawn, never seen.
+    return text.isEmpty() ? text : QChar(0x2066) + text + QChar(0x2069);
+}
+
+QString ownDirectionRun(const QString& text)
+{
+    // FIRST STRONG ISOLATE ... POP DIRECTIONAL ISOLATE.
+    return text.isEmpty() ? text : QChar(0x2068) + text + QChar(0x2069);
+}
+
 QString plainTip(const QString& text)
 {
     if (!Qt::mightBeRichText(text)) {
@@ -124,7 +136,8 @@ void ElidedLabel::paintEvent(QPaintEvent* /*event*/)
     if (toolTip() != tip) {
         setToolTip(tip);
     }
-    style()->drawItemText(&painter, area, static_cast<int>(alignment()), palette(), isEnabled(), shown,
+    // In its own direction: a cut Arabic name keeps its "..." at its own end.
+    style()->drawItemText(&painter, area, static_cast<int>(alignment()), palette(), isEnabled(), ownDirectionRun(shown),
                           foregroundRole());
 }
 

@@ -2,6 +2,9 @@
 
 ## 0.2.0 (unreleased)
 
+- In a right-to-left window a menu's key reads "Ctrl+," instead of ",+Ctrl", and a cut label keeps
+  an Arabic or Hebrew name in its own direction, with its numbers in place and its "..." at its own
+  end. New leftToRightRun() and ownDirectionRun() for apps that draw such text themselves.
 - Words from outside an app are shown as written: label(), ElidedLabel, list notes, toasts and menu
   headings no longer guess rich text, so a station or song name with tags in it is neither drawn
   bold nor turned into a link or a picture. Markup the app wrote itself still goes through

@@ -27,6 +27,13 @@ enum class State
     Busy,
 };
 
+/// `text` as a run that reads left to right whatever the line around it reads: a key
+/// ("Ctrl+,"), an address. In a right-to-left window "Ctrl+," would otherwise read ",+Ctrl".
+[[nodiscard]] QString leftToRightRun(const QString& text);
+/// `text` as a run in the direction of its own first letter: an Arabic or Hebrew name in an
+/// English window keeps its numbers in place and its "..." at its own end.
+[[nodiscard]] QString ownDirectionRun(const QString& text);
+
 /// Text for a tooltip that shows it as it is written. Tooltips guess rich text, so a station
 /// name or a song title such as "<b>Hits</b>" would be drawn bold or as a link: such text comes
 /// back escaped inside a paragraph that keeps its spaces and lines; text with no tag is returned
