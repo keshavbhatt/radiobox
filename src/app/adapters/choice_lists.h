@@ -40,6 +40,12 @@ inline constexpr int kStationsPerLeast = 3000;
                                   const QSet<QString>& places, int least = kLeastStationsForStyle,
                                   int most = kMostStyles);
 
+/// Whether one of a station's tags names what it plays, by the rules styles() keeps to, with the
+/// places every list knows (the countries, the regions, the cities of the time zones) and the
+/// languages of the world. A station's own cards and Now playing leave the others out.
+/// `ownPlaces` adds the station's own state and country, which no list of the world has.
+[[nodiscard]] bool isStationStyle(const QString& tag, const QStringList& ownPlaces = {});
+
 /// The languages, most used first: spellings and local names of one language made one, places
 /// and tags that are not a language left out.
 [[nodiscard]] QList<Group> languages(const QList<services::catalogue::Facet>& languages,

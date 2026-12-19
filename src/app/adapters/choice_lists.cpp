@@ -70,7 +70,7 @@ const QSet<QString>& generic()
               "black;https;http;www;com;livestream;podcast;podcasts;multilingual;multicultural;ai generated;"
               "entrevistas;la mejor;en todas partes;aqui nomas;piraten;piratenhits;geheimezender;"
               "various genres;news and information;classic;actual;info;national;locale;adult;modern;sans pub;"
-              "non profit;universitaria;srg ssr;only music;online only"_s);
+              "non profit;universitaria;srg ssr;only music;online only;metadata"_s);
     return words;
 }
 
@@ -346,6 +346,25 @@ QList<Group> styles(const QList<cat::Facet>& tags, const QList<cat::Facet>& lang
         it->label = labelFor(it->key);
     }
     return ranked(std::move(groups), least, most);
+}
+
+bool isStationStyle(const QString& tag, const QStringList& ownPlaces)
+{
+    // Built once, on whichever thread asks first: C++ makes that safe.
+    static const QSet<QString> places = placeNames({}, {});
+    static const QSet<QString> spoken = [] {
+        QSet<QString> out;
+        for (int l = QLocale::AnyLanguage + 1; l <= QLocale::LastLanguage; ++l) {
+            out << foldedLabel(QLocale::languageToString(static_cast<QLocale::Language>(l)));
+        }
+        out.remove(QString());
+        return out;
+    }();
+    const QString key = text::key(tag);
+    if (std::ranges::any_of(ownPlaces, [&key](const QString& place) { return text::key(place) == key; })) {
+        return false;
+    }
+    return isStyle(styleOf(key), spoken, places);
 }
 
 QList<Group> languages(const QList<cat::Facet>& languages, const QSet<QString>& places, int least)

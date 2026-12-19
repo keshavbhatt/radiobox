@@ -69,7 +69,7 @@ public:
     /// The words of a stream's facts: "AAC · 192 kbps · 44.1 kHz stereo".
     [[nodiscard]] static QString streamText(const services::StreamFacts& facts, bool withRate);
     /// "jazz,bebop,vocal jazz,swing" as "Jazz, bebop, vocal jazz": the first three.
-    [[nodiscard]] static QString stylesText(const QString& tags);
+    [[nodiscard]] static QString stylesText(const QString& tags, const QStringList& ownPlaces = {});
 
 private:
     void showInBar();

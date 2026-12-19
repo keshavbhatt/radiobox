@@ -19,7 +19,8 @@ namespace radiobox::app::convert {
 /// The two-letter code of a country named as countryName() names it; empty when none is.
 [[nodiscard]] QString countryCode(const QString& name);
 /// "Swing, Jazz" from "swing,jazz,big band": the first two styles, each with a capital.
-[[nodiscard]] QString styleLine(const QString& tags);
+/// `ownPlaces`: the station's state and country, never a style.
+[[nodiscard]] QString styleLine(const QString& tags, const QStringList& ownPlaces = {});
 /// True for a tag that names how the station sends its sound, not what it plays: "hls",
 /// "m3u8", "aac", "mp3", "128k", "320kbps", "stereo". Such tags are not shown as styles.
 [[nodiscard]] bool isFormatTag(const QString& tag);

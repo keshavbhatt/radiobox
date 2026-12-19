@@ -300,9 +300,20 @@ private Q_SLOTS:
         QCOMPARE(PlayerToolsAdapter::stylesText(u"jazz,Bebop, vocal jazz,swing,jazz"_s), u"Jazz, bebop, vocal jazz"_s);
         QCOMPARE(PlayerToolsAdapter::stylesText({}), QString());
         // How a station sends its sound is not a style.
-        QCOMPARE(PlayerToolsAdapter::stylesText(u"hls,m3u8,musique"_s), u"Musique"_s);
+        QCOMPARE(PlayerToolsAdapter::stylesText(u"hls,m3u8,chanson"_s), u"Chanson"_s);
         QCOMPARE(radiobox::app::convert::styleLine(u"aac,jazz,320kbps"_s), u"Jazz"_s);
         QCOMPARE(radiobox::app::convert::styleLine(u"128k,pop, 64 kbps,dance"_s), u"Pop, Dance"_s);
+        // Where a station is, its language and words about the station are no style either: as
+        // Browse leaves them out (real stations read "United states, usa, wi" and
+        // "It, italy, western-europe").
+        QCOMPARE(PlayerToolsAdapter::stylesText(u"united states,usa,wi,jazz"_s), u"Jazz"_s);
+        QCOMPARE(PlayerToolsAdapter::stylesText(u"wisconsin,jazz"_s, {u"Wisconsin"_s}), u"Jazz"_s);
+        QCOMPARE(radiobox::app::convert::styleLine(u"hip hop,metadata"_s), u"Hip hop"_s);
+        QCOMPARE(PlayerToolsAdapter::stylesText(u"it,italy,western-europe,italian,dance"_s), u"Dance"_s);
+        QCOMPARE(radiobox::app::convert::styleLine(u"co,colombia,south-america,salsa,vallenato"_s), u"Salsa, Vallenato"_s);
+        QCOMPARE(radiobox::app::convert::styleLine(u"fm,radio,news,talk"_s), u"News, Talk"_s);
+        // Short styles and decades stay.
+        QCOMPARE(radiobox::app::convert::styleLine(u"rnb,80s,latin"_s), u"Rnb, 80s"_s);
     }
 
     void nowPlayingShowsTheSong()

@@ -1,5 +1,7 @@
 #include "app/adapters/convert.h"
 
+#include "app/adapters/choice_lists.h"
+
 #include <QHash>
 #include <QLocale>
 #include <QRegularExpression>
@@ -78,12 +80,13 @@ bool isFormatTag(const QString& tag)
     return formats.contains(key) || rate.match(key).hasMatch();
 }
 
-QString styleLine(const QString& tags)
+QString styleLine(const QString& tags, const QStringList& ownPlaces)
 {
     QStringList out;
     for (const QString& tag : tags.split(u',', Qt::SkipEmptyParts)) {
         const QString style = capitalised(tag);
-        if (style.isEmpty() || isFormatTag(style) || out.contains(style, Qt::CaseInsensitive)) {
+        if (style.isEmpty() || isFormatTag(style) || !choice_lists::isStationStyle(style, ownPlaces) ||
+            out.contains(style, Qt::CaseInsensitive)) {
             continue;
         }
         out << style;
@@ -119,7 +122,7 @@ ui::model::Station toModel(const services::catalogue::Station& s)
     out.id = s.uuid;
     out.name = s.name.trimmed();
     out.country = countryName(s.countryCode, s.country);
-    out.styles = styleLine(s.tags);
+    out.styles = styleLine(s.tags, {s.state, s.country, out.country});
     out.codec = codecName(s.codec);
     out.bitrate = s.bitrate;
     out.answering = !s.notAnswering;
@@ -135,7 +138,8 @@ ui::model::Station toModel(const services::library::LibraryStation& s)
     out.id = s.uuid.isEmpty() ? ownId(s.id) : s.uuid;
     out.name = s.name.trimmed();
     out.country = countryName(s.countryCode, s.country);
-    out.styles = styleLine(s.tags);
+    // A station the user added shows the style as they typed it.
+    out.styles = s.own ? s.tags.simplified() : styleLine(s.tags, {s.country, out.country});
     out.codec = codecName(s.codec);
     out.bitrate = s.bitrate;
     out.logoFile = s.picture;

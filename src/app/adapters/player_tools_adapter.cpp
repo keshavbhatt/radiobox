@@ -1,5 +1,6 @@
 #include "app/adapters/player_tools_adapter.h"
 
+#include "app/adapters/choice_lists.h"
 #include "app/adapters/convert.h"
 #include "app/adapters/player_adapter.h"
 #include "core/settings/settings.h"
@@ -257,12 +258,13 @@ QString PlayerToolsAdapter::streamText(const services::StreamFacts& facts, bool 
     return parts.join(u" · "_s);
 }
 
-QString PlayerToolsAdapter::stylesText(const QString& tags)
+QString PlayerToolsAdapter::stylesText(const QString& tags, const QStringList& ownPlaces)
 {
     QStringList styles;
     for (const QString& tag : tags.split(u',', Qt::SkipEmptyParts)) {
         const QString style = tag.trimmed().toLower();
-        if (!style.isEmpty() && !convert::isFormatTag(style) && !styles.contains(style)) {
+        if (!style.isEmpty() && !convert::isFormatTag(style) && choice_lists::isStationStyle(style, ownPlaces) &&
+            !styles.contains(style)) {
             styles << style;
         }
         if (styles.size() == kStyles) {
@@ -298,7 +300,7 @@ void PlayerToolsAdapter::readStation()
                       ? country
                       : u"%1, %2"_s.arg(listed->state, country);
         m_language = languagesText(listed->language);
-        m_styles = stylesText(listed->tags);
+        m_styles = stylesText(listed->tags, {listed->state, listed->country, country});
     }
 }
 
