@@ -361,6 +361,7 @@ void StreamResolver::finish(QNetworkReply* reply)
         kind = playlist::kindFromUrl(url);
     }
     if (kind == playlist::Kind::Hls) {
+        Q_EMIT hlsFound(url);
         Q_EMIT resolved(url, {url});
         return;
     }

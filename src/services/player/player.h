@@ -250,6 +250,8 @@ private:
     Failure m_failure = Failure::None;
     /// Addresses mpv could not read, fetched to see whether they are playlists.
     QList<QUrl> m_byContent;
+    /// HLS addresses: by name, by what they sent, and the variants chosen.
+    QList<QUrl> m_hlsUrls;
     bool m_stationReported = false;
     int m_mpvQueued = 0;
     QTimer m_retryTimer;

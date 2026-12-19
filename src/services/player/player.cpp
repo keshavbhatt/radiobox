@@ -83,6 +83,11 @@ Player::Player(QObject* parent)
             return;
         }
         if (streams == QList<QUrl>{playlist} && m_byContent.contains(playlist)) {
+            if (m_hlsUrls.contains(playlist)) {
+                // HLS without the name: played again with the references it needs.
+                load(playlist);
+                return;
+            }
             // Looked at because mpv could not read it, and it is no playlist either.
             attemptFailed(u"the address gives no sound mpv can read"_s, Failure::NotSound);
             return;
@@ -105,6 +110,11 @@ Player::Player(QObject* parent)
                                                                                  : Failure::NoAnswer);
             });
     connect(m_hls, &StreamResolver::variantChosen, this, &Player::onHlsVariant);
+    connect(m_resolver, &StreamResolver::hlsFound, this, [this](const QUrl& url) {
+        if (!m_hlsUrls.contains(url)) {
+            m_hlsUrls.append(url);
+        }
+    });
 }
 
 Player::~Player()
@@ -150,7 +160,8 @@ void Player::ensureStarted()
         {"volume-gain-max", "20"},
         {"network-timeout", "10"},
         // Playlists are opened here (StreamResolver), not by mpv, which first waits for 8 KiB
-        // of every stream to see whether it is one: a second and more on a light stream.
+        // of every stream to see whether it is one: a second and more on a light stream. HLS
+        // needs them to read its pieces, so its loads turn them back on.
         {"access-references", "no"},
         // A tenth of a second of sound tells FFmpeg what a stream is; its default half second
         // is waited for on a stream that sends no burst at the start.
@@ -283,6 +294,7 @@ void Player::play(const Station& station)
     m_failures.clear();
     m_failure = Failure::None;
     m_byContent.clear();
+    m_hlsUrls.clear();
     m_filler->reset();
     m_streamName.clear();
     m_statedBitrate = 0;
@@ -409,9 +421,11 @@ void Player::startCandidate()
 void Player::onHlsVariant(const QUrl& master, const QUrl& variant)
 {
     if ((m_state != State::Connecting && m_state != State::Reconnecting) || m_streamPlayed ||
-        currentUrl() != master || m_candidates.contains(variant)) {
+        currentUrl() != master || m_candidates.contains(variant) || m_hlsUrls.contains(variant)) {
         return;
     }
+    // Known as HLS from here on, and never chosen twice.
+    m_hlsUrls.append(variant);
     qCInfo(lcPlayer) << "HLS master, playing its variant" << variant;
     m_candidates.insert(m_streamIndex, variant);
     load(variant);
@@ -496,7 +510,13 @@ void Player::load(const QUrl& url)
         m_graph = graph;
         m_mpv->setProperty("lavfi-complex", m_graph);
     }
-    m_mpv->command({u"loadfile"_s, url.toString(QUrl::FullyEncoded), u"replace"_s});
+    // HLS reads its pieces through mpv's references, which are off for every other stream.
+    const bool hls = playlist::kindFromUrl(url) == playlist::Kind::Hls || m_hlsUrls.contains(url);
+    QVariantList command{u"loadfile"_s, url.toString(QUrl::FullyEncoded), u"replace"_s};
+    if (hls) {
+        command << u"-1"_s << u"access-references=yes"_s;
+    }
+    m_mpv->command(command);
 }
 
 void Player::onPlaybackRestarted()

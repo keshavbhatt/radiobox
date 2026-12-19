@@ -83,6 +83,8 @@ Q_SIGNALS:
     void resolved(const QUrl& playlist, const QList<QUrl>& streams);
     void failed(const QUrl& playlist, const QString& reason, radiobird::services::StreamResolver::Error error);
     void variantChosen(const QUrl& master, const QUrl& variant);
+    /// What the address sent is HLS (just before resolved() with the address itself).
+    void hlsFound(const QUrl& url);
 
 private:
     void finish(QNetworkReply* reply);
