@@ -436,12 +436,16 @@ void NowPlayingPage::refresh()
     m_website->setEnabled(web);
     // With no station at all, the grey buttons wait for one rather than blame it.
     const bool none = !s.hasStation();
-    m_website->setToolTip(web    ? tk::ui::plainTip(site.host())
-                          : none ? tr("Website, once a station plays")
-                                 : tr("This station has no website"));
-    m_more->setToolTip(none     ? tr("More, once a station plays")
-                       : narrow ? tr("More: search the web, the station's website")
-                                : tr("More"));
+    if (web) {
+        m_website->setToolTip(tk::ui::plainTip(site.host()));
+    } else {
+        m_website->setToolTip(none ? tr("Website, once a station plays") : tr("This station has no website"));
+    }
+    if (none) {
+        m_more->setToolTip(tr("More, once a station plays"));
+    } else {
+        m_more->setToolTip(narrow ? tr("More: search the web, the station's website") : tr("More"));
+    }
     m_more->setAccessibleName(m_more->toolTip());
     m_more->setEnabled(s.hasStation());
     refreshFacts();
