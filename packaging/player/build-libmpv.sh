@@ -102,9 +102,12 @@ meson_build() {  # meson_build <name> <options...>: builds and installs into $de
     meson setup "$work/build/$name" "$work/src/$name" --cross-file "$work/cross.txt" \
         --prefix="$deps" --libdir=lib --buildtype=release -Ddefault_library=static "$@"
     meson compile -C "$work/build/$name" -j "$jobs"
-    meson install -C "$work/build/$name" --quiet
+    DESTDIR="" meson install -C "$work/build/$name" --quiet
 }
 
+# The libraries built on the way (FFmpeg, and on Windows the font and shader libraries) go into
+# $deps whatever DESTDIR says: the snap sets it for libmpv's own install, and mpv looked for
+# FFmpeg in $deps and did not find it there.
 build_ffmpeg() {  # build_ffmpeg <platform> <extra configure options...>
     local platform="$1"; shift
     fetch ffmpeg
@@ -113,7 +116,7 @@ build_ffmpeg() {  # build_ffmpeg <platform> <extra configure options...>
     mapfile -t flags < <(ffmpeg_flags "$platform")
     (cd "$work/build/ffmpeg" &&
         "$work/src/ffmpeg/configure" --prefix="$deps" "${flags[@]}" "$@" &&
-        make -j"$jobs" && make install)
+        make -j"$jobs" && make install DESTDIR=)
 }
 
 licences() {  # licences <dest>: the licence texts of what libmpv carries
