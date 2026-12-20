@@ -12,7 +12,10 @@
 #include <QLineEdit>
 #include <QTimer>
 
+// The heap's numbers and giving memory back are glibc's; elsewhere the census counts objects only.
+#ifdef __GLIBC__
 #include <malloc.h>
+#endif
 
 #include <algorithm>
 #include <memory>
@@ -191,11 +194,16 @@ void census()
         widgets += top->findChildren<QWidget*>().size() + 1;
     }
     objects += qApp->findChildren<QObject*>().size();
+#ifdef __GLIBC__
     const struct mallinfo2 heap = mallinfo2();
     qInfo("perf: census: %lld objects (%lld widgets) under the windows and the application; heap in use %zu kB, "
           "mapped %zu kB, free in the heap %zu kB",
           static_cast<long long>(objects), static_cast<long long>(widgets), heap.uordblks / 1024,
           heap.hblkhd / 1024, heap.fordblks / 1024);
+#else
+    qInfo("perf: census: %lld objects (%lld widgets) under the windows and the application",
+          static_cast<long long>(objects), static_cast<long long>(widgets));
+#endif
 }
 
 } // namespace
@@ -269,7 +277,9 @@ bool openPerfStep(ui::MainWindow& window, const QString& what)
     } else if (name == u"census"_s) {
         census();
     } else if (name == u"trim"_s) {
+#ifdef __GLIBC__
         malloc_trim(0);
+#endif
         census();
     } else {
         return false;
