@@ -12,6 +12,8 @@
 #include <QPushButton>
 #include <QVBoxLayout>
 
+#include <algorithm>
+
 using namespace Qt::StringLiterals;
 using namespace tk::ui;
 
@@ -75,6 +77,7 @@ QWidget* BrowsePage::chipSection(const QString& title, model::ChoiceKind kind, F
     connect(*link, &QPushButton::clicked, this, [this, kind] { Q_EMIT allRequested(kind); });
     column->addLayout(head);
     *row = new FlowRow(section);
+    (*row)->setObjectName(kind == model::ChoiceKind::Country ? u"countryChips"_s : u"languageChips"_s);
     column->addWidget(*row);
     return section;
 }
@@ -82,7 +85,24 @@ QWidget* BrowsePage::chipSection(const QString& title, model::ChoiceKind kind, F
 void BrowsePage::fillChips(FlowRow* row, model::ChoiceKind kind, int count, bool withCounts)
 {
     row->clear();
-    for (const model::Choice& choice : m_catalogue.choices(kind, count)) {
+    QList<model::Choice> choices = m_catalogue.choices(kind, count);
+    // The user's own country first (Settings, else the desktop's region), then the largest.
+    if (kind == model::ChoiceKind::Country && !m_catalogue.homeCountryCode().isEmpty()) {
+        const QString home = m_catalogue.homeCountryCode();
+        const auto same = [&home](const model::Choice& c) { return c.key.compare(home, Qt::CaseInsensitive) == 0; };
+        if (const auto at = std::ranges::find_if(choices, same); at != choices.end()) {
+            std::rotate(choices.begin(), at, at + 1);
+        } else {
+            const QList<model::Choice> every = m_catalogue.choices(kind);
+            if (const auto found = std::ranges::find_if(every, same); found != every.end()) {
+                choices.prepend(*found);
+                if (choices.size() > count) {
+                    choices.removeLast();
+                }
+            }
+        }
+    }
+    for (const model::Choice& choice : std::as_const(choices)) {
         const QString words = withCounts ? choice.label + u' ' + number(choice.count) : choice.label;
         QPushButton* chip = button(words, tk::ui::Kind::Default, Size::Default, {}, row);
         connect(chip, &QPushButton::clicked, this,

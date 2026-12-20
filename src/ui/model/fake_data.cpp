@@ -244,12 +244,23 @@ void FakeCatalogue::setSettingUp(bool settingUp)
 
 QString FakeCatalogue::homeCountry() const
 {
-    return u"India"_s;
+    for (const ChoiceRow& row : kCountries) {
+        if (QString::fromUtf16(row.key) == m_homeCode) {
+            return QString::fromUtf16(row.label);
+        }
+    }
+    return {};
+}
+
+void FakeCatalogue::setHomeCountryCode(const QString& code)
+{
+    m_homeCode = code;
+    Q_EMIT changed();
 }
 
 QString FakeCatalogue::homeCountryCode() const
 {
-    return u"IN"_s;
+    return m_homeCode;
 }
 
 Stations FakeCatalogue::popularIn(const QString& country, int count) const

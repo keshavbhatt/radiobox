@@ -12,6 +12,7 @@
 #include "ui/pages/browse_page.h"
 #include "ui/pages/results_page.h"
 #include "ui/parts/choice_box.h"
+#include "ui/parts/flow_row.h"
 #include "ui/shell/main_window.h"
 #include "ui/shell/top_bar.h"
 
@@ -264,6 +265,26 @@ private Q_SLOTS:
         QVERIFY(w.window.topBar()->search()->text().isEmpty());
         w.window.goBack();
         QCOMPARE(w.window.currentPlace(), int(MainWindow::Browse));
+    }
+
+    // The user's own country leads By country, whatever its size (owner, 2026-12-20).
+    void theHomeCountryComesFirst()
+    {
+        Window w;
+        w.window.openPlace(MainWindow::Browse);
+        const auto first = [&w] {
+            for (const FlowRow* row : w.window.browsePage()->findChildren<FlowRow*>()) {
+                if (row->objectName() == u"countryChips" && !row->parts().isEmpty()) {
+                    return qobject_cast<QPushButton*>(row->parts().constFirst())->text();
+                }
+            }
+            return QString();
+        };
+        QCOMPARE(first(), u"India 4,180"_s);
+        w.data.catalogue()->setHomeCountryCode(u"JP"_s);
+        QCoreApplication::processEvents();
+        QCOMPARE(first(), u"Japan 640"_s);
+        w.faultless();
     }
 
     // Filters chosen on one search stay for the next: when they are why nothing is found, the

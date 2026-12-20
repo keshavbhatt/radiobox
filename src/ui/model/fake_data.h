@@ -28,6 +28,8 @@ public:
     void setSettingUp(bool settingUp);
     [[nodiscard]] QString homeCountry() const override;
     [[nodiscard]] QString homeCountryCode() const override;
+    /// For tests: another home country, by its code; changed() follows.
+    void setHomeCountryCode(const QString& code);
     [[nodiscard]] Stations popularIn(const QString& country, int count) const override;
     [[nodiscard]] Stations trending(int count) const override;
     [[nodiscard]] QList<Style> topStyles(int count) const override;
@@ -52,6 +54,7 @@ public:
 
 private:
     bool m_settingUp = false;
+    QString m_homeCode = QStringLiteral("IN");
     [[nodiscard]] QStringList keysFor(const SearchQuery& query) const;
 
     bool m_firstStart = false;
