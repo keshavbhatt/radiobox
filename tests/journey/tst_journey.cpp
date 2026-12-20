@@ -495,6 +495,8 @@ private Q_SLOTS:
         STEP(j.pick(u"Move to a folder"_s), u"the menu offers Move to a folder"_s);
         STEP(QTest::qWaitFor([&] { return j.menu() != nullptr; }, 2000), u"the folders open"_s);
         STEP(j.pick(u"Evening"_s), u"the folder can be chosen"_s);
+        // The folders are made anew with the new count: the one to click is the new one.
+        STEP(j.waitFor(u"Evening 1"_s, 5000, Match::Exact), u"the folder counts the station moved"_s);
         STEP(j.use(u"Evening"_s, Match::StartsWith), u"the folder opens"_s);
         STEP(j.waitFor(fromCard), u"the folder holds the station moved"_s);
         // Rename the folder, from "..." beside the folders or the Menu key on its name.
