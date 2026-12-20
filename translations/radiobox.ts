@@ -391,6 +391,14 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Play a station to keep it in Favourites.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Play a station to edit it.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Radiobox keeps playing</source>
         <translation type="unfinished"></translation>
     </message>

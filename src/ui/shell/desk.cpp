@@ -215,6 +215,8 @@ void Desk::run(shortcuts::Command command, int index)
     case Command::AddToFavourites:
         if (state.hasStation()) {
             m_window.changeFavourite(state.station, !m_library.isFavourite(state.station.id));
+        } else {
+            m_window.toast(tr("Play a station to keep it in Favourites."));
         }
         break;
     case Command::AddStation:
@@ -223,6 +225,8 @@ void Desk::run(shortcuts::Command command, int index)
     case Command::Edit:
         if (state.hasStation()) {
             m_window.openEditStation(state.station);
+        } else {
+            m_window.toast(tr("Play a station to edit it."));
         }
         break;
     case Command::SearchHistory: {

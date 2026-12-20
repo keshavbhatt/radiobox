@@ -603,6 +603,29 @@ private Q_SLOTS:
                  qPrintable(shown().join(u", ")));
     }
 
+    // Ctrl+D and F2 work on the station in the bar; with none there they say so, not nothing.
+    void stationKeysWithNoStationSayWhy()
+    {
+        Window w;
+        const auto shown = [&w] {
+            QStringList out;
+            for (const tk::ui::Toast* toast : w.window.findChildren<tk::ui::Toast*>()) {
+                if (toast->isVisible()) {
+                    out << toast->text();
+                }
+            }
+            return out;
+        };
+        w.data.player()->setState(model::PlayingState{});
+        QVERIFY(!w.data.player()->state().hasStation());
+        w.desk().run(shortcuts::Command::AddToFavourites);
+        QCoreApplication::processEvents();
+        QVERIFY2(shown().contains(u"Play a station to keep it in Favourites."_s), qPrintable(shown().join(u", ")));
+        w.desk().run(shortcuts::Command::Edit);
+        QCoreApplication::processEvents();
+        QVERIFY2(shown().contains(u"Play a station to edit it."_s), qPrintable(shown().join(u", ")));
+    }
+
     // Record is in a station's menu only for the station that plays, and it works.
     void stationMenuRecordsOnlyThePlayingStation()
     {
