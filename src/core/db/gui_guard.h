@@ -4,7 +4,8 @@
 
 namespace radiobox::core::db {
 
-/// The longest a database call may hold the window's thread, in ms.
+/// The longest a database call may hold the window's thread, in ms; RADIOBOX_DB_BUDGET_MS
+/// gives another (the Windows CI, where every file write is scanned).
 inline constexpr int kGuiBudgetMs = 5;
 
 /// Times a database call. One that runs on the window's thread for longer than kGuiBudgetMs is

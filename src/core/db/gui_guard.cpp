@@ -62,7 +62,12 @@ void GuiGuard::finish()
         return;
     }
     active.removeOne(this);
-    if (const qint64 ms = m_clock.elapsed(); ms > kGuiBudgetMs) {
+    static const int budget = [] {
+        bool ok = false;
+        const int given = qEnvironmentVariableIntValue("RADIOBOX_DB_BUDGET_MS", &ok);
+        return ok && given > 0 ? given : kGuiBudgetMs;
+    }();
+    if (const qint64 ms = m_clock.elapsed(); ms > budget) {
         qCWarning(lcGui, "database call on the window's thread took %lld ms: %s", ms, m_what);
     }
     m_clock.invalidate();

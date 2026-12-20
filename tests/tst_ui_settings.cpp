@@ -116,8 +116,12 @@ private Q_SLOTS:
                 switches << s;
             }
         }
-        // Playback 4, Recording 2, Stations 6, Desktop 5.
+        // Playback 4, Recording 2, Stations 6, Desktop 5 (3 on Windows: FEATURES W1).
+#ifdef Q_OS_WIN
+        QCOMPARE(switches.size(), 15);
+#else
         QCOMPARE(switches.size(), 17);
+#endif
         for (tk::ui::Switch* s : std::as_const(switches)) {
             const auto option = static_cast<Option>(s->property("option").toInt());
             const QString key = app::OptionsAdapter::keyOf(option).toString();

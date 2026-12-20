@@ -101,6 +101,8 @@ jobs:
           QT_QPA_FONTDIR: C:/Windows/Fonts
           # Each journey step is logged as it is tried, so a step that hangs is named.
           RADIOBOX_JOURNEY_TRACE: "1"
+          # Defender scans every file write on the runner: a one-row write can take 7 ms there.
+          RADIOBOX_DB_BUDGET_MS: "25"
         run: ctest --test-dir build --output-on-failure
 
       - name: Package (MSIX)
