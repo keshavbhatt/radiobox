@@ -8,6 +8,17 @@
 #include <memory>
 #include <type_traits>
 
+#ifdef Q_OS_WIN
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#include <objbase.h>
+#undef small
+#endif
+
 using namespace Qt::StringLiterals;
 
 namespace radiobox::services {
@@ -37,6 +48,17 @@ const MpvLibrary* MpvLibrary::instance()
         std::unique_ptr<MpvLibrary> library(new MpvLibrary);
         const QString error = library->open();
         if (error.isEmpty()) {
+#ifdef Q_OS_WIN
+            // mpv's Windows sound output keeps its device watcher in the multithreaded COM
+            // apartment, set up by mpv's own thread. The last player is torn down on a pool
+            // thread after that thread has gone, and with nobody else in the apartment it was
+            // closed by then: the teardown called into a freed object and the app crashed.
+            // Held for the rest of the run, the apartment outlives every player.
+            CO_MTA_USAGE_COOKIE apartment = nullptr;
+            if (FAILED(CoIncrementMTAUsage(&apartment))) {
+                qCWarning(lcPlayer) << "could not keep the COM apartment open for the player";
+            }
+#endif
             qCInfo(lcPlayer) << "player library" << library->fileName();
             return library;
         }

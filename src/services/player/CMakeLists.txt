@@ -38,3 +38,7 @@ qt_add_library(radiobox_player STATIC
 radiobox_set_warnings(radiobox_player)
 target_include_directories(radiobox_player SYSTEM PUBLIC "${PROJECT_SOURCE_DIR}/libs/mpv/include")
 target_link_libraries(radiobox_player PUBLIC radiobox_core Qt6::Network)
+if(WIN32)
+    # CoIncrementMTAUsage (mpv_library.cpp)
+    target_link_libraries(radiobox_player PRIVATE ole32)
+endif()

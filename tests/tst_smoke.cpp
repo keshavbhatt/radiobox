@@ -1,3 +1,4 @@
+#include "send_to_primary.h"
 #include "core/app_paths.h"
 #include "core/profile.h"
 #include "core/settings/settings.h"
@@ -45,7 +46,7 @@ private Q_SLOTS:
         for (const QString& path :
              {core::paths::dataDir(), core::paths::cacheDir(), core::paths::settingsFile()}) {
             QVERIFY2(path.contains(u"/ktechpit/radiobox-smoke"_s), qPrintable(path));
-            QVERIFY2(path.contains(u".qttest"_s), qPrintable(path));
+            QVERIFY2(path.contains(u"qttest"_s), qPrintable(path)); // .qttest, or qttest on Windows
         }
     }
 
@@ -100,7 +101,7 @@ private Q_SLOTS:
         const core::SingleInstance second(key);
         QVERIFY(second.isSecondary());
         QVERIFY(!second.isPrimary());
-        QVERIFY(second.sendToPrimary(QJsonObject{{u"command"_s, u"activate"_s}}));
+        QVERIFY(sendFromASecondStart(second, QJsonObject{{u"command"_s, u"activate"_s}}));
         QTRY_COMPARE(received.count(), 1);
         QCOMPARE(received.first().first().toJsonObject().value(u"command"_s).toString(), u"activate"_s);
 
@@ -109,7 +110,7 @@ private Q_SLOTS:
         raw.connectToServer(key);
         QVERIFY(raw.waitForConnected(2000));
         raw.write("not json\n[1,2]\n{\"command\":\"play\",\"url\":\"https://example.org/a\"}\n");
-        QVERIFY(raw.waitForBytesWritten(2000));
+        // Not waited for here: on Windows the line leaves only as the first start reads it.
         QTRY_COMPARE(received.count(), 2);
         QCOMPARE(received.last().first().toJsonObject().value(u"command"_s).toString(), u"play"_s);
         raw.disconnectFromServer();

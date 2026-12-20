@@ -11,6 +11,7 @@
 #include <QListView>
 #include <QMenu>
 #include <QSignalSpy>
+#include <QDir>
 #include <QTemporaryDir>
 #include <QTest>
 
@@ -209,7 +210,10 @@ int main(int argc, char** argv)
         return 1;
     }
     screen.close();
-    qputenv("QT_QPA_PLATFORM", QByteArray("offscreen:configfile=" + screen.fileName().toLocal8Bit()));
+    // Named from the folder it is in: Qt splits the platform's options at every colon, so a
+    // Windows path (C:/...) would be cut at its drive.
+    QDir::setCurrent(dir.path());
+    qputenv("QT_QPA_PLATFORM", "offscreen:configfile=screen.json");
     QApplication app(argc, argv);
     TestUiChoiceBox test;
     return QTest::qExec(&test, argc, argv);

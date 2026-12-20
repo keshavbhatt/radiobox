@@ -69,6 +69,9 @@ class TstDesktop : public QObject
 private Q_SLOTS:
     void aSignalQuitsWhileTheWindowWouldCloseToTheTray()
     {
+#ifndef Q_OS_UNIX
+        QSKIP("A session ends an app with a signal only on Linux");
+#endif
         Window w;
         QVERIFY(w.options.value(model::Option::CloseToTray).toBool());
         app::quitOnSignals(*qApp);

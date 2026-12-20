@@ -598,7 +598,11 @@ private Q_SLOTS:
         QVERIFY(write(samePid, QByteArray(2048, 'd')));
         QVERIFY(write(other, QByteArray(1024, 'e')));
         const QDateTime hourAgo = QDateTime::currentDateTime().addSecs(-3600);
-        for (const QString& file : {old, live, empty, samePid, other, otherRun.fileName()}) {
+        QStringList aged{old, live, empty, samePid, other};
+#ifndef Q_OS_WIN
+        aged << otherRun.fileName(); // Windows keeps a held lock file shut to everyone else
+#endif
+        for (const QString& file : std::as_const(aged)) {
             QFile f(file);
             QVERIFY(f.open(QIODevice::ReadWrite));
             QVERIFY(f.setFileTime(hourAgo, QFileDevice::FileModificationTime));

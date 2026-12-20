@@ -56,7 +56,7 @@ private:
         if (!c.open(path)) {
             return false;
         }
-        for (const QString& statement : QString::fromUtf8(file.readAll()).split(u";\n"_s)) {
+        for (const QString& statement : QString::fromUtf8(file.readAll()).replace(u"\r\n"_s, u"\n"_s).split(u";\n"_s)) {
             QString code;
             for (const QString& line : statement.split(u'\n')) {
                 if (!line.trimmed().startsWith(u"--"_s)) {

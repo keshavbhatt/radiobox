@@ -97,14 +97,20 @@ QImage artOf(const QString& file)
     station.logoFile = file;
     ui::StationArt art(64);
     art.resize(art.sizeHint());
+    // The station's tile, shown until the file is read: the logo is in once the art differs.
+    // (Its initials alone can make the centre differ from the edge, with a system's fonts.)
+    ui::model::Station bare = station;
+    bare.logoFile.clear();
+    art.setStation(bare);
+    const QImage tile = art.grab().toImage();
     art.setStation(station);
     art.grab();
     // The file is read away from the window's thread.
     QImage shot;
-    for (int i = 0; i < 100; ++i) {
+    for (int i = 0; i < 250; ++i) {
         QTest::qWait(20);
         shot = art.grab().toImage();
-        if (shot.pixelColor(shot.width() / 2, shot.height() / 2) != shot.pixelColor(shot.width() / 2, 2)) {
+        if (shot != tile) {
             break;
         }
     }

@@ -2,6 +2,7 @@
 // to the tray with its note, quitting when there is no tray, a second start bringing the window
 // back, the keys set from the one shortcut table that the sheet shows, and the main menu's sheets.
 
+#include "send_to_primary.h"
 #include "core/single_instance.h"
 #include "tk/ui/overlays.h"
 #include "tk/ui/shared.h"
@@ -272,7 +273,7 @@ private Q_SLOTS:
         QVERIFY(!w.window.isVisible());
         radiobox::core::SingleInstance second(key);
         QVERIFY(second.isSecondary());
-        QVERIFY(second.sendToPrimary(QJsonObject{{u"command"_s, u"activate"_s}}));
+        QVERIFY(sendFromASecondStart(second, QJsonObject{{u"command"_s, u"activate"_s}}));
         QTRY_VERIFY(w.window.isVisible());
     }
 

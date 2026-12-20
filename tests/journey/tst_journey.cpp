@@ -3,6 +3,7 @@
 // (RADIOBOX_JOURNEY_INPUT=keys), on the real station list when the run is given a copy
 // (RADIOBOX_JOURNEY_CATALOGUE) and on the invented stations otherwise.
 
+#include "../send_to_primary.h"
 #include "journey.h"
 #include "journey_app.h"
 
@@ -995,7 +996,7 @@ private Q_SLOTS:
         });
         core::SingleInstance second(key);
         STEP(second.isSecondary(), u"a second start finds the first"_s);
-        STEP(second.sendToPrimary(QJsonObject{{u"command"_s, u"activate"_s}}), u"it asks the first to show"_s);
+        STEP(sendFromASecondStart(second, QJsonObject{{u"command"_s, u"activate"_s}}), u"it asks the first to show"_s);
         STEP(QTest::qWaitFor([&] { return app.window().isVisible(); }, 3000), u"the first window shows"_s);
         // Quit.
         QSignalSpy quits(&desk, &ui::Desk::quitRequested);
@@ -1099,6 +1100,9 @@ int main(int argc, char* argv[])
         qputenv("LANG", "en_IN.UTF-8");
     }
 
+    // Qt's own file boxes, which the journeys find and fill: Windows' native ones are not widgets
+    // and wait for a person, offscreen too.
+    QCoreApplication::setAttribute(Qt::AA_DontUseNativeDialogs);
     QApplication app(argc, argv);
     QCoreApplication::setOrganizationName(u"ktechpit"_s);
     QCoreApplication::setOrganizationDomain(u"ktechpit.com"_s);
