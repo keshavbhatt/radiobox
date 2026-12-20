@@ -20,6 +20,7 @@
 #include "ui/parts/rows.h"
 #include "ui/player/alarm_sheet.h"
 #include "ui/player/equalizer_panel.h"
+#include "ui/player/small_player.h"
 #include "ui/player/player_screens.h"
 #include "ui/player/sleep_menu.h"
 #include "ui/shell/desk.h"
@@ -706,6 +707,23 @@ private Q_SLOTS:
         screens.openSleepTime();
         check(u"Sleep time"_s, sheetOf());
         closeIt(sheetOf());
+        w.desk().openWelcome(true);
+        check(u"Welcome"_s, sheetOf());
+        closeIt(sheetOf());
+        player::SmallPlayer* small = screens.openSmallPlayer();
+        QVERIFY(small != nullptr);
+        small->activateWindow();
+        QCoreApplication::processEvents();
+        if (QApplication::focusWidget() == nullptr || !small->isAncestorOf(QApplication::focusWidget())) {
+            for (QWidget* each : small->findChildren<QWidget*>()) {
+                if ((each->focusPolicy() & Qt::TabFocus) != 0 && each->isVisible()) {
+                    each->setFocus(Qt::TabFocusReason);
+                    break;
+                }
+            }
+        }
+        check(u"Small player"_s, small);
+        small->close();
         // Settings is the shared sheet: its pages are a column beside their contents, read one
         // column after the other, which this measure would count as going back.
     }
