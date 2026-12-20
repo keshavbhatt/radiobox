@@ -45,10 +45,19 @@ constexpr int kLiveGap = 6;
 /// Rows the empty list keeps room for while it fills.
 constexpr int kEmptyStretch = 1;
 
-/// Words in typographic quotes, as the mocks write a search.
+/// Words in typographic quotes, as the mocks write a search. Quotes typed round the words are
+/// left out, so "rock" typed with its quotes is not shown twice quoted.
 QString quoted(const QString& text)
 {
-    return u"\u201c"_s + text + u"\u201d"_s;
+    static const QString marks = u"\"'\u201c\u201d\u2018\u2019\u00ab\u00bb"_s;
+    QStringView words(text);
+    while (!words.isEmpty() && marks.contains(words.front())) {
+        words = words.sliced(1);
+    }
+    while (!words.isEmpty() && marks.contains(words.back())) {
+        words.chop(1);
+    }
+    return u"\u201c"_s + words.toString() + u"\u201d"_s;
 }
 
 } // namespace

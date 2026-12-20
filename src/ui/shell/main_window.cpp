@@ -573,7 +573,8 @@ void MainWindow::askDeleteFolder(const QString& folderId)
 
 void MainWindow::search(const QString& text)
 {
-    if (text.trimmed().isEmpty()) {
+    // Search reads words, runs of letters and digits: "-" or "*" alone would find every station.
+    if (std::none_of(text.cbegin(), text.cend(), [](QChar c) { return c.isLetterOrNumber(); })) {
         // The field was emptied: back to where the search started.
         if (currentPlace() == Results && m_results->query().text.trimmed().size() > 0) {
             m_results->setText(text);

@@ -92,6 +92,9 @@ private Q_SLOTS:
 
         w.type(u"jazz "_s);
         QCOMPARE(w.window.currentPlace(), int(MainWindow::Results));
+        // Quotes typed round the words are not shown inside the heading's own.
+        w.type(u"\"cellar jazz\""_s);
+        QCOMPARE(w.results()->titleText(), u"\u201ccellar jazz\u201d"_s);
 
         w.type({});
         QCOMPARE(w.window.currentPlace(), int(MainWindow::Browse));

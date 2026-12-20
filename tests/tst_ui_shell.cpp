@@ -24,6 +24,7 @@
 #include "ui/shell/desk.h"
 #include "ui/shell/info_sheets.h"
 #include "ui/shell/main_window.h"
+#include "ui/shell/top_bar.h"
 #include "ui/shell/page_motion.h"
 #include "ui/shell/shortcuts.h"
 #include "ui/shell/tray.h"
@@ -601,6 +602,21 @@ private Q_SLOTS:
         QCoreApplication::processEvents();
         QVERIFY2(shown().contains(u"Keep stations with their heart to step through them."_s),
                  qPrintable(shown().join(u", ")));
+    }
+
+    // A search with no letter or digit has nothing to look for: it is not a list of every station.
+    void aSearchWithoutWordsSearchesNothing()
+    {
+        Window w;
+        w.window.openPlace(MainWindow::Browse);
+        Q_EMIT w.window.topBar()->searchChanged(u"-"_s);
+        QCOMPARE(w.window.currentPlace(), int(MainWindow::Browse));
+        Q_EMIT w.window.topBar()->searchChanged(u"rock"_s);
+        QCOMPARE(w.window.currentPlace(), int(MainWindow::Results));
+        Q_EMIT w.window.topBar()->searchChanged(u"*"_s);
+        QCOMPARE(w.window.currentPlace(), int(MainWindow::Browse));
+        Q_EMIT w.window.topBar()->searchChanged(u"100%"_s);
+        QCOMPARE(w.window.currentPlace(), int(MainWindow::Results));
     }
 
     // Ctrl+D and F2 work on the station in the bar; with none there they say so, not nothing.
