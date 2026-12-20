@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Fails when the window's code draws with a colour or a size of its own where ktechpit-style
 has a token: hex colours, QColor from numbers, Qt's named colours, raw pixel sizes in calls that
-size or place a widget, and font sizes set by number. ui_lint.py checks spacing and margins.
+size or place a widget, font sizes set by number, and a focus look drawn from
+hasFocus() (it would show after a click). ui_lint.py checks spacing and margins.
 
     tests/ui_literals.py src/ui
 """
@@ -28,6 +29,8 @@ CHECKS = [
     (re.compile(r"\bset(Point|Pixel)Size(F)?\(\s*\d"), "a font size by number"),
     (re.compile(r"\bQSize\(\s*\d+\s*,\s*\d"), "a size in px"),
     (re.compile(r"\bsetStyleSheet\("), "a style sheet of its own"),
+    # A focus look follows the keyboard only: tk::ui::showsFocusRing(), not hasFocus().
+    (re.compile(r"hasFocus\(\)\s*\?|State_HasFocus"), "a focus look shown on a click too"),
 ]
 
 

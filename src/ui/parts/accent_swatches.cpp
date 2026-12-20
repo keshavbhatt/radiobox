@@ -58,8 +58,10 @@ protected:
         const QPointF middle = box.center();
         const qreal ring = tk::ui::scaled(kRing);
         // The chosen one ringed in the text's colour; the one the keys are on, in the focus colour.
-        if (isChecked() || hasFocus()) {
-            p.setPen(QPen(hasFocus() ? t.focus : t.text, ring));
+        // The focus colour only when the keyboard brought it: a click shows the choice alone.
+        const bool keyed = tk::ui::showsFocusRing(this);
+        if (isChecked() || keyed) {
+            p.setPen(QPen(keyed ? t.focus : t.text, ring));
             p.setBrush(Qt::NoBrush);
             const qreal r = (box.width() - ring) / 2.0;
             p.drawEllipse(middle, r, r);
