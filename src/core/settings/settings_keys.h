@@ -29,6 +29,7 @@ inline constexpr QStringView kAlarm = u"desk/alarm";
 inline constexpr QStringView kPlayLastStation = u"playback/playLastStation";
 inline constexpr QStringView kSongCovers = u"stations/songCovers";
 inline constexpr QStringView kFavouritesView = u"library/favouritesView";
+inline constexpr QStringView kHistoryView = u"library/historyView";
 inline constexpr QStringView kStartVolume = u"playback/startVolume";
 inline constexpr QStringView kDailyUpdate = u"stations/dailyUpdate";
 inline constexpr QStringView kHomeCountry = u"stations/homeCountry";
@@ -71,6 +72,7 @@ inline constexpr std::array kAll{kTheme,
                                  kPlayLastStation,
                                  kSongCovers,
                                  kFavouritesView,
+                                 kHistoryView,
                                  kStartVolume,
                                  kDailyUpdate,
                                  kHomeCountry,

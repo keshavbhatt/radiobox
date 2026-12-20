@@ -64,13 +64,13 @@ HistoryPage::HistoryPage(model::Library& library, model::Player& player, QWidget
     : Page(tr("History"), parent)
     , m_library(library)
     , m_player(player)
-    , m_search(searchField(tr("Search songs"), {}, this))
-    , m_searchButton(iconButton(u"search"_s, tr("Search songs"), QKeySequence(Qt::CTRL | Qt::Key_F),
+    , m_search(searchField(tr("Search stations"), {}, this))
+    , m_searchButton(iconButton(u"search"_s, tr("Search stations"), QKeySequence(Qt::CTRL | Qt::Key_F),
                                 tk::ui::Kind::Flat, Size::Default, this))
     , m_export(button(tr("Export..."), tk::ui::Kind::Default, Size::Default, u"upload"_s, this))
     , m_more(iconButton(u"ellipsis"_s, tr("More"), {}, tk::ui::Kind::Default, Size::Default, this))
     , m_clear(button(tr("Clear history..."), tk::ui::Kind::Default, Size::Default, u"trash"_s, this))
-    , m_views(new SegmentBox({tr("Songs"), tr("Stations")}, 0, nullptr, widget()))
+    , m_views(new SegmentBox({tr("Stations"), tr("Songs")}, 0, nullptr, widget()))
     , m_list(new QWidget(widget()))
     , m_rows(new RecycleList([this](int kind, QWidget* holder) { return makeRow(kind, holder); },
                              [this](QWidget* row, int index) { fillRow(row, index); }, m_list))
@@ -78,6 +78,10 @@ HistoryPage::HistoryPage(model::Library& library, model::Player& player, QWidget
                              tr("Radiobox notes each song a station plays, so you can find it again. The list "
                                 "stays on this computer."),
                              EmptyKind::Neutral, widget()))
+    , m_emptyStations(new EmptyState(u"radio"_s, tr("No stations yet"),
+                                     tr("Radiobox keeps the stations you play, so you can go back to one. The list "
+                                        "stays on this computer."),
+                                     EmptyKind::Neutral, widget()))
 {
     setObjectName(u"historyPage"_s);
     m_search->setFixedWidth(scaled(kSearchWide));
@@ -105,20 +109,23 @@ HistoryPage::HistoryPage(model::Library& library, model::Player& player, QWidget
     bar->addStretch(1);
     m_views->setAccessibleName(tr("Show"));
     connect(m_views, &SegmentBox::currentChanged, this,
-            [this](int index) { setView(index == 0 ? View::Songs : View::Stations); });
+            [this](int index) { setView(index == 0 ? View::Stations : View::Songs); });
 
     auto* holder = new QVBoxLayout(m_list);
     holder->setContentsMargins(Shelf::bleed(), 0, Shelf::bleed(), 0);
     holder->addWidget(m_rows);
     m_rows->setKinds([this](int index) { return m_shown.entries.value(index).kind; });
 
-    QPushButton* browse = button(tr("Browse stations"), tk::ui::Kind::Primary, Size::Default, u"compass"_s);
-    connect(browse, &QPushButton::clicked, this, &HistoryPage::browseRequested);
-    m_empty->addAction(browse);
+    for (EmptyState* empty : {m_emptyStations, m_empty}) {
+        QPushButton* browse = button(tr("Browse stations"), tk::ui::Kind::Primary, Size::Default, u"compass"_s);
+        connect(browse, &QPushButton::clicked, this, &HistoryPage::browseRequested);
+        empty->addAction(browse);
+    }
 
     body()->addLayout(bar);
     body()->addWidget(m_list);
     body()->addWidget(m_empty, 1);
+    body()->addWidget(m_emptyStations, 1);
     body()->addStretch(0);
 
     connect(&m_library, &model::Library::historyDaysAnswered, this, &HistoryPage::takeDays);
@@ -137,6 +144,7 @@ HistoryPage::HistoryPage(model::Library& library, model::Player& player, QWidget
     });
     // Nothing, not "No songs yet", until the history is read; past 300 ms, a ring with words.
     m_empty->hide();
+    m_emptyStations->hide();
     m_reading = busyLine(tr("Reading your history..."), true, widget());
     m_reading->hide();
     body()->addWidget(m_reading, 1);
@@ -169,11 +177,12 @@ void HistoryPage::setView(View view)
         return;
     }
     m_view = view;
-    m_views->setCurrent(view == View::Songs ? 0 : 1);
+    m_views->setCurrent(view == View::Stations ? 0 : 1);
     m_search->clear();
     m_search->setPlaceholderText(view == View::Songs ? tr("Search songs") : tr("Search stations"));
     m_searchButton->setToolTip(tk::ui::plainTip(m_search->placeholderText()));
     rebuild();
+    Q_EMIT viewChanged(view);
 }
 
 QString HistoryPage::dayText(const QDate& day, const QDate& today)
@@ -310,7 +319,8 @@ void HistoryPage::swapIn()
     m_rows->setCount(static_cast<int>(m_shown.entries.size()));
     showCount();
     const bool none = m_shown.entries.isEmpty() && m_shown.search.isEmpty();
-    m_empty->setVisible(none);
+    m_empty->setVisible(none && m_shown.songs);
+    m_emptyStations->setVisible(none && !m_shown.songs);
     m_list->setVisible(!none);
     // With nothing kept there is nothing to search, save or clear.
     m_none = none;
@@ -452,7 +462,7 @@ QList<StationRow*> HistoryPage::stationRows() const
 
 bool HistoryPage::isEmpty() const
 {
-    return m_empty->isVisibleTo(this);
+    return m_empty->isVisibleTo(this) || m_emptyStations->isVisibleTo(this);
 }
 
 void HistoryPage::openMoreMenu()

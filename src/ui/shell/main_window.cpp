@@ -187,7 +187,11 @@ MainWindow::MainWindow(const Sources& sources, QWidget* parent)
     connect(nowPlaying, &player::NowPlayingPage::backRequested, this, &MainWindow::goBack);
     connect(m_home, &HomePage::playRequested, &m_player, &model::Player::play);
     connect(m_home, &HomePage::stationMenuRequested, this, &MainWindow::openStationMenu);
-    connect(m_home, &HomePage::historyRequested, this, [this] { openPlace(History); });
+    // Show all under Recently played: the stations played, whichever list History showed last.
+    connect(m_home, &HomePage::historyRequested, this, [this] {
+        m_history->setView(HistoryPage::View::Stations);
+        openPlace(History);
+    });
     connect(m_home, &HomePage::favouritesRequested, this, [this] { openPlace(Favourites); });
     connect(m_home, &HomePage::browseRequested, this, [this] { openPlace(Browse); });
     connect(m_home, &HomePage::listRequested, this, &MainWindow::openResults);
@@ -611,7 +615,11 @@ void MainWindow::showState()
 {
     const model::PlayingState state = m_player.state();
     m_bar->setState(state, state.hasStation() && m_library.isFavourite(state.station.id));
-    m_bar->setFavouritesKept(m_library.favouriteCount({}));
+    const model::Stations favourites = m_library.favourites();
+    // As the player steps: from the station in the bar, playing or not.
+    const QString& at = state.station.id;
+    m_bar->setFavouriteSteps(static_cast<int>(favourites.size()), model::favouriteStepName(favourites, at, -1),
+                             model::favouriteStepName(favourites, at, 1));
     const QString playing = state.isActive() ? state.station.id : QString();
     // The taskbar shows the title: what plays, then the app; the app alone when nothing plays.
     if (state.isActive() && state.station.isValid()) {

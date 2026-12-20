@@ -79,6 +79,14 @@ struct Style
 
 using Stations = QList<Station>;
 
+/// The favourite Previous (`by` -1) or Next (`by` 1) plays after the station `playingId`, round
+/// the list: from a station that is not a favourite, Next is the first and Previous the last.
+/// -1 with no favourites.
+[[nodiscard]] qsizetype favouriteStep(const Stations& favourites, const QString& playingId, int by);
+/// The name of that favourite, for the button's tooltip; empty with none, or when it is the
+/// station playing (the only favourite).
+[[nodiscard]] QString favouriteStepName(const Stations& favourites, const QString& playingId, int by);
+
 } // namespace radiobox::ui::model
 
 Q_DECLARE_METATYPE(radiobox::ui::model::Station)

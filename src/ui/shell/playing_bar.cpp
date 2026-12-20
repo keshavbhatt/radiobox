@@ -250,13 +250,11 @@ void PlayingBar::setNowPlayingOpen(bool open)
     refresh();
 }
 
-void PlayingBar::setFavouritesKept(int count)
+void PlayingBar::setFavouriteSteps(int kept, const QString& previous, const QString& next)
 {
-    const bool any = count > 0;
-    const QKeySequence back(Qt::CTRL | Qt::Key_Left);
-    const QKeySequence forward(Qt::CTRL | Qt::Key_Right);
-    m_previous->setToolTip(tipWithKey(any ? tr("Previous favourite") : tr("Previous favourite, once you keep one"), back));
-    m_next->setToolTip(tipWithKey(any ? tr("Next favourite") : tr("Next favourite, once you keep one"), forward));
+    const bool any = kept > 0;
+    setFavouriteStep(m_previous, false, kept, previous);
+    setFavouriteStep(m_next, true, kept, next);
     // A grey button hands the keyboard to Play beside it.
     setUsable(m_previous, any, m_play);
     setUsable(m_next, any, m_play);

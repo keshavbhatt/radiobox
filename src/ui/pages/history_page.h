@@ -73,6 +73,8 @@ Q_SIGNALS:
     void clearSongsRequested();
     void clearStationsRequested();
     void browseRequested();
+    /// Stations or Songs is shown now, by a click or by setView().
+    void viewChanged(radiobox::ui::HistoryPage::View view);
 
 private:
     /// What the list shows, row by row: a day's heading, or a song or station played.
@@ -107,7 +109,7 @@ private:
 
     model::Library& m_library;
     model::Player& m_player;
-    View m_view = View::Songs;
+    View m_view = View::Stations;
     bool m_none = false;
     QLineEdit* m_search;
     QToolButton* m_searchButton;
@@ -128,6 +130,7 @@ private:
     QWidget* m_reading = nullptr;
     QHash<const QWidget*, int> m_itemOf;
     tk::ui::EmptyState* m_empty;
+    tk::ui::EmptyState* m_emptyStations;
 };
 
 } // namespace radiobox::ui

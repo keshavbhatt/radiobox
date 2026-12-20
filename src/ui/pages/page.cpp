@@ -5,7 +5,10 @@
 #include "ui/parts/text_lines.h"
 
 #include <QFontInfo>
+#include <QCoreApplication>
+#include <QEvent>
 #include <QFontMetrics>
+#include <QScrollBar>
 #include <QVBoxLayout>
 
 #include <algorithm>
@@ -36,6 +39,41 @@ Page::Page(const QString& title, QWidget* parent)
     fitMargins();
     keepRightMargin(this, m_outer, [] { return pad::page() - pad::row(); });
     connect(notifier(), &StyleNotifier::scaleChanged, this, &Page::fitMargins);
+    m_content->installEventFilter(this);
+}
+
+bool Page::eventFilter(QObject* watched, QEvent* event)
+{
+    // What it holds needs other room now: so does the place, and the window round it, whose
+    // layouts would otherwise keep the width they measured before.
+    if (watched == m_content && event->type() == QEvent::LayoutRequest) {
+        tellLeast();
+    }
+    return QScrollArea::eventFilter(watched, event);
+}
+
+void Page::tellLeast()
+{
+    // In the narrow form only: the wide one is shown in windows wide enough for it, and counting
+    // it would keep the window from ever growing narrow. And only while shown: a page out of sight
+    // has not folded its parts for the window, and would hold it wider. Set as the page's own
+    // least width, which every layout up to the window takes at once.
+    if (m_telling) {
+        return;
+    }
+    // Measured once the parts that just folded or came back have been laid out.
+    m_telling = true;
+    QCoreApplication::sendPostedEvents(nullptr, QEvent::LayoutRequest);
+    m_telling = false;
+    const int least = m_narrow && isVisible() ? m_content->minimumSizeHint().width() + verticalScrollBar()->sizeHint().width() : 0;
+    if (least != m_least) {
+        m_least = least;
+        setMinimumWidth(least);
+        // The holders up to the window keep the sizes they measured until told (Qt caches them).
+        for (QWidget* up = parentWidget(); up != nullptr && !up->isWindow(); up = up->parentWidget()) {
+            up->updateGeometry();
+        }
+    }
 }
 
 Page::~Page() = default;
@@ -66,6 +104,8 @@ void Page::setNarrow(bool narrow)
 {
     m_narrow = narrow;
     m_columns = cardColumns();
+    // Once the page has taken its narrow or wide form, which its own setNarrow() finishes.
+    QMetaObject::invokeMethod(this, &Page::tellLeast, Qt::QueuedConnection);
 }
 
 int Page::cardColumns() const
@@ -80,9 +120,23 @@ int Page::cardColumns() const
     return std::clamp(room / scaled(kCardMost), least, std::max(least, kColumnsMost));
 }
 
+void Page::showEvent(QShowEvent* event)
+{
+    QScrollArea::showEvent(event);
+    QMetaObject::invokeMethod(this, &Page::tellLeast, Qt::QueuedConnection);
+}
+
+void Page::hideEvent(QHideEvent* event)
+{
+    QScrollArea::hideEvent(event);
+    QMetaObject::invokeMethod(this, &Page::tellLeast, Qt::QueuedConnection);
+}
+
 void Page::resizeEvent(QResizeEvent* event)
 {
     QScrollArea::resizeEvent(event);
+    // A page that folds its parts for the width it has (Now playing) holds another least width.
+    QMetaObject::invokeMethod(this, &Page::tellLeast, Qt::QueuedConnection);
     if (const int columns = cardColumns(); columns != m_columns) {
         m_columns = columns;
         fitColumns();

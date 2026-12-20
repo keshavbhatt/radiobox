@@ -204,6 +204,10 @@ void PlayerScreens::showState()
     m_full->setState(state);
     if (m_small != nullptr) {
         m_small->setState(state, state.hasStation() && m_library.isFavourite(state.station.id));
+        const model::Stations favourites = m_library.favourites();
+        m_small->setFavouriteSteps(static_cast<int>(favourites.size()),
+                                   model::favouriteStepName(favourites, state.station.id, -1),
+                                   model::favouriteStepName(favourites, state.station.id, 1));
     }
 }
 

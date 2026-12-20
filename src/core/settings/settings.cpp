@@ -44,6 +44,7 @@ const std::array<Default, keys::kAll.size()>& defaults()
         Default{.key = keys::kPlayLastStation, .value = false},
         Default{.key = keys::kSongCovers, .value = true},
         Default{.key = keys::kFavouritesView, .value = u"cards"_s},
+        Default{.key = keys::kHistoryView, .value = u"stations"_s},
         Default{.key = keys::kStartVolume, .value = u"asLeft"_s},
         Default{.key = keys::kDailyUpdate, .value = true},
         Default{.key = keys::kHomeCountry, .value = QString()},
@@ -440,6 +441,16 @@ bool Settings::favouritesAsList() const
 void Settings::setFavouritesAsList(bool list)
 {
     write(keys::kFavouritesView, list ? u"list"_s : u"cards"_s);
+}
+
+bool Settings::historyShowsSongs() const
+{
+    return read(keys::kHistoryView).toString() == u"songs";
+}
+
+void Settings::setHistoryShowsSongs(bool songs)
+{
+    write(keys::kHistoryView, songs ? u"songs"_s : u"stations"_s);
 }
 
 QByteArray Settings::windowGeometry() const

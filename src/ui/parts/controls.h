@@ -25,6 +25,11 @@ void setHeart(QToolButton* heart, bool favourite);
 /// The keys that open the menu of the part that has the keyboard: the Menu key, Shift+F10.
 [[nodiscard]] bool isMenuKey(const QEvent* event);
 
+/// Previous or Next favourite, in the playing bar and the small player. Its tooltip names the
+/// station a click plays ("Next favourite: Jazz Cellar (Ctrl+Right)"); with no favourites kept it
+/// is grey, and says why. `station` is empty when the step plays the station playing again.
+void setFavouriteStep(QAbstractButton* button, bool next, int kept, const QString& station);
+
 /// A flat icon button whose icon takes the app colour while what it controls is on (the
 /// equalizer, the sleep timer).
 void setLit(QAbstractButton* button, bool lit);

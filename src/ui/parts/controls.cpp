@@ -76,6 +76,21 @@ bool isMenuKey(const QEvent* event)
     return key->key() == Qt::Key_Menu || (key->key() == Qt::Key_F10 && key->modifiers() == Qt::ShiftModifier);
 }
 
+void setFavouriteStep(QAbstractButton* button, bool next, int kept, const QString& station)
+{
+    const QString name = next ? QCoreApplication::translate("radiobox::ui", "Next favourite")
+                              : QCoreApplication::translate("radiobox::ui", "Previous favourite");
+    QString tip = name;
+    if (kept == 0) {
+        tip = next ? QCoreApplication::translate("radiobox::ui", "Next favourite, once you keep one")
+                   : QCoreApplication::translate("radiobox::ui", "Previous favourite, once you keep one");
+    } else if (!station.isEmpty()) {
+        tip = QCoreApplication::translate("radiobox::ui", "%1: %2").arg(name, station);
+    }
+    button->setAccessibleName(name);
+    button->setToolTip(tipWithKey(tip, QKeySequence(Qt::CTRL | (next ? Qt::Key_Right : Qt::Key_Left))));
+}
+
 void setLit(QAbstractButton* button, bool lit)
 {
     setButtonIcon(button, button->property("glyph").toString(), lit ? std::optional<Tone>(Tone::Accent) : std::nullopt);

@@ -127,6 +127,9 @@ public:
     /// Favourites as a list rather than cards, as last chosen.
     [[nodiscard]] bool favouritesAsList() const;
     void setFavouritesAsList(bool list);
+    /// History on its Songs rather than its Stations, as last shown.
+    [[nodiscard]] bool historyShowsSongs() const;
+    void setHistoryShowsSongs(bool songs);
     /// The window's size, place and whether it filled the screen, as QWidget::saveGeometry()
     /// gives them; empty before the first quit. Kept as text, and never taken from another
     /// computer's settings.

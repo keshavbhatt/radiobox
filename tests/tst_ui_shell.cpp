@@ -16,6 +16,7 @@
 #include "ui/model/sources.h"
 #include "ui/pages/favourites_page.h"
 #include "ui/pages/history_page.h"
+#include "ui/pages/page.h"
 #include "ui/shell/playing_bar.h"
 #include "ui/parts/menus.h"
 #include "ui/parts/rows.h"
@@ -49,6 +50,8 @@
 #include <QShortcut>
 #include <QToolButton>
 #include <QSignalSpy>
+#include <QScopeGuard>
+#include <QScrollArea>
 #include <QTest>
 
 #include <functional>
@@ -649,6 +652,14 @@ private Q_SLOTS:
         QCoreApplication::processEvents();
         QVERIFY2(shown().contains(u"There is no favourite number 9: Ctrl+1 to Ctrl+%1 play the ones kept."_s.arg(kept)),
                  qPrintable(shown().join(u", ")));
+        // Each names the station it plays, round the list.
+        const model::Stations left = w.data.library()->favourites();
+        const qsizetype at = model::favouriteStep(left, state.station.id, 1);
+        QVERIFY(at >= 0);
+        QVERIFY2(next->toolTip().contains(u"Next favourite: "_s + left.at(at).name), qPrintable(next->toolTip()));
+        QVERIFY2(previous->toolTip().contains(u"Previous favourite: "_s +
+                                              left.at(model::favouriteStep(left, state.station.id, -1)).name),
+                 qPrintable(previous->toolTip()));
         w.data.library()->clear();
         QCoreApplication::processEvents();
         QVERIFY(!next->isEnabled());
@@ -713,6 +724,57 @@ private Q_SLOTS:
     }
 
     // Tab reads every sheet and panel from the top down, as a person does.
+    // At the narrowest window, with long names, no place is wider than its window: nothing can
+    // be scrolled sideways and no button meets the edge (owner, 2026-12-20, Now playing).
+    void noPlaceScrollsSideways()
+    {
+        Window w;
+        model::PlayingState state;
+        state.phase = model::PlayingState::Phase::Playing;
+        state.station = model::FakeData::station(u"jazz"_s);
+        state.station.name = u"Jazz Cellar Late Night Sessions, Live from the Left Bank of the River"_s;
+        state.song.title = u"Blue Hour in Lyon (Live at the Cellar, Second Set, Remastered for the Radio)"_s;
+        state.song.artist = u"Camille Darcy Trio with the Orchestre National de Lyon and Friends"_s;
+        w.data.player()->setState(state);
+        const auto back = qScopeGuard([] {
+            tk::ui::setTextSize(1.0);
+            QCoreApplication::processEvents();
+        });
+        for (const qreal size : {1.0, 1.1, 1.25, 1.5}) {
+        tk::ui::setTextSize(size);
+        QCoreApplication::processEvents();
+        // Twice: a wide window passes through the narrow form on its way down.
+        w.window.resize(w.window.minimumSizeHint().width(), 640);
+        QCoreApplication::processEvents();
+        w.window.resize(w.window.minimumSizeHint().width(), 640);
+        for (const MainWindow::Place place : {MainWindow::Home, MainWindow::Browse, MainWindow::Favourites,
+                                              MainWindow::History, MainWindow::Recordings, MainWindow::NowPlaying}) {
+            w.window.openPlace(place);
+            for (int i = 0; i < 5; ++i) {
+                QCoreApplication::processEvents();
+            }
+            // Dragged as narrow as it goes, a step at a time, as a hand does.
+            for (int i = 0; i < 3; ++i) {
+                w.window.resize(300, 640);
+                QCoreApplication::processEvents();
+            }
+            // The places themselves; a strip of folders scrolls sideways on purpose.
+            for (const Page* area : w.window.findChildren<Page*>()) {
+                if (!area->isVisible() || area->widget() == nullptr) {
+                    continue;
+                }
+                QVERIFY2(area->widget()->width() <= area->viewport()->width(),
+                         qPrintable(u"size %6, place %1: %2 is %3 px wide in %4 px (window %5)"_s.arg(place)
+                                        .arg(area->objectName())
+                                        .arg(area->widget()->width())
+                                        .arg(area->viewport()->width())
+                                        .arg(w.window.width())
+                                        .arg(size)));
+            }
+        }
+        }
+    }
+
     void everySheetTabsFromTheTop()
     {
         Window w;

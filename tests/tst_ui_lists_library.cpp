@@ -507,7 +507,13 @@ private Q_SLOTS:
             return out;
         };
         const qint64 first = open<ui::HistoryPage>(
-            page, [this] { return new ui::HistoryPage(*m_adapter, *m_player); }, shown);
+            page,
+            [this] {
+                auto* songs = new ui::HistoryPage(*m_adapter, *m_player);
+                songs->setView(ui::HistoryPage::View::Songs);
+                return songs;
+            },
+            shown);
         shown.page = page.get();
         QTRY_COMPARE(m_adapter->songHistoryCount(), kSongs);
         int added = 0;

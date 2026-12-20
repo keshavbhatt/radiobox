@@ -63,8 +63,10 @@ SmallPlayer::SmallPlayer(QWidget* parent)
     }
     row->addLayout(lines, 1);
     row->setAlignment(lines, Qt::AlignVCenter);
-    QToolButton* back = small(u"skip-back"_s, tr("Previous favourite"), QKeySequence(Qt::CTRL | Qt::Key_Left), this);
-    QToolButton* next = small(u"skip-forward"_s, tr("Next favourite"), QKeySequence(Qt::CTRL | Qt::Key_Right), this);
+    m_previous = small(u"skip-back"_s, tr("Previous favourite"), QKeySequence(Qt::CTRL | Qt::Key_Left), this);
+    m_next = small(u"skip-forward"_s, tr("Next favourite"), QKeySequence(Qt::CTRL | Qt::Key_Right), this);
+    QToolButton* back = m_previous;
+    QToolButton* next = m_next;
     row->addWidget(m_recMark);
     row->addWidget(m_stopRecording);
     row->addWidget(m_heart);
@@ -87,6 +89,14 @@ SmallPlayer::SmallPlayer(QWidget* parent)
 }
 
 SmallPlayer::~SmallPlayer() = default;
+
+void SmallPlayer::setFavouriteSteps(int kept, const QString& previous, const QString& next)
+{
+    setFavouriteStep(m_previous, false, kept, previous);
+    setFavouriteStep(m_next, true, kept, next);
+    m_previous->setEnabled(kept > 0);
+    m_next->setEnabled(kept > 0);
+}
 
 void SmallPlayer::fit()
 {

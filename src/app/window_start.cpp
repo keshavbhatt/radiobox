@@ -21,6 +21,7 @@
 #include "ui/model/fake_options.h"
 #include "ui/model/fake_player_tools.h"
 #include "ui/pages/favourites_page.h"
+#include "ui/pages/history_page.h"
 #include "ui/shell/desk.h"
 #include "ui/shell/main_window.h"
 #include "ui/shell/tray.h"
@@ -124,6 +125,12 @@ int runWindow(QApplication& app, bool demo, const core::SingleInstance* instance
     favourites->setView(settings.favouritesAsList() ? ui::FavouritesPage::View::List : ui::FavouritesPage::View::Cards);
     QObject::connect(favourites, &ui::FavouritesPage::viewChosen, &settings, [&settings](ui::FavouritesPage::View view) {
         settings.setFavouritesAsList(view == ui::FavouritesPage::View::List);
+    });
+    // History opens on the list last shown, songs or stations.
+    ui::HistoryPage* history = window->historyPage();
+    history->setView(settings.historyShowsSongs() ? ui::HistoryPage::View::Songs : ui::HistoryPage::View::Stations);
+    QObject::connect(history, &ui::HistoryPage::viewChanged, &settings, [&settings](ui::HistoryPage::View view) {
+        settings.setHistoryShowsSongs(view == ui::HistoryPage::View::Songs);
     });
 
     // The desktop's media controls, on the real player only: pictures and tests stay off the bus.

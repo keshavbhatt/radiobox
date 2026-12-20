@@ -192,11 +192,18 @@ void StationSheet::build()
     pictureColumn->addWidget(picture);
     body()->addWidget(pictureField);
 
+    if (m_editing) {
+        // Under the fields, not in the foot: the foot keeps its room for the reason Save is grey.
+        m_remove = button(tr("Remove station"), tk::ui::Kind::Link, Size::Default, {}, this);
+        auto* removeRow = new QHBoxLayout;
+        removeRow->setContentsMargins(0, 0, 0, 0);
+        removeRow->addWidget(m_remove);
+        removeRow->addStretch(1);
+        body()->addLayout(removeRow);
+    }
     const FootButtons foot = setFoot(m_editing ? tr("Save") : tr("Add station"));
     connect(foot.primary, &QPushButton::clicked, this, &StationSheet::save);
     if (m_editing) {
-        m_remove = button(tr("Remove station"), tk::ui::Kind::Link, Size::Default, {}, this);
-        addFootLead(m_remove);
         connect(m_remove, &QPushButton::clicked, this, [this] {
             const model::Station station = m_station;
             m_library.removeStation(station);
@@ -314,27 +321,28 @@ void StationSheet::setState(Check state)
     name()->setPlaceholderText(state == Check::Checking && name()->text().isEmpty()
                                    ? tr("Read from the station when it answers")
                                    : QString());
+    // The reason the main button is grey, in its own words: Add station, or Save.
+    const bool named = !name()->text().trimmed().isEmpty();
     QString why;
     switch (state) {
     case Check::None:
-        why = m_editing ? QString() : tr("Paste an address to add it.");
+        why = !m_editing ? tr("Paste an address to add it.") : named ? QString() : tr("Give the station a name to save.");
         break;
     case Check::Checking:
         why = tr("Wait for the check to end.");
         break;
     case Check::Fails:
-        why = tr("Correct the address to add it.");
+        why = m_editing ? tr("Correct the address to save.") : tr("Correct the address to add it.");
         break;
     case Check::Plays:
-        if (name()->text().trimmed().isEmpty()) {
-            why = tr("Give the station a name to add it.");
+        if (!named) {
+            why = m_editing ? tr("Give the station a name to save.") : tr("Give the station a name to add it.");
         }
         break;
     }
     setFootLine(State::Note, why);
     // A station already kept may be saved while its address is not checked yet.
-    const bool ready = m_editing ? state != Check::Fails && state != Check::Checking
-                                 : state == Check::Plays && !name()->text().trimmed().isEmpty();
+    const bool ready = named && (m_editing ? state != Check::Fails && state != Check::Checking : state == Check::Plays);
     primaryButton()->setEnabled(ready);
 }
 

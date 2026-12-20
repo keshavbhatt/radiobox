@@ -47,6 +47,7 @@
 #include <QSignalSpy>
 #include <QTemporaryDir>
 #include <QPainter>
+#include <QScrollArea>
 #include <QTest>
 #include <QTextDocumentFragment>
 #include <QTimer>
@@ -595,10 +596,13 @@ private Q_SLOTS:
         Window w;
         // Twice: the wide layout holds the first step above its own least width; a window dragged
         // narrower passes through the narrow layout first.
-        w.window.resize(760, 560);
-        QCoreApplication::processEvents();
-        w.window.resize(760, 560);
+        // A window dragged narrower passes through several sizes: the page settles on its narrow
+        // form's least width on the way.
         w.openNowPlaying();
+        for (int i = 0; i < 3; ++i) {
+            w.window.resize(760, 560);
+            QCoreApplication::processEvents();
+        }
         QCoreApplication::processEvents();
         QCOMPARE(w.window.width(), 760);
         QComboBox* list = w.page().visualizerList();
@@ -620,8 +624,8 @@ private Q_SLOTS:
         QCOMPARE(list->currentIndex(), 1);
         w.faultless();
 
-        // Wider than about 900 px the segments come back.
-        w.window.resize(960, 700);
+        // In a wide window the segments come back.
+        w.window.resize(1100, 700);
         QCoreApplication::processEvents();
         QVERIFY(w.page().visualizerChoice()->isVisible());
         QVERIFY(!list->isVisible());

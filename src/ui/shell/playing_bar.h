@@ -44,8 +44,9 @@ public:
     void setNowPlayingOpen(bool open);
     /// The equalizer is open: its button looks pressed, not lit, until it closes.
     void setEqualizerOpen(bool open);
-    /// Previous and Next favourite are grey, with the reason, while there is none to step to.
-    void setFavouritesKept(int count);
+    /// Previous and Next favourite name the station each plays, and are grey, with the reason,
+    /// while there is none to step to (`kept` 0). A name is empty for the station playing.
+    void setFavouriteSteps(int kept, const QString& previous, const QString& next);
 
     [[nodiscard]] PlayButton* playButton() const { return m_play; }
     [[nodiscard]] QToolButton* recordButton() const { return m_record; }

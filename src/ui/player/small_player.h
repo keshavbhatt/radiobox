@@ -28,6 +28,8 @@ public:
     ~SmallPlayer() override;
 
     void setState(const model::PlayingState& state, bool favourite);
+    /// Previous and Next favourite name the station each plays; grey with none kept.
+    void setFavouriteSteps(int kept, const QString& previous, const QString& next);
     [[nodiscard]] const model::PlayingState& state() const { return m_state; }
     [[nodiscard]] PlayButton* playButton() const { return m_play; }
     [[nodiscard]] QToolButton* heart() const { return m_heart; }
@@ -62,6 +64,8 @@ private:
     QToolButton* m_heart;
     PlayButton* m_play;
     QToolButton* m_back;
+    QToolButton* m_previous = nullptr;
+    QToolButton* m_next = nullptr;
 };
 
 } // namespace radiobox::ui::player

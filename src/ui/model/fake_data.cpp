@@ -1145,14 +1145,10 @@ void FakePlayer::retry()
 void FakePlayer::step(int by)
 {
     const Stations favourites = m_library.favourites();
-    if (favourites.isEmpty()) {
-        return;
+    const qsizetype at = favouriteStep(favourites, m_state.station.id, by);
+    if (at >= 0) {
+        play(favourites.at(at));
     }
-    const auto at = std::find_if(favourites.cbegin(), favourites.cend(),
-                                 [this](const Station& s) { return s.id == m_state.station.id; });
-    const auto size = favourites.size();
-    const auto from = at == favourites.cend() ? (by > 0 ? size - 1 : 0) : at - favourites.cbegin();
-    play(favourites.at(((from + by) % size + size) % size));
 }
 
 void FakePlayer::playPreviousFavourite()

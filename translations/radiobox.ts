@@ -174,6 +174,26 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Next favourite</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Previous favourite</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Next favourite, once you keep one</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Previous favourite, once you keep one</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1: %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Add station...</source>
         <translation type="unfinished"></translation>
     </message>
@@ -693,6 +713,14 @@
     </message>
     <message>
         <source>Radiobox notes each song a station plays, so you can find it again. The list stays on this computer.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No stations yet</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Radiobox keeps the stations you play, so you can go back to one. The list stays on this computer.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -1261,14 +1289,6 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Previous favourite, once you keep one</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Next favourite, once you keep one</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Click a station to start.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1780,11 +1800,19 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Give the station a name to save.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Wait for the check to end.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Correct the address to add it.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Correct the address to save.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

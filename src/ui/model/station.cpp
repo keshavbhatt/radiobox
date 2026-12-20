@@ -1,5 +1,7 @@
 #include "ui/model/station.h"
 
+#include <algorithm>
+
 #include <QStringList>
 
 using namespace Qt::StringLiterals;
@@ -34,6 +36,24 @@ QString Station::format() const
 QString Song::line() const
 {
     return joined({artist, title}, u" - "_s);
+}
+
+qsizetype favouriteStep(const Stations& favourites, const QString& playingId, int by)
+{
+    const qsizetype size = favourites.size();
+    if (size == 0) {
+        return -1;
+    }
+    const auto at = std::find_if(favourites.cbegin(), favourites.cend(),
+                                 [&playingId](const Station& s) { return s.id == playingId; });
+    const qsizetype from = at == favourites.cend() ? (by > 0 ? size - 1 : 0) : at - favourites.cbegin();
+    return ((from + by) % size + size) % size;
+}
+
+QString favouriteStepName(const Stations& favourites, const QString& playingId, int by)
+{
+    const qsizetype at = favouriteStep(favourites, playingId, by);
+    return at < 0 || favourites.at(at).id == playingId ? QString() : favourites.at(at).name;
 }
 
 } // namespace radiobox::ui::model

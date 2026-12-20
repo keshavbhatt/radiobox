@@ -62,9 +62,6 @@ constexpr int kVizStretch = 1000;
 /// earlier song is listed; below the second the page scrolls and the earlier songs go under the
 /// visualizer.
 constexpr int kLowBelow = 700;
-/// Below this width of window the visualizer's seven segments leave the title no room: the
-/// choice becomes a drop-down naming the look.
-constexpr int kFoldBelow = 900;
 constexpr int kShortBelow = 560;
 constexpr int kEarlier = 2;
 constexpr int kEarlierLow = 1;
@@ -335,11 +332,11 @@ void NowPlayingPage::fit()
     const bool off = mode == model::VisualizerMode::Off;
     m_art->setSide(low ? kArtLow : kArt);
     m_choiceLabel->setVisible(!narrow);
-    // Seven choices: in a narrow window the choice is the small one, so the title keeps its room,
-    // and in the narrowest it is a drop-down naming the look.
+    // Eight choices: in a narrow window they are a drop-down naming the look, so the title keeps
+    // its room and the page fits the narrowest window (the window stops at the narrow form's
+    // width; segments there held it wider than the narrow form, 2026-12-20).
     m_choice->setSmall(narrow);
-    const qreal wide = (top != nullptr ? top->width() : width()) / textScale();
-    const bool folded = wide < kFoldBelow;
+    const bool folded = narrow;
     m_choice->setVisible(!folded);
     m_choiceList->setVisible(folded);
     m_fullScreen->setVisible(!off);

@@ -19,6 +19,7 @@
 #include <QPushButton>
 #include <QTemporaryDir>
 #include <QImage>
+#include <QSignalSpy>
 #include <QTest>
 
 using namespace Qt::StringLiterals;
@@ -107,6 +108,12 @@ private Q_SLOTS:
         Window w;
         w.window.openPlace(MainWindow::History);
         HistoryPage* page = w.window.historyPage();
+        // Stations first (owner, 2026-12-20); a change of list is told, so it can be kept.
+        QCOMPARE(page->view(), HistoryPage::View::Stations);
+        QTRY_COMPARE(page->stationRows().size(), w.data.library()->stationHistory().size());
+        QSignalSpy told(page, &HistoryPage::viewChanged);
+        page->setView(HistoryPage::View::Songs);
+        QCOMPARE(told.size(), 1);
         // The history is read without holding the window: it shows once the answer is in.
         QTRY_COMPARE(page->songRows().size(), w.data.library()->songHistory().size());
         w.faultless();
@@ -141,6 +148,7 @@ private Q_SLOTS:
         w.data.library()->setCoverFile(first, file);
         w.window.openPlace(MainWindow::History);
         HistoryPage* page = w.window.historyPage();
+        page->setView(HistoryPage::View::Songs);
         QTRY_VERIFY(!page->songRows().isEmpty());
         int withCover = 0;
         for (const SongRow* row : page->songRows()) {
@@ -157,6 +165,7 @@ private Q_SLOTS:
         Window w;
         w.window.openPlace(MainWindow::History);
         HistoryPage* page = w.window.historyPage();
+        page->setView(HistoryPage::View::Songs);
         Q_EMIT page->clearSongsRequested();
         QCoreApplication::processEvents();
         QVERIFY(!w.data.library()->songHistory().isEmpty());
