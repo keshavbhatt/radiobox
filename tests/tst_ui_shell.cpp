@@ -32,6 +32,7 @@
 #include "ui/shell/tray.h"
 #include "ui/shell/welcome.h"
 
+#include <QAbstractButton>
 #include <QAction>
 #include <QApplication>
 #include <QCheckBox>
@@ -764,6 +765,38 @@ private Q_SLOTS:
         w.desk().run(shortcuts::Command::Edit);
         QCoreApplication::processEvents();
         QVERIFY2(shown().contains(u"Play a station to edit it."_s), qPrintable(shown().join(u", ")));
+    }
+
+    // Never show this station says what it did, and Undo shows it again.
+    void hidingAStationSaysSoAndCanBeUndone()
+    {
+        Window w;
+        const model::Station gold = model::FakeData::station(u"gold"_s);
+        QMenu* menu = w.window.openStationMenu(gold, nullptr, QPoint(100, 100));
+        QVERIFY(menu != nullptr);
+        QAction* hide = menuAction(menu, u"hide"_s);
+        QVERIFY(hide != nullptr);
+        hide->trigger();
+        menu->close();
+        QCoreApplication::processEvents();
+        tk::ui::Toast* shown = nullptr;
+        for (tk::ui::Toast* toast : w.window.findChildren<tk::ui::Toast*>()) {
+            if (toast->isVisible()) {
+                shown = toast;
+            }
+        }
+        QVERIFY(shown != nullptr);
+        QCOMPARE(shown->text(), u"Hid %1 from Home, Browse and search."_s.arg(gold.name));
+        QSignalSpy again(&w.options, &model::Options::hiddenStationsChanged);
+        QAbstractButton* undo = nullptr;
+        for (QAbstractButton* b : shown->findChildren<QAbstractButton*>()) {
+            if (b->text() == u"Undo"_s) {
+                undo = b;
+            }
+        }
+        QVERIFY(undo != nullptr);
+        undo->click();
+        QCOMPARE(again.count(), 1);
     }
 
     // Record is in a station's menu only for the station that plays, and it works.

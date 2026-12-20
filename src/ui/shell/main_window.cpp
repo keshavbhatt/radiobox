@@ -7,6 +7,7 @@
 #include "tk/ui/style.h"
 #include "tk/ui/surfaces.h"
 #include "tk/ui/text.h"
+#include "ui/model/options.h"
 #include "ui/model/sources.h"
 #include "ui/pages/browse_page.h"
 #include "ui/pages/favourites_page.h"
@@ -782,7 +783,17 @@ QMenu* MainWindow::buildStationMenu(const model::Station& station, bool inFavour
         connect(wake, &QAction::triggered, this, [this, station] { m_screens->openAlarm(station); });
     }
     if (QAction* hide = menuAction(menu, u"hide"_s)) {
-        connect(hide, &QAction::triggered, this, [this, station] { m_catalogue.hide(station); });
+        connect(hide, &QAction::triggered, this, [this, station] {
+            m_catalogue.hide(station);
+            // The station leaves every list at once: say so, with the way back.
+            model::Options* options = m_desk != nullptr ? m_desk->options() : nullptr;
+            const QString text = tr("Hid %1 from Home, Browse and search.").arg(station.name);
+            if (options == nullptr) {
+                toast(text);
+                return;
+            }
+            toast(text, tr("Undo"), [options, id = station.id] { options->showStation(id); });
+        });
     }
     if (inFavourites) {
         const QString folder = m_favourites->folder();

@@ -1092,6 +1092,10 @@
         </translation>
     </message>
     <message>
+        <source>Hid %1 from Home, Browse and search.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Move to</source>
         <translation type="unfinished"></translation>
     </message>
