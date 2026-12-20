@@ -53,7 +53,7 @@ read -r -a sizes <<< "${SIZES:-1280x800 1024x640}"
 
 home="$(mktemp -d)"
 trap 'rm -rf "$home"' EXIT
-mkdir -m 700 -p "$home/run"
+mkdir -m 700 "$home/run"
 # The offscreen screen is 800 by 600 unless told otherwise, and a menu is kept on its screen.
 cat > "$home/screen.json" <<'JSON'
 { "screens": [ { "name": "grab", "x": 0, "y": 0, "width": 2560, "height": 1600, "logicalDpi": 96, "dpr": 1 } ] }
