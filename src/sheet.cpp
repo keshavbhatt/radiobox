@@ -15,6 +15,7 @@
 #include <QPointer>
 #include <QPlainTextEdit>
 #include <QPushButton>
+#include <QResizeEvent>
 #include <QScrollArea>
 #include <QScrollBar>
 #include <QTimer>
@@ -127,13 +128,35 @@ private:
 class BodyScroll : public QScrollArea
 {
 public:
-    using QScrollArea::QScrollArea;
+    explicit BodyScroll(QWidget* parent)
+        : QScrollArea(parent)
+        , m_edge(hairline(this))
+    {
+        // Scrolled away from its top, the body passes under the title: a hairline keeps the two
+        // apart, as the foot's does at the other end.
+        m_edge->hide();
+        connect(verticalScrollBar(), &QScrollBar::valueChanged, this, [this](int value) {
+            m_edge->setVisible(value > 0);
+            m_edge->raise();
+        });
+    }
 
     [[nodiscard]] QSize sizeHint() const override
     {
         const QWidget* content = widget();
         return content != nullptr ? content->sizeHint() : QScrollArea::sizeHint();
     }
+
+protected:
+    void resizeEvent(QResizeEvent* event) override
+    {
+        QScrollArea::resizeEvent(event);
+        m_edge->setGeometry(0, 0, width(), 1);
+        m_edge->raise();
+    }
+
+private:
+    QFrame* m_edge;
 };
 
 // What a sheet holds. In a sheet taller than its window it scrolls at its full height: it is

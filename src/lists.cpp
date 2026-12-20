@@ -140,6 +140,30 @@ void ListRow::setFileName(bool fileName)
     m_title->setElideMode(fileName ? Qt::ElideMiddle : Qt::ElideRight);
 }
 
+void ListRow::setTitleMark(QWidget* mark)
+{
+    if (m_titleLine == nullptr) {
+        // The name takes only the room its words need, so the mark stands right after them.
+        m_titleLine = new QHBoxLayout;
+        m_titleLine->setContentsMargins(0, 0, 0, 0);
+        m_titleLine->setSpacing(gap::related());
+        m_text->removeWidget(m_title);
+        m_text->insertLayout(0, m_titleLine);
+        m_title->setSizePolicy(QSizePolicy::Preferred, m_title->sizePolicy().verticalPolicy());
+        m_titleLine->addWidget(m_title);
+        m_titleLine->addStretch(1);
+    }
+    if (m_mark != mark) {
+        delete m_mark.data();
+    }
+    m_mark = mark;
+    if (mark != nullptr) {
+        mark->setParent(this);
+        m_titleLine->insertWidget(1, mark, 0, Qt::AlignVCenter);
+        mark->show();
+    }
+}
+
 void ListRow::setLead(QWidget* lead)
 {
     delete m_lead;

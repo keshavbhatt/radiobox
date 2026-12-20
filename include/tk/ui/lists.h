@@ -41,6 +41,9 @@ public:
     [[nodiscard]] QString title() const;
     /// Cuts the name in the middle so the end and the extension stay: for file names.
     void setFileName(bool fileName);
+    /// A small mark right after the name, such as the Pro mark: it follows the name, however long,
+    /// and the name is cut before the mark is. Null takes it away.
+    void setTitleMark(QWidget* mark);
     void setLeadingIcon(const QString& icon);
     /// A 36 px tile with an icon, or one or two letters.
     void setTile(const QString& iconOrLetters);
@@ -101,6 +104,8 @@ private:
 
     QHBoxLayout* m_row;
     QVBoxLayout* m_text;
+    QHBoxLayout* m_titleLine = nullptr;
+    QPointer<QWidget> m_mark;
     QHBoxLayout* m_actions;
     ElidedLabel* m_title;
     QLabel* m_note = nullptr;
