@@ -36,6 +36,7 @@
 #include <QAction>
 #include <QApplication>
 #include <QCheckBox>
+#include <QClipboard>
 #include <QComboBox>
 #include <QJsonObject>
 #include <QLabel>
@@ -797,6 +798,26 @@ private Q_SLOTS:
         QVERIFY(undo != nullptr);
         undo->click();
         QCOMPARE(again.count(), 1);
+    }
+
+    // Copy station address says it copied, as Copy song does.
+    void copyingAnAddressSaysSo()
+    {
+        Window w;
+        const model::Station gold = model::FakeData::station(u"gold"_s);
+        QMenu* menu = w.window.openStationMenu(gold, nullptr, QPoint(100, 100));
+        QVERIFY(menu != nullptr);
+        menuAction(menu, u"copyAddress"_s)->trigger();
+        menu->close();
+        QCoreApplication::processEvents();
+        QCOMPARE(QGuiApplication::clipboard()->text(), gold.address);
+        QStringList shown;
+        for (tk::ui::Toast* toast : w.window.findChildren<tk::ui::Toast*>()) {
+            if (toast->isVisible()) {
+                shown << toast->text();
+            }
+        }
+        QVERIFY2(shown.contains(u"Copied the address of %1."_s.arg(gold.name)), qPrintable(shown.join(u", ")));
     }
 
     // Record is in a station's menu only for the station that plays, and it works.

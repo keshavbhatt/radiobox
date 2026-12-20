@@ -1092,6 +1092,10 @@
         </translation>
     </message>
     <message>
+        <source>Copied the address of %1.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Hid %1 from Home, Browse and search.</source>
         <translation type="unfinished"></translation>
     </message>

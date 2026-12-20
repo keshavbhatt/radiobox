@@ -772,7 +772,10 @@ QMenu* MainWindow::buildStationMenu(const model::Station& station, bool inFavour
         [this, station, inFavourites] { openFolderMenu(station, inFavourites); }, Qt::QueuedConnection);
     connect(menuAction(menu, u"edit"_s), &QAction::triggered, this, [this, station] { openEditStation(station); });
     connect(menuAction(menu, u"copyAddress"_s), &QAction::triggered, this,
-            [station] { QGuiApplication::clipboard()->setText(station.address); });
+            [this, station] {
+                QGuiApplication::clipboard()->setText(station.address);
+                toast(tr("Copied the address of %1.").arg(station.name));
+            });
     menuAction(menu, u"copyAddress"_s)->setEnabled(!station.address.isEmpty());
     const QUrl site(station.homepage);
     const bool web = site.isValid() && (site.scheme() == u"https" || site.scheme() == u"http");
