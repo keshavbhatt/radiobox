@@ -1,8 +1,12 @@
 find_package(Qt6 ${RADIOBOX_QT_MIN_VERSION} REQUIRED COMPONENTS Test)
 
 # Every test runs headless, with the app's own logging quiet; a dev build against the snap SDK
-# runs it on the kf6-core24 runtime snap's libraries.
+# runs it on the kf6-core24 runtime snap's libraries. The region is fixed, India in English as
+# the tests were written: numbers are grouped ("1,284 stations") and Browse starts from India,
+# on a machine set to another region or to none (a CI runner) too.
 set(RADIOBOX_TEST_ENV
+    "LANG=en_IN"
+    "LC_ALL=en_IN"
     "QT_QPA_PLATFORM=offscreen"
     "QT_LOGGING_RULES=radiobox.*.debug=false"
     "QT_FORCE_STDERR_LOGGING=1"
