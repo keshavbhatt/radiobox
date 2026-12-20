@@ -155,6 +155,7 @@ cpp = '$cross-g++-posix'
 ar = '$cross-ar'
 strip = '$cross-strip'
 windres = '$cross-windres'
+dlltool = '$cross-dlltool'
 pkg-config = 'pkg-config'
 [properties]
 pkg_config_libdir = '$deps/lib/pkgconfig'
