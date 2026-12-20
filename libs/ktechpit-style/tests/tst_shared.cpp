@@ -257,6 +257,43 @@ private Q_SLOTS:
         QVERIFY(QTest::qWaitForWindowActive(m_window));
     }
 
+    // A body scrolled away from its top passes under a hairline below the title, not up against
+    // the title's words; back at the top the line goes.
+    void aScrolledBodyKeepsApartFromTheTitle()
+    {
+        auto* sheet = new Sheet(u"Export"_s);
+        for (int i = 0; i < 40; ++i) {
+            sheet->body()->addWidget(new ListRow(u"Line %1"_s.arg(i)));
+        }
+        sheet->setCloseFoot();
+        sheet->open(m_window);
+        QScrollBar* bar = nullptr;
+        for (QScrollArea* area : sheet->findChildren<QScrollArea*>()) {
+            if (area->parentWidget() == sheet) {
+                bar = area->verticalScrollBar();
+            }
+        }
+        QVERIFY(bar != nullptr);
+        QTRY_VERIFY(bar->maximum() > 0);
+        const auto edge = [bar] {
+            for (QFrame* line : bar->parentWidget()->parentWidget()->findChildren<QFrame*>(
+                     u"hairline"_s, Qt::FindDirectChildrenOnly)) {
+                return line;
+            }
+            return static_cast<QFrame*>(nullptr);
+        };
+        QVERIFY(edge() != nullptr);
+        QVERIFY(!edge()->isVisible());
+        bar->setValue(bar->maximum() / 2);
+        QVERIFY(edge()->isVisible());
+        QCOMPARE(edge()->y(), 0);
+        QCOMPARE(edge()->width(), bar->parentWidget()->parentWidget()->width());
+        bar->setValue(0);
+        QVERIFY(!edge()->isVisible());
+        sheet->finish(false);
+        QTRY_COMPARE(m_window->findChildren<QWidget*>(u"sheetScrim"_s).size(), 0);
+    }
+
     // A question asked from inside a sheet takes its place, and Cancel gives the sheet back as
     // it was, with what was typed in it.
     void aQuestionStandsInForItsSheet()
@@ -380,6 +417,43 @@ private Q_SLOTS:
         QVERIFY(row.noteLabel() != nullptr);
         QCOMPARE(row.noteLabel()->text(), u"Quick drafts and clear speech"_s);
         QVERIFY(row.noteLabel()->wordWrap());
+    }
+
+    // A mark after a row's name stands right after its words, on their middle, and the name is
+    // cut before the mark is pushed out.
+    void aRowsTitleMarkFollowsTheName()
+    {
+        QWidget holder;
+        auto* column = new QVBoxLayout(&holder);
+        auto* row = new ListRow(u"Accurate"_s);
+        row->setNote(u"Best for hard audio"_s);
+        auto* mark = proMark();
+        row->setTitleMark(mark);
+        row->addAction(button(u"Download"_s, Kind::Default, Size::Small));
+        column->addWidget(row);
+        holder.resize(600, 200);
+        holder.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&holder));
+        const QLabel* title = row->titleLabel();
+        const int words = title->fontMetrics().horizontalAdvance(title->text());
+        QVERIFY(mark->isVisible());
+        QVERIFY(mark->x() >= title->x() + words);
+        QVERIFY(mark->x() <= title->x() + words + (2 * gap::related()));
+        QVERIFY(qAbs(mark->geometry().center().y() - title->geometry().center().y()) <= 1);
+
+        row->setTitle(u"A name far too long to be shown whole in a row this narrow, by any measure"_s);
+        holder.resize(300, 200);
+        QTRY_VERIFY(row->width() <= 300);
+        QVERIFY(mark->geometry().right() < row->width());
+        QVERIFY(row->titleLabel()->isCut());
+        QVERIFY(!mark->geometry().intersects(row->titleLabel()->geometry()));
+
+        QPointer<QWidget> gone = mark;
+        row->setTitleMark(nullptr);
+        QVERIFY(gone.isNull());
+        holder.close();
+        m_window->activateWindow();
+        QVERIFY(QTest::qWaitForWindowActive(m_window));
     }
 
     // A long list scrolls; it never squeezes its rows to make them fit.

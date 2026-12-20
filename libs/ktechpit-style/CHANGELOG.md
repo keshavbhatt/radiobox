@@ -2,6 +2,14 @@
 
 ## 0.2.0 (unreleased)
 
+- A drop-down shows its focus edge only when the keyboard brought the focus there, as the focus
+  ring does; a click no longer leaves it outlined. Text fields and editable drop-downs still show
+  their edge on a click, since it tells where the typing goes.
+- New ListRow::setTitleMark(): a small mark, such as the Pro mark, right after a row's name. It
+  follows the name however long it is, and the name is cut before the mark is pushed out.
+- A sheet's body scrolled away from its top passes under a hairline below the title, instead of
+  running up against the title's words. At the top the line goes, so a sheet that does not scroll
+  looks as before.
 - Switching the theme or the text size is about three times quicker in a full window: the old
   style sheet is cleared before the new one is set.
 - In a right-to-left window a menu's key reads "Ctrl+," instead of ",+Ctrl", and a cut label keeps

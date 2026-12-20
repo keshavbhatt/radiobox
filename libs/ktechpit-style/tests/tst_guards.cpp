@@ -373,6 +373,42 @@ private Q_SLOTS:
         QCOMPARE(choice->height(), line->height());
     }
 
+    // A drop-down shows its focus border only when the keyboard brought the focus, as the ring
+    // does: a click leaves it as it was (Radiobox, 2026-12-20). A text field shows it either way,
+    // since it tells where the typing goes.
+    void aClickedDropDownShowsNoFocus()
+    {
+        QWidget window;
+        window.resize(400, 300);
+        auto* column = new QVBoxLayout(&window);
+        auto* before = new QLineEdit(&window);
+        auto* choice = new QComboBox(&window);
+        choice->addItems({u"Bars"_s, u"Fade"_s});
+        column->addWidget(before);
+        column->addWidget(choice);
+        column->addStretch();
+        window.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&window));
+        before->setFocus();
+        QTRY_VERIFY(before->hasFocus());
+        const QImage resting = choice->grab().toImage();
+        choice->setFocus(Qt::MouseFocusReason);
+        QTRY_VERIFY(choice->hasFocus());
+        QApplication::processEvents();
+        QCOMPARE(choice->grab().toImage(), resting);
+        before->setFocus(Qt::MouseFocusReason);
+        QTRY_VERIFY(before->hasFocus());
+        choice->setFocus(Qt::TabFocusReason);
+        QTRY_VERIFY(choice->hasFocus());
+        QApplication::processEvents();
+        QVERIFY(choice->grab().toImage() != resting);
+        // And a click after the keyboard takes it away again.
+        before->setFocus(Qt::MouseFocusReason);
+        choice->setFocus(Qt::MouseFocusReason);
+        QApplication::processEvents();
+        QCOMPARE(choice->grab().toImage(), resting);
+    }
+
     void aToolBarKeepsHiddenWhatTheAppHid()
     {
         QWidget window;

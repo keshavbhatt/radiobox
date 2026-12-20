@@ -34,6 +34,10 @@ target_link_libraries(myapp PRIVATE ktechpit::style)
 
 The gallery and the tests are built only when this repository is the top-level project.
 
+The module uses Qt's private GUI part (for popup shadows on Wayland), which on Linux needs the
+XKB keyboard library at build time: add `libxkbcommon-dev` to the CI's packages and to the
+snap's `build-packages`.
+
 ## Set it up in main
 
 ```cpp

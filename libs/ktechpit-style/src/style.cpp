@@ -6,6 +6,7 @@
 #include "tk/ui/icons.h"
 
 #include <QApplication>
+#include <QComboBox>
 #include <QLabel>
 #include <QEvent>
 #include <QFocusEvent>
@@ -212,7 +213,20 @@ protected:
         }
         const bool visible = reason == Qt::TabFocusReason || reason == Qt::BacktabFocusReason ||
                              reason == Qt::ShortcutFocusReason;
+        const bool was = watched->property("focusVisible").toBool();
         watched->setProperty("focusVisible", visible);
+        // A drop-down draws its focus from the style sheet, which reads the property only when
+        // the part is polished: polish it again when the answer changes, keeping its own font.
+        auto* list = qobject_cast<QComboBox*>(watched);
+        if (list != nullptr && !list->isEditable() && visible != was) {
+            const bool ownFont = list->testAttribute(Qt::WA_SetFont);
+            const QFont kept = list->font();
+            list->style()->unpolish(list);
+            list->style()->polish(list);
+            if (ownFont) {
+                list->setFont(kept);
+            }
+        }
         return false;
     }
 };
@@ -649,7 +663,8 @@ QLineEdit, QComboBox { border-radius: [[fieldRadius]]px; padding: 0 [[fieldPad1]
 QPlainTextEdit { border-radius: 8px; padding: <<7>>px [[areaPad1]]px; }
 QLineEdit:hover, QPlainTextEdit:hover, QComboBox:hover,
 QLineEdit[kstate="hover"], QComboBox[kstate="hover"] { border-color: {{muted}}; }
-QLineEdit:focus, QComboBox:focus, QLineEdit[kstate="focus"], QComboBox[kstate="focus"] {
+QLineEdit:focus, QComboBox:editable:focus, QComboBox[focusVisible="true"]:focus,
+QLineEdit[kstate="focus"], QComboBox[kstate="focus"] {
     border: 2px solid {{focus}}; padding: 0 [[fieldPad2]]px; min-height: [[fieldInner2]]px;
 }
 QPlainTextEdit:focus { border: 2px solid {{focus}}; padding: <<6>>px [[areaPad2]]px; }
