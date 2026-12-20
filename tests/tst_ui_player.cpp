@@ -48,6 +48,7 @@
 #include <QTemporaryDir>
 #include <QPainter>
 #include <QScrollArea>
+#include <QScrollBar>
 #include <QTest>
 #include <QTextDocumentFragment>
 #include <QTimer>
@@ -451,6 +452,26 @@ private Q_SLOTS:
         w.window.resize(1280, 800);
         QCoreApplication::processEvents();
         QVERIFY(top(earlier) < top(viz));
+        w.faultless();
+    }
+
+    // With the visualizer off, the earlier songs fill the room it leaves, in a narrow window too
+    // (owner, 2026-12-20: one song where several fit).
+    void earlierSongsFillTheRoomWithTheVisualizerOff()
+    {
+        Window w;
+        w.window.resize(860, 760);
+        w.openNowPlaying();
+        QCoreApplication::processEvents();
+        QCOMPARE(w.page().earlierCount(), 1);
+        w.tools.setVisualizerMode(VisualizerMode::Off);
+        QCoreApplication::processEvents();
+        QVERIFY2(w.page().earlierCount() > 1, qPrintable(QString::number(w.page().earlierCount())));
+        // And none falls below the window: the page does not scroll for them.
+        QTRY_COMPARE(w.page().verticalScrollBar()->maximum(), 0);
+        w.tools.setVisualizerMode(VisualizerMode::Bars);
+        QCoreApplication::processEvents();
+        QCOMPARE(w.page().earlierCount(), 1);
         w.faultless();
     }
 

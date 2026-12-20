@@ -65,6 +65,8 @@ constexpr int kLowBelow = 700;
 constexpr int kShortBelow = 560;
 constexpr int kEarlier = 2;
 constexpr int kEarlierLow = 1;
+/// With the visualizer off: as many as fit, up to this many.
+constexpr int kEarlierMost = 8;
 constexpr int kStreamsMenu = 280;
 /// The song's title stands closer to its own lines than a page title.
 constexpr qreal kSongLeading = 1.15;
@@ -520,7 +522,15 @@ void NowPlayingPage::refreshEarlier()
     const qreal high = (top != nullptr ? top->height() : height()) / textScale();
     // Under the visualizer in a short window there is room for as many as in a tall one.
     const bool ring = m_tools.visualizerMode() == model::VisualizerMode::Ring;
-    const int most = high >= kShortBelow && (isNarrow() || ring || high < kLowBelow) ? kEarlierLow : kEarlier;
+    const bool off = m_tools.visualizerMode() == model::VisualizerMode::Off;
+    const int most = off ? kEarlierMost
+                     : high >= kShortBelow && (isNarrow() || ring || high < kLowBelow) ? kEarlierLow
+                                                                                       : kEarlier;
+    // With the visualizer off, as many as the room under the song holds (owner, 2026-12-20:
+    // one song in a smaller window, with nothing else under it).
+    const int listTop = m_earlier->mapTo(widget(), QPoint(0, m_earlierRows->geometry().top())).y();
+    const int room = viewport()->height() - listTop - pad::page();
+    int used = 0;
     int shown = 0;
     // The song playing heads the history: the ones before it are listed.
     bool skippedNow = false;
@@ -537,6 +547,12 @@ void NowPlayingPage::refreshEarlier()
         options.time = QLocale().toString(play.playedAt.time(), u"HH:mm"_s);
         options.playAction = false;
         auto* row = new SongRow(play.song, options, m_earlier);
+        const int rowHigh = row->sizeHint().height() + (shown > 0 ? m_earlierRows->spacing() : 0);
+        if (off && shown >= kEarlierLow && used + rowHigh > room) {
+            row->deleteLater();
+            break;
+        }
+        used += rowHigh;
         connect(row, &SongRow::copyRequested, this, [this, song = play.song] { Q_EMIT copyRequested(song); });
         // The station already plays: a click on a song heard on it copies the song, gently.
         connect(row, &SongRow::clicked, this, [this, song = play.song] { Q_EMIT copyRequested(song); });
