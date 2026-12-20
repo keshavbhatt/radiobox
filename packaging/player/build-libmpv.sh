@@ -191,10 +191,11 @@ EOF
     fetch mpv
     local flags
     mapfile -t flags < <(mpv_flags mingw64)
-    # -static: libgcc, libstdc++ (libplacebo) and winpthreads go inside the DLL.
+    # -static: libgcc, libstdc++ (libplacebo) and winpthreads go inside the DLL. mpv links with the
+    # C compiler, which leaves libstdc++ out: libplacebo's number conversions need it named.
     meson setup "$work/build/mpv" "$work/src/mpv" --cross-file "$work/cross.txt" --prefix="$prefix" \
         --buildtype=release -Ddefault_library=shared -Dprefer_static=true \
-        -Dc_link_args=-static -Dcpp_link_args=-static "${flags[@]}"
+        -Dc_link_args="-static -lstdc++" -Dcpp_link_args=-static "${flags[@]}"
     meson compile -C "$work/build/mpv" -j "$jobs"
     meson install -C "$work/build/mpv" --quiet
 
