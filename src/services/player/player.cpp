@@ -142,8 +142,10 @@ void Player::ensureStarted()
         {"config", "no"},
         {"terminal", "no"},
         {"idle", "yes"},
-        {"ytdl", "no"},
-        {"load-scripts", "no"},
+        // The packages' libmpv is built without scripting, so it has neither option: "?" sets
+        // an option only where the build has it.
+        {"?ytdl", "no"},
+        {"?load-scripts", "no"},
         // mpv's own scripts (stats, console, menus) have no use without its window.
         {"?load-stats-overlay", "no"},
         {"?load-console", "no"},

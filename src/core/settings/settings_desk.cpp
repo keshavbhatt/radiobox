@@ -183,7 +183,8 @@ double Settings::textSize() const
 {
     const double stored = read(keys::kTextSize).toDouble();
     // The nearest of the sizes the Appearance page offers.
-    const auto* const nearest = std::ranges::min_element(
+    // An iterator: a plain pointer only in libstdc++, not with MSVC.
+    const auto nearest = std::ranges::min_element( // NOLINT(readability-qualified-auto)
         kTextSizes, [stored](double a, double b) { return std::abs(a - stored) < std::abs(b - stored); });
     return *nearest;
 }

@@ -109,7 +109,8 @@ Settings::~Settings() = default;
 QVariant Settings::defaultValue(QStringView key)
 {
     const auto& table = defaults();
-    const auto* const it = std::ranges::find(table, key, &Default::key);
+    // An iterator: a plain pointer only in libstdc++, not with MSVC.
+    const auto it = std::ranges::find(table, key, &Default::key); // NOLINT(readability-qualified-auto)
     return it == table.end() ? QVariant() : it->value;
 }
 
@@ -247,7 +248,8 @@ void Settings::setMuted(bool muted)
 Settings::Buffer Settings::buffer() const
 {
     const QString name = read(keys::kBuffer).toString();
-    const auto* const it = std::ranges::find(kBufferNames, name, &BufferName::name);
+    // An iterator: a plain pointer only in libstdc++, not with MSVC.
+    const auto it = std::ranges::find(kBufferNames, name, &BufferName::name); // NOLINT(readability-qualified-auto)
     return it == kBufferNames.end() ? Buffer::Normal : it->buffer;
 }
 
@@ -256,7 +258,8 @@ void Settings::setBuffer(Buffer buffer)
     if (buffer == this->buffer()) {
         return;
     }
-    const auto* const it = std::ranges::find(kBufferNames, buffer, &BufferName::buffer);
+    // An iterator: a plain pointer only in libstdc++, not with MSVC.
+    const auto it = std::ranges::find(kBufferNames, buffer, &BufferName::buffer); // NOLINT(readability-qualified-auto)
     write(keys::kBuffer, it->name.toString());
     Q_EMIT bufferChanged(buffer);
 }

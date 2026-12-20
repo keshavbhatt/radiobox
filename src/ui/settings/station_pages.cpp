@@ -105,7 +105,8 @@ void addHistory(SettingsPage* page, Sheet* sheet, model::Options& options)
         keep->addItem(tr("%1 days").arg(days), days);
     }
     const int kept = options.value(Option::KeepSongsDays).toInt();
-    const auto* const nearest = std::ranges::min_element(
+    // An iterator: a plain pointer only in libstdc++, not with MSVC.
+    const auto nearest = std::ranges::min_element( // NOLINT(readability-qualified-auto)
         kKeepSongsChoices, [kept](int a, int b) { return std::abs(a - kept) < std::abs(b - kept); });
     keep->setCurrentIndex(keep->findData(*nearest));
     QObject::connect(keep, &QComboBox::currentIndexChanged, &options, [keep, &options](int index) {

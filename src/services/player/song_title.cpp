@@ -50,7 +50,8 @@ bool toCp1252(const QString& text, QByteArray& out)
             out.append(static_cast<char>(code));
             continue;
         }
-        const auto* const it = std::ranges::find(kCp1252High, code);
+        // An iterator: a plain pointer only in libstdc++, not with MSVC.
+        const auto it = std::ranges::find(kCp1252High, code); // NOLINT(readability-qualified-auto)
         if (code == 0 || it == kCp1252High.end()) {
             return false;
         }
