@@ -29,8 +29,9 @@ ffmpeg_flags() {
         --disable-everything
         # Streams: plain and TLS HTTP (ICY metadata is part of http), HLS with AES-128 segments.
         # file is for writing recordings (mpv's dump-cache opens its output through it); the app
-        # never gives the player an address that is not http, https, mms, rtsp or rtmp.
-        --enable-protocol=crypto,data,file,http,httpproxy,https,tcp,tls
+        # never gives the player an address that is not http, https, mms, rtsp or rtmp. udp is
+        # there because FFmpeg 8's TLS code (DTLS) calls into it and libmpv would not load.
+        --enable-protocol=crypto,data,file,http,httpproxy,https,tcp,tls,udp
         --enable-demuxer=aac,flac,hls,matroska,mov,mp3,mpegts,ogg,wav
         # MP3, AAC (LC, HE-AAC and HE-AACv2 in one decoder; LATM as some HLS streams send it),
         # Opus, Vorbis, FLAC, and plain PCM.
@@ -202,7 +203,7 @@ EOF
     local dll="$prefix/bin/libmpv-2.dll" imports
     imports=$("$cross-objdump" -p "$dll" | awk '/DLL Name:/ { print $3 }')
     echo "libmpv-2.dll imports: ${imports//$'\n'/ }"
-    if grep -iqvE '^(advapi32|avrt|bcrypt|comctl32|crypt32|dwrite|gdi32|kernel32|msvcrt|ncrypt|ntdll|ole32|oleaut32|secur32|shell32|shlwapi|user32|userenv|uuid|version|winmm|ws2_32|api-ms-win-[a-z0-9-]+)\.dll$' <<< "$imports"; then
+    if grep -iqvE '^(advapi32|avrt|bcrypt|comctl32|crypt32|dwmapi|dwrite|gdi32|imm32|kernel32|msvcrt|ncrypt|ntdll|ole32|oleaut32|secur32|shcore|shell32|shlwapi|user32|userenv|uuid|uxtheme|version|winmm|ws2_32|api-ms-win-[a-z0-9-]+)\.dll$' <<< "$imports"; then
         echo "libmpv-2.dll needs a DLL Windows does not have" >&2; exit 1
     fi
     licences "$prefix/share/licenses"

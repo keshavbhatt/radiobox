@@ -77,7 +77,7 @@ modules:
       - --disable-iconv
       - --disable-avdevice
       - --disable-everything
-      - --enable-protocol=crypto,data,file,http,httpproxy,https,tcp,tls
+      - --enable-protocol=crypto,data,file,http,httpproxy,https,tcp,tls,udp
       - --enable-demuxer=aac,flac,hls,matroska,mov,mp3,mpegts,ogg,wav
       - --enable-decoder=aac,aac_latm,flac,mp3,mp3float,opus,vorbis,pcm_f32le,pcm_s16be,pcm_s16le,pcm_s24le
       - --enable-parser=aac,aac_latm,flac,mpegaudio,opus,vorbis
