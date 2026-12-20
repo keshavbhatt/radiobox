@@ -71,12 +71,21 @@ catalogue::Station asStation(const formats::ImportedStation& s)
 
 } // namespace
 
-int countAlreadyFavourite(const Library& library, const QList<formats::ImportedStation>& stations)
+int countAlreadyFavourite(const Library& library, const QList<formats::ImportedStation>& stations,
+                          const LookupAddress& lookupAddress)
 {
     const Known known(library);
-    return static_cast<int>(
-        std::count_if(stations.cbegin(), stations.cend(),
-                      [&known](const formats::ImportedStation& s) { return known.has(s); }));
+    return static_cast<int>(std::count_if(
+        stations.cbegin(), stations.cend(), [&known, &lookupAddress](const formats::ImportedStation& s) {
+            if (known.has(s)) {
+                return true;
+            }
+            if (!s.uuid.isEmpty() || s.url.isEmpty() || !lookupAddress) {
+                return false;
+            }
+            const auto listed = lookupAddress(s.url);
+            return listed && known.uuids.contains(listed->uuid);
+        }));
 }
 
 Summary importStations(Library& library, const QList<formats::ImportedStation>& stations,

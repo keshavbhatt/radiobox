@@ -592,7 +592,12 @@ ui::model::ImportRead LibraryAdapter::readImport(const QString& path, const QStr
             read.sourceFolders << station.folder;
         }
     }
-    read.alreadyThere = m_library.isOpen() ? lib::importer::countAlreadyFavourite(m_library, m_pending) : 0;
+    const lib::importer::LookupAddress listedAt =
+        [this](const QString& url) -> std::optional<services::catalogue::Station> {
+        return m_catalogue.isReady() ? m_catalogue.reader().stationAt(url) : std::nullopt;
+    };
+    read.alreadyThere =
+        m_library.isOpen() ? lib::importer::countAlreadyFavourite(m_library, m_pending, listedAt) : 0;
     return read;
 }
 

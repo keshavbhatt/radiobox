@@ -41,8 +41,10 @@ struct Summary
 };
 
 /// How many of `stations` are favourites already, for "4 are already in your favourites".
+/// `lookupAddress`, when given, finds a station kept by its address alone as the import will.
 [[nodiscard]] int countAlreadyFavourite(const Library& library,
-                                        const QList<formats::ImportedStation>& stations);
+                                        const QList<formats::ImportedStation>& stations,
+                                        const LookupAddress& lookupAddress = {});
 Summary importStations(Library& library, const QList<formats::ImportedStation>& stations,
                        const Options& options);
 

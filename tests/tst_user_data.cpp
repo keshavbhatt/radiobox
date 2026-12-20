@@ -514,6 +514,15 @@ private Q_SLOTS:
         const importer::Summary again = importer::importStations(lib, in.stations, options);
         QCOMPARE(again.added, 0);
         QCOMPARE(again.alreadyThere, 2);
+        // The same station by another spelling of its address is counted as there before the
+        // import, as the import will find it.
+        const ImportResult other = formats::readM3u("#EXTM3U\n#EXTINF:-1,Drone\nHTTP://www.stream.example/soma/\n");
+        importer::Options spelt;
+        spelt.lookupAddress = [&listed](const QString&) -> std::optional<radiobox::services::catalogue::Station> {
+            return listed;
+        };
+        QCOMPARE(importer::countAlreadyFavourite(lib, other.stations, spelt.lookupAddress), 1);
+        QCOMPARE(importer::importStations(lib, other.stations, spelt).alreadyThere, 1);
     }
 
     // Ten thousand stations come in whole, in one go, in order.
