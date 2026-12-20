@@ -532,13 +532,14 @@ private Q_SLOTS:
         w.openNowPlaying();
         QVERIFY(w.page().visualizer()->isVisible());
         QVERIFY(w.page().fullScreenButton()->isVisible());
-        // Bars, Wave, Mirror, Glow, Ring, Lights, Off.
-        QCOMPARE(w.page().visualizerChoice()->group()->buttons().size(), 7);
+        // Bars, Wave, Mirror, Glow, Ring, Lights, Fade, Off.
+        QCOMPARE(w.page().visualizerChoice()->group()->buttons().size(), 8);
         QCOMPARE(w.page().visualizerChoice()->segment(2)->text(), u"Mirror"_s);
         QCOMPARE(w.page().visualizerChoice()->segment(3)->text(), u"Glow"_s);
         QCOMPARE(w.page().visualizerChoice()->segment(4)->text(), u"Ring"_s);
         QCOMPARE(w.page().visualizerChoice()->segment(5)->text(), u"Lights"_s);
-        w.page().visualizerChoice()->setCurrent(6);
+        QCOMPARE(w.page().visualizerChoice()->segment(6)->text(), u"Fade"_s);
+        w.page().visualizerChoice()->setCurrent(7);
         QCoreApplication::processEvents();
         QCOMPARE(w.tools.visualizerMode(), VisualizerMode::Off);
         QVERIFY(!w.page().visualizer()->isVisible());
@@ -579,11 +580,11 @@ private Q_SLOTS:
         QCOMPARE(w.window.width(), 760);
         QComboBox* list = w.page().visualizerList();
         QVERIFY(list != nullptr);
-        // Seven segments leave the title "Now ..."; the drop-down names the look instead.
+        // The segments leave the title "Now ..."; the drop-down names the look instead.
         QVERIFY(!w.page().visualizerChoice()->isVisible());
         QVERIFY(list->isVisible());
         QVERIFY(w.page().fullScreenButton()->isVisible());
-        QCOMPARE(list->count(), 7);
+        QCOMPARE(list->count(), 8);
         QCOMPARE(list->accessibleName(), u"Visualizer"_s);
         QCOMPARE(list->currentIndex(), static_cast<int>(w.tools.visualizerMode()));
         const auto* title = w.page().head()->findChild<tk::ui::ElidedLabel*>();
@@ -1332,6 +1333,67 @@ private Q_SLOTS:
         QVERIFY2(edge.value() < 60, qPrintable(edge.name()));
         QVERIFY(picture.pixelColor((between * ratio).toPoint()).value() < lamp(1, 0).value());
         w.faultless(&w.window);
+    }
+
+    // The Fade look (owner, 2026-12-20): wide bars in the accent colour, solid at the foot and
+    // fading to nothing at the top, following the accent chosen in Settings.
+    void fadeBarsFadeUpInTheAccent()
+    {
+        {
+            Window w;
+            w.openNowPlaying();
+            w.page().visualizerChoice()->setCurrent(6);
+            QCoreApplication::processEvents();
+            QCOMPARE(w.tools.visualizerMode(), VisualizerMode::Fade);
+            w.faultless(&w.window);
+        }
+        // Painted on a clear picture: the bars' foot, a little above the bottom, and where a bar
+        // meets the clear at its top it has no hard edge (no step of more than a fifth of full
+        // strength from one pixel to the next going up).
+        const auto check = [](const QColor& accent) {
+            player::FadeLook look;
+            look.setBars(48);
+            QImage picture(960, 300, QImage::Format_ARGB32_Premultiplied);
+            player::VisualizerFrame frame;
+            for (int i = 0; i < 256; ++i) {
+                frame.levels << static_cast<float>(0.25 + (0.7 * std::abs(std::sin(i * 0.11))));
+            }
+            for (int step = 0; step < 30; ++step) {
+                picture.fill(Qt::transparent);
+                QPainter p(&picture);
+                look.paint(p, picture.rect(), frame, 0.016);
+            }
+            const QImage straight = picture.convertToFormat(QImage::Format_ARGB32);
+            int columns = 0;
+            int accented = 0;
+            int hardEdges = 0;
+            int litTop = 0;
+            for (int x = 3; x < straight.width(); x += 20) {
+                const QColor foot = straight.pixelColor(x, straight.height() - 4);
+                if (foot.alpha() < 100) {
+                    continue; // a gap between two bars
+                }
+                ++columns;
+                accented += std::abs(foot.hsvHue() - accent.hsvHue()) < 20 ? 1 : 0;
+                for (int y = straight.height() - 4; y > 0; --y) {
+                    if (straight.pixelColor(x, y).alpha() - straight.pixelColor(x, y - 1).alpha() > 255 / 5) {
+                        ++hardEdges;
+                        break;
+                    }
+                }
+                litTop += straight.pixelColor(x, 0).alpha() > 40 ? 1 : 0;
+            }
+            qInfo() << columns << "bars looked at," << accented << "in" << accent.name() << "," << hardEdges
+                    << "hard tops," << litTop << "lit at the very top";
+            QVERIFY(columns > 30);
+            QVERIFY(accented > columns * 3 / 4);
+            QCOMPARE(hardEdges, 0);
+            QCOMPARE(litTop, 0);
+        };
+        check(tk::ui::tokens().accent);
+        radiobox::ui::setAccent(u"blue"_s);
+        check(tk::ui::tokens().accent);
+        radiobox::ui::setAccent(u"robin"_s);
     }
 
     void motionMovesBetweenFrames()

@@ -96,6 +96,8 @@ bool openPlayerStep(ui::MainWindow& window, const QString& what)
         tools.setVisualizerMode(ui::model::VisualizerMode::Ring);
     } else if (what == u"viz-lights"_s) {
         tools.setVisualizerMode(ui::model::VisualizerMode::Lights);
+    } else if (what == u"viz-fade"_s) {
+        tools.setVisualizerMode(ui::model::VisualizerMode::Fade);
     } else if (what == u"viz-off"_s) {
         tools.setVisualizerMode(ui::model::VisualizerMode::Off);
     } else if (what == u"viz-stats"_s) {

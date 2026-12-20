@@ -182,4 +182,29 @@ private:
     bool m_lampsDark = false;
 };
 
+/// Wide bars close together in the app's colour, one for each band of the spectrum, low notes on
+/// the left: solid at the foot and fading to nothing at the top, so no bar has a hard edge; in
+/// the dark theme the taller a bar, the lighter its upper part. Faint lines cross the back at
+/// each quarter of the height. A bar rises at once and falls a little slower; nothing is held.
+/// Heights are measured against the loudest of the last seconds, as the lights are (owner,
+/// 2026-12-20, after his video).
+class FadeLook : public VisualizerLook
+{
+public:
+    /// Fewer, wider bars than Bars draws in the same room: this share of them.
+    static constexpr double kShare = 0.45;
+    static constexpr int kFewest = 12;
+
+    void paint(QPainter& painter, const QRect& box, const VisualizerFrame& frame, double dt) override;
+    [[nodiscard]] bool isSettled() const override { return m_settled; }
+    void reset() override;
+    /// Bars drawn when the view asks for `bars`.
+    [[nodiscard]] static int countFor(int bars);
+
+private:
+    QList<float> m_shown;
+    float m_loudest = 0;
+    bool m_settled = true;
+};
+
 } // namespace radiobox::ui::player

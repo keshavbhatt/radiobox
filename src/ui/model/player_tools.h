@@ -94,6 +94,8 @@ enum class VisualizerMode
     /// An amplifier's lights: a column of round lights for each band of the spectrum, lit from
     /// the bottom, green, then amber, orange and red at the top.
     Lights,
+    /// Wide bars in the app's colour, solid at the foot and fading to nothing at the top.
+    Fade,
     Off,
 };
 

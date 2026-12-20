@@ -164,7 +164,7 @@ void NowPlayingPage::buildHead()
     connect(back, &QPushButton::clicked, this, &NowPlayingPage::backRequested);
 
     m_choiceLabel = label(tr("Visualizer"), Role::Small, Tone::Muted, this);
-    const QStringList looks{tr("Bars"), tr("Wave"), tr("Mirror"), tr("Glow"), tr("Ring"), tr("Lights"), tr("Off")};
+    const QStringList looks{tr("Bars"), tr("Wave"), tr("Mirror"), tr("Glow"), tr("Ring"), tr("Lights"), tr("Fade"), tr("Off")};
     m_choice = segmentBox(looks, static_cast<int>(m_tools.visualizerMode()), nullptr, this);
     m_choice->setObjectName(u"visualizerChoice"_s);
     m_choice->setAccessibleName(tr("Visualizer"));
@@ -345,7 +345,7 @@ void NowPlayingPage::fit()
     m_fullScreen->setVisible(!off);
     m_vizHolder->setVisible(!off);
     const bool standing = mode == model::VisualizerMode::Bars || mode == model::VisualizerMode::Glow ||
-                          mode == model::VisualizerMode::Lights;
+                          mode == model::VisualizerMode::Lights || mode == model::VisualizerMode::Fade;
     body()->setStretch(body()->indexOf(m_vizAbove), 1);
     body()->setStretch(body()->indexOf(m_vizBelow), standing || off ? 0 : 1);
     m_viz->setBars(narrow ? kBarsNarrow : kBars);

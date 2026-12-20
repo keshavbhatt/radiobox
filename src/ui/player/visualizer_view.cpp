@@ -36,6 +36,8 @@ std::unique_ptr<VisualizerLook> lookFor(model::VisualizerMode mode)
         return std::make_unique<RingLook>();
     case model::VisualizerMode::Lights:
         return std::make_unique<LightsLook>();
+    case model::VisualizerMode::Fade:
+        return std::make_unique<FadeLook>();
     case model::VisualizerMode::Off:
         break;
     }

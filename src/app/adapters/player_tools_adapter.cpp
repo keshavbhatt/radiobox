@@ -378,6 +378,7 @@ ui::model::VisualizerMode PlayerToolsAdapter::visualizerMode() const
            : mode == u"glow"   ? ui::model::VisualizerMode::Glow
            : mode == u"ring"   ? ui::model::VisualizerMode::Ring
            : mode == u"lights" ? ui::model::VisualizerMode::Lights
+           : mode == u"fade"   ? ui::model::VisualizerMode::Fade
            : mode == u"off"    ? ui::model::VisualizerMode::Off
                                : ui::model::VisualizerMode::Bars;
 }
@@ -392,6 +393,7 @@ void PlayerToolsAdapter::setVisualizerMode(ui::model::VisualizerMode mode)
                              : mode == ui::model::VisualizerMode::Glow   ? u"glow"_s
                              : mode == ui::model::VisualizerMode::Ring   ? u"ring"_s
                              : mode == ui::model::VisualizerMode::Lights ? u"lights"_s
+                             : mode == ui::model::VisualizerMode::Fade   ? u"fade"_s
                              : mode == ui::model::VisualizerMode::Off    ? u"off"_s
                                                                          : u"bars"_s);
     // The player's graph stays whatever the look: changing it would stop the sound, and
@@ -422,7 +424,7 @@ void PlayerToolsAdapter::runVisualizer()
         connect(m_visualizer, &services::Visualizer::levelsChanged, this, &PlayerToolsAdapter::levelsChanged);
     }
     // Only which numbers come, if any: the player's graph and its sound are never touched.
-    // Mirror, Glow and Lights are drawn from the spectrum, as the bars are; the ring from both.
+    // Mirror, Glow, Lights and Fade are drawn from the spectrum, as the bars are; the ring from both.
     static_assert(ui::model::kRingWaveColumns == services::Visualizer::kWaveColumns);
     m_visualizer->setMode(!wanted                                       ? services::Visualizer::Mode::Off
                           : mode == ui::model::VisualizerMode::Wave ? services::Visualizer::Mode::Wave

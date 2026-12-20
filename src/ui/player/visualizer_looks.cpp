@@ -888,4 +888,96 @@ void LightsLook::paint(QPainter& painter, const QRect& box, const VisualizerFram
     painter.restore();
 }
 
+// ---- Fade ----
+
+namespace {
+
+/// The foot of a fading bar, the share of its height that stays solid before it fades, how far
+/// its upper part turns towards white at the most (dark theme), and the guide lines' strength.
+constexpr float kFadeFoot = 0.8F;
+constexpr double kFadeSolid = 0.6;
+constexpr double kFadeLift = 0.4;
+constexpr double kFadeLiftFrom = 0.45;
+constexpr float kFadeLines = 0.16F;
+constexpr int kFadeGap = 2;
+/// Heights: every bar stands at least this share high while there is sound, the rest measured
+/// against the loudest of the last seconds, never against less than kFadeLeastLoudest, so a
+/// quiet station still fills most of the room, as the mock and the owner's video do.
+constexpr float kFadeBase = 0.18F;
+constexpr float kFadeLeastLoudest = 0.12F;
+
+} // namespace
+
+int FadeLook::countFor(int bars)
+{
+    return std::max(kFewest, static_cast<int>(std::lround(bars * kShare)));
+}
+
+void FadeLook::reset()
+{
+    m_shown.clear();
+    m_loudest = 0;
+    m_settled = true;
+}
+
+void FadeLook::paint(QPainter& painter, const QRect& box, const VisualizerFrame& frame, double dt)
+{
+    const int count = countFor(bars());
+    if (m_shown.size() != static_cast<qsizetype>(count)) {
+        m_shown.assign(count, 0.0F);
+    }
+    QList<float> levels(count);
+    float loudestNow = 0;
+    for (int i = 0; i < count; ++i) {
+        levels[i] = clamped(levelOf(frame.levels, i, count));
+        loudestNow = std::max(loudestNow, levels.at(i));
+    }
+    m_loudest = std::max({loudestNow, m_loudest * static_cast<float>(std::exp(-dt / kLoudestFades)), kFadeLeastLoudest});
+    const auto fall = static_cast<float>(1 - std::exp(-dt / kLightsFall));
+    bool settled = true;
+    for (int i = 0; i < count; ++i) {
+        const float measured = std::min(1.0F, levels.at(i) / m_loudest * kHeadroom);
+        const float target = levels.at(i) > 0 ? kFadeBase + ((1 - kFadeBase) * measured) : kLeast;
+        float& shown = m_shown[i];
+        shown = target >= shown ? target : shown + ((target - shown) * fall);
+        settled = settled && std::abs(shown - target) < kNear;
+    }
+    m_settled = settled;
+
+    const int gap = scaled(kFadeGap);
+    const double step = static_cast<double>(box.width() + gap) / count;
+    if (step - gap < 1 || box.height() < 4) {
+        return;
+    }
+    const QColor accent = tokens().accent;
+    const bool dark = tokens().dark;
+    painter.save();
+    painter.setRenderHint(QPainter::Antialiasing, false);
+    // The lines behind, at each quarter of the height.
+    QColor line = accent;
+    line.setAlphaF(kFadeLines);
+    const int bottom = box.top() + box.height();
+    for (int quarter = 1; quarter < 4; ++quarter) {
+        painter.fillRect(QRect(box.left(), bottom - (box.height() * quarter / 4), box.width(), 1), line);
+    }
+    QColor foot = accent;
+    foot.setAlphaF(kFadeFoot);
+    QColor clear = accent;
+    clear.setAlphaF(0.0F);
+    for (int i = 0; i < count; ++i) {
+        const int left = box.left() + static_cast<int>(std::lround(i * step));
+        const int width = std::max(1, box.left() + static_cast<int>(std::lround((i * step) + step - gap)) - left);
+        const double share = m_shown.at(i);
+        const int high = std::max(1, static_cast<int>(std::lround(share * box.height())));
+        const QColor upper = dark ? mix(accent, color(Tone::White), std::max(0.0, share - kFadeLiftFrom) * kFadeLift / (1 - kFadeLiftFrom))
+                                  : accent;
+        QLinearGradient run(0, bottom, 0, bottom - high);
+        run.setColorAt(0, foot);
+        run.setColorAt(kFadeSolid, upper);
+        run.setColorAt(1, clear);
+        painter.fillRect(QRect(left, bottom - high, width, high), run);
+    }
+    painter.restore();
+}
+
 } // namespace radiobox::ui::player
