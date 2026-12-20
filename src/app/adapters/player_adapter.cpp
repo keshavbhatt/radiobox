@@ -120,7 +120,9 @@ PlayerAdapter::PlayerAdapter(SvcPlayer& player, services::Recorder& recorder, se
     // media keys, the sleep timer.
     connect(&m_player, &services::Player::stateChanged, this, [this](services::Player::State state) {
         if (state == services::Player::State::Stopped) {
-            m_recordAfterSaving = false;
+            if (std::exchange(m_recordAfterSaving, false)) {
+                onRecorder();
+            }
             m_recorder.stop();
         }
     });
@@ -487,9 +489,9 @@ void PlayerAdapter::setRecording(bool recording)
 
 void PlayerAdapter::stopRecordingOfAnother(const services::Station& playing)
 {
-    if (m_recordingStation != playing.id) {
+    if (m_recordingStation != playing.id && std::exchange(m_recordAfterSaving, false)) {
         // A recording waiting to start was asked for the station that went.
-        m_recordAfterSaving = false;
+        onRecorder();
     }
     if (m_recorder.isActive() && m_recordingStation != playing.id) {
         m_recorder.stop();
