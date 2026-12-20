@@ -44,6 +44,8 @@ public:
     void setNowPlayingOpen(bool open);
     /// The equalizer is open: its button looks pressed, not lit, until it closes.
     void setEqualizerOpen(bool open);
+    /// Previous and Next favourite are grey, with the reason, while there is none to step to.
+    void setFavouritesKept(int count);
 
     [[nodiscard]] PlayButton* playButton() const { return m_play; }
     [[nodiscard]] QToolButton* recordButton() const { return m_record; }
@@ -113,6 +115,8 @@ private:
     QWidget* m_saving = nullptr;
     QLabel* m_savingWords = nullptr;
     QToolButton* m_record = nullptr;
+    QToolButton* m_previous = nullptr;
+    QToolButton* m_next = nullptr;
     QToolButton* m_sleep = nullptr;
     TimeButton* m_sleepOn = nullptr;
     QToolButton* m_equalizer = nullptr;

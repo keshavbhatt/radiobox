@@ -609,6 +609,7 @@ void MainWindow::showState()
 {
     const model::PlayingState state = m_player.state();
     m_bar->setState(state, state.hasStation() && m_library.isFavourite(state.station.id));
+    m_bar->setFavouritesKept(m_library.favouriteCount({}));
     const QString playing = state.isActive() ? state.station.id : QString();
     m_home->setPlaying(playing);
     m_browse->setPlaying(playing);

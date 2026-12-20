@@ -130,14 +130,16 @@ void PlayingBar::buildWho()
 void PlayingBar::buildMid()
 {
     QHBoxLayout* row = rowOf(m_mid, scaled(kMidGap));
-    QToolButton* back = flat(u"skip-back"_s, tr("Previous favourite"), QKeySequence(Qt::CTRL | Qt::Key_Left), m_mid);
+    m_previous = flat(u"skip-back"_s, tr("Previous favourite"), QKeySequence(Qt::CTRL | Qt::Key_Left), m_mid);
+    m_previous->setObjectName(u"previousFavourite"_s);
     m_play = new PlayButton(kPlay, m_mid);
-    QToolButton* next = flat(u"skip-forward"_s, tr("Next favourite"), QKeySequence(Qt::CTRL | Qt::Key_Right), m_mid);
-    row->addWidget(back);
+    m_next = flat(u"skip-forward"_s, tr("Next favourite"), QKeySequence(Qt::CTRL | Qt::Key_Right), m_mid);
+    m_next->setObjectName(u"nextFavourite"_s);
+    row->addWidget(m_previous);
     row->addWidget(m_play);
-    row->addWidget(next);
-    connect(back, &QToolButton::clicked, this, &PlayingBar::previousRequested);
-    connect(next, &QToolButton::clicked, this, &PlayingBar::nextRequested);
+    row->addWidget(m_next);
+    connect(m_previous, &QToolButton::clicked, this, &PlayingBar::previousRequested);
+    connect(m_next, &QToolButton::clicked, this, &PlayingBar::nextRequested);
     connect(m_play, &PlayButton::clicked, this, &PlayingBar::playOrStopRequested);
 }
 
@@ -246,6 +248,18 @@ void PlayingBar::setNowPlayingOpen(bool open)
 {
     m_nowPlayingOpen = open;
     refresh();
+}
+
+void PlayingBar::setFavouritesKept(int count)
+{
+    const bool any = count > 0;
+    const QKeySequence back(Qt::CTRL | Qt::Key_Left);
+    const QKeySequence forward(Qt::CTRL | Qt::Key_Right);
+    m_previous->setToolTip(tipWithKey(any ? tr("Previous favourite") : tr("Previous favourite, once you keep one"), back));
+    m_next->setToolTip(tipWithKey(any ? tr("Next favourite") : tr("Next favourite, once you keep one"), forward));
+    // A grey button hands the keyboard to Play beside it.
+    setUsable(m_previous, any, m_play);
+    setUsable(m_next, any, m_play);
 }
 
 void PlayingBar::setEqualizerOpen(bool open)

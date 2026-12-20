@@ -373,6 +373,16 @@
         </translation>
     </message>
     <message>
+        <source>Keep stations with their heart to step through them.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <source>There is no favourite number %1: Ctrl+1 to Ctrl+%Ln play the ones kept.</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+        </translation>
+    </message>
+    <message>
         <source>Recording can start once the station plays.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1198,6 +1208,14 @@
     </message>
     <message>
         <source>Sound off</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Previous favourite, once you keep one</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Next favourite, once you keep one</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

@@ -141,14 +141,25 @@ void Desk::run(shortcuts::Command command, int index)
         m_player.playOrStop();
         break;
     case Command::NextFavourite:
-        m_player.playNextFavourite();
-        break;
     case Command::PreviousFavourite:
-        m_player.playPreviousFavourite();
+        // The keys do what the grey buttons would not: they say why, not nothing.
+        if (m_library.favouriteCount({}) == 0) {
+            m_window.toast(tr("Keep stations with their heart to step through them."));
+        } else if (command == Command::NextFavourite) {
+            m_player.playNextFavourite();
+        } else {
+            m_player.playPreviousFavourite();
+        }
         break;
     case Command::Preset:
         if (const model::Stations favourites = m_library.favourites(); index >= 0 && index < favourites.size()) {
             m_player.play(favourites.at(index));
+        } else if (favourites.isEmpty()) {
+            m_window.toast(tr("Keep stations with their heart to step through them."));
+        } else {
+            m_window.toast(tr("There is no favourite number %1: Ctrl+1 to Ctrl+%Ln play the ones kept.", nullptr,
+                              static_cast<int>(favourites.size()))
+                               .arg(index + 1));
         }
         break;
     case Command::Louder:

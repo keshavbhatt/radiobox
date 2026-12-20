@@ -10,6 +10,13 @@
             <numerusform>Updated the station list: %Ln stations.</numerusform>
         </translation>
     </message>
+    <message numerus="yes">
+        <source>There is no favourite number %1: Ctrl+1 to Ctrl+%Ln play the ones kept.</source>
+        <translation>
+            <numerusform>There is no favourite number %1: Ctrl+1 plays the one kept.</numerusform>
+            <numerusform>There is no favourite number %1: Ctrl+1 to Ctrl+%Ln play the ones kept.</numerusform>
+        </translation>
+    </message>
 </context>
 <context>
     <name>radiobox::ui::FavouritesPage</name>

@@ -558,6 +558,51 @@ private Q_SLOTS:
         QVERIFY(w.data.player()->state().recording);
     }
 
+    // Next and Previous favourite, and Ctrl+1 to Ctrl+9, did nothing and said nothing without
+    // the favourites they step through: the buttons are grey with the reason, the keys say it.
+    void steppingWithoutFavouritesSaysWhy()
+    {
+        Window w;
+        const auto shown = [&w] {
+            QStringList out;
+            for (const tk::ui::Toast* toast : w.window.findChildren<tk::ui::Toast*>()) {
+                if (toast->isVisible()) {
+                    out << toast->text();
+                }
+            }
+            return out;
+        };
+        model::PlayingState state;
+        state.phase = model::PlayingState::Phase::Stopped;
+        state.station = model::FakeData::station(u"jazz"_s);
+        w.data.player()->setState(state);
+        auto* next = w.window.playingBar()->findChild<QToolButton*>(u"nextFavourite"_s);
+        auto* previous = w.window.playingBar()->findChild<QToolButton*>(u"previousFavourite"_s);
+        QVERIFY(next != nullptr && previous != nullptr);
+        QVERIFY(next->isEnabled());
+        // Ctrl+9 with fewer than nine.
+        const model::Stations all = w.data.library()->favourites();
+        for (qsizetype i = 3; i < all.size(); ++i) {
+            w.data.library()->setFavourite(all.at(i), false);
+        }
+        const int kept = w.data.library()->favouriteCount({});
+        QVERIFY(kept > 0 && kept < 9);
+        w.desk().run(shortcuts::Command::Preset, 8);
+        QCoreApplication::processEvents();
+        QVERIFY2(shown().contains(u"There is no favourite number 9: Ctrl+1 to Ctrl+%1 play the ones kept."_s.arg(kept)),
+                 qPrintable(shown().join(u", ")));
+        w.data.library()->clear();
+        QCoreApplication::processEvents();
+        QVERIFY(!next->isEnabled());
+        QVERIFY(!previous->isEnabled());
+        QVERIFY(next->toolTip().startsWith(u"Next favourite, once you keep one"_s));
+        QVERIFY(previous->toolTip().startsWith(u"Previous favourite, once you keep one"_s));
+        w.desk().run(shortcuts::Command::NextFavourite);
+        QCoreApplication::processEvents();
+        QVERIFY2(shown().contains(u"Keep stations with their heart to step through them."_s),
+                 qPrintable(shown().join(u", ")));
+    }
+
     // Record is in a station's menu only for the station that plays, and it works.
     void stationMenuRecordsOnlyThePlayingStation()
     {
