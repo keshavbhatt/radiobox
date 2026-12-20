@@ -549,6 +549,23 @@ private Q_SLOTS:
         QVERIFY(w.page().visualizer()->isVisible());
     }
 
+    // The taskbar shows the window's title: it names what plays, and only the app when nothing does.
+    void theWindowTitleSaysWhatPlays()
+    {
+        Window w;
+        const model::PlayingState playing = w.data.player()->state();
+        QVERIFY(playing.isActive());
+        QVERIFY(!playing.song.isEmpty());
+        QCOMPARE(w.window.windowTitle(),
+                 playing.song.line() + u" \u00B7 "_s + playing.station.name + u" - Radiobox"_s);
+        w.data.apply(u"bar:nosong"_s);
+        QCoreApplication::processEvents();
+        QCOMPARE(w.window.windowTitle(), w.data.player()->state().station.name + u" - Radiobox"_s);
+        w.data.apply(u"bar:stopped"_s);
+        QCoreApplication::processEvents();
+        QCOMPARE(w.window.windowTitle(), u"Radiobox"_s);
+    }
+
     void narrowWindowFoldsTheChoiceIntoADropDown()
     {
         Window w;

@@ -58,5 +58,9 @@ set_target_properties(radiobox PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINA
 # What's new reads the changelog that ships with the program.
 qt_add_resources(radiobox "changelog" PREFIX "/radiobox" BASE "${PROJECT_SOURCE_DIR}"
                  FILES "${PROJECT_SOURCE_DIR}/CHANGELOG.md")
+# The app's icon inside the program, for the window and About when no icon theme has it (a run
+# from the build, or a desktop that does not read the installed one for a Wayland window).
+qt_add_resources(radiobox "app_icon" PREFIX "/radiobox" BASE "${PROJECT_SOURCE_DIR}/dist/linux/icons/hicolor/scalable/apps"
+                 FILES "${PROJECT_SOURCE_DIR}/dist/linux/icons/hicolor/scalable/apps/com.ktechpit.radiobox.svg")
 
 install(TARGETS radiobox RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}")

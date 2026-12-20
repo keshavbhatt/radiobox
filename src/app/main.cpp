@@ -14,6 +14,7 @@
 #include <QCommandLineParser>
 #include <QCoreApplication>
 #include <QDir>
+#include <QIcon>
 #include <QJsonObject>
 #include <QLocale>
 #include <QLoggingCategory>
@@ -56,6 +57,11 @@ int main(int argc, char* argv[])
     // one window titles end with, "Small player - Radiobox", whatever the profile is called.
     // Every window's title ends with it, so Qt adds nothing of its own to a title.
     QGuiApplication::setApplicationDisplayName(displayName);
+    // The icon of every window: the installed one when the icon theme has it, else the copy inside
+    // the program. Desktops that take a window's own icon (Wayland's toplevel icon, X11) show it
+    // even before the desktop file is installed.
+    const QString desktopId = QString::fromLatin1(app::version::kDesktopId);
+    QGuiApplication::setWindowIcon(QIcon::fromTheme(desktopId, QIcon(u":/radiobox/"_s + desktopId + u".svg"_s)));
     // The words are English; dates and numbers are written as the English of the user's region
     // writes them ("16 December 2026", "9.420" in Germany), never in a language the window is not in.
     QLocale::setDefault(QLocale(QLocale::English, QLocale::system().territory()));

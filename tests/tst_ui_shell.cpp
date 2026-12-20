@@ -405,6 +405,30 @@ private Q_SLOTS:
         QVERIFY(w.sheet<tk::ui::Sheet>(u"aboutSheet"_s) == nullptr);
     }
 
+    // About as in every Ktechpit app: who made it, the product page, Donate, the source, and the
+    // other apps with a way to all of them.
+    void aboutFollowsTheStudio()
+    {
+        Window w;
+        auto* about = qobject_cast<tk::ui::AboutSheet*>(w.desk().openAbout());
+        QVERIFY(about != nullptr);
+        QStringList words;
+        for (const QLabel* label : about->findChildren<QLabel*>()) {
+            words << label->text();
+        }
+        for (const QAbstractButton* button : about->findChildren<QAbstractButton*>()) {
+            words << button->text();
+        }
+        const QString all = words.join(u'\n');
+        for (const QString& wanted : {u"Made by Keshav Bhatt (Ktechpit)."_s, u"Product page"_s, u"Donate"_s,
+                                      u"Source code"_s}) {
+            QVERIFY2(all.contains(wanted), qPrintable(wanted + u" not in:\n"_s + all));
+        }
+        Q_EMIT about->allAppsRequested();
+        QCoreApplication::processEvents();
+        QVERIFY(w.sheet<tk::ui::Sheet>(u"moreAppsSheet"_s) != nullptr);
+    }
+
     void changelogBecomesReleases()
     {
         const QString text = u"# Changelog\n\nIntro.\n\n## [0.2.0] - unreleased\n\nThe second.\n\n### Added\n\n"

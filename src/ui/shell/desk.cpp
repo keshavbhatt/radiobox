@@ -311,6 +311,7 @@ Sheet* Desk::openAbout()
     connect(sheet, &AboutSheet::whatsNewRequested, this, [this] { openWhatsNew(); });
     connect(sheet, &AboutSheet::reportRequested, this, [this] { openReport(); });
     connect(sheet, &AboutSheet::shortcutsRequested, this, [this] { openShortcuts(); });
+    connect(sheet, &AboutSheet::allAppsRequested, this, [this] { openMoreApps(); });
     sheet->open(m_window.sheetHost());
     return sheet;
 }

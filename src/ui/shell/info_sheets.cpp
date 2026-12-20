@@ -5,6 +5,7 @@
 
 #include <QCoreApplication>
 #include <QDesktopServices>
+#include <QGuiApplication>
 #include <QRegularExpression>
 #include <QUrlQuery>
 
@@ -128,8 +129,26 @@ tk::ui::AboutSheet* aboutSheet(const QString& version, QWidget* parent)
     about.appName = u"Radiobox"_s;
     about.version = version;
     about.mark = u"radio"_s;
+    // The app's own icon, as the desktop shows it, in place of the mark on the accent.
+    about.picture = QGuiApplication::windowIcon();
     about.versionDetails = tk::ui::reportDetails(u"Radiobox "_s + version).join(u'\n');
-    about.links = {{u"external-link"_s, tr("Website"), QUrl(u"https://ktechpit.com"_s)}};
+    about.madeBy = tr("Made by Keshav Bhatt (Ktechpit).");
+    about.links = {{u"external-link"_s, tr("Product page"), QUrl(u"https://ktechpit.com/USS/public/product.php?slug=radiobox"_s)},
+                   {u"heart"_s, tr("Donate"), QUrl(u"https://ktechpit.com/USS/public/donate.php"_s)},
+                   {u"code"_s, tr("Source code"), QUrl(u"https://github.com/keshavbhatt/radiobox"_s)}};
+    // Two of the other apps, and See all apps for the rest.
+    if (ktechpit::AppCatalog* apps = catalog(); apps != nullptr) {
+        for (const ktechpit::AppInfo& app : apps->randomApps(2)) {
+            about.moreApps << tk::ui::OtherApp{.icon = u"app-window"_s,
+                                               .name = app.name,
+                                               .line = app.summary,
+                                               .url = ktechpit::AppLinks::pageUrl(app, apps->config().source, u"about"_s),
+                                               .picture = QIcon(apps->icon(app, kAppIcon)),
+                                               .id = app.id,
+                                               .installed = false};
+        }
+        about.allApps = true;
+    }
     auto* sheet = new tk::ui::AboutSheet(about, parent);
     sheet->setObjectName(u"aboutSheet"_s);
     QObject::connect(sheet, &tk::ui::AboutSheet::linkActivated, sheet, [](const QUrl& url) {

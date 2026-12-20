@@ -1122,6 +1122,10 @@
         </translation>
     </message>
     <message>
+        <source>%1 · %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Copied the address of %1.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1956,7 +1960,19 @@
 <context>
     <name>radiobox::ui::info</name>
     <message>
-        <source>Website</source>
+        <source>Made by Keshav Bhatt (Ktechpit).</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Product page</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Donate</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Source code</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

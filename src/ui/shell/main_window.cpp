@@ -613,6 +613,14 @@ void MainWindow::showState()
     m_bar->setState(state, state.hasStation() && m_library.isFavourite(state.station.id));
     m_bar->setFavouritesKept(m_library.favouriteCount({}));
     const QString playing = state.isActive() ? state.station.id : QString();
+    // The taskbar shows the title: what plays, then the app; the app alone when nothing plays.
+    if (state.isActive() && state.station.isValid()) {
+        const QString what = state.song.isEmpty() ? state.station.name
+                                                  : tr("%1 \u00B7 %2").arg(state.song.line(), state.station.name);
+        setWindowTitle(what + u" - Radiobox"_s);
+    } else {
+        setWindowTitle(u"Radiobox"_s);
+    }
     m_home->setPlaying(playing);
     m_browse->setPlaying(playing);
     m_favourites->setPlaying(playing);
