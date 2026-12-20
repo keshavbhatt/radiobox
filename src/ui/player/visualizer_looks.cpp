@@ -104,6 +104,11 @@ constexpr double kGreenTo = 0.5;
 constexpr double kAmberTo = 0.7;
 constexpr double kOrangeTo = 0.83;
 constexpr double kLightsFall = 0.12;
+/// The dark lamps fade into the page towards the top of the columns, from this share of their
+/// height up to the top row, where this much of them is left (owner, 2026-12-20: "merge
+/// smoothly rather than look like a rigid rectangle"). Lit lamps keep their full strength.
+constexpr double kUnlitFadeFrom = 0.3;
+constexpr double kUnlitTopLeft = 0.08;
 /// How quickly the loudest remembered fades (seconds), how high it reaches in a column, and
 /// the least it is taken to be, so near silence is not blown up to fill the columns.
 constexpr double kLoudestFades = 3.0;
@@ -722,6 +727,19 @@ QColor hsl(double hue, double saturation, double lightness, double alpha = 1)
                             static_cast<float>(lightness), static_cast<float>(alpha));
 }
 
+/// How much of a dark lamp shows at this row from the bottom: all of it low in the column, then
+/// less and less, smoothly, up to the top row.
+double unlitStrength(int row, int rows)
+{
+    const double at = rows > 1 ? static_cast<double>(row) / (rows - 1) : 0.0;
+    if (at <= kUnlitFadeFrom) {
+        return 1.0;
+    }
+    const double t = (at - kUnlitFadeFrom) / (1.0 - kUnlitFadeFrom);
+    const double eased = t * t * (3 - (2 * t));
+    return 1.0 - ((1.0 - kUnlitTopLeft) * eased);
+}
+
 /// Which colour the light at this row from the bottom has, in a column this many high: red at
 /// the top, then orange, amber, and green for the rest, as the mock counts them.
 int lampColour(int row, int rows)
@@ -880,6 +898,7 @@ void LightsLook::paint(QPainter& painter, const QRect& box, const VisualizerFram
                 }
                 const double y = bottom - ((row + 0.5) * high);
                 const double reach = (side / 2.0) + (lighting ? glow : 0.0);
+                painter.setOpacity(lighting ? 1.0 : unlitStrength(row, rows));
                 painter.drawImage(QRectF(x - reach, y - reach, 2 * reach, 2 * reach),
                                   (lighting ? m_lit : m_unlit).at(lampColour(row, rows)));
             }
