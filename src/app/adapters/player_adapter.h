@@ -107,6 +107,8 @@ private:
     /// The recording the listener started: how many files it saved, and whether it leaves out a
     /// song joined in the middle (then a recording that saved nothing says why).
     bool m_recordingAsked = false;
+    /// Record pressed while the last recording is still being saved: it starts once saved.
+    bool m_recordAfterSaving = false;
     bool m_recordingSkipsPart = false;
     int m_recordingSaved = 0;
     /// The station the player played when the recording began; another one stops it.

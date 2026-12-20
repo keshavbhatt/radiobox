@@ -414,6 +414,71 @@ private Q_SLOTS:
         c->stop();
     }
 
+    // Found on the real list: Record pressed while the last recording was still being saved did
+    // nothing and said nothing, though the button read Record again. It now starts once the
+    // last one is saved, and says it waits meanwhile.
+    void recordRightAfterStopStartsAgain()
+    {
+        auto c = catalogue(u"again.sqlite"_s);
+        QVERIFY(c);
+        services::library::Library library;
+        QVERIFY(library.open(m_dir.filePath(u"again-library.sqlite"_s)));
+        app::LibraryAdapter favourites(library, *c);
+        core::Settings settings(m_dir.filePath(u"again.conf"_s));
+        settings.setRecordingFolder(m_dir.filePath(u"again-recordings"_s));
+        services::Player player;
+        player.setAudioOutput(u"null"_s);
+        if (!player.isAvailable()) {
+            QSKIP("libmpv is not available");
+        }
+        services::Recorder recorder;
+        app::PlayerAdapter adapter(player, recorder, *c, favourites, settings);
+        QSignalSpy saved(&adapter, &model::Player::recordingSaved);
+        QSignalSpy finished(&recorder, &services::Recorder::recordingFinished);
+        FakeStation sound;
+        sound.setAudio(playerTestFile(u"tone-1k.mp3"_s), "audio/mpeg", 16000);
+        QVERIFY(sound.listen());
+        services::Station played;
+        played.id = u"again"_s;
+        played.name = u"Again"_s;
+        played.streams.append(services::StationStream{.url = sound.url(), .codec = {}, .bitrateKbps = 0});
+        player.play(played);
+        QTRY_COMPARE_WITH_TIMEOUT(adapter.state().phase, model::PlayingState::Phase::Playing, 15000);
+        QTest::qWait(1000);
+        adapter.setRecording(true);
+        QTRY_VERIFY_WITH_TIMEOUT(adapter.state().recording, 5000);
+        QTest::qWait(2000);
+        adapter.setRecording(false);
+        QCOMPARE(recorder.state(), services::Recorder::State::Stopping);
+        // Pressed again before the first is saved: it waits, and says so.
+        adapter.setRecording(true);
+        QVERIFY(adapter.state().recording);
+        QVERIFY(adapter.state().recordingWaits);
+        // The first is saved and told, then the second records.
+        QTRY_COMPARE_WITH_TIMEOUT(saved.count(), 1, 15000);
+        QTRY_COMPARE_WITH_TIMEOUT(recorder.state(), services::Recorder::State::Recording, 15000);
+        QVERIFY(adapter.state().recording);
+        QTest::qWait(1500);
+        adapter.setRecording(false);
+        QTRY_COMPARE_WITH_TIMEOUT(finished.count(), 2, 15000);
+        QTRY_COMPARE_WITH_TIMEOUT(saved.count(), 2, 15000);
+        // Pressed again and then Stop before the first is saved: nothing more starts.
+        adapter.setRecording(true);
+        QTRY_COMPARE_WITH_TIMEOUT(recorder.state(), services::Recorder::State::Recording, 15000);
+        QTest::qWait(1500);
+        adapter.setRecording(false);
+        adapter.setRecording(true);
+        adapter.setRecording(false);
+        QVERIFY(!adapter.state().recording);
+        QTRY_COMPARE_WITH_TIMEOUT(recorder.state(), services::Recorder::State::Idle, 15000);
+        QTest::qWait(1500);
+        QCOMPARE(recorder.state(), services::Recorder::State::Idle);
+        QVERIFY(!adapter.state().recording);
+        player.stop();
+        library.close();
+        c->stop();
+    }
+
     // Owner, 2026-12-19: a recording went on after the listener played another station, with no
     // Stop where he looked. Another station now stops and saves it; another quality of the same
     // station and the same station again keep recording.

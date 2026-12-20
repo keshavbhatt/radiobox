@@ -120,6 +120,7 @@ PlayerAdapter::PlayerAdapter(SvcPlayer& player, services::Recorder& recorder, se
     // media keys, the sleep timer.
     connect(&m_player, &services::Player::stateChanged, this, [this](services::Player::State state) {
         if (state == services::Player::State::Stopped) {
+            m_recordAfterSaving = false;
             m_recorder.stop();
         }
     });
@@ -136,13 +137,18 @@ PlayerAdapter::PlayerAdapter(SvcPlayer& player, services::Recorder& recorder, se
         m_state.savingRecording.clear();
         m_state.savingSong = {};
         publish();
-        if (!asked) {
-            return;
+        if (asked) {
+            if (m_recordingSaved > 0) {
+                Q_EMIT recordingSaved(name, m_recordingSaved,
+                                      m_recordingSaved == 1 ? m_recordingWholeSeconds : 0);
+            } else if (m_recordingSkipsPart) {
+                Q_EMIT recordingKeptNothing(name);
+            }
         }
-        if (m_recordingSaved > 0) {
-            Q_EMIT recordingSaved(name, m_recordingSaved, m_recordingSaved == 1 ? m_recordingWholeSeconds : 0);
-        } else if (m_recordingSkipsPart) {
-            Q_EMIT recordingKeptNothing(name);
+        // Record pressed while it was being saved: now it starts, if the station still plays.
+        if (std::exchange(m_recordAfterSaving, false)) {
+            onRecorder();
+            setRecording(true);
         }
     });
     connect(&m_recorder, &services::Recorder::failed, this, [this](const QString& reason) {
@@ -438,7 +444,16 @@ void PlayerAdapter::setMuted(bool muted)
 void PlayerAdapter::setRecording(bool recording)
 {
     if (!recording) {
+        if (std::exchange(m_recordAfterSaving, false)) {
+            onRecorder();
+        }
         m_recorder.stop();
+        return;
+    }
+    // The last recording is still being written: this one starts once it is, and says it waits.
+    if (m_state.phase == Phase::Playing && m_recorder.state() == services::Recorder::State::Stopping) {
+        m_recordAfterSaving = true;
+        onRecorder();
         return;
     }
     if (m_state.phase != Phase::Playing || m_recorder.isActive()) {
@@ -472,6 +487,10 @@ void PlayerAdapter::setRecording(bool recording)
 
 void PlayerAdapter::stopRecordingOfAnother(const services::Station& playing)
 {
+    if (m_recordingStation != playing.id) {
+        // A recording waiting to start was asked for the station that went.
+        m_recordAfterSaving = false;
+    }
     if (m_recorder.isActive() && m_recordingStation != playing.id) {
         m_recorder.stop();
     }
@@ -482,8 +501,8 @@ void PlayerAdapter::onRecorder()
     using RecState = services::Recorder::State;
     const RecState rec = m_recorder.state();
     const bool running = rec != RecState::Idle && rec != RecState::Stopping;
-    m_state.recording = running;
-    m_state.recordingWaits = rec == RecState::Connecting || rec == RecState::Reconnecting;
+    m_state.recording = running || m_recordAfterSaving;
+    m_state.recordingWaits = rec == RecState::Connecting || rec == RecState::Reconnecting || m_recordAfterSaving;
     m_state.recordedSeconds = running ? m_recorder.elapsedSeconds() : 0;
     // From Stop until stopped(): the last files are written (a song waits a little for its cover).
     if (rec == RecState::Stopping && m_recordingAsked) {
