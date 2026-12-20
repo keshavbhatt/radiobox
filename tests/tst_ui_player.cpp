@@ -648,6 +648,35 @@ private Q_SLOTS:
         w.faultless();
     }
 
+    // Tab goes through the equalizer as it reads: the ready-made sound, the switch, the ten
+    // bands from the lowest, the loudness switch, Reset, Close.
+    void equalizerTabsAsItReads()
+    {
+        Window w;
+        w.tools.setEqualizerOn(true);
+        w.window.playingBar()->equalizerButton()->click();
+        QCoreApplication::processEvents();
+        player::EqualizerPanel* panel = w.screens().equalizer();
+        QVERIFY(panel != nullptr && panel->isVisible());
+        QList<QWidget*> expected{panel->presets(), panel->onSwitch()};
+        for (int i = 0; i < model::kBandCount; ++i) {
+            expected << panel->band(i);
+        }
+        expected << panel->loudnessSwitch() << panel->resetButton();
+        QList<QWidget*> seen{expected.constFirst()};
+        for (QWidget* at = expected.constFirst()->nextInFocusChain(); at != expected.constFirst() && seen.size() < 40;
+             at = at->nextInFocusChain()) {
+            if (at->focusPolicy() & Qt::TabFocus && at->isVisibleTo(panel) && at->isEnabled()) {
+                seen << at;
+            }
+        }
+        QStringList names;
+        for (QWidget* each : std::as_const(seen)) {
+            names << (each->accessibleName().isEmpty() ? each->objectName() : each->accessibleName());
+        }
+        QVERIFY2(seen.mid(0, expected.size()) == expected, qPrintable(names.join(u", ")));
+    }
+
     void equalizerActsAtOnce()
     {
         Window w;

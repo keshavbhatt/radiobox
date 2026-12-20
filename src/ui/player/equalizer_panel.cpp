@@ -108,6 +108,16 @@ EqualizerPanel::EqualizerPanel(model::PlayerTools& tools, QWidget* parent)
     foot->addWidget(m_close);
     column->addLayout(foot);
 
+    // Tab goes as the panel reads, not in the order its parts were made.
+    QList<QWidget*> order{m_presets, m_on};
+    for (BandSlider* band : std::as_const(m_bands)) {
+        order << band;
+    }
+    order << m_loudness << m_reset << m_close;
+    for (qsizetype i = 1; i < order.size(); ++i) {
+        setTabOrder(order.at(i - 1), order.at(i));
+    }
+
     connect(m_presets, &QComboBox::activated, this, [this](int index) { m_tools.applyPreset(m_presets->itemText(index)); });
     connect(m_on, &Switch::toggled, this, [this](bool on) { m_tools.setEqualizerOn(on); });
     connect(m_loudness, &Switch::toggled, this, [this](bool on) { m_tools.setSameLoudness(on); });

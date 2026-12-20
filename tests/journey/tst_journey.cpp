@@ -16,8 +16,10 @@
 #include "ui/shell/tray.h"
 
 #include <QAbstractButton>
+#include <QAbstractSlider>
 #include <QApplication>
 #include <QClipboard>
+#include <QComboBox>
 #include <QDesktopServices>
 #include <QDir>
 #include <QFile>
@@ -827,6 +829,64 @@ private Q_SLOTS:
         }
         STEP(j.waitFor(u"Wake me with a station..."_s), u"the menu no longer names an alarm"_s);
         j.key(Qt::Key_Escape);
+        finish(j);
+    }
+
+    // 7b. The equalizer: it opens over the bar with the keyboard in it, a band moves with the
+    // arrows and the ready-made sound then says Custom, Esc closes it, it opens again as it was
+    // left, and Reset puts every band back.
+    void equalizer()
+    {
+        FakeStation fake;
+        tune(fake);
+        QVERIFY(fake.listen());
+        App app(!journey::wantsReal());
+        app.settings().setVolume(6);
+        Journey j(&app.window(), journey::shotsDir(), name(u"7b-equalizer"_s));
+        start(j);
+        const QString station = playSomething(j, fake);
+        STEP(!station.isEmpty(), u"a station plays"_s);
+        STEP(j.use(u"Equalizer"_s), u"the bar has Equalizer"_s);
+        STEP(j.waitFor(u"Use the equalizer"_s), u"the equalizer opens"_s);
+        STEP(j.focusFault().isEmpty(), u"the equalizer has the keyboard: "_s + j.focusFault());
+        auto* on = qobject_cast<QAbstractButton*>(j.find(u"Use the equalizer"_s));
+        STEP(on != nullptr, u"the equalizer has its switch"_s);
+        if (!on->isChecked()) {
+            STEP(j.use(on), u"the equalizer can be turned on"_s);
+            STEP(QTest::qWaitFor([on] { return on->isChecked(); }, 2000), u"it shows on"_s);
+        }
+        QWidget* panel = app.window().findChild<QWidget*>(u"equalizerPanel"_s);
+        STEP(panel != nullptr, u"the equalizer is a panel of the window"_s);
+        auto* band = panel->findChild<QAbstractSlider*>(u"band0"_s);
+        STEP(band != nullptr, u"the panel has its bands"_s);
+        const int was = band->value();
+        if (j.keysOnly()) {
+            STEP(j.tabToWidget(band), u"Tab reaches the lowest band"_s);
+            j.key(Qt::Key_Up);
+            j.key(Qt::Key_Up);
+        } else {
+            STEP(j.click(band, QPoint(band->width() / 2, band->height() / 5)), u"a band can be clicked"_s);
+        }
+        STEP(QTest::qWaitFor([&] { return band->value() > was; }, 2000), u"the band rises"_s);
+        auto* presets = panel->findChild<QComboBox*>(u"presets"_s);
+        STEP(presets != nullptr && presets->currentText().isEmpty() == (presets->currentIndex() < 0),
+             u"the ready-made sound is shown"_s);
+        STEP(presets->currentIndex() < 0, u"a band moved by hand makes the sound Custom: "_s + presets->currentText());
+        const int moved = band->value();
+        j.shot(u"band moved"_s);
+        j.key(Qt::Key_Escape);
+        STEP(j.waitGone(u"Use the equalizer"_s), u"Esc closes the equalizer"_s);
+        STEP(j.focusFault().isEmpty(), u"the keyboard is back: "_s + j.focusFault());
+        STEP(j.use(u"Equalizer"_s), u"the equalizer opens again"_s);
+        STEP(j.waitFor(u"Use the equalizer"_s), u"it is there"_s);
+        panel = app.window().findChild<QWidget*>(u"equalizerPanel"_s);
+        band = panel != nullptr ? panel->findChild<QAbstractSlider*>(u"band0"_s) : nullptr;
+        STEP(band != nullptr && band->value() == moved, u"the band is where it was left"_s);
+        STEP(j.use(u"Reset"_s), u"the equalizer has Reset"_s);
+        STEP(QTest::qWaitFor([&] { return band->value() == 0; }, 2000), u"Reset puts the band back to 0"_s);
+        STEP(j.focusFault().isEmpty(), u"the keyboard stays in the panel: "_s + j.focusFault());
+        STEP(j.use(u"Close"_s), u"the equalizer has Close"_s);
+        STEP(j.waitGone(u"Use the equalizer"_s), u"Close closes it"_s);
         finish(j);
     }
 

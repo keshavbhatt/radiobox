@@ -7,6 +7,7 @@
 #include "tk/ui/style.h"
 #include "tk/ui/text.h"
 
+#include <QAbstractButton>
 #include <QButtonGroup>
 #include <QCheckBox>
 #include <QComboBox>
@@ -239,6 +240,16 @@ ExportSheet::ExportSheet(model::Library& library, QWidget* parent)
                                tr("Favourites, folders, song history, settings and equalizer sounds. For another "
                                   "computer, or after a new install."),
                                this));
+    // Tab goes as the sheet reads: the favourites' own choices come before Full backup.
+    QList<QWidget*> order{m_favourites, m_which};
+    const QList<QAbstractButton*> formats = m_format->findChildren<QAbstractButton*>();
+    for (QAbstractButton* format : formats) {
+        order << format;
+    }
+    order << m_backup;
+    for (qsizetype i = 1; i < order.size(); ++i) {
+        setTabOrder(order.at(i - 1), order.at(i));
+    }
     connect(group, &QButtonGroup::buttonToggled, this, [this] { refresh(); });
     setFoot(tr("Export..."));
     connect(primaryButton(), &QPushButton::clicked, this, &ExportSheet::save);

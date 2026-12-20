@@ -19,6 +19,7 @@
 #include "ui/parts/menus.h"
 #include "ui/parts/rows.h"
 #include "ui/player/alarm_sheet.h"
+#include "ui/player/equalizer_panel.h"
 #include "ui/player/player_screens.h"
 #include "ui/player/sleep_menu.h"
 #include "ui/shell/desk.h"
@@ -602,6 +603,111 @@ private Q_SLOTS:
         QCoreApplication::processEvents();
         QVERIFY2(shown().contains(u"Keep stations with their heart to step through them."_s),
                  qPrintable(shown().join(u", ")));
+    }
+
+    static QString nameOf(const QWidget* w)
+    {
+        QString words = w->accessibleName();
+        if (words.isEmpty()) {
+            words = w->property("text").toString();
+        }
+        if (words.isEmpty()) {
+            words = w->property("placeholderText").toString();
+        }
+        return (words.isEmpty() ? w->objectName() : words) + u" ["_s + QString::fromLatin1(w->metaObject()->className()) +
+               u']';
+    }
+
+    /// The stops Tab makes from the keyboard's place round the sheet or panel it is in, and back.
+    static QList<QWidget*> tabStops(QWidget* holder)
+    {
+        QWidget* start = QApplication::focusWidget();
+        QList<QWidget*> stops;
+        if (start == nullptr || !holder->isAncestorOf(start)) {
+            return stops;
+        }
+        stops << start;
+        for (QWidget* at = start->nextInFocusChain(); at != start && stops.size() < 200; at = at->nextInFocusChain()) {
+            if ((at->focusPolicy() & Qt::TabFocus) != 0 && holder->isAncestorOf(at) && at->isVisible() &&
+                at->isEnabled() && at->focusProxy() == nullptr) {
+                stops << at;
+            }
+        }
+        return stops;
+    }
+
+    /// Where Tab goes up the sheet or panel: a stop wholly above the one before, past the first
+    /// turn back to the top (Tab goes round).
+    static QStringList tabsBack(QWidget* holder)
+    {
+        const QList<QWidget*> stops = tabStops(holder);
+        QStringList back;
+        int turns = 0;
+        for (qsizetype i = 1; i < stops.size(); ++i) {
+            const QRect was(stops.at(i - 1)->mapToGlobal(QPoint(0, 0)), stops.at(i - 1)->size());
+            const QRect now(stops.at(i)->mapToGlobal(QPoint(0, 0)), stops.at(i)->size());
+            if (now.bottom() < was.top() && ++turns > 1) {
+                back << nameOf(stops.at(i - 1)) + u" -> "_s + nameOf(stops.at(i));
+            }
+        }
+        if (stops.size() < 2) {
+            back << u"no stops: "_s + QString::number(stops.size());
+        }
+        return back;
+    }
+
+    // Tab reads every sheet and panel from the top down, as a person does.
+    void everySheetTabsFromTheTop()
+    {
+        Window w;
+        model::PlayingState state;
+        state.phase = model::PlayingState::Phase::Playing;
+        state.station = model::FakeData::station(u"jazz"_s);
+        w.data.player()->setState(state);
+        QCoreApplication::processEvents();
+        const auto check = [](const QString& what, QWidget* holder) {
+            QVERIFY2(holder != nullptr, qPrintable(what));
+            QCoreApplication::processEvents();
+            const QStringList back = tabsBack(holder);
+            QVERIFY2(back.isEmpty(), qPrintable(what + u": "_s + back.join(u"; "_s)));
+        };
+        const auto sheetOf = [] {
+            QWidget* at = QApplication::focusWidget();
+            while (at != nullptr && qobject_cast<tk::ui::Sheet*>(at) == nullptr && !at->isWindow()) {
+                at = at->parentWidget();
+            }
+            return at;
+        };
+        const auto closeIt = [](QWidget* holder) {
+            if (holder != nullptr) {
+                QTest::keyClick(QApplication::focusWidget(), Qt::Key_Escape);
+                QCoreApplication::processEvents();
+            }
+        };
+        player::PlayerScreens& screens = *w.window.playerScreens();
+        w.window.openAddStation();
+        check(u"Add a station"_s, sheetOf());
+        closeIt(sheetOf());
+        w.window.openEditStation(state.station);
+        check(u"Edit station"_s, sheetOf());
+        closeIt(sheetOf());
+        w.window.openImport();
+        check(u"Import"_s, sheetOf());
+        closeIt(sheetOf());
+        w.window.openExport();
+        check(u"Export"_s, sheetOf());
+        closeIt(sheetOf());
+        w.tools.setEqualizerOn(true);
+        check(u"Equalizer"_s, screens.openEqualizer());
+        closeIt(screens.equalizer());
+        screens.openAlarm(state.station);
+        check(u"Alarm"_s, sheetOf());
+        closeIt(sheetOf());
+        screens.openSleepTime();
+        check(u"Sleep time"_s, sheetOf());
+        closeIt(sheetOf());
+        // Settings is the shared sheet: its pages are a column beside their contents, read one
+        // column after the other, which this measure would count as going back.
     }
 
     // A search with no letter or digit has nothing to look for: it is not a list of every station.
