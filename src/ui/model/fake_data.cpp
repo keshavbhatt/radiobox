@@ -90,7 +90,6 @@ const QStringList kImported{u"vinyl"_s, u"news"_s,   u"attic"_s,  u"rock"_s, u"s
 /// How many favourites the imported folder holds in the mocks, most of them not drawn.
 constexpr int kImportedCount = 27;
 /// What the mocks find to import: Shortwave's stations, and those of a file already kept.
-constexpr int kShortwaveCount = 23;
 constexpr int kImportedAlready = 4;
 /// How much louder the mocks have Jazz Cellar play than the other stations.
 constexpr int kJazzLoudness = 20;
@@ -773,11 +772,6 @@ void FakeLibrary::removeStation(const Station& station)
 {
     setFavourite(station, false);
     m_own.remove(station.id);
-}
-
-QList<ImportSource> FakeLibrary::importSources() const
-{
-    return {ImportSource{u"Shortwave"_s, u"/home/asha/.local/share/Shortwave/Shortwave.db"_s, kShortwaveCount}};
 }
 
 ImportRead FakeLibrary::readImport(const QString& path, const QString& app)

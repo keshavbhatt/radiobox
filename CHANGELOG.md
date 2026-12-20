@@ -16,7 +16,7 @@ The first version of Radiobox, in development.
   are; Browse goes by style, country and language. Show all beside a shelf opens all of it.
 - **Favourites** in folders of your own, **History** of the songs and stations you heard
   (searchable, with export), and stations added by their address. Favourites come in from
-  other radio apps and playlists, and go out as a backup.
+  playlists, and go out as a backup.
 - **Now playing**: the station, the song and its cover (from MusicBrainz, iTunes or Deezer),
   the songs played before on the station and a choice of the station's streams. It slides up
   from the playing bar; a click on the bar's picture opens it and closes it again.
@@ -30,8 +30,7 @@ The first version of Radiobox, in development.
   `radiobox --play-stop` and `radiobox --next` play, stop or change to the next favourite
   (also from the launcher's menu), and `radiobox <address, playlist file or words>` adds the
   station, imports the list or looks for the words. Playlist files open with Radiobox.
-- **A welcome at the first start**: where you are and what you listen to, for Home, and the
-  stations of another radio app found on this computer, to bring in.
+- **A welcome at the first start**: where you are and what you listen to, for Home.
 - **A radio recorder**: the sound as the station sends it, each song as its own file named
   after the artist and title, or one file until you stop. Playing another station or pressing
   Stop ends the recording, and Radiobox says what it saved.

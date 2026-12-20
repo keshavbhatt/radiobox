@@ -128,6 +128,16 @@ private Q_SLOTS:
         WelcomeSheet* welcome = w.desk().openWelcome();
         QVERIFY(welcome != nullptr);
         QCOMPARE(welcome->tastes().size(), 12);
+        // Version 1 brings no stations in from other radio apps, and promises nothing in its foot.
+        QStringList words;
+        for (const QLabel* label : welcome->findChildren<QLabel*>()) {
+            if (label->isVisibleTo(welcome)) {
+                words << label->text();
+            }
+        }
+        const QString all = words.join(u'\n');
+        QVERIFY2(!all.contains(u"Shortwave"_s) && !all.contains(u"Bring them in"_s), qPrintable(all));
+        QVERIFY2(!all.contains(u"No account"_s) && !all.contains(u"No ads"_s), qPrintable(all));
         // The desktop's region is chosen, and kept as "the desktop's".
         QCOMPARE(welcome->country()->currentData().toString(), w.options.desktopCountry());
         welcome->tastes().at(0)->click();

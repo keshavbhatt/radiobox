@@ -321,8 +321,6 @@ WelcomeSheet* Desk::openWelcome(bool force)
         return nullptr;
     }
     auto* sheet = new WelcomeSheet(*m_options, m_catalogue, m_library, &m_window);
-    connect(sheet, &WelcomeSheet::importRequested, this,
-            [this](const QString& path, const QString& app) { m_window.openImportRead(path, app); });
     sheet->open(m_window.sheetHost());
     return sheet;
 }

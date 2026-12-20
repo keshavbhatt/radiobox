@@ -39,11 +39,8 @@ public:
 
     [[nodiscard]] QComboBox* country() const { return m_country; }
     [[nodiscard]] const QList<QPushButton*>& tastes() const { return m_tastes; }
-    [[nodiscard]] tk::ui::NoteBox* importNote() const { return m_import; }
 
 Q_SIGNALS:
-    /// Bring them in: the other app's stations, to import.
-    void importRequested(const QString& path, const QString& app);
 
 private:
     void keep();
@@ -56,7 +53,6 @@ private:
     QComboBox* m_country;
     QWidget* m_settingUp = nullptr;
     QList<QPushButton*> m_tastes;
-    tk::ui::NoteBox* m_import = nullptr;
 };
 
 } // namespace radiobox::ui

@@ -39,34 +39,16 @@ QString stationsText(int count)
 
 // ---- Import: where from ----
 
-ImportSheet::ImportSheet(model::Library& library, QWidget* parent)
+ImportSheet::ImportSheet(model::Library& /*library*/, QWidget* parent)
     : Sheet(tr("Import stations"), parent)
 {
     setObjectName(u"importSheet"_s);
     setWidthPx(kImportWidth);
-    auto* intro = new Paragraph(tr("Bring your stations from another app or a file."), this);
+    auto* intro = new Paragraph(tr("Bring your stations in from a playlist or a Radiobox backup."), this);
     setTone(intro, Tone::Muted);
     body()->addWidget(intro);
     auto* list = new QWidget(this);
     QVBoxLayout* rows = listColumn(list);
-    const QList<model::ImportSource> found = library.importSources();
-    for (const QString& app : apps()) {
-        auto* row = new ListRow(app, list);
-        row->setTile(u"radio"_s);
-        const auto source = std::find_if(found.cbegin(), found.cend(),
-                                         [&app](const model::ImportSource& s) { return s.app == app; });
-        if (source == found.cend()) {
-            row->setNote(tr("Not found on this computer"));
-            row->setEnabled(false);
-        } else {
-            row->setNote(tr("%Ln station(s) found on this computer", nullptr, source->stations));
-            QPushButton* import = button(tr("Import"), tk::ui::Kind::Default, Size::Small, {}, row);
-            row->addAction(import);
-            connect(import, &QPushButton::clicked, this,
-                    [this, path = source->path, app] { Q_EMIT chosen(path, app); });
-        }
-        rows->addWidget(row);
-    }
     auto* file = new ListRow(tr("A file"), list);
     file->setTile(u"file"_s);
     file->setNote(tr("M3U, PLS, OPML, JSON or a Radiobox full backup"), State::Note, true);
@@ -86,11 +68,6 @@ ImportSheet::ImportSheet(model::Library& library, QWidget* parent)
 }
 
 ImportSheet::~ImportSheet() = default;
-
-QStringList ImportSheet::apps()
-{
-    return {u"Shortwave"_s, u"Tuner"_s, u"Olivia"_s};
-}
 
 // ---- Import: what was read ----
 

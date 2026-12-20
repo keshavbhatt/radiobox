@@ -24,7 +24,6 @@ public:
     ~ImportSheet() override;
 
     /// The radio apps the list offers, found or not.
-    [[nodiscard]] static QStringList apps();
 
 Q_SIGNALS:
     /// An app's list or a file was chosen: `app` is empty for a file.

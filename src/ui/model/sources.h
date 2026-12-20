@@ -135,14 +135,6 @@ struct StationDetails
     QString listedId;
 };
 
-/// Another radio app found on this computer, to import from.
-struct ImportSource
-{
-    QString app;
-    QString path;
-    int stations = 0;
-};
-
 /// The folder id importRead() takes to keep the stations in the folders the file has.
 inline constexpr QStringView kSourceFolders = u"source";
 
@@ -274,8 +266,6 @@ public:
     /// A station added by address is forgotten; another leaves Favourites.
     virtual void removeStation(const Station& station) = 0;
 
-    /// The other radio apps found on this computer.
-    [[nodiscard]] virtual QList<ImportSource> importSources() const = 0;
     /// Reads a file, or an app's list when `app` is given, and keeps it until importRead().
     virtual ImportRead readImport(const QString& path, const QString& app = {}) = 0;
     /// Imports what readImport() read into a folder (an empty id: `newFolder`, or none when

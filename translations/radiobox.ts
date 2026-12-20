@@ -891,21 +891,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Bring your stations from another app or a file.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Not found on this computer</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message numerus="yes">
-        <source>%Ln station(s) found on this computer</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-        </translation>
-    </message>
-    <message>
-        <source>Import</source>
+        <source>Bring your stations in from a playlist or a Radiobox backup.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -1911,26 +1897,11 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Bring them in</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message numerus="yes">
-        <source>&lt;b&gt;%Ln station(s) from %1&lt;/b&gt; are on this computer.</source>
-        <extracomment>%1 is another radio app, as &quot;Shortwave&quot;.</extracomment>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-        </translation>
-    </message>
-    <message>
         <source>Start listening</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Not now</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>No account. No ads.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

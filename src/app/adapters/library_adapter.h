@@ -72,7 +72,6 @@ public:
     void editStation(const ui::model::Station& station, const ui::model::StationDetails& details) override;
     void setLoudness(const ui::model::Station& station, int percent) override;
     void removeStation(const ui::model::Station& station) override;
-    [[nodiscard]] QList<ui::model::ImportSource> importSources() const override;
     ui::model::ImportRead readImport(const QString& path, const QString& app = {}) override;
     ui::model::TransferResult importRead(const QString& folderId, const QString& newFolder, bool check) override;
     ui::model::TransferResult exportFavourites(const QString& folderId, ui::model::ExportFormat format,

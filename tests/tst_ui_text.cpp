@@ -111,8 +111,6 @@ private Q_SLOTS:
         QCOMPARE(plural("radiobox::ui::player", "%n minute(s)", 1), u"1 minute"_s);
         QCOMPARE(plural("radiobox::ui::ImportReadSheet", "%Ln is/are already in your favourites and left out.", 3),
                  u"3 are already in your favourites and are left out."_s);
-        QCOMPARE(plural("radiobox::ui::WelcomeSheet", "<b>%Ln station(s) from %1</b> are on this computer.", 1),
-                 u"<b>1 station from %1</b> is on this computer."_s);
     }
 
     // The smallest window the largest text allows, names in many scripts: every place, Now

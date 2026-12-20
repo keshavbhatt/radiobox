@@ -568,15 +568,6 @@ void LibraryAdapter::removeStation(const ui::model::Station& station)
     }
 }
 
-QList<ui::model::ImportSource> LibraryAdapter::importSources() const
-{
-    QList<ui::model::ImportSource> out;
-    for (const lib::other_apps::Found& found : lib::other_apps::find()) {
-        out << ui::model::ImportSource{found.app, found.path, found.stations};
-    }
-    return out;
-}
-
 ui::model::ImportRead LibraryAdapter::readImport(const QString& path, const QString& app)
 {
     m_pending.clear();

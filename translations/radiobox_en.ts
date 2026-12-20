@@ -115,13 +115,6 @@
             <numerusform>%Ln stations</numerusform>
         </translation>
     </message>
-    <message numerus="yes">
-        <source>%Ln station(s) found on this computer</source>
-        <translation>
-            <numerusform>%Ln station found on this computer</numerusform>
-            <numerusform>%Ln stations found on this computer</numerusform>
-        </translation>
-    </message>
 </context>
 <context>
     <name>radiobox::ui::MainWindow</name>
@@ -247,17 +240,6 @@
         <translation>
             <numerusform>%Ln new station added</numerusform>
             <numerusform>%Ln new stations added</numerusform>
-        </translation>
-    </message>
-</context>
-<context>
-    <name>radiobox::ui::WelcomeSheet</name>
-    <message numerus="yes">
-        <source>&lt;b&gt;%Ln station(s) from %1&lt;/b&gt; are on this computer.</source>
-        <extracomment>%1 is another radio app, as &quot;Shortwave&quot;.</extracomment>
-        <translation>
-            <numerusform>&lt;b&gt;%Ln station from %1&lt;/b&gt; is on this computer.</numerusform>
-            <numerusform>&lt;b&gt;%Ln stations from %1&lt;/b&gt; are on this computer.</numerusform>
         </translation>
     </message>
 </context>

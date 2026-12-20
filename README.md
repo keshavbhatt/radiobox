@@ -1,10 +1,9 @@
 # Radiobox
 
 Radiobox is an internet radio player for the Linux desktop: find a station from anywhere in
-the world, play it with one click and keep the ones you like. It is free and open source, with
-no ads and no sign-in.
+the world, play it with one click and keep the ones you like. It is free and open source.
 
-**Status: in development.** There is no window yet and no release; nothing is in a store.
+**Status: in development.** There is no release yet; nothing is in a store.
 
 ## Building
 

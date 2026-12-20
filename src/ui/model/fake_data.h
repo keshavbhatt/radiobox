@@ -90,7 +90,6 @@ public:
     void editStation(const Station& station, const StationDetails& details) override;
     void setLoudness(const Station& station, int percent) override;
     void removeStation(const Station& station) override;
-    [[nodiscard]] QList<ImportSource> importSources() const override;
     ImportRead readImport(const QString& path, const QString& app = {}) override;
     TransferResult importRead(const QString& folderId, const QString& newFolder, bool check) override;
     TransferResult exportFavourites(const QString& folderId, ExportFormat format, const QString& path) override;

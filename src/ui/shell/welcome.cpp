@@ -38,7 +38,7 @@ void showPicked(QPushButton* chip)
 
 } // namespace
 
-WelcomeSheet::WelcomeSheet(model::Options& options, model::Catalogue& catalogue, model::Library& library,
+WelcomeSheet::WelcomeSheet(model::Options& options, model::Catalogue& catalogue, model::Library& /*library*/,
                            QWidget* parent)
     : Sheet(tr("Welcome to Radiobox"), parent)
     , m_options(options)
@@ -94,26 +94,8 @@ WelcomeSheet::WelcomeSheet(model::Options& options, model::Catalogue& catalogue,
     column->addWidget(chips);
     body()->addWidget(listen);
 
-    const QList<model::ImportSource> found = library.importSources();
-    if (!found.isEmpty()) {
-        const model::ImportSource& from = found.constFirst();
-        m_import = new NoteBox(State::Note, {}, tr("Bring them in"), this);
-        m_import->setObjectName(u"welcomeImport"_s);
-        m_import->setRichText(
-            //: %1 is another radio app, as "Shortwave".
-            tr("<b>%Ln station(s) from %1</b> are on this computer.", nullptr, from.stations)
-                .arg(from.app.toHtmlEscaped()));
-        connect(m_import, &NoteBox::actionTriggered, this, [this, from] {
-            keep();
-            finish(true);
-            Q_EMIT importRequested(from.path, from.app);
-        });
-        body()->addWidget(m_import);
-    }
-
     const FootButtons foot = setFoot(tr("Start listening"));
     foot.cancel->setText(tr("Not now"));
-    setFootLine(State::Note, tr("No account. No ads."));
     connect(foot.primary, &QPushButton::clicked, this, [this] {
         keep();
         finish(true);

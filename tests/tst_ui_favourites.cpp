@@ -259,6 +259,12 @@ private Q_SLOTS:
         ImportSheet* pick = w.window.openImport();
         QVERIFY(pick != nullptr);
         w.faultless();
+        // Files only in version 1: no other radio apps are listed.
+        for (const QLabel* label : pick->findChildren<QLabel*>()) {
+            for (const QString& app : {u"Shortwave"_s, u"Tuner"_s, u"Olivia"_s}) {
+                QVERIFY2(!label->text().contains(app), qPrintable(label->text()));
+            }
+        }
         ImportReadSheet* read = w.window.openImportRead(u"/home/asha/Downloads/my-stations.m3u"_s, {});
         QCOMPARE(read->primaryButton()->text(), u"Import 27 stations"_s);
         QCOMPARE(read->destination()->currentText(), u"A new folder: my-stations"_s);
