@@ -237,6 +237,9 @@ private Q_SLOTS:
 
     void aProfileStartsWithTheComputerThroughItsOwnEntry()
     {
+#ifdef Q_OS_WIN
+        QSKIP("Not offered on Windows yet (FEATURES W1)");
+#endif
         QTemporaryDir config;
         QVERIFY(config.isValid());
         const QByteArray before = qgetenv("XDG_CONFIG_HOME");

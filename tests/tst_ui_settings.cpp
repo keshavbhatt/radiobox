@@ -251,6 +251,9 @@ private Q_SLOTS:
 
     void startWithTheComputerGoesBackOffWhenRefused()
     {
+#ifdef Q_OS_WIN
+        QSKIP("Not offered on Windows yet (FEATURES W1)");
+#endif
         // The entry cannot be written (a folder stands where it goes): the switch goes back
         // off and the window is told why, as when a Flatpak's portal says no.
         qunsetenv("FLATPAK_ID");

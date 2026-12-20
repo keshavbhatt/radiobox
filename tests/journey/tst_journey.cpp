@@ -46,6 +46,9 @@ using journey::Match;
 // log are kept, and the words on screen are in the message.
 #define STEP(cond, what)                                                                                               \
     do {                                                                                                               \
+        if (qEnvironmentVariableIsSet("RADIOBOX_JOURNEY_TRACE")) {                                                     \
+            qInfo().noquote() << "step:" << QString(what);                                                             \
+        }                                                                                                              \
         if (!(cond)) {                                                                                                 \
             j.shot(u"FAILED "_s + (what));                                                                             \
             j.writeLog();                                                                                              \

@@ -58,6 +58,9 @@ void fillDesktop(SettingsPage* page, model::Options& options, bool trayAvailable
         tray->setEnabled(false);
         tray->setNote(tr("This desktop shows no tray, so closing the window quits."));
     }
+#ifndef Q_OS_WIN
+    // On Windows the Store package starts with the computer through its own startup task, not
+    // yet written (FEATURES W1): a switch that did nothing would be worse than none.
     Switch* start = addOptionSwitch(window, options, Option::StartWithComputer, tr("Start with the computer"),
                                     tr("Needed for a wake-up alarm after a restart."));
     start->setObjectName(u"startWithComputer"_s);
@@ -72,6 +75,7 @@ void fillDesktop(SettingsPage* page, model::Options& options, bool trayAvailable
     };
     showStart();
     QObject::connect(start, &Switch::toggled, inTray, showStart);
+#endif
 
     SettingsSection* notices = page->addSection(tr("Notices"));
     addOptionSwitch(notices, options, Option::NotifySong, tr("Tell me when the song changes"));

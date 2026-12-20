@@ -99,6 +99,8 @@ jobs:
           # The offscreen platform reads fonts from a folder; the system's fonts give the text
           # the sizes it has on Windows.
           QT_QPA_FONTDIR: C:/Windows/Fonts
+          # Each journey step is logged as it is tried, so a step that hangs is named.
+          RADIOBOX_JOURNEY_TRACE: "1"
         run: ctest --test-dir build --output-on-failure
 
       - name: Package (MSIX)
