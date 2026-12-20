@@ -723,7 +723,7 @@ private Q_SLOTS:
         m_opened.urls.clear();
         STEP(j.use(Journey::findIn(row, u"Search the web for this song"_s)), u"the row has Search the web"_s);
         STEP(QTest::qWaitFor([&] { return !m_opened.urls.isEmpty(); }, 3000), u"the browser is asked to search"_s);
-        const QString asked = m_opened.urls.constLast().toString(QUrl::FullyDecoded);
+        const QString asked = m_opened.urls.constLast().query(QUrl::FullyDecoded);
         STEP(asked.contains(song) && asked.contains(artist), u"the search is for the song: "_s + asked);
         // Export, through the save box.
         const QString saveAs = QDir(QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation))
