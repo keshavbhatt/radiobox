@@ -93,7 +93,7 @@ private:
     model::Station addOwn(app::LibraryAdapter& adapter, const QString& name, const QString& folder = {})
     {
         return adapter.addStation(model::StationDetails{u"https://%1.example/live"_s.arg(name.toLower()), name,
-                                                        folder, u"Jazz"_s, {}});
+                                                        folder, u"Jazz"_s, {}, {}});
     }
 
 private Q_SLOTS:
@@ -168,7 +168,7 @@ private Q_SLOTS:
         QVERIFY(own.own);
 
         adapter.editStation(own, model::StationDetails{u"https://delta.example/new"_s, u"Delta FM"_s, morning,
-                                                       u"Blues"_s, {}});
+                                                       u"Blues"_s, {}, {}});
         const model::Station edited = adapter.favouritesIn(morning).value(0);
         QCOMPARE(edited.name, u"Delta FM"_s);
         QCOMPARE(edited.address, u"https://delta.example/new"_s);
@@ -246,7 +246,7 @@ private Q_SLOTS:
         image.fill(Qt::red);
         QVERIFY(image.save(chosen));
         const model::Station added = adapter.addStation(
-            model::StationDetails{u"https://india.example/live"_s, u"India"_s, {}, {}, chosen});
+            model::StationDetails{u"https://india.example/live"_s, u"India"_s, {}, {}, chosen, {}});
         const QString kept = added.logoFile;
         QVERIFY2(kept.startsWith(folder + u'/'), qPrintable(kept));
         QVERIFY(QFile::remove(chosen));

@@ -50,6 +50,8 @@ public:
     [[nodiscard]] QComboBox* folder() const;
     [[nodiscard]] QPushButton* removeButton() const { return m_remove; }
     [[nodiscard]] bool isEditing() const { return m_editing; }
+    /// Says that an address the station list knows is kept as that station.
+    [[nodiscard]] tk::ui::StatusLine* listedLine() const { return m_listedLine; }
     /// Checks the address now, without the pause after typing.
     void checkNow();
 
@@ -74,10 +76,13 @@ private:
     bool m_editing;
     Check m_state = Check::None;
     QString m_picture;
+    /// Add a station: the listed station at the checked address, invalid for none.
+    model::Station m_listed;
     QTimer m_pause;
 
     tk::ui::Field* m_address = nullptr;
     tk::ui::StatusLine* m_checkLine = nullptr;
+    tk::ui::StatusLine* m_listedLine = nullptr;
     tk::ui::Field* m_name = nullptr;
     tk::ui::Field* m_folder = nullptr;
     tk::ui::Field* m_style = nullptr;

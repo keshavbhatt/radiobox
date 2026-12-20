@@ -3,6 +3,7 @@
 #include "ui/model/playing_state.h"
 #include "ui/pages/page.h"
 
+class QComboBox;
 class QHBoxLayout;
 class QLabel;
 class QMenu;
@@ -49,6 +50,8 @@ public:
     void setNarrow(bool narrow) override;
 
     [[nodiscard]] tk::ui::SegmentBox* visualizerChoice() const { return m_choice; }
+    /// The same choice as a drop-down, shown instead of the segments in the narrowest windows.
+    [[nodiscard]] QComboBox* visualizerList() const { return m_choiceList; }
     [[nodiscard]] QToolButton* fullScreenButton() const { return m_fullScreen; }
     [[nodiscard]] QPushButton* streamButton() const { return m_stream; }
     [[nodiscard]] QPushButton* recordButton() const { return m_record; }
@@ -90,6 +93,7 @@ private:
 
     QLabel* m_choiceLabel = nullptr;
     tk::ui::SegmentBox* m_choice = nullptr;
+    QComboBox* m_choiceList = nullptr;
     QToolButton* m_fullScreen = nullptr;
 
     QWidget* m_main = nullptr;

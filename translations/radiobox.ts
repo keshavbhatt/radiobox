@@ -1730,6 +1730,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>%1 is in the station list: it is kept as that station, with its picture, place and votes. The name and style can still be changed.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Nothing plays at this address. Paste the address the station&apos;s own player uses.</source>
         <translation type="unfinished"></translation>
     </message>

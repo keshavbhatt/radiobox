@@ -90,6 +90,9 @@ void StationSheet::build()
     setWidthPx(kSheetWidth);
     m_address = Field::line(tr("Station address"), tr("https://... or a link to an M3U or PLS file"), this);
     m_checkLine = new StatusLine(State::Busy, tr("Checking the address..."), {}, this);
+    m_listedLine = new StatusLine(State::Note, {}, {}, this);
+    m_listedLine->setObjectName(u"listedLine"_s);
+    m_listedLine->hide();
     m_name = Field::line(tr("Name"), {}, this);
     QStringList folders{tr("No folder")};
     QStringList folderIds{QString()};
@@ -105,6 +108,7 @@ void StationSheet::build()
 
     body()->addWidget(m_address);
     body()->addWidget(m_checkLine);
+    body()->addWidget(m_listedLine);
     body()->addWidget(m_name);
     auto* pair = new QGridLayout;
     pair->setContentsMargins(0, 0, 0, 0);
@@ -268,6 +272,12 @@ void StationSheet::takeCheck(const model::AddressCheck& check)
         return;
     }
     m_state = Check::Plays;
+    if (!m_editing && check.listed.isValid()) {
+        m_listed = check.listed;
+        m_listedLine->setText(tr("%1 is in the station list: it is kept as that station, with its picture, place and "
+                                 "votes. The name and style can still be changed.")
+                                  .arg(check.listed.name));
+    }
     if (name()->text().trimmed().isEmpty()) {
         name()->setText(check.name);
     }
@@ -276,12 +286,17 @@ void StationSheet::takeCheck(const model::AddressCheck& check)
     }
     setState(Check::Plays);
     m_checkLine->setText(playsText(check));
+    refreshPicture();
 }
 
 void StationSheet::setState(Check state)
 {
     m_state = state;
+    if (state != Check::Plays) {
+        m_listed = {};
+    }
     m_checkLine->setVisible(state == Check::Checking || state == Check::Plays);
+    m_listedLine->setVisible(m_listed.isValid());
     if (state == Check::Checking) {
         m_checkLine->setState(State::Busy);
         m_checkLine->setText(tr("Checking the address..."));
@@ -325,9 +340,12 @@ void StationSheet::setState(Check state)
 
 void StationSheet::refreshPicture()
 {
-    model::Station shown = m_station;
+    // A listed station shows its own picture until another is chosen.
+    model::Station shown = m_listed.isValid() ? m_listed : m_station;
     shown.name = name()->text().trimmed();
-    shown.logoFile = m_picture;
+    if (!m_picture.isEmpty() || !m_listed.isValid()) {
+        shown.logoFile = m_picture;
+    }
     if (!shown.isValid()) {
         shown.id = shown.name;
     }
@@ -340,7 +358,7 @@ void StationSheet::refreshPicture()
 model::StationDetails StationSheet::details() const
 {
     return {address()->text().trimmed(), name()->text().trimmed(), folder()->currentData().toString(),
-            style()->text().trimmed(), m_picture};
+            style()->text().trimmed(), m_picture, m_listed.id};
 }
 
 void StationSheet::save()

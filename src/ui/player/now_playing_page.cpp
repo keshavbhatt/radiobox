@@ -19,6 +19,7 @@
 
 #include <QAbstractButton>
 #include <QAction>
+#include <QComboBox>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QLocale>
@@ -61,6 +62,9 @@ constexpr int kVizStretch = 1000;
 /// earlier song is listed; below the second the page scrolls and the earlier songs go under the
 /// visualizer.
 constexpr int kLowBelow = 700;
+/// Below this width of window the visualizer's seven segments leave the title no room: the
+/// choice becomes a drop-down naming the look.
+constexpr int kFoldBelow = 900;
 constexpr int kShortBelow = 560;
 constexpr int kEarlier = 2;
 constexpr int kEarlierLow = 1;
@@ -160,9 +164,18 @@ void NowPlayingPage::buildHead()
     connect(back, &QPushButton::clicked, this, &NowPlayingPage::backRequested);
 
     m_choiceLabel = label(tr("Visualizer"), Role::Small, Tone::Muted, this);
-    m_choice = segmentBox({tr("Bars"), tr("Wave"), tr("Mirror"), tr("Glow"), tr("Ring"), tr("Lights"), tr("Off")}, static_cast<int>(m_tools.visualizerMode()), nullptr, this);
+    const QStringList looks{tr("Bars"), tr("Wave"), tr("Mirror"), tr("Glow"), tr("Ring"), tr("Lights"), tr("Off")};
+    m_choice = segmentBox(looks, static_cast<int>(m_tools.visualizerMode()), nullptr, this);
     m_choice->setObjectName(u"visualizerChoice"_s);
     m_choice->setAccessibleName(tr("Visualizer"));
+    m_choiceList = new QComboBox(this);
+    m_choiceList->setObjectName(u"visualizerList"_s);
+    m_choiceList->addItems(looks);
+    m_choiceList->setCurrentIndex(static_cast<int>(m_tools.visualizerMode()));
+    m_choiceList->setAccessibleName(tr("Visualizer"));
+    m_choiceList->setToolTip(tr("Visualizer"));
+    m_choiceList->setSizeAdjustPolicy(QComboBox::AdjustToContents);
+    m_choiceList->hide();
     m_fullScreen = iconButton(u"audio-waveform"_s, tr("Visualizer full screen"), QKeySequence(Qt::Key_F11),
                               tk::ui::Kind::Flat, Size::Default, this);
     // F11 belongs to the window, which opens the full screen from any place.
@@ -170,12 +183,17 @@ void NowPlayingPage::buildHead()
     m_fullScreen->setObjectName(u"fullScreen"_s);
     head()->addAction(m_choiceLabel);
     head()->addAction(m_choice);
+    head()->addAction(m_choiceList);
     head()->addAction(m_fullScreen);
     connect(m_choice, &SegmentBox::currentChanged, this,
             [this](int index) { m_tools.setVisualizerMode(static_cast<model::VisualizerMode>(index)); });
+    connect(m_choiceList, &QComboBox::activated, this,
+            [this](int index) { m_tools.setVisualizerMode(static_cast<model::VisualizerMode>(index)); });
     connect(&m_tools, &model::PlayerTools::visualizerModeChanged, this, [this] {
+        const int mode = static_cast<int>(m_tools.visualizerMode());
         const QSignalBlocker quiet(m_choice);
-        m_choice->setCurrent(static_cast<int>(m_tools.visualizerMode()));
+        m_choice->setCurrent(mode);
+        m_choiceList->setCurrentIndex(mode);
     });
     connect(m_fullScreen, &QToolButton::clicked, this, &NowPlayingPage::fullScreenRequested);
 }
@@ -317,8 +335,13 @@ void NowPlayingPage::fit()
     const bool off = mode == model::VisualizerMode::Off;
     m_art->setSide(low ? kArtLow : kArt);
     m_choiceLabel->setVisible(!narrow);
-    // Seven choices: in a narrow window the choice is the small one, so the title keeps its room.
+    // Seven choices: in a narrow window the choice is the small one, so the title keeps its room,
+    // and in the narrowest it is a drop-down naming the look.
     m_choice->setSmall(narrow);
+    const qreal wide = (top != nullptr ? top->width() : width()) / textScale();
+    const bool folded = wide < kFoldBelow;
+    m_choice->setVisible(!folded);
+    m_choiceList->setVisible(folded);
     m_fullScreen->setVisible(!off);
     m_vizHolder->setVisible(!off);
     const bool standing = mode == model::VisualizerMode::Bars || mode == model::VisualizerMode::Glow ||

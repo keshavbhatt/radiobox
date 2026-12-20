@@ -66,9 +66,11 @@ LibraryAdapter::LibraryAdapter(lib::Library& library, services::catalogue::Catal
         // announcement (which may be a whole sentence).
         if (check.plays && m_catalogue.isReady()) {
             if (const auto listed = m_catalogue.reader().stationAt(check.address)) {
+                check.listed = convert::toModel(*listed);
                 check.name = listed->name;
-                if (check.style.isEmpty()) {
-                    check.style = convert::styleLine(listed->tags);
+                // Kept as that station, it shows the list's styles unless the listener changes them.
+                if (const QString styles = convert::styleLine(listed->tags); !styles.isEmpty()) {
+                    check.style = styles;
                 }
             }
         }
@@ -491,6 +493,30 @@ ui::model::Station LibraryAdapter::addStation(const ui::model::StationDetails& d
 {
     if (!m_library.isOpen()) {
         return {};
+    }
+    // An address the list knows is that station: its picture, place and votes come with it, and
+    // what the listener changed in the sheet is kept as their own edit.
+    if (!details.listedId.isEmpty() && m_catalogue.isReady()) {
+        if (const auto listed = m_catalogue.reader().station(details.listedId)) {
+            const qint64 id = m_library.addFavourite(*listed, folderOf(details.folderId));
+            if (id != 0) {
+                lib::Library::Edit edit;
+                if (!details.name.trimmed().isEmpty() && details.name.trimmed() != listed->name.trimmed()) {
+                    edit.name = details.name.trimmed();
+                }
+                if (details.style.trimmed() != convert::styleLine(listed->tags)) {
+                    edit.tags = details.style.trimmed();
+                }
+                if (!details.picture.isEmpty()) {
+                    edit.picture = keepPicture(details.picture);
+                }
+                if (edit.name || edit.tags || edit.picture) {
+                    m_library.editStation(id, edit);
+                }
+                const auto kept = m_library.station(id);
+                return kept ? convert::toModel(*kept) : ui::model::Station{};
+            }
+        }
     }
     lib::Library::NewStation station;
     station.name = details.name.trimmed();

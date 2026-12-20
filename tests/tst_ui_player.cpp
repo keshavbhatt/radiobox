@@ -7,7 +7,9 @@
 #include "tk/ui/choices.h"
 #include "tk/ui/overlays.h"
 #include "tk/ui/style.h"
+#include "tk/ui/surfaces.h"
 #include "tk/ui/testing.h"
+#include "tk/ui/text.h"
 #include "ui/look.h"
 #include "ui/model/fake_data.h"
 #include "ui/model/fake_player_tools.h"
@@ -545,6 +547,44 @@ private Q_SLOTS:
         QCoreApplication::processEvents();
         QCOMPARE(w.page().visualizerChoice()->current(), 1);
         QVERIFY(w.page().visualizer()->isVisible());
+    }
+
+    void narrowWindowFoldsTheChoiceIntoADropDown()
+    {
+        Window w;
+        // Twice: the wide layout holds the first step above its own least width; a window dragged
+        // narrower passes through the narrow layout first.
+        w.window.resize(760, 560);
+        QCoreApplication::processEvents();
+        w.window.resize(760, 560);
+        w.openNowPlaying();
+        QCoreApplication::processEvents();
+        QCOMPARE(w.window.width(), 760);
+        QComboBox* list = w.page().visualizerList();
+        QVERIFY(list != nullptr);
+        // Seven segments leave the title "Now ..."; the drop-down names the look instead.
+        QVERIFY(!w.page().visualizerChoice()->isVisible());
+        QVERIFY(list->isVisible());
+        QVERIFY(w.page().fullScreenButton()->isVisible());
+        QCOMPARE(list->count(), 7);
+        QCOMPARE(list->accessibleName(), u"Visualizer"_s);
+        QCOMPARE(list->currentIndex(), static_cast<int>(w.tools.visualizerMode()));
+        const auto* title = w.page().head()->findChild<tk::ui::ElidedLabel*>();
+        QVERIFY(title != nullptr);
+        QVERIFY2(!title->isCut(), "the title is cut in the narrowest window");
+        list->setCurrentIndex(4);
+        Q_EMIT list->activated(4);
+        QCOMPARE(w.tools.visualizerMode(), VisualizerMode::Ring);
+        w.tools.setVisualizerMode(VisualizerMode::Wave);
+        QCOMPARE(list->currentIndex(), 1);
+        w.faultless();
+
+        // Wider than about 900 px the segments come back.
+        w.window.resize(960, 700);
+        QCoreApplication::processEvents();
+        QVERIFY(w.page().visualizerChoice()->isVisible());
+        QVERIFY(!list->isVisible());
+        QCOMPARE(w.page().visualizerChoice()->current(), 1);
     }
 
     void visualizerStopsWhenHidden()

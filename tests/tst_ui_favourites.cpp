@@ -191,6 +191,11 @@ private Q_SLOTS:
         QCOMPARE(sheet->name()->text(), u"Radio Zindagi Lucknow"_s);
         QCOMPARE(sheet->style()->text(), u"Hindi pop"_s);
         QVERIFY(sheet->primaryButton()->isEnabled());
+        // The list knows the address: it is kept as that station, and the sheet says so.
+        QVERIFY(sheet->listedLine()->isVisible());
+        QCOMPARE(sheet->listedLine()->text(),
+                 u"Radio Zindagi Lucknow is in the station list: it is kept as that station, with its picture, "
+                 "place and votes. The name and style can still be changed."_s);
         w.faultless();
 
         const int before = w.data.library()->favouriteCount({});
@@ -198,6 +203,21 @@ private Q_SLOTS:
         QCoreApplication::processEvents();
         QCOMPARE(w.data.library()->favouriteCount({}), before + 1);
         QCOMPARE(w.toasts(), QStringList{u"Added Radio Zindagi Lucknow to Favourites."_s});
+    }
+
+    void aChangedAddressForgetsTheListedStation()
+    {
+        Window w;
+        StationSheet* sheet = w.window.openAddStation();
+        sheet->address()->setText(u"https://stream.radiozindagi.example/live.mp3"_s);
+        sheet->checkNow();
+        QTRY_COMPARE(sheet->check(), StationSheet::Check::Plays);
+        QVERIFY(sheet->listedLine()->isVisible());
+        sheet->address()->setText(u"https://radio.example.org/listen"_s);
+        sheet->checkNow();
+        QVERIFY(!sheet->listedLine()->isVisible());
+        QTRY_COMPARE(sheet->check(), StationSheet::Check::Fails);
+        QVERIFY(!sheet->listedLine()->isVisible());
     }
 
     void noStreamCannotBeAdded()
@@ -221,6 +241,8 @@ private Q_SLOTS:
         QCOMPARE(sheet->folder()->currentText(), u"Work"_s);
         QVERIFY(sheet->removeButton() != nullptr);
         QTRY_COMPARE(sheet->check(), StationSheet::Check::Plays);
+        // Editing a station never offers to make it another one.
+        QVERIFY(!sheet->listedLine()->isVisible());
         sheet->name()->setText(u"Jazz Cellar Lyon"_s);
         sheet->primaryButton()->click();
         QCoreApplication::processEvents();

@@ -116,6 +116,9 @@ struct AddressCheck
     /// What the stream calls itself and its style, when it says.
     QString name;
     QString style;
+    /// The station the station list knows at this address, kept as that station when added;
+    /// invalid when the list does not know the address.
+    Station listed;
 };
 
 /// A station as the user describes it in Add a station or Edit station.
@@ -127,6 +130,9 @@ struct StationDetails
     QString style;
     /// A picture file, or empty for the station's own.
     QString picture;
+    /// Add a station: the id of the listed station the address belongs to (AddressCheck::listed),
+    /// which is kept instead of a station of the user's own. Empty for none.
+    QString listedId;
 };
 
 /// Another radio app found on this computer, to import from.

@@ -236,6 +236,17 @@ private Q_SLOTS:
         QVERIFY(check.plays);
         QCOMPARE(check.name, u"SomaFM Drone Zone"_s);
         QCOMPARE(check.style, u"Ambient, Drone"_s);
+        QVERIFY(check.listed.isValid());
+
+        // Added, it is that listed station, under the name the listener gave it.
+        const model::StationDetails details{check.address, u"Drone Zone at night"_s, {}, check.style, {}, check.listed.id};
+        const model::Station kept = adapter.addStation(details);
+        QVERIFY(kept.isValid());
+        QVERIFY(!kept.own);
+        QCOMPARE(kept.id, check.listed.id);
+        QCOMPARE(kept.name, u"Drone Zone at night"_s);
+        QCOMPARE(kept.country, u"United States"_s);
+        QVERIFY(library.isFavouriteUuid(u"dz"_s));
 
         // An address the list does not know keeps what the stream calls itself.
         checked.clear();
@@ -244,6 +255,7 @@ private Q_SLOTS:
         const auto own = checked.first().first().value<model::AddressCheck>();
         QVERIFY(own.plays);
         QVERIFY(own.name.startsWith(u"Drone Zone: Atmospheric"_s));
+        QVERIFY(!own.listed.isValid());
         c->stop();
     }
 

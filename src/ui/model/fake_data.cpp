@@ -718,13 +718,13 @@ void FakeLibrary::answerCheck()
     AddressCheck check;
     check.address = m_checking;
     if (m_checking.contains(u"radiozindagi")) {
-        check = AddressCheck{m_checking, true, u"MP3"_s, 128, 2, u"Radio Zindagi Lucknow"_s, u"Hindi pop"_s};
+        check = AddressCheck{m_checking, true, u"MP3"_s, 128, 2, u"Radio Zindagi Lucknow"_s, u"Hindi pop"_s, FakeData::station(u"zind"_s)};
     } else if (m_checking.startsWith(u"https://stream.")) {
         // Any station of the mocks plays at its own address.
         const QString key = m_checking.section(u'.', 1, 1);
         const Station known = FakeData::station(key == u"jazzcellar" ? u"jazz"_s : key);
         if (known.isValid()) {
-            check = AddressCheck{m_checking, true, known.codec, known.bitrate, 2, known.name, known.styles};
+            check = AddressCheck{m_checking, true, known.codec, known.bitrate, 2, known.name, known.styles, known};
         }
     }
     m_checking.clear();
@@ -733,7 +733,7 @@ void FakeLibrary::answerCheck()
 
 Station FakeLibrary::addStation(const StationDetails& details)
 {
-    Station s = details.address.contains(u"radiozindagi") ? FakeData::station(u"zind"_s) : Station{};
+    Station s = details.listedId.isEmpty() ? Station{} : FakeData::station(details.listedId);
     if (!s.isValid()) {
         s.id = u"own:"_s + QString::number(m_own.size() + 1);
         s.address = details.address;
