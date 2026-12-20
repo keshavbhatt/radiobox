@@ -3,18 +3,36 @@
 #include <QElapsedTimer>
 #include <QTest>
 
+#ifdef Q_OS_WIN
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#else
 #include <sys/resource.h>
+#endif
 
-/// The share of one CPU core this process used while `wait` ran, in per cent. Linux only, like
-/// the measurements it serves.
+/// The share of one CPU core this process used while `wait` ran, in per cent.
 template<typename Wait>
 double cpuPercentWhile(Wait wait)
 {
     const auto cpuMs = [] {
+#ifdef Q_OS_WIN
+        FILETIME created{};
+        FILETIME ended{};
+        FILETIME kernel{};
+        FILETIME user{};
+        GetProcessTimes(GetCurrentProcess(), &created, &ended, &kernel, &user);
+        const auto ticks = [](const FILETIME& t) {
+            return (static_cast<quint64>(t.dwHighDateTime) << 32) | t.dwLowDateTime;
+        };
+        return double(ticks(kernel) + ticks(user)) / 10'000.0; // 100 ns ticks
+#else
         rusage usage{};
         getrusage(RUSAGE_SELF, &usage);
         return (double(usage.ru_utime.tv_sec + usage.ru_stime.tv_sec) * 1000.0) +
                (double(usage.ru_utime.tv_usec + usage.ru_stime.tv_usec) / 1000.0);
+#endif
     };
     QElapsedTimer wall;
     const double before = cpuMs();

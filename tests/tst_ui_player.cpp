@@ -57,6 +57,13 @@
 #include <limits>
 #include <numbers>
 
+#ifdef Q_OS_WIN
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#endif
+
 using namespace Qt::StringLiterals;
 using namespace radiobox::ui;
 using radiobox::ui::model::VisualizerMode;
@@ -150,9 +157,21 @@ private:
 /// This thread's processor time: unlike the clock on the wall, other programs do not add to it.
 qint64 threadNanoseconds()
 {
+#ifdef Q_OS_WIN
+    FILETIME created{};
+    FILETIME ended{};
+    FILETIME kernel{};
+    FILETIME user{};
+    GetThreadTimes(GetCurrentThread(), &created, &ended, &kernel, &user);
+    const auto ticks = [](const FILETIME& t) {
+        return static_cast<qint64>((static_cast<quint64>(t.dwHighDateTime) << 32) | t.dwLowDateTime);
+    };
+    return (ticks(kernel) + ticks(user)) * 100; // 100 ns ticks
+#else
     timespec now{};
     clock_gettime(CLOCK_THREAD_CPUTIME_ID, &now);
     return (static_cast<qint64>(now.tv_sec) * 1'000'000'000) + now.tv_nsec;
+#endif
 }
 
 struct Window
