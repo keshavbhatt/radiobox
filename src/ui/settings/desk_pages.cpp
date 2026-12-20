@@ -76,10 +76,8 @@ void fillDesktop(SettingsPage* page, model::Options& options, bool trayAvailable
     SettingsSection* notices = page->addSection(tr("Notices"));
     addOptionSwitch(notices, options, Option::NotifySong, tr("Tell me when the song changes"));
     addOptionSwitch(notices, options, Option::NotifyRecording, tr("Tell me when a recording is saved"));
-
-    SettingsSection* keys = page->addSection(tr("Keys that work in every app"));
-    addOptionRow(keys, tr("Play or stop"), {}, keyCaps(tr("Media Play")));
-    addOptionRow(keys, tr("Next favourite"), {}, keyCaps(tr("Media Next")));
+    // Keys that work in every app wait until after version 1 (FEATURES D2); the media keys
+    // already reach Radiobox from any app through the desktop's media controls.
 }
 
 void fillShortcuts(SettingsPage* page)

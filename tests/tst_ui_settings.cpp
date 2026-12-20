@@ -208,6 +208,18 @@ private Q_SLOTS:
         delete sheet;
     }
 
+    // Keys that work in every app wait until after version 1 (owner, 2026-12-20): Settings does
+    // not show a section for them.
+    void noKeysForEveryAppYet()
+    {
+        tk::ui::SettingsSheet* sheet = ui::settingsSheet(
+            nullptr, ui::SettingsContext{.options = m_options.get(), .catalogue = m_stations.get(), .trayAvailable = true});
+        for (const QLabel* label : sheet->findChildren<QLabel*>()) {
+            QVERIFY2(!label->text().contains(u"every app"_s), qPrintable(label->text()));
+        }
+        delete sheet;
+    }
+
     void changesReachTheServices()
     {
         QVERIFY(m_catalogue->refreshesDaily());

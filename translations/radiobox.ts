@@ -2599,26 +2599,6 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Keys that work in every app</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Play or stop</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Media Play</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Next favourite</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Media Next</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Same as the desktop</source>
         <translation type="unfinished"></translation>
     </message>
