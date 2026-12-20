@@ -184,6 +184,9 @@ public:
     /// The size of text and controls: 1.0, 1.1, 1.25 or 1.5.
     [[nodiscard]] double textSize() const;
     void setTextSize(double size);
+    /// The accent colour's name ("robin", "blue"); the window brings an unknown one back to Robin.
+    [[nodiscard]] QString accent() const;
+    void setAccent(const QString& name);
 
 Q_SIGNALS:
     /// Any key from settings_keys.h was given a new value.

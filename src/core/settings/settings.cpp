@@ -61,6 +61,7 @@ const std::array<Default, keys::kAll.size()>& defaults()
         Default{.key = keys::kWelcomeDone, .value = false},
         Default{.key = keys::kTastes, .value = QStringList()},
         Default{.key = keys::kTextSize, .value = 1.0},
+        Default{.key = keys::kAccent, .value = u"robin"_s},
         Default{.key = keys::kWindowGeometry, .value = QString()},
     };
     return kTable;

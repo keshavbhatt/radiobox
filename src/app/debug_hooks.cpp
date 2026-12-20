@@ -395,7 +395,15 @@ void open(MainWindow& window, ui::model::FakeData* data, const QString& step)
             qWarning("RADIOBOX_DEBUG_OPEN: no shell step \"%s\"", qPrintable(rest));
         }
     } else if (what == u"settings"_s) {
-        window.openSettings();
+        // settings or settings:4 (a page, counted from 0: 4 is Appearance).
+        window.openSettings(rest.isEmpty() ? 0 : rest.toInt());
+    } else if (what == u"accent"_s) {
+        // accent:blue clicks that swatch in an open Settings.
+        if (auto* swatch = window.findChild<QAbstractButton*>(u"accent-"_s + rest)) {
+            swatch->click();
+        } else {
+            qWarning("RADIOBOX_DEBUG_OPEN: no accent \"%s\" (open settings:4 first)", qPrintable(rest));
+        }
     } else if (what == u"back"_s) {
         window.goBack();
     } else if (what == u"menu"_s && rest == u"main"_s) {

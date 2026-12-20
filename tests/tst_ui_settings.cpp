@@ -19,11 +19,13 @@
 #include "tk/ui/shared.h"
 #include "tk/ui/style.h"
 #include "ui/look.h"
+#include "ui/parts/accent_swatches.h"
 #include "ui/model/fake_options.h"
 #include "ui/settings/hidden_sheet.h"
 #include "ui/settings/settings_pages.h"
 #include "ui/sheets/settings_sheet.h"
 
+#include <QAbstractButton>
 #include <QApplication>
 #include <QComboBox>
 #include <QDir>
@@ -154,6 +156,55 @@ private Q_SLOTS:
         QVERIFY(loudness != nullptr);
         loudness->setCurrent(1);
         QVERIFY(m_settings->startAtHalfVolume());
+        delete sheet;
+    }
+
+    // Settings, Appearance: eight accent colours, Robin first and chosen at first. A click
+    // recolours the app at once and is stored; the next start takes it from the settings file.
+    void theAccentColourIsChosenAndKept()
+    {
+        tk::ui::SettingsSheet* sheet = ui::settingsSheet(
+            nullptr, ui::SettingsContext{.options = m_options.get(), .catalogue = m_stations.get(), .trayAvailable = true});
+        auto* swatches = sheet->findChild<ui::AccentSwatches*>(u"accentColours"_s);
+        QVERIFY(swatches != nullptr);
+        QCOMPARE(swatches->accessibleName(), u"Accent colour"_s);
+        const QList<QAbstractButton*> each = swatches->swatches();
+        QCOMPARE(each.size(), 8);
+        QStringList names;
+        for (const QAbstractButton* swatch : each) {
+            names << swatch->accessibleName();
+            QVERIFY(!swatch->toolTip().isEmpty());
+        }
+        QCOMPARE(names, (QStringList{u"Robin"_s, u"Amber"_s, u"Green"_s, u"Teal"_s, u"Blue"_s, u"Purple"_s,
+                                     u"Pink"_s, u"Slate"_s}));
+        QVERIFY(each.first()->isChecked());
+        QCOMPARE(m_options->value(Option::Accent).toString(), u"robin"_s);
+        const QColor robin = tk::ui::tokens().accentStrong;
+
+        each.at(4)->click();
+        QVERIFY(each.at(4)->isChecked());
+        QVERIFY(!each.first()->isChecked());
+        QCOMPARE(stored(Option::Accent).toString(), u"blue"_s);
+        QCOMPARE(ui::currentAccent(), u"blue"_s);
+        QVERIFY(tk::ui::tokens().accentStrong != robin);
+        // Errors stay red in every colour, and text on a main button stays readable.
+        for (const ui::Accent& accent : ui::accents()) {
+            ui::setAccent(accent.key);
+            for (const tk::ui::Theme theme : {tk::ui::Theme::Light, tk::ui::Theme::Dark}) {
+                tk::ui::setTheme(theme);
+                QVERIFY2(tk::ui::contrast(tk::ui::tokens().accentText, tk::ui::tokens().accentStrong) >= 4.5,
+                         qPrintable(accent.key));
+                QVERIFY2(tk::ui::tokens().danger.hueF() < 0.08F || tk::ui::tokens().danger.hueF() > 0.95F,
+                         qPrintable(accent.key));
+            }
+        }
+        tk::ui::setTheme(tk::ui::Theme::Dark);
+        // Changed elsewhere, the swatches follow; an unknown name is Robin.
+        m_options->setValue(Option::Accent, u"teal"_s);
+        QVERIFY(each.at(3)->isChecked());
+        QCOMPARE(ui::accentIndex(u"nonsense"_s), 0);
+        ui::setAccent(u"robin"_s);
+        QCOMPARE(tk::ui::tokens().accentStrong, robin);
         delete sheet;
     }
 

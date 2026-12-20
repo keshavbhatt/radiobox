@@ -84,7 +84,7 @@ int runWindow(QApplication& app, bool demo, const core::SingleInstance* instance
 {
     markStart("window code");
     core::Settings settings;
-    tk::ui::Config config = ui::lookConfig();
+    tk::ui::Config config = ui::lookConfig(settings.accent());
     config.storeTheme = [&settings](tk::ui::Theme theme) { settings.setTheme(toSetting(theme)); };
     config.storeTextSize = [&settings](qreal size) { settings.setTextSize(size); };
     tk::ui::init(app, config);

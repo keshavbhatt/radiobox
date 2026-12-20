@@ -46,6 +46,7 @@ inline constexpr QStringView kNotifyRecording = u"desk/notifyRecording";
 inline constexpr QStringView kWelcomeDone = u"app/welcomeDone";
 inline constexpr QStringView kTastes = u"home/tastes";
 inline constexpr QStringView kTextSize = u"appearance/textSize";
+inline constexpr QStringView kAccent = u"appearance/accent";
 inline constexpr QStringView kWindowGeometry = u"window/geometry";
 
 inline constexpr std::array kAll{kTheme,
@@ -87,6 +88,7 @@ inline constexpr std::array kAll{kTheme,
                                  kWelcomeDone,
                                  kTastes,
                                  kTextSize,
+                                 kAccent,
                                  kWindowGeometry};
 
 } // namespace radiobox::core::keys

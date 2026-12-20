@@ -54,7 +54,8 @@ constexpr auto kAll = {Option::PlayLastStation,
                        Option::NotifySong,
                        Option::NotifyRecording,
                        Option::WelcomeDone,
-                       Option::Tastes};
+                       Option::Tastes,
+                       Option::Accent};
 
 } // namespace
 
@@ -174,6 +175,8 @@ QStringView OptionsAdapter::keyOf(Option option)
         return keys::kWelcomeDone;
     case Option::Tastes:
         return keys::kTastes;
+    case Option::Accent:
+        return keys::kAccent;
     }
     return {};
 }
@@ -238,6 +241,8 @@ QVariant OptionsAdapter::value(Option option) const
         return s.welcomeDone();
     case Option::Tastes:
         return s.tastes();
+    case Option::Accent:
+        return s.accent();
     }
     return {};
 }
@@ -329,6 +334,9 @@ void OptionsAdapter::setValue(Option option, const QVariant& value)
         break;
     case Option::Tastes:
         s.setTastes(value.toStringList());
+        break;
+    case Option::Accent:
+        s.setAccent(value.toString());
         break;
     }
 }

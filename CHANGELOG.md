@@ -38,8 +38,8 @@ The first version of Radiobox, in development.
 - **Radiobox always shows what it is doing**: setting up the station list at the first start,
   updating it, checking imported stations, restoring a backup, a vote, the sleep timer's last
   minute and the alarm.
-- **Settings** for playing, recording, the station list, the desktop and the look, each kept
-  and used at once. What Radiobox sends, and where, has a switch of its own for each.
+- **Settings** for playing, recording, the station list, the desktop and the look, with eight
+  accent colours to choose from, each kept and used at once. What Radiobox sends, and where, has a switch of its own for each.
 - **The tray**: closing the window keeps the station playing, and the radio by the clock
   plays, stops, records, changes to one of the first nine favourites, sets the sleep timer
   and quits. Radiobox can start with the computer, in the tray.

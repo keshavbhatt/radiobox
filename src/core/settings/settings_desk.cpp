@@ -193,4 +193,14 @@ void Settings::setTextSize(double size)
     write(keys::kTextSize, size);
 }
 
+QString Settings::accent() const
+{
+    return read(keys::kAccent).toString();
+}
+
+void Settings::setAccent(const QString& name)
+{
+    write(keys::kAccent, name);
+}
+
 } // namespace radiobox::core

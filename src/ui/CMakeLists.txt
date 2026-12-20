@@ -55,6 +55,8 @@ qt_add_library(radiobox_ui STATIC
     player/visualizer_view.h
     look.cpp
     look.h
+    parts/accent_swatches.cpp
+    parts/accent_swatches.h
     parts/choice_box.cpp
     parts/choice_box.h
     parts/controls.cpp

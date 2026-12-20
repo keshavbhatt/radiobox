@@ -50,6 +50,8 @@ enum class Option
     WelcomeDone,
     /// QStringList: style keys chosen in the welcome.
     Tastes,
+    /// QString: the accent colour's name, "robin" (the app's own) first.
+    Accent,
 };
 
 /// The station list on this computer, as Settings, Stations says it.
