@@ -40,6 +40,7 @@
 #include <QComboBox>
 #include <QJsonObject>
 #include <QLabel>
+#include <QSystemTrayIcon>
 #include <QLineEdit>
 #include <QMenu>
 #include <QPointer>
@@ -164,6 +165,23 @@ private Q_SLOTS:
         QVERIFY(w.options.value(Option::WelcomeDone).toBool());
         // Not now keeps no answer.
         QVERIFY(w.options.value(Option::Tastes).toStringList().isEmpty());
+    }
+
+    // The desktop draws the tray's picture only when it is handed a new one: another accent
+    // colour or theme hands it at once, not at the next change of the tooltip.
+    void theTrayTakesANewAccentAtOnce()
+    {
+        Window w;
+        w.desk().setTrayAvailable(true);
+        QSystemTrayIcon* icon = w.desk().tray()->icon();
+        const qint64 before = icon->icon().cacheKey();
+        radiobox::ui::setAccent(u"blue"_s);
+        QVERIFY(icon->icon().cacheKey() != before);
+        const qint64 blue = icon->icon().cacheKey();
+        tk::ui::setTheme(tk::ui::Theme::Light);
+        QVERIFY(icon->icon().cacheKey() != blue);
+        tk::ui::setTheme(tk::ui::Theme::Dark);
+        radiobox::ui::setAccent(u"robin"_s);
     }
 
     void closingGoesToTheTrayWithTheNoteOnce()

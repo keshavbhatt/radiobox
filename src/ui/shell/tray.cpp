@@ -68,6 +68,10 @@ Tray::Tray(model::Player& player, model::Library& library, model::PlayerTools* t
             m_player.playOrStop();
         }
     });
+    // The desktop keeps the picture it was handed: another accent colour or theme hands a new
+    // one at once, not at the next change of the tooltip.
+    connect(tk::ui::notifier(), &tk::ui::StyleNotifier::changed, this,
+            [this] { m_icon->setIcon(icons::themed(u"radio"_s, Tone::Accent)); });
     connect(&m_player, &model::Player::stateChanged, this, &Tray::showState);
     showState();
     fill();
