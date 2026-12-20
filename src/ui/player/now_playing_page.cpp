@@ -2,6 +2,7 @@
 
 #include "tk/ui/buttons.h"
 #include "tk/ui/choices.h"
+#include "tk/ui/fields.h"
 #include "tk/ui/overlays.h"
 #include "tk/ui/style.h"
 #include "tk/ui/surfaces.h"
@@ -174,6 +175,7 @@ void NowPlayingPage::buildHead()
     m_choiceList->setAccessibleName(tr("Visualizer"));
     m_choiceList->setToolTip(tr("Visualizer"));
     m_choiceList->setSizeAdjustPolicy(QComboBox::AdjustToContents);
+    styleComboPopup(m_choiceList);
     m_choiceList->hide();
     m_fullScreen = iconButton(u"audio-waveform"_s, tr("Visualizer full screen"), QKeySequence(Qt::Key_F11),
                               tk::ui::Kind::Flat, Size::Default, this);

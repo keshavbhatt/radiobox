@@ -726,6 +726,26 @@ private Q_SLOTS:
     // Tab reads every sheet and panel from the top down, as a person does.
     // At the narrowest window, with long names, no place is wider than its window: nothing can
     // be scrolled sideways and no button meets the edge (owner, 2026-12-20, Now playing).
+    // Every drop-down opens as the design system's menu, never Qt's plain list (owner,
+    // 2026-12-20: the visualizer list in a narrow Now playing was a bare list).
+    void everyDropDownOpensAsAMenu()
+    {
+        Window w;
+        w.window.resize(760, 560);
+        const auto plain = [](const QComboBox* list) {
+            // Qt's own delegates are QComboMenuDelegate and QComboBoxDelegate.
+            return QByteArray(list->itemDelegate()->metaObject()->className()).startsWith("QCombo");
+        };
+        for (const MainWindow::Place place : {MainWindow::Home, MainWindow::Browse, MainWindow::Favourites,
+                                              MainWindow::History, MainWindow::Recordings, MainWindow::NowPlaying}) {
+            w.window.openPlace(place);
+            QCoreApplication::processEvents();
+            for (const QComboBox* list : w.window.findChildren<QComboBox*>()) {
+                QVERIFY2(!plain(list), qPrintable(u"place %1: %2"_s.arg(place).arg(list->objectName())));
+            }
+        }
+    }
+
     void noPlaceScrollsSideways()
     {
         Window w;
