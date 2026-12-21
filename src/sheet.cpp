@@ -794,6 +794,16 @@ void Sheet::restoreUnder()
 // that arrives late, a longer title), the sheet takes its new size.
 bool Sheet::event(QEvent* event)
 {
+    // Esc is the sheet's, not a window-wide shortcut's (a page's Back behind it): Qt asks the
+    // part with the focus and its parents first, so taking it here keeps the key for
+    // keyPressEvent, which closes the sheet alone.
+    if (event->type() == QEvent::ShortcutOverride && isOpen()) {
+        auto* key = static_cast<QKeyEvent*>(event);
+        if (key->key() == Qt::Key_Escape && key->modifiers() == Qt::NoModifier) {
+            event->accept();
+            return true;
+        }
+    }
     const bool handled = QFrame::event(event);
     if (event->type() == QEvent::LayoutRequest) {
         if (const QSize wanted = sizeHint(); wanted != m_placedFor) {

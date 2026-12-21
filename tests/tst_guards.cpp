@@ -463,6 +463,56 @@ private Q_SLOTS:
         QVERIFY2(showsFocusRing(QApplication::focusWidget()), "no ring after a key, where a hidden part passed the focus on");
     }
 
+    // Esc closes only what is on top: an open sheet, or the text in a search field, before a
+    // window-wide Esc shortcut (a page's Back) is used (Radiobox, owner, 2026-12-21: Esc on What's
+    // new also left Now playing behind it).
+    void escClosesOnlyWhatIsOnTop()
+    {
+        QWidget window;
+        window.resize(640, 480);
+        auto* column = new QVBoxLayout(&window);
+        auto* back = new QPushButton(u"Back"_s, &window);
+        back->setShortcut(QKeySequence(Qt::Key_Escape));
+        QLineEdit* search = searchField(u"Search"_s, {}, &window);
+        column->addWidget(back);
+        column->addWidget(search);
+        QSignalSpy backs(back, &QPushButton::clicked);
+        window.show();
+        window.activateWindow();
+        QVERIFY(QTest::qWaitForWindowActive(&window));
+        QWindow* handle = window.windowHandle();
+        // A button's shortcut clicks it a moment later (animateClick): wait that long before
+        // saying it was not clicked.
+        const auto settle = [] { QTest::qWait(250); };
+
+        // A sheet: Esc closes it and nothing else, whichever part of it has the focus.
+        for (int part = 0; part < 2; ++part) {
+            auto* sheet = new Sheet(u"What's new"_s);
+            auto* field = new QLineEdit(sheet);
+            sheet->body()->addWidget(field);
+            sheet->open(&window);
+            QTRY_VERIFY(sheet->isAncestorOf(QApplication::focusWidget()));
+            if (part == 1) {
+                field->setFocus();
+            }
+            QTest::keyClick(handle, Qt::Key_Escape);
+            QTRY_VERIFY(!sheet->isOpen());
+            settle();
+            QCOMPARE(backs.size(), 0);
+        }
+
+        // A search field with text: Esc clears it first; then, empty, Esc goes on to Back.
+        search->setText(u"jazz"_s);
+        search->setFocus();
+        QTRY_VERIFY(search->hasFocus());
+        QTest::keyClick(handle, Qt::Key_Escape);
+        QVERIFY(search->text().isEmpty());
+        settle();
+        QCOMPARE(backs.size(), 0);
+        QTest::keyClick(handle, Qt::Key_Escape);
+        QTRY_COMPARE(backs.size(), 1);
+    }
+
     void aToolBarKeepsHiddenWhatTheAppHid()
     {
         QWidget window;
