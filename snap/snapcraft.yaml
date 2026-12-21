@@ -42,9 +42,11 @@ apps:
       - mpris # the desktop's media controls
 
 slots:
+  # No name: snapd then gives the snap's own, org.mpris.MediaPlayer2.radiobox (and .instance<pid>
+  # after it), which is the name the app takes. A name set here, even the same one, needs the
+  # store's manual review.
   mpris:
     interface: mpris
-    name: radiobox
 
 parts:
   # The player library, built for sound only, with an FFmpeg of its own inside.

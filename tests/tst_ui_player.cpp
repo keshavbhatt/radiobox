@@ -1176,9 +1176,19 @@ private Q_SLOTS:
         QComboBox* list = w.page().visualizerList();
         QVERIFY(list != nullptr);
         // The segments leave the title "Now ..."; the drop-down names the look instead.
-        QVERIFY(!w.page().visualizerChoice()->isVisible());
-        QVERIFY(list->isVisible());
-        QVERIFY(w.page().fullScreenButton()->isVisible());
+        // What stands where, for a failure on another system's fonts (Windows CI, 2026-12-22).
+        const auto where = [&w, list] {
+            return u"page %1 head %2 list %3 %4x%5 window %6 narrow width %7"_s.arg(w.page().isVisible())
+                .arg(w.page().head()->isVisible())
+                .arg(list->isVisibleTo(&w.page()))
+                .arg(list->width())
+                .arg(list->height())
+                .arg(w.window.width())
+                .arg(w.page().minimumSizeHint().width());
+        };
+        QVERIFY2(!w.page().visualizerChoice()->isVisible(), qPrintable(where()));
+        QVERIFY2(list->isVisible(), qPrintable(where()));
+        QVERIFY2(w.page().fullScreenButton()->isVisible(), qPrintable(where()));
         QCOMPARE(list->count(), 8);
         QCOMPARE(list->accessibleName(), u"Visualizer"_s);
         QCOMPARE(list->currentIndex(), static_cast<int>(w.tools.visualizerMode()));
