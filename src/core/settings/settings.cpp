@@ -22,7 +22,7 @@ struct Default
 const std::array<Default, keys::kAll.size()>& defaults()
 {
     static const std::array<Default, keys::kAll.size()> kTable{
-        Default{.key = keys::kTheme, .value = u"system"_s},
+        Default{.key = keys::kTheme, .value = u"dark"_s},
         Default{.key = keys::kShowOtherApps, .value = true},
         Default{.key = keys::kVolume, .value = 80},
         Default{.key = keys::kWhatsNewSeen, .value = QString()},
@@ -164,13 +164,15 @@ void Settings::write(QStringView key, const QVariant& value)
 
 Settings::Theme Settings::theme() const
 {
-    const QString name = read(keys::kTheme).toString();
-    for (const ThemeName& entry : kThemeNames) {
-        if (entry.name == name) {
-            return entry.theme;
+    // A name not known falls back to the default's.
+    for (const QString& name : {read(keys::kTheme).toString(), defaultValue(keys::kTheme).toString()}) {
+        for (const ThemeName& entry : kThemeNames) {
+            if (entry.name == name) {
+                return entry.theme;
+            }
         }
     }
-    return Theme::System;
+    return Theme::Dark;
 }
 
 void Settings::setTheme(Theme theme)

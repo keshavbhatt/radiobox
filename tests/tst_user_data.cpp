@@ -358,7 +358,7 @@ private Q_SLOTS:
     {
         Settings mine(m_dir.filePath(u"mine.conf"_s));
         mine.setVolume(23);
-        mine.setTheme(Settings::Theme::Dark);
+        mine.setTheme(Settings::Theme::Light);
         mine.setEqualizer(R"({"bands":[1,2,3]})");
         mine.setAudioDevice(u"pulse/speakers"_s);
         mine.sync();
@@ -370,7 +370,7 @@ private Q_SLOTS:
         theirs.setAudioDevice(u"alsa/usb"_s);
         theirs.imported(values);
         QCOMPARE(theirs.volume(), 23);
-        QCOMPARE(theirs.theme(), Settings::Theme::Dark);
+        QCOMPARE(theirs.theme(), Settings::Theme::Light);
         QCOMPARE(theirs.equalizer(), QByteArray(R"({"bands":[1,2,3]})"));
         QCOMPARE(theirs.audioDevice(), u"alsa/usb"_s);
         QSettings raw(theirs.fileName(), QSettings::IniFormat);
@@ -395,7 +395,7 @@ private Q_SLOTS:
         {
             Settings s(file);
             QVERIFY(s.volume() >= Settings::kMinVolume && s.volume() <= Settings::kMaxVolume);
-            QCOMPARE(s.theme(), Settings::Theme::System);
+            QCOMPARE(s.theme(), Settings::Theme::Dark);
             QCOMPARE(s.textSize(), 1.0);
             QCOMPARE(s.buffer(), Settings::Buffer::Normal);
             QVERIFY(s.sleepMinutes() >= 1);

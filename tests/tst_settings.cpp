@@ -43,7 +43,8 @@ private Q_SLOTS:
     void defaultsWithoutAFile()
     {
         const auto settings = open();
-        QCOMPARE(settings->theme(), Settings::Theme::System);
+        // Dark at first (owner, 2026-12-21).
+        QCOMPARE(settings->theme(), Settings::Theme::Dark);
         QCOMPARE(settings->volume(), 80);
         QVERIFY(settings->showOtherApps());
         QVERIFY(settings->whatsNewSeen().isEmpty());
@@ -53,14 +54,14 @@ private Q_SLOTS:
     {
         {
             const auto settings = open();
-            settings->setTheme(Settings::Theme::Dark);
+            settings->setTheme(Settings::Theme::Light);
             settings->setVolume(35);
             settings->setShowOtherApps(false);
             settings->setWhatsNewSeen(u"0.1.0"_s);
             settings->sync();
         }
         const auto settings = open();
-        QCOMPARE(settings->theme(), Settings::Theme::Dark);
+        QCOMPARE(settings->theme(), Settings::Theme::Light);
         QCOMPARE(settings->volume(), 35);
         QVERIFY(!settings->showOtherApps());
         QCOMPARE(settings->whatsNewSeen(), u"0.1.0"_s);
@@ -117,7 +118,7 @@ private Q_SLOTS:
             raw.setValue(keys::kVolume, u"loud"_s);
         }
         const auto settings = open();
-        QCOMPARE(settings->theme(), Settings::Theme::System);
+        QCOMPARE(settings->theme(), Settings::Theme::Dark);
         QCOMPARE(settings->volume(), 80);
     }
 
@@ -129,7 +130,7 @@ private Q_SLOTS:
         QSignalSpy otherApps(settings.get(), &Settings::showOtherAppsChanged);
 
         settings->setVolume(80);
-        settings->setTheme(Settings::Theme::System);
+        settings->setTheme(Settings::Theme::Dark);
         settings->setShowOtherApps(true);
         QCOMPARE(volume.count(), 0);
         QCOMPARE(theme.count(), 0);
@@ -137,12 +138,12 @@ private Q_SLOTS:
 
         settings->setVolume(50);
         settings->setVolume(50);
-        settings->setTheme(Settings::Theme::Dark);
+        settings->setTheme(Settings::Theme::System);
         settings->setShowOtherApps(false);
         QCOMPARE(volume.count(), 1);
         QCOMPARE(volume.first().first().toInt(), 50);
         QCOMPARE(theme.count(), 1);
-        QCOMPARE(theme.first().first().value<Settings::Theme>(), Settings::Theme::Dark);
+        QCOMPARE(theme.first().first().value<Settings::Theme>(), Settings::Theme::System);
         QCOMPARE(otherApps.count(), 1);
     }
 };
