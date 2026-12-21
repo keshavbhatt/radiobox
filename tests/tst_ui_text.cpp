@@ -15,6 +15,7 @@
 
 #include <QApplication>
 #include <QCoreApplication>
+#include <QPainter>
 #include <QTest>
 
 using namespace Qt::StringLiterals;
@@ -55,6 +56,44 @@ private Q_SLOTS:
         qputenv("RADIOBOX_DEBUG_HARD_TEXT", "1");
         tk::ui::init(*qApp, lookConfig());
         tk::ui::setAnimationsOff(true);
+    }
+
+    // A title in a box tighter than its font keeps the tails of its g and y, and its accents
+    // (owner, 2026-12-21: "This Light Between Us" lost the tail of its g): the line draws as much
+    // ink as the same words on an open page, and stays the mocks' height when it can.
+    void aTightLineKeepsItsInk()
+    {
+        for (const QString& words : {u"This Light Between Us"_s, u"\u00c9gypte, Jy\u00e4skyl\u00e4"_s}) {
+            radiobox::ui::Line line(words, tk::ui::Role::Title, tk::ui::Tone::Text, 1.15);
+            line.resize(line.sizeHint().width() + 20, line.sizeHint().height());
+            const QImage drawn = line.grab().toImage();
+            QImage open(drawn.width(), drawn.height() * 3, QImage::Format_ARGB32);
+            const QColor ground = line.palette().color(line.backgroundRole());
+            open.fill(ground);
+            {
+                QPainter painter(&open);
+                painter.setFont(line.font());
+                painter.setPen(line.palette().color(line.foregroundRole()));
+                painter.drawText(QPointF(0, drawn.height() * 1.5), words);
+            }
+            // The rows the words leave ink in: a cut tail or accent leaves fewer.
+            const auto inkRows = [](const QImage& image, const QColor& paper) {
+                int rows = 0;
+                for (int y = 0; y < image.height(); ++y) {
+                    bool any = false;
+                    for (int x = 0; x < image.width() && !any; ++x) {
+                        any = qAbs(image.pixelColor(x, y).lightness() - paper.lightness()) > 60;
+                    }
+                    rows += any ? 1 : 0;
+                }
+                return rows;
+            };
+            const int shown = inkRows(drawn, ground);
+            const int whole = inkRows(open, ground);
+            QVERIFY2(shown >= whole, qPrintable(u"%1: %2 of %3 rows"_s.arg(words).arg(shown).arg(whole)));
+        }
+        radiobox::ui::Line plain(u"This Light Between Us"_s, tk::ui::Role::Title, tk::ui::Tone::Text, 1.15);
+        QCOMPARE(plain.sizeHint().height(), radiobox::ui::lineBox(plain.font(), 1.15));
     }
 
     void initials_data()

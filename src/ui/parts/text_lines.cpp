@@ -88,15 +88,27 @@ Line::Line(const QString& text, tk::ui::Role role, tk::ui::Tone tone, qreal rati
 
 Line::~Line() = default;
 
+namespace {
+
+/// The mocks' line box, or the ink of `text` when that is taller: a box of 1.15 times a Noto Sans
+/// title cut the tails of its g and y (owner, 2026-12-21), which a browser lets overflow.
+int uncutBox(const QFont& font, const QString& text, qreal ratio)
+{
+    const QRectF ink = QFontMetricsF(font).tightBoundingRect(text);
+    return std::max(lineBox(font, ratio), qCeil(ink.height()) + 1);
+}
+
+} // namespace
+
 QSize Line::sizeHint() const
 {
     // Whole pixels up, and one more: a text exactly as wide as its box must not be cut.
-    return {qCeil(QFontMetricsF(font()).horizontalAdvance(text())) + 1, lineBox(font(), m_ratio)};
+    return {qCeil(QFontMetricsF(font()).horizontalAdvance(text())) + 1, uncutBox(font(), text(), m_ratio)};
 }
 
 QSize Line::minimumSizeHint() const
 {
-    return {0, lineBox(font(), m_ratio)};
+    return {0, uncutBox(font(), text(), m_ratio)};
 }
 
 void Line::changeEvent(QEvent* event)
@@ -107,13 +119,10 @@ void Line::changeEvent(QEvent* event)
     }
 }
 
-void Line::paintEvent(QPaintEvent* event)
+void Line::paintEvent(QPaintEvent* /*event*/)
 {
-    if (!hasRightToLeft(text()) && layoutDirection() == Qt::LeftToRight) {
-        ElidedLabel::paintEvent(event);
-        return;
-    }
-    // As the label draws itself, with the shown words set apart in their own direction.
+    // As the label draws itself, with the shown words set apart in their own direction, and the
+    // line placed as a browser places it unless that would cut its ink: then moved just enough.
     QPainter painter(this);
     QStyleOption option;
     option.initFrom(this);
@@ -124,7 +133,15 @@ void Line::paintEvent(QPaintEvent* event)
     if (toolTip() != tip) {
         setToolTip(tip);
     }
-    style()->drawItemText(&painter, area, static_cast<int>(alignment()), palette(), isEnabled(), isolated(shown),
+    const QFontMetricsF metrics(font());
+    const QRectF ink = metrics.tightBoundingRect(shown);
+    qreal baseline = area.top() + ((area.height() - metrics.ascent() - metrics.descent()) / 2) + metrics.ascent();
+    baseline = std::min(baseline, area.bottom() + 1 - ink.bottom());
+    baseline = std::max(baseline, area.top() - ink.top());
+    const int top = qFloor(baseline - metrics.ascent());
+    const QRect line(area.left(), top, area.width(), qCeil(metrics.ascent() + metrics.descent()) + 1);
+    const int across = static_cast<int>(alignment() & Qt::AlignHorizontal_Mask);
+    style()->drawItemText(&painter, line, across | Qt::AlignTop, palette(), isEnabled(), isolated(shown),
                           foregroundRole());
 }
 
