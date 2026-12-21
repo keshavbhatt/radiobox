@@ -735,7 +735,9 @@ void MainWindow::openPlace(int place)
     }
     // Back leads to where a search, or Now playing's Show all, came from.
     const bool fromShowAll = place == History && from == NowPlaying && m_history->station().isValid();
-    m_top->setBackShown(place == Results || fromShowAll);
+    if (place != from) {
+        m_top->setBackShown(place == Results || fromShowAll);
+    }
     if (place != Results && !m_top->search()->text().isEmpty()) {
         m_top->clearSearchQuietly();
     }
