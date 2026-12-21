@@ -1176,19 +1176,9 @@ private Q_SLOTS:
         QComboBox* list = w.page().visualizerList();
         QVERIFY(list != nullptr);
         // The segments leave the title "Now ..."; the drop-down names the look instead.
-        // What stands where, for a failure on another system's fonts (Windows CI, 2026-12-22).
-        const auto where = [&w, list] {
-            return u"page %1 head %2 list %3 %4x%5 window %6 narrow width %7"_s.arg(w.page().isVisible())
-                .arg(w.page().head()->isVisible())
-                .arg(list->isVisibleTo(&w.page()))
-                .arg(list->width())
-                .arg(list->height())
-                .arg(w.window.width())
-                .arg(w.page().minimumSizeHint().width());
-        };
-        QVERIFY2(!w.page().visualizerChoice()->isVisible(), qPrintable(where()));
-        QVERIFY2(list->isVisible(), qPrintable(where()));
-        QVERIFY2(w.page().fullScreenButton()->isVisible(), qPrintable(where()));
+        QVERIFY(!w.page().visualizerChoice()->isVisible());
+        QVERIFY(list->isVisible());
+        QVERIFY(w.page().fullScreenButton()->isVisible());
         QCOMPARE(list->count(), 8);
         QCOMPARE(list->accessibleName(), u"Visualizer"_s);
         QCOMPARE(list->currentIndex(), static_cast<int>(w.tools.visualizerMode()));
@@ -1203,15 +1193,17 @@ private Q_SLOTS:
         w.faultless();
 
         // Just wide enough not to be narrow, with the side rail open, the segments would cut the
-        // title to "Now pl..." (owner, 2026-12-21): the drop-down stays, the title whole. Every
-        // width from there up keeps the title whole.
-        w.window.resize(1100, 700);
-        QCoreApplication::processEvents();
-        QVERIFY(list->isVisible());
+        // title to "Now pl..." (owner, 2026-12-21): wherever they do not fit, the drop-down stays.
+        // Where that is depends on the font (Windows' fit at 1100 px, these do not), so at every
+        // width: the title whole, and one of the two choices shown.
         for (int wide = 1000; wide <= 1600; wide += 40) {
             w.window.resize(wide, 700);
             QCoreApplication::processEvents();
             QVERIFY2(!title->isCut(), qPrintable(u"the title is cut at %1 px"_s.arg(wide)));
+            QVERIFY2(list->isVisible() != w.page().visualizerChoice()->isVisible(),
+                     qPrintable(u"at %1 px: drop-down %2, segments %3"_s.arg(wide)
+                                    .arg(list->isVisible())
+                                    .arg(w.page().visualizerChoice()->isVisible())));
         }
         // In a wide window the segments come back.
         w.window.resize(1400, 800);
