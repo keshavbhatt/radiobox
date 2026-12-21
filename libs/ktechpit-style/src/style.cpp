@@ -7,6 +7,9 @@
 
 #include <QApplication>
 #include <QComboBox>
+#include <QAbstractSpinBox>
+#include <QPlainTextEdit>
+#include <QLineEdit>
 #include <QLabel>
 #include <QEvent>
 #include <QFocusEvent>
@@ -213,18 +216,30 @@ protected:
         }
         const bool visible = reason == Qt::TabFocusReason || reason == Qt::BacktabFocusReason ||
                              reason == Qt::ShortcutFocusReason;
-        const bool was = watched->property("focusVisible").toBool();
-        watched->setProperty("focusVisible", visible);
-        // A drop-down draws its focus from the style sheet, which reads the property only when
-        // the part is polished: polish it again when the answer changes, keeping its own font.
-        auto* list = qobject_cast<QComboBox*>(watched);
-        if (list != nullptr && !list->isEditable() && visible != was) {
-            const bool ownFont = list->testAttribute(Qt::WA_SetFont);
-            const QFont kept = list->font();
-            list->style()->unpolish(list);
-            list->style()->polish(list);
-            if (ownFont) {
-                list->setFont(kept);
+        // A number box hands the keyboard to the line inside it: its own edge reads the answer too.
+        auto* part = static_cast<QWidget*>(watched);
+        QWidget* holder = part->parentWidget();
+        for (QWidget* field : {part, holder != nullptr && holder->focusProxy() == part ? holder : nullptr}) {
+            if (field == nullptr) {
+                continue;
+            }
+            const bool was = field->property("focusVisible").toBool();
+            field->setProperty("focusVisible", visible);
+            // Fields and drop-downs draw their focus from the style sheet, which reads the property
+            // only when the part is polished: polish it again when the answer changes, keeping its
+            // own font. A click shows no focus edge on them either, as on every other part: the
+            // caret says where the typing goes (owner, 2026-12-21).
+            const bool styled = qobject_cast<QComboBox*>(field) != nullptr || qobject_cast<QLineEdit*>(field) != nullptr ||
+                                qobject_cast<QPlainTextEdit*>(field) != nullptr ||
+                                qobject_cast<QAbstractSpinBox*>(field) != nullptr;
+            if (styled && visible != was) {
+                const bool ownFont = field->testAttribute(Qt::WA_SetFont);
+                const QFont kept = field->font();
+                field->style()->unpolish(field);
+                field->style()->polish(field);
+                if (ownFont) {
+                    field->setFont(kept);
+                }
             }
         }
         return false;
@@ -663,11 +678,11 @@ QLineEdit, QComboBox { border-radius: [[fieldRadius]]px; padding: 0 [[fieldPad1]
 QPlainTextEdit { border-radius: 8px; padding: <<7>>px [[areaPad1]]px; }
 QLineEdit:hover, QPlainTextEdit:hover, QComboBox:hover,
 QLineEdit[kstate="hover"], QComboBox[kstate="hover"] { border-color: {{muted}}; }
-QLineEdit:focus, QComboBox:editable:focus, QComboBox[focusVisible="true"]:focus,
+QLineEdit[focusVisible="true"]:focus, QComboBox[focusVisible="true"]:focus,
 QLineEdit[kstate="focus"], QComboBox[kstate="focus"] {
     border: 2px solid {{focus}}; padding: 0 [[fieldPad2]]px; min-height: [[fieldInner2]]px;
 }
-QPlainTextEdit:focus { border: 2px solid {{focus}}; padding: <<6>>px [[areaPad2]]px; }
+QPlainTextEdit[focusVisible="true"]:focus { border: 2px solid {{focus}}; padding: <<6>>px [[areaPad2]]px; }
 QLineEdit:read-only { border: 0; background: {{fill}}; padding: 0 [[fieldPad0]]px; min-height: [[fieldInner0]]px; }
 QLineEdit[state="error"], QComboBox[state="error"] {
     border: 2px solid {{danger}}; padding: 0 [[fieldPad2]]px; min-height: [[fieldInner2]]px;
@@ -677,7 +692,7 @@ QLineEdit:disabled, QPlainTextEdit:disabled, QComboBox:disabled {
     border: 1px solid {{track}}; background: transparent; color: {{faint}};
 }
 QLineEdit { padding: 0 [[linePad1]]px; }
-QLineEdit:focus, QLineEdit[kstate="focus"], QLineEdit[state="error"] { padding: 0 [[linePad2]]px; }
+QLineEdit[focusVisible="true"]:focus, QLineEdit[kstate="focus"], QLineEdit[state="error"] { padding: 0 [[linePad2]]px; }
 QComboBox::drop-down { subcontrol-origin: padding; subcontrol-position: center right; width: [[comboArrow]]px; border: 0; }
 QComboBox::down-arrow { image: url({{chevron}}); width: <<16>>px; height: <<16>>px; }
 QComboBox::down-arrow:disabled { image: url({{chevronOff}}); }
@@ -687,7 +702,7 @@ QAbstractSpinBox {
     selection-background-color: {{accentStrong}}; selection-color: {{accentText}};
 }
 QAbstractSpinBox:hover { border-color: {{muted}}; }
-QAbstractSpinBox:focus {
+QAbstractSpinBox[focusVisible="true"]:focus {
     border: 2px solid {{focus}}; padding: 0 <<23>>px 0 [[fieldPad2]]px; min-height: [[fieldInner2]]px; max-height: [[fieldInner2]]px;
 }
 QAbstractSpinBox[state="error"] {

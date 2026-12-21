@@ -11,6 +11,7 @@
 #include <QHBoxLayout>
 #include <QLineEdit>
 #include <QMenu>
+#include <QPlainTextEdit>
 #include <QPushButton>
 #include <QScrollArea>
 #include <QScrollBar>
@@ -364,7 +365,7 @@ private Q_SLOTS:
         QVERIFY(QTest::qWaitForWindowExposed(&window));
         for (QWidget* field : std::initializer_list<QWidget*>{line, number, choice}) {
             const int before = field->height();
-            field->setFocus();
+            field->setFocus(Qt::TabFocusReason);
             QTRY_VERIFY(field->hasFocus());
             QApplication::processEvents();
             QCOMPARE(field->height(), before);
@@ -373,40 +374,55 @@ private Q_SLOTS:
         QCOMPARE(choice->height(), line->height());
     }
 
-    // A drop-down shows its focus border only when the keyboard brought the focus, as the ring
-    // does: a click leaves it as it was (Radiobox, 2026-12-20). A text field shows it either way,
-    // since it tells where the typing goes.
-    void aClickedDropDownShowsNoFocus()
+    // A field or drop-down shows its focus edge only when the keyboard brought the focus, as the
+    // ring does: a click leaves the edge as it was, the caret saying where the typing goes
+    // (Radiobox, owner, 2026-12-20 and 2026-12-21).
+    void aClickedFieldShowsNoFocusEdge()
     {
         QWidget window;
-        window.resize(400, 300);
+        window.resize(400, 400);
         auto* column = new QVBoxLayout(&window);
-        auto* before = new QLineEdit(&window);
+        auto* start = new QPushButton(u"Start"_s, &window);
+        auto* line = new QLineEdit(&window);
+        auto* area = new QPlainTextEdit(&window);
+        area->setFixedHeight(scaled(80));
+        auto* number = new QSpinBox(&window);
         auto* choice = new QComboBox(&window);
         choice->addItems({u"Bars"_s, u"Fade"_s});
-        column->addWidget(before);
-        column->addWidget(choice);
+        column->addWidget(start);
+        for (QWidget* field : std::initializer_list<QWidget*>{line, area, number, choice}) {
+            column->addWidget(field);
+        }
         column->addStretch();
         window.show();
         QVERIFY(QTest::qWaitForWindowExposed(&window));
-        before->setFocus();
-        QTRY_VERIFY(before->hasFocus());
-        const QImage resting = choice->grab().toImage();
-        choice->setFocus(Qt::MouseFocusReason);
-        QTRY_VERIFY(choice->hasFocus());
-        QApplication::processEvents();
-        QCOMPARE(choice->grab().toImage(), resting);
-        before->setFocus(Qt::MouseFocusReason);
-        QTRY_VERIFY(before->hasFocus());
-        choice->setFocus(Qt::TabFocusReason);
-        QTRY_VERIFY(choice->hasFocus());
-        QApplication::processEvents();
-        QVERIFY(choice->grab().toImage() != resting);
-        // And a click after the keyboard takes it away again.
-        before->setFocus(Qt::MouseFocusReason);
-        choice->setFocus(Qt::MouseFocusReason);
-        QApplication::processEvents();
-        QCOMPARE(choice->grab().toImage(), resting);
+        // Only the edge: a clicked field gains a caret, which is right.
+        const auto edge = [](QWidget* field) {
+            const QImage image = field->grab().toImage();
+            const int across = qRound(image.width() / image.devicePixelRatio());
+            const int down = qRound(image.height() / image.devicePixelRatio());
+            QList<QRgb> pixels;
+            for (const QPoint at : {QPoint(1, down / 2), QPoint(across / 2, 1), QPoint(across / 2, down - 2)}) {
+                pixels.append(image.pixel(at * image.devicePixelRatio()));
+            }
+            return pixels;
+        };
+        for (QWidget* field : std::initializer_list<QWidget*>{line, area, number, choice}) {
+            const QString name = QString::fromLatin1(field->metaObject()->className());
+            start->setFocus(Qt::MouseFocusReason);
+            QTRY_VERIFY(start->hasFocus());
+            QApplication::processEvents();
+            const QList<QRgb> resting = edge(field);
+            field->setFocus(Qt::MouseFocusReason);
+            QTRY_VERIFY(field->hasFocus());
+            QApplication::processEvents();
+            QVERIFY2(edge(field) == resting, qPrintable(name + u" shows focus after a click"_s));
+            start->setFocus(Qt::MouseFocusReason);
+            field->setFocus(Qt::TabFocusReason);
+            QTRY_VERIFY(field->hasFocus());
+            QApplication::processEvents();
+            QVERIFY2(edge(field) != resting, qPrintable(name + u" shows no focus from Tab"_s));
+        }
     }
 
     void aToolBarKeepsHiddenWhatTheAppHid()
