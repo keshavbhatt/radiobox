@@ -27,8 +27,6 @@ constexpr float kFoot = 0.22F;
 constexpr float kLeast = 0.03F;
 /// Rows of the bars' colour run, stretched over each bar.
 constexpr int kStripRows = 128;
-/// Seconds for a bar to fall most of the way back (it rises at once).
-constexpr double kFall = 0.09;
 /// Seconds a peak waits at the top before it drops, and how fast it drops, heights a second.
 constexpr double kPeakWait = 0.35;
 constexpr double kPeakDrop = 0.8;
@@ -42,12 +40,9 @@ constexpr int kWaveGlow = 7;
 constexpr double kWaveGlowAlpha = 0.3;
 constexpr double kWaveLift = 1.8;
 
-// Glow: how quickly a bar follows the sound and its trail follows the bar (shares a second),
-// how high the bars reach, the glow at each tip and the trail behind it (in bar widths), and
-// the round sprite's size and how fast its light falls off.
-constexpr double kFollow = 8;
+// Glow: how quickly its trail follows the bar (shares a second), the glow at each tip and the
+// trail behind it (in bar widths), and the round sprite's size and how fast its light falls off.
 constexpr double kTrail = 3;
-constexpr double kReach = 2.0 / 3.0;
 constexpr double kTipGlow = 3;
 /// The glow at a tip is also kept to this share of the height: in the short view of Now playing
 /// glows four bars wide ran into each other in one band. Three bars wide (owner, 2026-12-20:
@@ -84,8 +79,6 @@ constexpr double kMarkWidth = 3;
 constexpr double kRayWidth = 2.4;
 constexpr double kRayHalo = 3;
 constexpr double kLoopWidth = 1.6;
-/// Seconds for a mark and its ray to fall most of the way back (they rise at once).
-constexpr double kRingFall = 0.12;
 /// The ray's picture, px along it.
 constexpr int kRaySprite = 128;
 /// A ring smaller than this many px across is drawn for its size, as the mock draws it in Now
@@ -103,17 +96,23 @@ constexpr double kLampGlow = 0.45;
 constexpr double kGreenTo = 0.5;
 constexpr double kAmberTo = 0.7;
 constexpr double kOrangeTo = 0.83;
-constexpr double kLightsFall = 0.12;
 /// The dark lamps fade into the page towards the top of the columns, from this share of their
 /// height up to the top row, where this much of them is left (owner, 2026-12-20: "merge
 /// smoothly rather than look like a rigid rectangle"). Lit lamps keep their full strength.
 constexpr double kUnlitFadeFrom = 0.3;
 constexpr double kUnlitTopLeft = 0.08;
-/// How quickly the loudest remembered fades (seconds), how high it reaches in a column, and
-/// the least it is taken to be, so near silence is not blown up to fill the columns.
+
+// Every bar look's motion (BarHeights): how quickly the loudest remembered fades, and the time
+// constants (seconds) to rise and to fall, in a box up to kShortUpTo px tall and in one from
+// kTallFrom px up, eased between (owner, 2026-12-21: Bars jumped far more than Glow). A full
+// screen bar covers several times the pixels for the same share, so it moves a little gentler.
 constexpr double kLoudestFades = 3.0;
-constexpr float kHeadroom = 0.9F;
-constexpr float kLeastLoudest = 0.3F;
+constexpr double kRise = 0.03;
+constexpr double kRiseTall = 0.05;
+constexpr double kFall = 0.14;
+constexpr double kFallTall = 0.2;
+constexpr int kShortUpTo = 240;
+constexpr int kTallFrom = 720;
 
 /// The rainbow stops short of coming back to red.
 constexpr double kHueSpan = 300.0 / 360.0;
@@ -130,7 +129,64 @@ QRgb premultiplied(float alpha, float red, float green, float blue, float streng
     return (part(alpha) << 24U) | (part(red) << 16U) | (part(green) << 8U) | part(blue);
 }
 
+/// 0 in a short box, 1 in a tall one, eased between.
+double tallness(int high)
+{
+    const double t = std::clamp(static_cast<double>(high - kShortUpTo) / (kTallFrom - kShortUpTo), 0.0, 1.0);
+    return t * t * (3 - (2 * t));
+}
+
 } // namespace
+
+// ---- BarHeights ----
+
+void BarHeights::reset()
+{
+    m_shown.clear();
+    m_loudest = 0;
+    m_settled = true;
+}
+
+void BarHeights::listen(const QList<float>& levels, double dt, float leastLoudest)
+{
+    float loudestNow = 0;
+    for (const float level : levels) {
+        loudestNow = std::max(loudestNow, clamped(level));
+    }
+    m_loudest = std::max({loudestNow, m_loudest * static_cast<float>(std::exp(-dt / kLoudestFades)), leastLoudest});
+}
+
+float BarHeights::measured(float level) const
+{
+    return m_loudest > 0 ? std::min(kHeadroom, clamped(level) / m_loudest * kHeadroom) : 0.0F;
+}
+
+double BarHeights::riseTime(int high)
+{
+    return kRise + ((kRiseTall - kRise) * tallness(high));
+}
+
+double BarHeights::fallTime(int high)
+{
+    return kFall + ((kFallTall - kFall) * tallness(high));
+}
+
+void BarHeights::move(const QList<float>& targets, double dt, int high)
+{
+    if (m_shown.size() != targets.size()) {
+        m_shown.assign(targets.size(), 0.0F);
+    }
+    const auto rise = static_cast<float>(1 - std::exp(-dt / riseTime(high)));
+    const auto fall = static_cast<float>(1 - std::exp(-dt / fallTime(high)));
+    bool settled = true;
+    for (qsizetype i = 0; i < targets.size(); ++i) {
+        const float target = std::min(kHeadroom, clamped(targets.at(i)));
+        float& shown = m_shown[i];
+        shown += (target - shown) * (target >= shown ? rise : fall);
+        settled = settled && std::abs(shown - target) < kNear;
+    }
+    m_settled = settled;
+}
 
 float VisualizerLook::levelOf(const QList<float>& levels, int bar, int bars)
 {
@@ -157,7 +213,7 @@ float VisualizerLook::levelOf(const QList<float>& levels, int bar, int bars)
 
 void BarsLook::reset()
 {
-    m_shown.clear();
+    m_heights.reset();
     m_peaks.clear();
     m_holds.clear();
     m_settled = true;
@@ -188,8 +244,8 @@ const QImage& BarsLook::capFor(int width, const QColor& colour)
 void BarsLook::paint(QPainter& painter, const QRect& box, const VisualizerFrame& frame, double dt)
 {
     const int count = bars();
-    if (m_shown.size() != static_cast<qsizetype>(count)) {
-        m_shown.assign(count, kLeast);
+    if (m_peaks.size() != static_cast<qsizetype>(count)) {
+        m_heights.reset();
         m_peaks.assign(count, kLeast);
         m_holds.assign(count, 0.0F);
     }
@@ -213,12 +269,15 @@ void BarsLook::paint(QPainter& painter, const QRect& box, const VisualizerFrame&
         strip.fillRect(m_strip.rect(), run);
         m_stripColour = accent;
     }
-    const float fall = static_cast<float>(1 - std::exp(-dt / kFall));
-    bool settled = true;
+    m_heights.listen(frame.levels, dt);
+    QList<float> targets(count);
     for (int i = 0; i < count; ++i) {
-        const float target = std::max(kLeast, clamped(levelOf(frame.levels, i, count)));
-        float& shown = m_shown[i];
-        shown = target >= shown ? target : shown + ((target - shown) * fall);
+        targets[i] = std::max(kLeast, m_heights.measured(levelOf(frame.levels, i, count)));
+    }
+    m_heights.move(targets, dt, box.height());
+    bool settled = m_heights.isSettled();
+    for (int i = 0; i < count; ++i) {
+        const float shown = m_heights.at(i);
         float& peak = m_peaks[i];
         float& wait = m_holds[i];
         if (shown >= peak) {
@@ -229,7 +288,7 @@ void BarsLook::paint(QPainter& painter, const QRect& box, const VisualizerFrame&
         } else {
             peak = std::max(shown, peak - static_cast<float>(kPeakDrop * dt));
         }
-        settled = settled && std::abs(shown - target) < kNear && peak - shown < kNear;
+        settled = settled && peak - shown < kNear;
     }
     m_settled = settled;
 
@@ -238,10 +297,12 @@ void BarsLook::paint(QPainter& painter, const QRect& box, const VisualizerFrame&
     painter.setRenderHint(QPainter::SmoothPixmapTransform);
     const int line = scaled(kPeakLine);
     const int bottom = box.top() + box.height();
+    // The peak's line stands on top of the tallest bar, and stays in the box too.
+    const int room = std::max(1, box.height() - line);
     for (int i = 0; i < count; ++i) {
         const int left = box.left() + static_cast<int>(std::lround(i * step));
         const int width = std::max(1, box.left() + static_cast<int>(std::lround((i * step) + step - gap)) - left);
-        const int high = std::max(1, static_cast<int>(std::lround(static_cast<double>(m_shown.at(i)) * box.height())));
+        const int high = std::clamp(static_cast<int>(std::lround(static_cast<double>(m_heights.at(i)) * room)), 1, room);
         const QImage& cap = capFor(width, accent);
         if (high > cap.height()) {
             const double from = static_cast<double>(kStripRows) * cap.height() / high;
@@ -251,8 +312,8 @@ void BarsLook::paint(QPainter& painter, const QRect& box, const VisualizerFrame&
         } else {
             painter.drawImage(QRect(left, bottom - high, width, high), m_strip);
         }
-        if (m_peaks.at(i) > m_shown.at(i) + 0.01F) {
-            const int y = bottom - static_cast<int>(std::lround(static_cast<double>(m_peaks.at(i)) * box.height()));
+        if (m_peaks.at(i) > m_heights.at(i) + 0.01F) {
+            const int y = bottom - std::min(room, static_cast<int>(std::lround(static_cast<double>(m_peaks.at(i)) * room)));
             painter.fillRect(QRect(left, y - line, width, line), peakColour);
         }
     }
@@ -443,7 +504,7 @@ void MirrorLook::paint(QPainter& painter, const QRect& box, const VisualizerFram
 
 void GlowLook::reset()
 {
-    m_smooth.clear();
+    m_heights.reset();
     m_smear.clear();
     m_settled = true;
 }
@@ -500,28 +561,40 @@ void GlowLook::makeSprites(bool dark)
 void GlowLook::paint(QPainter& painter, const QRect& box, const VisualizerFrame& frame, double dt)
 {
     const int count = bars();
-    if (m_smooth.size() != static_cast<qsizetype>(count)) {
-        m_smooth.assign(count, 0.0F);
+    if (m_smear.size() != static_cast<qsizetype>(count)) {
+        m_heights.reset();
         m_smear.assign(count, 0.0F);
     }
     const bool dark = tokens().dark;
     if (m_sprites.size() != count || m_spritesDark != dark) {
         makeSprites(dark);
     }
-    const auto follow = static_cast<float>(std::min(1.0, kFollow * dt));
-    const auto trail = static_cast<float>(std::min(1.0, kTrail * dt));
-    bool settled = true;
+    m_heights.listen(frame.levels, dt);
+    QList<float> targets(count);
     for (int i = 0; i < count; ++i) {
-        const float target = clamped(levelOf(frame.levels, i, count));
-        m_smooth[i] += (target - m_smooth[i]) * follow;
-        m_smear[i] += (m_smooth[i] - m_smear[i]) * trail;
-        settled = settled && std::abs(m_smooth[i] - target) < kNear && std::abs(m_smear[i] - m_smooth[i]) < kNear;
+        targets[i] = m_heights.measured(levelOf(frame.levels, i, count));
+    }
+    m_heights.move(targets, dt, box.height());
+    const auto trail = static_cast<float>(std::min(1.0, kTrail * dt));
+    bool settled = m_heights.isSettled();
+    for (int i = 0; i < count; ++i) {
+        m_smear[i] += (m_heights.at(i) - m_smear[i]) * trail;
+        settled = settled && std::abs(m_smear[i] - m_heights.at(i)) < kNear;
     }
     m_settled = settled;
 
-    const double cell = static_cast<double>(box.width()) / count;
-    const double reach = box.height() * kReach;
+    // The columns are laid in from the sides by as far as a glow or a trail reaches past its
+    // column (measured on the wider cells of the whole box, so it is never short), and they
+    // reach the top less the glow round a tip: the light stays inside the box.
+    const double wide = static_cast<double>(box.width()) / count;
+    const double side = std::max(std::min(wide * kTipGlow, box.height() * kTipGlowOfHeight), wide * kTrailWidth / 2);
+    const double left = box.left() + side;
+    const double cell = std::max(0.0, box.width() - (2 * side)) / count;
+    const double glowMost = std::min(cell * kTipGlow, box.height() * kTipGlowOfHeight);
+    const double reach = std::max(0.0, (box.height() - glowMost) / static_cast<double>(BarHeights::kHeadroom));
     const double bottom = box.top() + box.height();
+    const double highest = box.top() + glowMost;
+    const auto tipOf = [&](float share) { return std::max(highest, bottom - (reach * static_cast<double>(share))); };
     // The soft light, straight onto the picture: in the dark theme added to what is under it,
     // so lights that overlap grow brighter. Laid on a half-size layer and stretched instead,
     // the stretching of the whole box cost more than the lights.
@@ -530,10 +603,10 @@ void GlowLook::paint(QPainter& painter, const QRect& box, const VisualizerFrame&
         painter.setCompositionMode(QPainter::CompositionMode_Plus);
     }
     for (int i = 0; i < count; ++i) {
-        const double x = box.left() + ((i + 0.5) * cell);
-        const double tip = bottom - (reach * static_cast<double>(m_smooth.at(i)));
-        const double tail = bottom - (reach * static_cast<double>(m_smear.at(i)));
-        const double strength = std::sqrt(static_cast<double>(m_smooth.at(i)));
+        const double x = left + ((i + 0.5) * cell);
+        const double tip = tipOf(m_heights.at(i));
+        const double tail = tipOf(m_smear.at(i));
+        const double strength = std::sqrt(static_cast<double>(m_heights.at(i)));
         const double across = cell * kTrailWidth * strength;
         if (std::abs(tail - tip) > 1 && across > 1) {
             painter.drawImage(QRectF(x - (across / 2), std::min(tip, tail), across, std::abs(tail - tip)), m_trails.at(i));
@@ -549,9 +622,9 @@ void GlowLook::paint(QPainter& painter, const QRect& box, const VisualizerFrame&
     painter.setRenderHint(QPainter::Antialiasing);
     painter.setPen(Qt::NoPen);
     for (int i = 0; i < count; ++i) {
-        const double x = box.left() + ((i + 0.5) * cell);
-        const double tip = bottom - (reach * static_cast<double>(m_smooth.at(i)));
-        const double strength = std::sqrt(static_cast<double>(m_smooth.at(i)));
+        const double x = left + ((i + 0.5) * cell);
+        const double tip = tipOf(m_heights.at(i));
+        const double strength = std::sqrt(static_cast<double>(m_heights.at(i)));
         const double thick = std::max(1.0, cell / 3 * strength);
         painter.fillRect(QRectF(x - (thick / 2), tip, thick, bottom - tip), m_hues.at(i));
         if (strength > 0.05) {
@@ -565,8 +638,7 @@ void GlowLook::paint(QPainter& painter, const QRect& box, const VisualizerFrame&
 
 void RingLook::reset()
 {
-    m_shown.clear();
-    m_settled = true;
+    m_heights.reset();
 }
 
 void RingLook::makeRay(const QColor& colour, bool dark)
@@ -598,8 +670,8 @@ void RingLook::paint(QPainter& painter, const QRect& box, const VisualizerFrame&
     std::copy_n(frame.levels.cbegin(), spectrum, m_spectrum.begin());
     const bool small = std::min(box.width(), box.height()) < kRingSmallBelow;
     const int marks = small ? kMarksSmall : kMarks;
-    if (m_shown.size() != marks) {
-        m_shown.assign(marks, 0.0F);
+    if (m_heights.size() != marks) {
+        m_heights.reset();
     }
     const bool dark = tokens().dark;
     if (m_hues.size() != marks || m_huesDark != dark) {
@@ -610,15 +682,12 @@ void RingLook::paint(QPainter& painter, const QRect& box, const VisualizerFrame&
         }
         m_huesDark = dark;
     }
-    const auto fall = static_cast<float>(1 - std::exp(-dt / kRingFall));
-    bool settled = true;
+    m_heights.listen(m_spectrum, dt);
+    QList<float> targets(marks);
     for (int i = 0; i < marks; ++i) {
-        const float target = spectrum > 0 ? clamped(levelOf(m_spectrum, i, marks)) : 0.0F;
-        float& shown = m_shown[i];
-        shown = target >= shown ? target : shown + ((target - shown) * fall);
-        settled = settled && std::abs(shown - target) < kNear;
+        targets[i] = spectrum > 0 ? m_heights.measured(levelOf(m_spectrum, i, marks)) : 0.0F;
     }
-    m_settled = settled;
+    m_heights.move(targets, dt, std::min(box.width(), box.height()));
 
     const double unit = std::min(box.width(), box.height()) / kRingUnits;
     if (unit <= 0) {
@@ -646,7 +715,7 @@ void RingLook::paint(QPainter& painter, const QRect& box, const VisualizerFrame&
     // The picture's own edges are soft: smoothing its outline again only costs.
     painter.setRenderHint(QPainter::Antialiasing, false);
     for (int i = 0; i < marks; ++i) {
-        const double lift = m_shown.at(i);
+        const double lift = m_heights.at(i);
         if (lift < 0.01) {
             continue;
         }
@@ -702,7 +771,7 @@ void RingLook::paint(QPainter& painter, const QRect& box, const VisualizerFrame&
     // The marks on the circle, in the rainbow, over the foot of the rays.
     QPen mark(Qt::NoBrush, std::max(1.5, kMarkWidth * unit), Qt::SolidLine, Qt::RoundCap);
     for (int i = 0; i < marks; ++i) {
-        const double reach = (kMarkLeast + (kMarkReach * static_cast<double>(m_shown.at(i)))) * unit;
+        const double reach = (kMarkLeast + (kMarkReach * static_cast<double>(m_heights.at(i)))) * unit;
         mark.setColor(m_hues.at(i));
         painter.setPen(mark);
         const double away = std::numbers::pi * (i + 0.5) / marks;
@@ -755,9 +824,7 @@ int lampColour(int row, int rows)
 
 void LightsLook::reset()
 {
-    m_shown.clear();
-    m_loudest = 0;
-    m_settled = true;
+    m_heights.reset();
 }
 
 QRect LightsLook::roomFor(const QRect& box)
@@ -845,26 +912,12 @@ void LightsLook::makeLamps(int side, qreal ratio, bool dark)
 
 void LightsLook::paint(QPainter& painter, const QRect& box, const VisualizerFrame& frame, double dt)
 {
-    if (m_shown.size() != kColumns) {
-        m_shown.assign(kColumns, 0.0F);
-    }
-    QList<float> levels(kColumns);
-    float loudestNow = 0;
+    m_heights.listen(frame.levels, dt);
+    QList<float> targets(kColumns);
     for (int i = 0; i < kColumns; ++i) {
-        levels[i] = clamped(levelOf(frame.levels, i, kColumns));
-        loudestNow = std::max(loudestNow, levels.at(i));
+        targets[i] = m_heights.measured(levelOf(frame.levels, i, kColumns));
     }
-    const auto fades = static_cast<float>(std::exp(-dt / kLoudestFades));
-    m_loudest = std::max({loudestNow, m_loudest * fades, kLeastLoudest});
-    const float fall = static_cast<float>(1 - std::exp(-dt / kLightsFall));
-    bool settled = true;
-    for (int i = 0; i < kColumns; ++i) {
-        const float target = std::min(1.0F, levels.at(i) / m_loudest * kHeadroom);
-        float& shown = m_shown[i];
-        shown = target >= shown ? target : shown + ((target - shown) * fall);
-        settled = settled && std::abs(shown - target) < kNear;
-    }
-    m_settled = settled;
+    m_heights.move(targets, dt, box.height());
 
     const QRect room = roomFor(box);
     if (room.width() < kColumns || room.height() < 1) {
@@ -891,7 +944,7 @@ void LightsLook::paint(QPainter& painter, const QRect& box, const VisualizerFram
     for (const bool lighting : {false, true}) {
         for (int i = 0; i < kColumns; ++i) {
             const double x = room.left() + ((i + 0.5) * across);
-            const int lit = static_cast<int>(std::lround(static_cast<double>(m_shown.at(i)) * rows));
+            const int lit = static_cast<int>(std::lround(static_cast<double>(m_heights.at(i)) * rows));
             for (int row = 0; row < rows; ++row) {
                 if ((row < lit) != lighting) {
                     continue;
@@ -934,34 +987,21 @@ int FadeLook::countFor(int bars)
 
 void FadeLook::reset()
 {
-    m_shown.clear();
-    m_loudest = 0;
-    m_settled = true;
+    m_heights.reset();
 }
 
 void FadeLook::paint(QPainter& painter, const QRect& box, const VisualizerFrame& frame, double dt)
 {
     const int count = countFor(bars());
-    if (m_shown.size() != static_cast<qsizetype>(count)) {
-        m_shown.assign(count, 0.0F);
-    }
-    QList<float> levels(count);
-    float loudestNow = 0;
+    m_heights.listen(frame.levels, dt, kFadeLeastLoudest);
+    QList<float> targets(count);
     for (int i = 0; i < count; ++i) {
-        levels[i] = clamped(levelOf(frame.levels, i, count));
-        loudestNow = std::max(loudestNow, levels.at(i));
+        const float level = clamped(levelOf(frame.levels, i, count));
+        // The base share and the measured rest stay within the shared headroom.
+        const float measured = m_heights.measured(level) / BarHeights::kHeadroom;
+        targets[i] = level > 0 ? (kFadeBase + ((1 - kFadeBase) * measured)) * BarHeights::kHeadroom : kLeast;
     }
-    m_loudest = std::max({loudestNow, m_loudest * static_cast<float>(std::exp(-dt / kLoudestFades)), kFadeLeastLoudest});
-    const auto fall = static_cast<float>(1 - std::exp(-dt / kLightsFall));
-    bool settled = true;
-    for (int i = 0; i < count; ++i) {
-        const float measured = std::min(1.0F, levels.at(i) / m_loudest * kHeadroom);
-        const float target = levels.at(i) > 0 ? kFadeBase + ((1 - kFadeBase) * measured) : kLeast;
-        float& shown = m_shown[i];
-        shown = target >= shown ? target : shown + ((target - shown) * fall);
-        settled = settled && std::abs(shown - target) < kNear;
-    }
-    m_settled = settled;
+    m_heights.move(targets, dt, box.height());
 
     const int gap = scaled(kFadeGap);
     const double step = static_cast<double>(box.width() + gap) / count;
@@ -986,7 +1026,7 @@ void FadeLook::paint(QPainter& painter, const QRect& box, const VisualizerFrame&
     for (int i = 0; i < count; ++i) {
         const int left = box.left() + static_cast<int>(std::lround(i * step));
         const int width = std::max(1, box.left() + static_cast<int>(std::lround((i * step) + step - gap)) - left);
-        const double share = m_shown.at(i);
+        const double share = m_heights.at(i);
         const int high = std::max(1, static_cast<int>(std::lround(share * box.height())));
         const QColor upper = dark ? mix(accent, color(Tone::White), std::max(0.0, share - kFadeLiftFrom) * kFadeLift / (1 - kFadeLiftFrom))
                                   : accent;
