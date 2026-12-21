@@ -87,9 +87,16 @@ private:
     /// The earlier songs in the right column, or under the visualizer in a short window.
     void placeEarlier(bool under);
     void fitHead();
-    /// In a short window: the visualizer as tall as the room left under the song in sight, so a
-    /// song that brings more (a cover and its note) does not push it past the bottom.
-    void fitShortVisualizer();
+    /// Where the earlier songs go and how tall the visualizer is, from the room the page has:
+    /// when the song with its earlier songs beside it leaves no room for the visualizer in sight,
+    /// the earlier songs go under it and it takes the room left under the song, so a window of
+    /// any height, or a song that brings more (a cover and its note), never pushes it past the
+    /// bottom. `rebuild` lists the earlier songs again even where they stay.
+    void fitRoom(bool rebuild);
+    /// How the visualizer choices fit beside the title: all, without their "Visualizer" label,
+    /// or folded into the drop-down, so the title is never cut.
+    enum class ChoiceRoom { All, NoLabel, Folded };
+    [[nodiscard]] ChoiceRoom choiceRoom() const;
 
     model::Player& m_player;
     model::Library& m_library;
@@ -132,7 +139,14 @@ private:
     /// Whether the station m_namesFor named a song before (then a missing name is a wait).
     QString m_namesFor;
     bool m_names = false;
+    /// The earlier songs are under the visualizer.
     bool m_short = false;
+    /// The window is short enough that they go there whatever the room.
+    bool m_shortWindow = false;
+    /// The song's part as tall as it was measured with the earlier songs beside it, for this song.
+    int m_besideHigh = 0;
+    QString m_besideFor;
+    QPushButton* m_back = nullptr;
 };
 
 } // namespace radiobox::ui::player

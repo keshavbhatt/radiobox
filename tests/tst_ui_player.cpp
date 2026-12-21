@@ -523,23 +523,37 @@ private Q_SLOTS:
             const int bottom = viz->mapTo(w.page().viewport(), QPoint(0, viz->height())).y();
             return bottom <= w.page().viewport()->height() && viz->height() > 0;
         };
-        for (const QSize size : {QSize(920, 520), QSize(920, 545), QSize(1280, 540)}) {
+        // Every height a window is dragged through, in a window just wider than narrow and a
+        // wide one, with the looks that stand on the bar and the ones in the middle (owner,
+        // 2026-12-21: about 600 px high pushed the Mirror and the Ring down too).
+        // The owner's two windows first.
+        QList<QSize> sizes{QSize(1040, 600), QSize(1130, 610)};
+        for (const int wide : {1050, 1280}) {
+            for (int high = 500; high <= 820; high += 20) {
+                sizes << QSize(wide, high);
+            }
+        }
+        for (const QSize size : sizes) {
+          for (const VisualizerMode look : {VisualizerMode::Mirror, VisualizerMode::Ring, VisualizerMode::Bars}) {
+            w.tools.setVisualizerMode(look);
             w.window.resize(size);
             QCoreApplication::processEvents();
             model::PlayingState state = w.data.player()->state();
             state.song.coverFile.clear();
             w.data.player()->setState(state);
             QCoreApplication::processEvents();
-            QVERIFY2(inSight(), qPrintable(u"no cover at %1x%2"_s.arg(size.width()).arg(size.height())));
+            // Once the page has settled: a layout takes a few passes.
+            QTRY_VERIFY2(inSight(), qPrintable(u"no cover at %1x%2, look %3"_s.arg(size.width()).arg(size.height()).arg(int(look))));
             state.song.coverFile = cover;
             state.song.coverFrom = u"iTunes"_s;
             w.data.player()->setState(state);
             QCoreApplication::processEvents();
             QVERIFY(w.shownLines(&w.page()).contains(u"Cover from iTunes"_s) ||
                     std::ranges::any_of(w.page().findChildren<QLabel*>(), [](const QLabel* l) { return l->isVisible() && l->text() == u"Cover from iTunes"_s; }));
-            QVERIFY2(inSight(), qPrintable(u"with a cover at %1x%2: visualizer %3 to %4, viewport %5"_s.arg(size.width()).arg(size.height())
+            QTRY_VERIFY2(inSight(), qPrintable(u"with a cover at %1x%2: visualizer %3 to %4, viewport %5"_s.arg(size.width()).arg(size.height())
                                                .arg(viz->mapTo(w.page().viewport(), QPoint()).y()).arg(viz->mapTo(w.page().viewport(), QPoint(0, viz->height())).y())
                                                .arg(w.page().viewport()->height())));
+          }
         }
         w.faultless();
     }
@@ -734,8 +748,19 @@ private Q_SLOTS:
         QCOMPARE(list->currentIndex(), 1);
         w.faultless();
 
-        // In a wide window the segments come back.
+        // Just wide enough not to be narrow, with the side rail open, the segments would cut the
+        // title to "Now pl..." (owner, 2026-12-21): the drop-down stays, the title whole. Every
+        // width from there up keeps the title whole.
         w.window.resize(1100, 700);
+        QCoreApplication::processEvents();
+        QVERIFY(list->isVisible());
+        for (int wide = 1000; wide <= 1600; wide += 40) {
+            w.window.resize(wide, 700);
+            QCoreApplication::processEvents();
+            QVERIFY2(!title->isCut(), qPrintable(u"the title is cut at %1 px"_s.arg(wide)));
+        }
+        // In a wide window the segments come back.
+        w.window.resize(1400, 800);
         QCoreApplication::processEvents();
         QVERIFY(w.page().visualizerChoice()->isVisible());
         QVERIFY(!list->isVisible());

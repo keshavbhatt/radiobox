@@ -49,6 +49,8 @@ constexpr int kBarsNarrow = 56;
 constexpr int kVizLeast = 64;
 /// The least a short window's visualizer gives way to, when the song takes more of the room.
 constexpr int kVizSmallest = 32;
+/// The Ring is a circle: beside the earlier songs it wants this much at least, or it is a dot.
+constexpr int kRingLeast = 120;
 constexpr int kVizMost = 160;
 /// The Ring needs height more than width: with it the song takes its compact form, and the
 /// ring may be this high (owner, 2026-12-20: small and crowded in a window).
@@ -164,6 +166,7 @@ void NowPlayingPage::buildHead()
     back->setToolTip(tipWithKey(tr("Back to where you were"), QKeySequence(Qt::Key_Escape)));
     back->setShortcut(QKeySequence(Qt::Key_Escape));
     head()->setBack(back);
+    m_back = back;
     connect(back, &QPushButton::clicked, this, &NowPlayingPage::backRequested);
 
     m_choiceLabel = label(tr("Visualizer"), Role::Small, Tone::Muted, this);
@@ -338,12 +341,15 @@ void NowPlayingPage::fit()
     const bool low = narrow || ring || high < kLowBelow;
     const bool off = mode == model::VisualizerMode::Off;
     m_art->setSide(low ? kArtLow : kArt);
-    m_choiceLabel->setVisible(!narrow);
-    // Eight choices: in a narrow window they are a drop-down naming the look, so the title keeps
-    // its room and the page fits the narrowest window (the window stops at the narrow form's
-    // width; segments there held it wider than the narrow form, 2026-12-20).
+    // Eight choices: in a narrow window, or wherever they would cut the title (a window just
+    // wide enough not to be narrow, with the side rail open: owner, 2026-12-21), they are a
+    // drop-down naming the look, so the title keeps its room and the page fits the narrowest
+    // window (the window stops at the narrow form's width; segments there held it wider than
+    // the narrow form, 2026-12-20). Short of that, their "Visualizer" label gives way first.
     m_choice->setSmall(narrow);
-    const bool folded = narrow;
+    const ChoiceRoom choices = narrow ? ChoiceRoom::Folded : choiceRoom();
+    m_choiceLabel->setVisible(choices == ChoiceRoom::All);
+    const bool folded = choices == ChoiceRoom::Folded;
     m_choice->setVisible(!folded);
     m_choiceList->setVisible(folded);
     m_fullScreen->setVisible(!off);
@@ -353,39 +359,80 @@ void NowPlayingPage::fit()
     body()->setStretch(body()->indexOf(m_vizAbove), 1);
     body()->setStretch(body()->indexOf(m_vizBelow), standing || off ? 0 : 1);
     m_viz->setBars(narrow ? kBarsNarrow : kBars);
-    const bool shortWindow = high < kShortBelow;
-    m_short = shortWindow;
-    if (shortWindow) {
-        fitShortVisualizer();
-    } else {
-        m_vizHolder->setMinimumHeight(scaled(kVizLeast));
-        const int tall = top != nullptr ? qRound(top->height() * (ring ? kRingShare : kVizShare)) : 0;
-        m_vizHolder->setMaximumHeight(std::max(scaled(ring ? kRingMost : kVizMost), tall));
+    m_shortWindow = high < kShortBelow;
+    fitRoom(true);
+}
+
+NowPlayingPage::ChoiceRoom NowPlayingPage::choiceRoom() const
+{
+    // Measured from what the parts ask for, not from what they have now, so the answer does
+    // not depend on how they are shown at this moment.
+    const QLayout* row = head()->layout();
+    const QMargins outer = widget()->layout()->contentsMargins();
+    const QMargins inner = row != nullptr ? row->contentsMargins() : QMargins();
+    const int space = row != nullptr ? std::max(0, row->spacing()) : gap::items();
+    const int room = viewport()->width() - outer.left() - outer.right() - inner.left() - inner.right();
+    const int words = QFontMetrics(tk::ui::font(Role::Title)).horizontalAdvance(title()) + scaled(2);
+    const int least = m_back->sizeHint().width() + space + words + space + m_choice->sizeHint().width() + space +
+                      m_fullScreen->sizeHint().width();
+    if (least + space + m_choiceLabel->sizeHint().width() <= room) {
+        return ChoiceRoom::All;
     }
-    // Too short for it all: the visualizer keeps its height under the song, the earlier songs
-    // go under it, and the page scrolls to them.
-    placeEarlier(shortWindow);
-    m_earlierFor.clear();
-    refreshEarlier();
+    return least <= room ? ChoiceRoom::NoLabel : ChoiceRoom::Folded;
 }
 
 bool NowPlayingPage::eventFilter(QObject* watched, QEvent* event)
 {
-    if (watched == m_main && (event->type() == QEvent::Resize || event->type() == QEvent::Move)) {
-        fitShortVisualizer();
+    // What the song's part asks for changes with its parts (a cover's note, a longer title).
+    if (watched == m_main && (event->type() == QEvent::LayoutRequest || event->type() == QEvent::Move)) {
+        fitRoom(false);
     }
     return Page::eventFilter(watched, event);
 }
 
-void NowPlayingPage::fitShortVisualizer()
+void NowPlayingPage::fitRoom(bool rebuild)
 {
+    const QWidget* top = window();
+    const model::VisualizerMode mode = m_tools.visualizerMode();
+    const bool ring = mode == model::VisualizerMode::Ring;
+    const bool off = mode == model::VisualizerMode::Off;
+    const int most = std::max(scaled(ring ? kRingMost : kVizMost),
+                              top != nullptr ? qRound(top->height() * (ring ? kRingShare : kVizShare)) : 0);
+    // Heights as the parts ask for them, never as they are drawn this moment: while the
+    // visualizer grows, the song's part is squeezed for a moment, and a visualizer sized from
+    // that went on changing the two in turn.
+    const auto mainHigh = [this] {
+        return m_main->hasHeightForWidth() ? m_main->heightForWidth(m_main->width()) : m_main->sizeHint().height();
+    };
+    // How tall the song's part is with the earlier songs beside it, wherever they are now: as
+    // it asked the last time they were beside it for this song, else as their parts ask. An
+    // estimate alone came out a few px short, and the page swung between the two for ever.
+    const int mainTop = m_main->mapTo(widget(), QPoint()).y();
+    int beside = mainHigh();
     if (!m_short) {
-        return;
+        m_besideHigh = beside;
+    } else if (!m_earlier->isHidden()) {
+        beside = std::max(beside + m_right->spacing() + m_earlier->sizeHint().height(), m_besideHigh);
     }
-    // In a short window nothing stretches above it: it stands one gap under the song's part.
-    const int top = m_main->mapTo(widget(), QPoint(0, m_main->height())).y() + body()->spacing();
-    const int room = viewport()->height() - top - gap::items();
-    m_vizHolder->setFixedHeight(std::clamp(room, scaled(kVizSmallest), scaled(kVizLeast)));
+    const int view = viewport()->height();
+    const int least = scaled(ring ? kRingLeast : kVizLeast);
+    const int need = mainTop + beside + body()->spacing() + least + gap::items();
+    const bool under = m_shortWindow || (!off && need > view);
+    if (under != m_short || rebuild) {
+        m_short = under;
+        placeEarlier(under);
+        m_earlierFor.clear();
+        refreshEarlier();
+    }
+    if (m_short) {
+        // Nothing stretches above it here: it stands one gap under the song's part, and takes
+        // the room left in sight, at least a small strip.
+        const int room = view - (mainTop + mainHigh() + body()->spacing()) - gap::items();
+        m_vizHolder->setFixedHeight(std::clamp(room, scaled(kVizSmallest), std::max(scaled(kVizSmallest), most)));
+    } else {
+        m_vizHolder->setMinimumHeight(least);
+        m_vizHolder->setMaximumHeight(std::max(least, most));
+    }
 }
 
 void NowPlayingPage::placeEarlier(bool under)
@@ -407,6 +454,11 @@ void NowPlayingPage::refresh()
 {
     m_state = m_player.state();
     const model::PlayingState& s = m_state;
+    // Another song may make the song's part taller or shorter: measure it beside again.
+    if (const QString song = s.station.id + u'\n' + s.song.line(); song != m_besideFor) {
+        m_besideFor = song;
+        m_besideHigh = 0;
+    }
     const bool withSong = !s.song.isEmpty() && (s.phase == Phase::Playing || s.phase == Phase::Reconnecting);
     m_art->setArt(s.station, s.song, withSong);
     m_coverNote->setVisible(withSong && !s.song.coverFile.isEmpty());
