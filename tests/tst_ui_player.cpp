@@ -928,6 +928,33 @@ private Q_SLOTS:
     // The player in the cover's colours (owner, 2026-12-21, mocks/cover-accent.html): Now
     // playing and the bar under it take the cover's hue, a black and white cover gives the
     // station's, and the rest of the window, and the bar on another page, keep the app's accent.
+    // A station's logo read after the colour was: the colour is the logo's, not its placeholder's
+    // (owner, 2026-12-21: violet bars beside a red logo).
+    void theColourFollowsALogoThatComesLate()
+    {
+        Window w;
+        player::CoverAccent* accent = w.screens().coverAccent();
+        QVERIFY(accent != nullptr);
+        accent->setEnabled(true);
+        w.openNowPlaying();
+        QTemporaryDir dir;
+        QImage logo(256, 256, QImage::Format_RGB32);
+        logo.fill(QColor(232, 58, 46));
+        const QString file = dir.filePath(u"red-logo.png"_s);
+        QVERIFY(logo.save(file));
+        model::PlayingState state = w.data.player()->state();
+        state.station.id = u"late-logo"_s;
+        state.station.name = u"News Radio"_s;
+        state.station.logoFile = file;
+        state.station.hue = 270;
+        state.song = {};
+        w.data.player()->setState(state);
+        QCoreApplication::processEvents();
+        const auto near = [](int a, int b) { return std::min(std::abs(a - b), 360 - std::abs(a - b)) <= 15; };
+        QTRY_VERIFY2(accent->hue().has_value() && near(*accent->hue(), 4),
+                     qPrintable(QString::number(accent->hue().value_or(-1))));
+    }
+
     void thePlayerTakesTheCoversColour()
     {
         Window w;

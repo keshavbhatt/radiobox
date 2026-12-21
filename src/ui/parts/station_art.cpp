@@ -313,6 +313,9 @@ private:
         }
         it->state = file.isEmpty() ? Remote::None : Remote::Done;
         it->file = file;
+        if (!file.isEmpty()) {
+            Q_EMIT logoArrivals()->arrived();
+        }
         for (const QPointer<QWidget>& asker : std::as_const(it->askers)) {
             if (QWidget* part = asker.data()) {
                 part->update();
@@ -334,6 +337,7 @@ private:
         QPixmapCache::insert(key, QPixmap::fromImage(image));
         // Read again when the cache lets it go.
         m_asked.remove(key);
+        Q_EMIT logoArrivals()->arrived();
         for (const QPointer<QWidget>& asker : askers) {
             if (QWidget* part = asker.data()) {
                 part->update();
@@ -391,6 +395,12 @@ QPixmap logoOf(QPainter* painter, const model::Station& station, const QSizeF& s
 }
 
 } // namespace
+
+LogoArrivals* logoArrivals()
+{
+    static auto* arrivals = new LogoArrivals(qApp);
+    return arrivals;
+}
 
 void setLogos(model::Logos* logos)
 {

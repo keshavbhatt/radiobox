@@ -81,6 +81,14 @@ private:
     bool m_enabled = false;
     QString m_artFor;
     std::optional<int> m_hue;
+    /// What the colour was last read from, read again when a station's logo comes: drawn before
+    /// its logo was in, the station's picture is its placeholder (owner, 2026-12-21: violet
+    /// bars beside a red logo).
+    model::Station m_station;
+    model::Song m_song;
+    bool m_songPicture = false;
+    bool m_fromStation = false;
+    bool m_againSoon = false;
     QList<Scope*> m_scopes;
 };
 

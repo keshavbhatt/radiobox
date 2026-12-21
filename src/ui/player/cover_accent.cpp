@@ -52,7 +52,25 @@ std::pair<QColor, QColor> appBrand()
 
 CoverAccent::CoverAccent(QObject* parent)
     : QObject(parent)
-{}
+{
+    connect(logoArrivals(), &LogoArrivals::arrived, this, [this] {
+        // Many logos come at once while a list fills: read again once, after them.
+        if (!m_fromStation || m_againSoon) {
+            return;
+        }
+        m_againSoon = true;
+        QMetaObject::invokeMethod(
+            this,
+            [this] {
+                m_againSoon = false;
+                if (m_fromStation) {
+                    m_artFor.clear();
+                    setArt(m_station, m_song, m_songPicture);
+                }
+            },
+            Qt::QueuedConnection);
+    });
+}
 
 CoverAccent::~CoverAccent()
 {
@@ -130,6 +148,10 @@ void CoverAccent::setArt(const model::Station& station, const model::Song& song,
         return;
     }
     m_artFor = key;
+    m_station = station;
+    m_song = song;
+    m_songPicture = songPicture;
+    m_fromStation = false;
     std::optional<int> hue;
     if (station.isValid()) {
         const auto sampleOf = [](const auto& draw) {
@@ -149,6 +171,7 @@ void CoverAccent::setArt(const model::Station& station, const model::Song& song,
         }
         // No cover, or one in black and white: the station picture's colour.
         if (!hue) {
+            m_fromStation = true;
             hue = hueOf(sampleOf([&station](QPainter& p, const QRect& box) {
                 paintStationArt(&p, QRectF(box), station, 0, ArtLook{.letters = 0, .song = false});
             }));

@@ -108,6 +108,24 @@ struct ArtLook
     bool song = false;
 };
 
+/// Says when a station's logo has come, fetched or read from its file, for a part that reads a
+/// station's picture without showing it (the player's colour), which no logo repaints.
+class LogoArrivals : public QObject
+{
+    Q_OBJECT
+    Q_DISABLE_COPY_MOVE(LogoArrivals)
+
+public:
+    using QObject::QObject;
+    ~LogoArrivals() override = default;
+
+Q_SIGNALS:
+    void arrived();
+};
+
+/// The one LogoArrivals of the app.
+[[nodiscard]] LogoArrivals* logoArrivals();
+
 /// A station's picture in `box`: its logo, or a gradient from its hue with its initials.
 void paintStationArt(QPainter* painter, const QRectF& box, const model::Station& station, qreal corner,
                      const ArtLook& look = {});
