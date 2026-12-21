@@ -66,6 +66,13 @@ private:
     bool m_shown = false;
     bool m_enabled = false;
     QString m_artFor;
+    /// What was last given, to read again once the station's logo comes: until then the
+    /// station's picture is its placeholder, in a hue of its own.
+    model::Station m_station;
+    model::Song m_song;
+    bool m_songPicture = false;
+    bool m_fromStation = false;
+    bool m_againSoon = false;
     Colours m_colours;
     QImage m_picture;
     QSize m_pictureFor;

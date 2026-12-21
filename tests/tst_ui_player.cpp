@@ -953,6 +953,11 @@ private Q_SLOTS:
         const auto near = [](int a, int b) { return std::min(std::abs(a - b), 360 - std::abs(a - b)) <= 15; };
         QTRY_VERIFY2(accent->hue().has_value() && near(*accent->hue(), 4),
                      qPrintable(QString::number(accent->hue().value_or(-1))));
+        // The backdrop too, and in the same hue (owner, 2026-12-22: green behind a blue logo).
+        player::NowBackdrop* backdrop = w.page().backdrop();
+        QVERIFY(backdrop != nullptr);
+        QTRY_VERIFY2(qRound(backdrop->colours().first * 360) == *accent->hue(),
+                     qPrintable(QString::number(backdrop->colours().first * 360)));
     }
 
     void thePlayerTakesTheCoversColour()

@@ -86,6 +86,25 @@ NowBackdrop::NowBackdrop(QObject* parent)
         m_settled = true;
         Q_EMIT changed();
     });
+    // The colours read from a station's picture before its logo came are the placeholder's
+    // (owner, 2026-12-22: a green backdrop under Power POP's blue logo and the bars in its
+    // colour). Many logos come at once while a list fills: read again once, after them.
+    connect(logoArrivals(), &LogoArrivals::arrived, this, [this] {
+        if (!m_fromStation || m_againSoon) {
+            return;
+        }
+        m_againSoon = true;
+        QMetaObject::invokeMethod(
+            this,
+            [this] {
+                m_againSoon = false;
+                if (m_fromStation) {
+                    m_artFor.clear();
+                    setArt(m_station, m_song, m_songPicture);
+                }
+            },
+            Qt::QueuedConnection);
+    });
 }
 
 NowBackdrop::~NowBackdrop() = default;
@@ -132,6 +151,10 @@ void NowBackdrop::setArt(const model::Station& station, const model::Song& song,
         return;
     }
     m_artFor = key;
+    m_station = station;
+    m_song = song;
+    m_songPicture = songPicture;
+    m_fromStation = false;
     // Nothing playing: no picture to take colours from, a plain backdrop.
     if (!station.isValid()) {
         if (!(m_colours == Colours{})) {
@@ -154,6 +177,7 @@ void NowBackdrop::setArt(const model::Station& station, const model::Song& song,
         }
     }
     if (!read) {
+        m_fromStation = true;
         QPainter p(&sample);
         paintStationArt(&p, QRectF(sample.rect()), station, 0, ArtLook{.letters = 0, .song = false});
     }
