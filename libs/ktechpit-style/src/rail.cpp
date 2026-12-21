@@ -127,6 +127,8 @@ public:
         , m_mark(std::move(mark))
     {
         setAccessibleName(m_name);
+        // Named, so an app can give it an accent of its own (setScopedBrand).
+        setObjectName(u"railBrand"_s);
     }
 
     void setFolded(bool folded)
@@ -147,7 +149,7 @@ public:
 protected:
     void paintEvent(QPaintEvent* /*event*/) override
     {
-        const Tokens& t = tokens();
+        const Tokens& t = tokens(this);
         QPainter p(this);
         const int tile = scaled(28);
         const int x = m_folded ? scaled(6) : scaled(10);
