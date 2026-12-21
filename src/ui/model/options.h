@@ -54,6 +54,9 @@ enum class Option
     Accent,
     /// Now playing takes the colours of the song's cover behind the page.
     CoverColours,
+    /// Now playing, the playing bar under it and the small player take their accent from the
+    /// song's cover.
+    CoverAccent,
 };
 
 /// The station list on this computer, as Settings, Stations says it.

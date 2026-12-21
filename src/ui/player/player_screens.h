@@ -23,6 +23,7 @@ class PlayerTools;
 namespace radiobox::ui::player {
 
 class AlarmSheet;
+class CoverAccent;
 class EqualizerPanel;
 class FullVisualizer;
 class NowPlayingPage;
@@ -70,6 +71,10 @@ public:
     SmallPlayer* openSmallPlayer();
     void backToWindow();
     [[nodiscard]] SmallPlayer* smallPlayer() const { return m_small; }
+    /// The player in the cover's colours (Settings, Appearance).
+    [[nodiscard]] CoverAccent* coverAccent() const { return m_accent; }
+    /// The playing bar takes the cover's colour only while Now playing is open over it.
+    void setNowPlayingOpen(bool open);
 
     [[nodiscard]] VisualizerFeed* feed() const { return m_feed.get(); }
 
@@ -86,6 +91,7 @@ private:
     model::PlayerTools* m_tools;
     std::unique_ptr<VisualizerFeed> m_feed;
     NowPlayingPage* m_nowPlaying = nullptr;
+    CoverAccent* m_accent = nullptr;
     FullVisualizer* m_full = nullptr;
     QPointer<EqualizerPanel> m_equalizer;
     QPointer<QMenu> m_sleepMenu;

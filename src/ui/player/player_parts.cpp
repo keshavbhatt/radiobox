@@ -195,7 +195,7 @@ int BandSlider::valueAt(qreal y) const
 
 void BandSlider::paintEvent(QPaintEvent* /*event*/)
 {
-    const Tokens& t = tokens();
+    const Tokens& t = tokens(this);
     QPainter p(this);
     p.setRenderHint(QPainter::Antialiasing);
     p.setPen(Qt::NoPen);
@@ -263,7 +263,7 @@ QSize DayButton::sizeHint() const
 
 void DayButton::paintEvent(QPaintEvent* /*event*/)
 {
-    const Tokens& t = tokens();
+    const Tokens& t = tokens(this);
     QPainter p(this);
     p.setRenderHint(QPainter::Antialiasing);
     p.setPen(Qt::NoPen);

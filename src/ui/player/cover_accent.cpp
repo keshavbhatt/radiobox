@@ -1,0 +1,240 @@
+#include "ui/player/cover_accent.h"
+
+#include "tk/ui/style.h"
+#include "ui/parts/station_art.h"
+
+#include <QEasingCurve>
+#include <QImageReader>
+#include <QPainter>
+
+#include <algorithm>
+#include <cstdlib>
+
+namespace radiobox::ui::player {
+
+namespace {
+
+/// The side a picture is read at to find its hue: a hue needs few pixels.
+constexpr int kSample = 32;
+/// The player's brand from a hue: a colour strong enough to fill the main parts in the light
+/// theme, and a lighter one for the dark, as the eight accent colours have.
+constexpr float kSaturation = 0.70F;
+constexpr float kLightness = 0.46F;
+constexpr float kSaturationOnDark = 0.85F;
+constexpr float kLightnessOnDark = 0.68F;
+constexpr int kTurn = 360;
+
+/// Degrees between two hues, round the wheel.
+int hueDistance(int a, int b)
+{
+    const int apart = std::abs(a - b) % kTurn;
+    return std::min(apart, kTurn - apart);
+}
+
+/// The app's own brand, to fade from or to: its dark form as the kit would work it out when it
+/// has none.
+std::pair<QColor, QColor> appBrand()
+{
+    const tk::ui::Brand& brand = tk::ui::config().brand;
+    return {brand.brand, brand.brandOnDark.value_or(brand.brand)};
+}
+
+} // namespace
+
+CoverAccent::CoverAccent(QObject* parent)
+    : QObject(parent)
+{}
+
+CoverAccent::~CoverAccent()
+{
+    for (Scope* scope : std::as_const(m_scopes)) {
+        if (scope->widget != nullptr) {
+            tk::ui::setScopedBrand(scope->widget, {});
+        }
+        delete scope;
+    }
+}
+
+std::optional<int> CoverAccent::hueOf(const QImage& picture)
+{
+    const LogoColours colours = logoColoursOf(picture);
+    if (!colours.colourful) {
+        return std::nullopt;
+    }
+    return colours.hue;
+}
+
+tk::ui::Brand CoverAccent::brandOf(int hue)
+{
+    const float h = static_cast<float>(((hue % kTurn) + kTurn) % kTurn) / static_cast<float>(kTurn);
+    tk::ui::Brand brand;
+    brand.brand = QColor::fromHslF(h, kSaturation, kLightness);
+    brand.brandOnDark = QColor::fromHslF(h, kSaturationOnDark, kLightnessOnDark);
+    brand.redBrand = false;
+    return brand;
+}
+
+void CoverAccent::setEnabled(bool enabled)
+{
+    if (enabled == m_enabled) {
+        return;
+    }
+    m_enabled = enabled;
+    follow();
+}
+
+void CoverAccent::setArt(const model::Station& station, const model::Song& song, bool songPicture)
+{
+    // The player's state changes many times a second: a picture is read again only for another.
+    const QString cover = songPicture ? song.coverFile : QString();
+    const QString key = station.id + u'\n' + station.logoFile + u'\n' + cover;
+    if (key == m_artFor) {
+        return;
+    }
+    m_artFor = key;
+    std::optional<int> hue;
+    if (station.isValid()) {
+        const auto sampleOf = [](const auto& draw) {
+            QImage sample(kSample, kSample, QImage::Format_ARGB32_Premultiplied);
+            sample.fill(Qt::transparent);
+            QPainter p(&sample);
+            draw(p, sample.rect());
+            return sample;
+        };
+        if (!cover.isEmpty()) {
+            QImageReader reader(cover);
+            reader.setScaledSize(QSize(kSample, kSample));
+            const QImage picture = reader.read();
+            if (!picture.isNull()) {
+                hue = hueOf(sampleOf([&picture](QPainter& p, const QRect& box) { p.drawImage(box, picture); }));
+            }
+        }
+        // No cover, or one in black and white: the station picture's colour.
+        if (!hue) {
+            hue = hueOf(sampleOf([&station](QPainter& p, const QRect& box) {
+                paintStationArt(&p, QRectF(box), station, 0, ArtLook{.letters = 0, .song = false});
+            }));
+        }
+    }
+    // An album's covers in nearly one colour keep it.
+    if (hue && m_hue && hueDistance(*hue, *m_hue) <= kSameHue) {
+        return;
+    }
+    if (hue == m_hue) {
+        return;
+    }
+    m_hue = hue;
+    follow();
+}
+
+void CoverAccent::addScope(QWidget* scope, bool active)
+{
+    if (scope == nullptr) {
+        return;
+    }
+    for (Scope* known : std::as_const(m_scopes)) {
+        if (known->widget == scope) {
+            setActive(scope, active);
+            return;
+        }
+    }
+    auto* entry = new Scope;
+    entry->widget = scope;
+    entry->active = active;
+    entry->fade = new QVariantAnimation(this);
+    entry->fade->setStartValue(0.0);
+    entry->fade->setEndValue(1.0);
+    entry->fade->setEasingCurve(QEasingCurve::InOutQuad);
+    connect(entry->fade, &QVariantAnimation::valueChanged, this,
+            [entry](const QVariant& value) { step(*entry, value.toReal()); });
+    connect(entry->fade, &QVariantAnimation::finished, this, [entry] { settle(*entry); });
+    connect(scope, &QObject::destroyed, this, [this, entry] {
+        entry->fade->stop();
+        m_scopes.removeOne(entry);
+        delete entry;
+    });
+    m_scopes.append(entry);
+    follow(*entry);
+}
+
+void CoverAccent::step(Scope& scope, qreal t)
+{
+    if (scope.widget == nullptr) {
+        return;
+    }
+    const auto [to, toDark] = scope.target ? std::pair{brandOf(*scope.target).brand, *brandOf(*scope.target).brandOnDark}
+                                           : appBrand();
+    scope.shown = tk::ui::mix(scope.from, to, t);
+    scope.shownDark = tk::ui::mix(scope.fromDark, toDark, t);
+    tk::ui::Brand brand;
+    brand.brand = scope.shown;
+    brand.brandOnDark = scope.shownDark;
+    brand.redBrand = false;
+    tk::ui::setScopedBrand(scope.widget, brand);
+}
+
+void CoverAccent::settle(Scope& scope)
+{
+    // Back to the app's colour: the scope draws with the app's own tokens again, so a later
+    // change of accent in Settings reaches it too.
+    if (!scope.target) {
+        scope.shown = {};
+        scope.shownDark = {};
+        if (scope.widget != nullptr) {
+            tk::ui::setScopedBrand(scope.widget, {});
+        }
+    }
+}
+
+void CoverAccent::setActive(QWidget* scope, bool active)
+{
+    for (Scope* known : std::as_const(m_scopes)) {
+        if (known->widget == scope && known->active != active) {
+            known->active = active;
+            follow(*known);
+        }
+    }
+}
+
+std::optional<int> CoverAccent::wanted(const Scope& scope) const
+{
+    return m_enabled && scope.active ? m_hue : std::nullopt;
+}
+
+void CoverAccent::follow()
+{
+    for (Scope* scope : std::as_const(m_scopes)) {
+        follow(*scope);
+    }
+}
+
+void CoverAccent::follow(Scope& scope)
+{
+    const std::optional<int> target = wanted(scope);
+    if (scope.sent && target == scope.target) {
+        return;
+    }
+    const bool first = !scope.sent;
+    scope.sent = true;
+    scope.target = target;
+    scope.fade->stop();
+    // From the colour shown now: the app's when the scope has none of its own.
+    const auto [app, appDark] = appBrand();
+    scope.from = scope.shown.isValid() ? scope.shown : app;
+    scope.fromDark = scope.shownDark.isValid() ? scope.shownDark : appDark;
+    if (first && !target) {
+        return;
+    }
+    // At once where nobody would see a fade: animations off, or the part not on screen.
+    const int ms = tk::ui::duration(kFadeMs);
+    const QWidget* widget = scope.widget.data();
+    if (ms <= 0 || widget == nullptr || !widget->isVisible()) {
+        step(scope, 1.0);
+        settle(scope);
+        return;
+    }
+    scope.fade->setDuration(ms);
+    scope.fade->start();
+}
+
+} // namespace radiobox::ui::player

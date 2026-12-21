@@ -116,15 +116,17 @@ private Q_SLOTS:
                 switches << s;
             }
         }
-        // Playback 4, Recording 2, Stations 6, Desktop 5 (3 on Windows: FEATURES W1), Appearance 1
-        // (the backdrop on Now playing, off unless chosen).
+        // Playback 4, Recording 2, Stations 6, Desktop 5 (3 on Windows: FEATURES W1), Appearance 2
+        // (the backdrop on Now playing and the player in the cover's colours, both off unless chosen).
 #ifdef Q_OS_WIN
-        QCOMPARE(switches.size(), 16);
+        QCOMPARE(switches.size(), 17);
 #else
-        QCOMPARE(switches.size(), 18);
+        QCOMPARE(switches.size(), 19);
 #endif
         auto* backdrop = sheet->findChild<tk::ui::Switch*>(u"backdrop"_s);
         QVERIFY(backdrop != nullptr && !backdrop->isChecked());
+        auto* coverAccent = sheet->findChild<tk::ui::Switch*>(u"coverAccent"_s);
+        QVERIFY(coverAccent != nullptr && !coverAccent->isChecked());
         for (tk::ui::Switch* s : std::as_const(switches)) {
             const auto option = static_cast<Option>(s->property("option").toInt());
             const QString key = app::OptionsAdapter::keyOf(option).toString();

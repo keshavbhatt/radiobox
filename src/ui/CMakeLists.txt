@@ -31,6 +31,8 @@ qt_add_library(radiobox_ui STATIC
     pages/results_page.h
     player/alarm_sheet.cpp
     player/alarm_sheet.h
+    player/cover_accent.cpp
+    player/cover_accent.h
     player/equalizer_panel.cpp
     player/equalizer_panel.h
     player/full_visualizer.cpp

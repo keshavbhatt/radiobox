@@ -105,6 +105,14 @@ bool openShellStep(ui::MainWindow& window, ui::model::FakeData* data, const QStr
         info.readSoFar = info.updating ? 23400 : 0;
         info.failed = what == u"list-failed"_s;
         options->setStationList(info);
+    } else if (what == u"option-backdrop"_s || what == u"option-cover-accent"_s) {
+        // The cover's colours on Now playing, behind it or in the player's accent, for the grabs.
+        ui::model::FakeOptions* options = fakeOptions(window);
+        if (options == nullptr) {
+            return false;
+        }
+        options->setValue(what == u"option-backdrop"_s ? ui::model::Option::CoverColours : ui::model::Option::CoverAccent,
+                          true);
     } else if (what == u"hidden"_s) {
         tk::ui::SettingsSheet* sheet = desk.openSettings(ui::StationsPage);
         if (auto* show = sheet->findChild<QPushButton*>(u"showHidden"_s)) {

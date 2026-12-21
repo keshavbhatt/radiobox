@@ -115,7 +115,7 @@ void RowFrame::contextMenuEvent(QContextMenuEvent* event)
 
 void RowFrame::paintEvent(QPaintEvent* /*event*/)
 {
-    const Tokens& t = tokens();
+    const Tokens& t = tokens(this);
     QColor ground;
     if (m_current) {
         ground = t.accentSoft;
@@ -190,7 +190,7 @@ void MarkedName::changeEvent(QEvent* event)
 
 void MarkedName::paintEvent(QPaintEvent* /*event*/)
 {
-    const Tokens& t = tokens();
+    const Tokens& t = tokens(this);
     QPainter p(this);
     p.setOpacity(isEnabled() ? 1.0 : kFaded);
     QRectF box(rect());

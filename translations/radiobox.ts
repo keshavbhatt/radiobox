@@ -330,6 +330,14 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Player in the cover&apos;s colours</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Now playing, the playing bar under it and the small player take their colour from the song&apos;s cover, or the station&apos;s picture. The rest of the app keeps the accent above.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Shortcuts</source>
         <translation type="unfinished"></translation>
     </message>

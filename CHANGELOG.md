@@ -21,7 +21,9 @@ The first version of Radiobox, in development.
   the songs played before on the station (Show all lists every one History keeps) and a
   choice of the station's streams. It slides up
   from the playing bar; a click on the bar's picture opens it and closes it again. A backdrop in
-  the colours of the song's cover can be turned on in Settings, Appearance. The station's
+  the colours of the song's cover can be turned on in Settings, Appearance, and so can the
+  player in the cover's colours: Now playing, the playing bar under it and the small player take
+  their accent from the cover, fading as the song changes. The station's
   picture shows until a cover is found, which then fades in; a small station logo is shown sharp
   on its own colours, never stretched to a blur.
 - **A visualizer that moves with the sound**, in eight looks: bars, a wave, a mirror, a glow, a

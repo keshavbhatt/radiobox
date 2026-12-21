@@ -6,6 +6,7 @@
 #include "ui/model/sources.h"
 #include "ui/parts/menus.h"
 #include "ui/player/alarm_sheet.h"
+#include "ui/player/cover_accent.h"
 #include "ui/player/equalizer_panel.h"
 #include "ui/player/full_visualizer.h"
 #include "ui/player/now_playing_page.h"
@@ -118,6 +119,8 @@ PlayerScreens::PlayerScreens(MainWindow& window, const Sources& sources)
     }
     m_feed = std::make_unique<VisualizerFeed>(*m_tools);
     m_full = new FullVisualizer(*m_tools, *m_feed, &window);
+    m_accent = new CoverAccent(this);
+    m_accent->addScope(m_full);
     connect(m_full, &FullVisualizer::leaveRequested, this, &PlayerScreens::closeFullScreen);
     connect(m_tools, &model::PlayerTools::alarmMissed, this, [this](const QDateTime& when) {
         m_window.toast(alarmMissedText(when), tr("Change"), [this] { openAlarm(); });
@@ -144,6 +147,7 @@ NowPlayingPage* PlayerScreens::nowPlaying(QWidget* pages)
         return m_nowPlaying;
     }
     m_nowPlaying = new NowPlayingPage(m_player, m_library, *m_tools, *m_feed, pages);
+    m_accent->addScope(m_nowPlaying);
     connect(m_nowPlaying, &NowPlayingPage::fullScreenRequested, this, [this] { openFullScreen(); });
     connect(m_nowPlaying, &NowPlayingPage::copyRequested, this, [this](const model::Song& song) {
         QGuiApplication::clipboard()->setText(song.line());
@@ -176,6 +180,8 @@ NowPlayingPage* PlayerScreens::nowPlaying(QWidget* pages)
 void PlayerScreens::wireBar()
 {
     PlayingBar* bar = m_window.playingBar();
+    // The bar is in the cover's colour while Now playing is open over it (setNowPlayingOpen).
+    m_accent->addScope(bar, false);
     connect(bar, &PlayingBar::equalizerRequested, this, [this] {
         if (m_equalizer != nullptr) {
             m_equalizer->close();
@@ -198,9 +204,19 @@ void PlayerScreens::wireBar()
     showState();
 }
 
+void PlayerScreens::setNowPlayingOpen(bool open)
+{
+    m_accent->setActive(m_window.playingBar(), open);
+}
+
 void PlayerScreens::showState()
 {
     const model::PlayingState state = m_player.state();
+    // The colour of the picture Now playing shows: the cover while a song plays.
+    const bool withSong = !state.song.isEmpty() &&
+                          (state.phase == model::PlayingState::Phase::Playing ||
+                           state.phase == model::PlayingState::Phase::Reconnecting);
+    m_accent->setArt(state.station, state.song, withSong);
     m_full->setState(state);
     if (m_small != nullptr) {
         m_small->setState(state, state.hasStation() && m_library.isFavourite(state.station.id));
@@ -357,6 +373,7 @@ SmallPlayer* PlayerScreens::openSmallPlayer()
 {
     if (m_small == nullptr) {
         m_small = new SmallPlayer(&m_window);
+        m_accent->addScope(m_small);
         connect(m_small, &SmallPlayer::playOrStopRequested, &m_player, &model::Player::playOrStop);
         connect(m_small, &SmallPlayer::previousRequested, &m_player, &model::Player::playPreviousFavourite);
         connect(m_small, &SmallPlayer::nextRequested, &m_player, &model::Player::playNextFavourite);

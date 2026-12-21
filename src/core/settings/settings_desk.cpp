@@ -214,4 +214,14 @@ void Settings::setCoverColours(bool on)
     write(keys::kCoverColours, on);
 }
 
+bool Settings::coverAccent() const
+{
+    return read(keys::kCoverAccent).toBool();
+}
+
+void Settings::setCoverAccent(bool on)
+{
+    write(keys::kCoverAccent, on);
+}
+
 } // namespace radiobox::core

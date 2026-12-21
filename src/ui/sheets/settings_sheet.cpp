@@ -63,6 +63,13 @@ tk::ui::SettingsSheet* settingsSheet(QWidget* parent, const SettingsContext& con
             appearance->sections().first(), *options, model::Option::CoverColours, tr("Backdrop on Now playing"),
             tr("The window takes the colours of the song's cover, or of the station's picture."));
         colours->setObjectName(u"backdrop"_s);
+        // The player in the cover's colours; the rest of the app keeps the accent above (owner,
+        // 2026-12-21, mocks/cover-accent.html).
+        tk::ui::Switch* accent = settings::addOptionSwitch(
+            appearance->sections().first(), *options, model::Option::CoverAccent, tr("Player in the cover's colours"),
+            tr("Now playing, the playing bar under it and the small player take their colour from the song's cover, "
+               "or the station's picture. The rest of the app keeps the accent above."));
+        accent->setObjectName(u"coverAccent"_s);
     }
     tk::ui::SettingsPage* shortcuts = sheet->addPage(u"keyboard"_s, tr("Shortcuts"));
     if (context.options != nullptr) {

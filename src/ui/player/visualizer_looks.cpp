@@ -6,6 +6,7 @@
 
 #include <QPainter>
 #include <QPainterPath>
+#include <QWidget>
 
 #include <algorithm>
 #include <array>
@@ -18,6 +19,13 @@ using namespace tk::ui;
 namespace radiobox::ui::player {
 
 namespace {
+
+/// The colours of the view a look paints on: the player's own accent when it has one (Settings,
+/// Appearance, Player in the cover's colours), else the app's.
+const tk::ui::Tokens& coloursOf(const QPainter& painter)
+{
+    return tk::ui::tokens(dynamic_cast<const QWidget*>(painter.device()));
+}
 
 // Bars, in px at the base text size where it says so.
 constexpr int kGap = 3;
@@ -254,7 +262,7 @@ void BarsLook::paint(QPainter& painter, const QRect& box, const VisualizerFrame&
     if (step - gap < 1) {
         return;
     }
-    const QColor accent = tokens().accent;
+    const QColor accent = coloursOf(painter).accent;
     // Each bar runs from the faint foot to the full colour at its own top, as the mocks draw it:
     // one strip of that run, made once, is stretched over each bar.
     if (m_strip.isNull() || m_stripColour != accent) {
@@ -292,7 +300,7 @@ void BarsLook::paint(QPainter& painter, const QRect& box, const VisualizerFrame&
     }
     m_settled = settled;
 
-    QColor peakColour = mix(accent, tokens().text, 0.3);
+    QColor peakColour = mix(accent, coloursOf(painter).text, 0.3);
     painter.setRenderHint(QPainter::Antialiasing, false);
     painter.setRenderHint(QPainter::SmoothPixmapTransform);
     const int line = scaled(kPeakLine);
@@ -357,7 +365,7 @@ void WaveLook::paint(QPainter& painter, const QRect& box, const VisualizerFrame&
     // several milliseconds a paint. Two faint ones on either side of it, across, give the soft
     // light (four, one on each side, cost a third more for a light that looked the same); two
     // strong ones close together, the line itself. The cost grows with the line's length.
-    const QColor accent = tokens().accent;
+    const QColor accent = coloursOf(painter).accent;
     const qreal px = 1.0 / (painter.device() != nullptr ? painter.device()->devicePixelRatioF() : 1.0);
     const qreal reach = scaled(kWaveGlow) * 0.2;
     QColor soft = accent;
@@ -404,8 +412,8 @@ void MirrorLook::paint(QPainter& painter, const QRect& box, const VisualizerFram
     const QList<QRgb>& colours = frame.colours;
     const auto count = static_cast<int>(levels.size());
     const bool coloured = colours.size() == levels.size();
-    const bool dark = tokens().dark;
-    const QColor text = tokens().text;
+    const bool dark = coloursOf(painter).dark;
+    const QColor text = coloursOf(painter).text;
     // The light theme's inks for both channels alike, the left louder, the right louder.
     const std::array<float, 3> both{static_cast<float>(text.redF()), static_cast<float>(text.greenF()),
                                     static_cast<float>(text.blueF())};
@@ -565,7 +573,7 @@ void GlowLook::paint(QPainter& painter, const QRect& box, const VisualizerFrame&
         m_heights.reset();
         m_smear.assign(count, 0.0F);
     }
-    const bool dark = tokens().dark;
+    const bool dark = coloursOf(painter).dark;
     if (m_sprites.size() != count || m_spritesDark != dark) {
         makeSprites(dark);
     }
@@ -628,7 +636,7 @@ void GlowLook::paint(QPainter& painter, const QRect& box, const VisualizerFrame&
         const double thick = std::max(1.0, cell / 3 * strength);
         painter.fillRect(QRectF(x - (thick / 2), tip, thick, bottom - tip), m_hues.at(i));
         if (strength > 0.05) {
-            painter.setBrush(dark ? mix(m_hues.at(i), tokens().text, 0.5) : m_hues.at(i));
+            painter.setBrush(dark ? mix(m_hues.at(i), coloursOf(painter).text, 0.5) : m_hues.at(i));
             painter.drawEllipse(QPointF(x, tip), thick * 0.9, thick * 0.9);
         }
     }
@@ -673,7 +681,7 @@ void RingLook::paint(QPainter& painter, const QRect& box, const VisualizerFrame&
     if (m_heights.size() != marks) {
         m_heights.reset();
     }
-    const bool dark = tokens().dark;
+    const bool dark = coloursOf(painter).dark;
     if (m_hues.size() != marks || m_huesDark != dark) {
         m_hues.clear();
         for (int i = 0; i < marks; ++i) {
@@ -706,7 +714,7 @@ void RingLook::paint(QPainter& painter, const QRect& box, const VisualizerFrame&
     // The rays: one soft picture of a ray, a bright core in a faint halo fading to its tip,
     // laid along each ray. Stroking them, a thin line over a wide faint one, took 10 ms a paint
     // full screen; the picture laid 128 times takes a fraction of it.
-    const QColor accent = tokens().accent;
+    const QColor accent = coloursOf(painter).accent;
     if (m_ray.isNull() || m_rayColour != accent || m_rayDark != dark) {
         makeRay(accent, dark);
     }
@@ -930,7 +938,7 @@ void LightsLook::paint(QPainter& painter, const QRect& box, const VisualizerFram
     if (side < 2) {
         return;
     }
-    const bool dark = tokens().dark;
+    const bool dark = coloursOf(painter).dark;
     const qreal ratio = painter.device() != nullptr ? painter.device()->devicePixelRatioF() : 1.0;
     if (m_lit.isEmpty() || m_lampSide != side || m_lampsDark != dark || !qFuzzyCompare(m_lampRatio, ratio)) {
         makeLamps(side, ratio, dark);
@@ -1008,8 +1016,8 @@ void FadeLook::paint(QPainter& painter, const QRect& box, const VisualizerFrame&
     if (step - gap < 1 || box.height() < 4) {
         return;
     }
-    const QColor accent = tokens().accent;
-    const bool dark = tokens().dark;
+    const QColor accent = coloursOf(painter).accent;
+    const bool dark = coloursOf(painter).dark;
     painter.save();
     painter.setRenderHint(QPainter::Antialiasing, false);
     // The lines behind, at each quarter of the height.

@@ -191,7 +191,7 @@ bool PlayButton::event(QEvent* event)
 
 void PlayButton::paintEvent(QPaintEvent* /*event*/)
 {
-    const Tokens& t = tokens();
+    const Tokens& t = tokens(this);
     QPainter p(this);
     p.setRenderHint(QPainter::Antialiasing);
     const QRectF all(rect());
@@ -273,7 +273,7 @@ bool TimeButton::event(QEvent* event)
 
 void TimeButton::paintEvent(QPaintEvent* /*event*/)
 {
-    const Tokens& t = tokens();
+    const Tokens& t = tokens(this);
     QPainter p(this);
     p.setRenderHint(QPainter::Antialiasing);
     const QRectF box(rect());
@@ -379,7 +379,7 @@ void LineSlider::wheelEvent(QWheelEvent* event)
 
 void LineSlider::paintEvent(QPaintEvent* /*event*/)
 {
-    const Tokens& t = tokens();
+    const Tokens& t = tokens(this);
     QPainter p(this);
     p.setRenderHint(QPainter::Antialiasing);
     p.setPen(Qt::NoPen);
@@ -477,7 +477,7 @@ void RecordingMark::resizeEvent(QResizeEvent* event)
 
 void RecordingMark::paintEvent(QPaintEvent* /*event*/)
 {
-    const Tokens& t = tokens();
+    const Tokens& t = tokens(this);
     QPainter p(this);
     p.setRenderHint(QPainter::Antialiasing);
     if (!m_waiting) {

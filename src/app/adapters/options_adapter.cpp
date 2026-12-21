@@ -56,7 +56,8 @@ constexpr auto kAll = {Option::PlayLastStation,
                        Option::WelcomeDone,
                        Option::Tastes,
                        Option::Accent,
-                       Option::CoverColours};
+                       Option::CoverColours,
+                       Option::CoverAccent};
 
 } // namespace
 
@@ -180,6 +181,8 @@ QStringView OptionsAdapter::keyOf(Option option)
         return keys::kAccent;
     case Option::CoverColours:
         return keys::kCoverColours;
+    case Option::CoverAccent:
+        return keys::kCoverAccent;
     }
     return {};
 }
@@ -248,6 +251,8 @@ QVariant OptionsAdapter::value(Option option) const
         return s.accent();
     case Option::CoverColours:
         return s.coverColours();
+    case Option::CoverAccent:
+        return s.coverAccent();
     }
     return {};
 }
@@ -345,6 +350,9 @@ void OptionsAdapter::setValue(Option option, const QVariant& value)
         break;
     case Option::CoverColours:
         s.setCoverColours(value.toBool());
+        break;
+    case Option::CoverAccent:
+        s.setCoverAccent(value.toBool());
         break;
     }
 }

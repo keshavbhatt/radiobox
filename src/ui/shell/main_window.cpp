@@ -16,6 +16,7 @@
 #include "ui/pages/recordings_page.h"
 #include "ui/pages/results_page.h"
 #include "ui/parts/menus.h"
+#include "ui/player/cover_accent.h"
 #include "ui/player/now_playing_page.h"
 #include "ui/player/player_screens.h"
 #include "ui/sheets/station_sheet.h"
@@ -159,9 +160,14 @@ MainWindow::MainWindow(const Sources& sources, QWidget* parent)
     // Only when chosen in Settings, Appearance (owner, 2026-12-21: off unless chosen).
     if (model::Options* options = sources.options; options != nullptr) {
         nowPlaying->setCoverColours(options->value(model::Option::CoverColours).toBool());
-        connect(options, &model::Options::changed, nowPlaying, [options, nowPlaying](model::Option option) {
+        // The player in the cover's colours, the rest of the app in its own (owner, 2026-12-21).
+        player::CoverAccent* accent = m_screens->coverAccent();
+        accent->setEnabled(options->value(model::Option::CoverAccent).toBool());
+        connect(options, &model::Options::changed, nowPlaying, [options, nowPlaying, accent](model::Option option) {
             if (option == model::Option::CoverColours) {
                 nowPlaying->setCoverColours(options->value(option).toBool());
+            } else if (option == model::Option::CoverAccent) {
+                accent->setEnabled(options->value(option).toBool());
             }
         });
     }
@@ -742,6 +748,7 @@ void MainWindow::openPlace(int place)
         m_top->clearSearchQuietly();
     }
     m_bar->setNowPlayingOpen(place == NowPlaying);
+    m_screens->setNowPlayingOpen(place == NowPlaying);
 }
 
 bool MainWindow::goBack()

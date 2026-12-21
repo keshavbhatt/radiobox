@@ -193,6 +193,10 @@ public:
     /// Now playing takes the colours of the song's cover behind the page (off unless chosen).
     [[nodiscard]] bool coverColours() const;
     void setCoverColours(bool on);
+    /// The player (Now playing, the playing bar under it, the small player) takes its accent from
+    /// the song's cover (off unless chosen).
+    [[nodiscard]] bool coverAccent() const;
+    void setCoverAccent(bool on);
 
 Q_SIGNALS:
     /// Any key from settings_keys.h was given a new value.

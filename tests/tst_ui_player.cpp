@@ -15,6 +15,7 @@
 #include "ui/model/fake_data.h"
 #include "ui/model/fake_player_tools.h"
 #include "ui/pages/history_page.h"
+#include "ui/player/cover_accent.h"
 #include "ui/model/sources.h"
 #include "ui/parts/art_fade.h"
 #include "ui/parts/controls.h"
@@ -896,6 +897,98 @@ private Q_SLOTS:
         QCoreApplication::processEvents();
         QVERIFY(!all->isVisible());
         w.faultless();
+    }
+
+    // The player in the cover's colours (owner, 2026-12-21, mocks/cover-accent.html): Now
+    // playing and the bar under it take the cover's hue, a black and white cover gives the
+    // station's, and the rest of the window, and the bar on another page, keep the app's accent.
+    void thePlayerTakesTheCoversColour()
+    {
+        Window w;
+        player::CoverAccent* accent = w.screens().coverAccent();
+        QVERIFY(accent != nullptr);
+        QTemporaryDir dir;
+        const auto play = [&](const QColor& colour, const QString& name) {
+            QImage cover(64, 64, QImage::Format_RGB32);
+            cover.fill(colour);
+            const QString file = dir.filePath(name);
+            cover.save(file);
+            model::PlayingState state = w.data.player()->state();
+            state.song.coverFile = file;
+            w.data.player()->setState(state);
+            QCoreApplication::processEvents();
+        };
+        const QColor app = tk::ui::tokens().accent;
+        const auto hueOf = [](const QColor& c) { return c.toHsv().hsvHue(); };
+        const auto near = [](int a, int b) { return std::min(std::abs(a - b), 360 - std::abs(a - b)) <= 12; };
+        PlayingBar* bar = w.window.playingBar();
+
+        // Off unless chosen: the cover changes nothing.
+        w.openNowPlaying();
+        play(QColor::fromHsv(225, 220, 200), u"blue.png"_s);
+        QCOMPARE(tk::ui::tokens(&w.page()).accent, app);
+
+        accent->setEnabled(true);
+        QVERIFY(accent->hue().has_value() && near(*accent->hue(), 225));
+        const QColor blue = tk::ui::tokens(&w.page()).accent;
+        QVERIFY2(near(hueOf(blue), 225), qPrintable(blue.name()));
+        QCOMPARE(tk::ui::tokens(w.page().visualizer()).accent, blue);
+        QCOMPARE(tk::ui::tokens(bar).accent, blue);
+        // The rail and the top bar keep the app's.
+        QCOMPARE(tk::ui::tokens(w.window.topBar()).accent, app);
+        // Its links and main buttons read on the page: the kit works the family out as for the app.
+        QVERIFY(tk::ui::contrast(tk::ui::tokens(&w.page()).link, tk::ui::tokens().bg) >= 4.5);
+
+        // A cover in nearly the same blue keeps it: an album does not flicker.
+        play(QColor::fromHsv(235, 220, 200), u"blue2.png"_s);
+        QCOMPARE(tk::ui::tokens(&w.page()).accent, blue);
+        // Another colour moves to it.
+        play(QColor::fromHsv(120, 200, 180), u"green.png"_s);
+        QVERIFY(near(hueOf(tk::ui::tokens(&w.page()).accent), 120));
+        // A black and white cover: the station picture's colour, not a grey.
+        play(QColor(128, 128, 128), u"grey.png"_s);
+        QVERIFY(accent->hue().has_value());
+        QVERIFY(tk::ui::tokens(&w.page()).accent != app);
+
+        // Another page: the bar in the app's accent again, with everything else.
+        w.window.openPlace(MainWindow::Home);
+        QCoreApplication::processEvents();
+        QCOMPARE(tk::ui::tokens(bar).accent, app);
+        w.openNowPlaying();
+        QVERIFY(tk::ui::tokens(bar).accent != app);
+
+        // Turned off: the app's accent everywhere, and a change of the app's accent reaches it.
+        accent->setEnabled(false);
+        QCOMPARE(tk::ui::tokens(&w.page()).accent, app);
+        QCOMPARE(tk::ui::tokens(bar).accent, app);
+        w.faultless();
+    }
+
+    void coverAccentReadsAPicturesHue()
+    {
+        QImage grey(16, 16, QImage::Format_RGB32);
+        grey.fill(QColor(90, 90, 90));
+        QVERIFY(!player::CoverAccent::hueOf(grey).has_value());
+        QImage mostlyRed(32, 32, QImage::Format_RGB32);
+        mostlyRed.fill(QColor::fromHsv(5, 230, 220));
+        // A smaller share of blue does not pull the hue toward magenta, as an average would.
+        for (int y = 0; y < 10; ++y) {
+            for (int x = 0; x < 32; ++x) {
+                mostlyRed.setPixelColor(x, y, QColor::fromHsv(220, 230, 220));
+            }
+        }
+        const std::optional<int> hue = player::CoverAccent::hueOf(mostlyRed);
+        QVERIFY(hue.has_value());
+        QVERIFY2(*hue < 20 || *hue > 345, qPrintable(QString::number(*hue)));
+        // The brand of any hue gives an accent that reads in both themes.
+        for (int h = 0; h < 360; h += 15) {
+            const tk::ui::Brand brand = player::CoverAccent::brandOf(h);
+            for (const bool dark : {false, true}) {
+                const tk::ui::Tokens t = tk::ui::tokensFor(brand, tk::ui::config().mood, dark);
+                QVERIFY2(tk::ui::contrast(t.accent, t.bg) >= 4.5, qPrintable(QString::number(h)));
+                QVERIFY2(tk::ui::contrast(t.accentText, t.accentStrong) >= 4.5, qPrintable(QString::number(h)));
+            }
+        }
     }
 
     void visualizerChoiceIsKept()
