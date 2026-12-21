@@ -40,9 +40,11 @@ public:
     /// The most a logo may weigh as sent, the time it may take, and the side it is kept at.
     static constexpr qint64 kMostBytes = 512 * 1024;
     static constexpr int kTimeoutMs = 10'000;
-    static constexpr int kSide = 192;
+    /// 512: enough for Now playing's picture on a screen at twice the size (it was 192 until
+    /// 2026-12-21, which left good logos too small to fill it).
+    static constexpr int kSide = 512;
     /// What the folder may hold before the oldest logos go.
-    static constexpr qint64 kFolderBytes = 48LL * 1024 * 1024;
+    static constexpr qint64 kFolderBytes = 96LL * 1024 * 1024;
     /// How long a logo that cannot be had is not asked for again.
     static constexpr int kNoneDays = 7;
 

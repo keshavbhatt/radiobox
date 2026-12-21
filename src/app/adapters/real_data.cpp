@@ -25,6 +25,7 @@
 #include <QDir>
 #include <QFileInfo>
 #include <QStandardPaths>
+#include <QThreadPool>
 #include <QTimer>
 
 using namespace Qt::StringLiterals;
@@ -118,8 +119,12 @@ RealData::RealData(core::Settings& settings)
     m_catalogueAdapter = std::make_unique<CatalogueAdapter>(*m_catalogue);
     // The same file the catalogue opens by default.
     m_catalogueAdapter->setSearchFile(QDir(core::paths::dataDir()).filePath(u"catalogue.sqlite"_s));
-    // Stations' logos, from the addresses the station list gives, kept in the cache.
-    m_logos = std::make_unique<LogoFetcher>(QDir(core::paths::cacheDir()).filePath(u"logos"_s));
+    // Stations' logos, from the addresses the station list gives, kept in the cache. Until
+    // 2026-12-21 they were kept at 192 px in "logos": fetched again at the larger size, in a
+    // folder of their own, and the old one goes.
+    const QString cache = core::paths::cacheDir();
+    QThreadPool::globalInstance()->start([old = QDir(cache).filePath(u"logos"_s)] { QDir(old).removeRecursively(); });
+    m_logos = std::make_unique<LogoFetcher>(QDir(cache).filePath(u"station-logos"_s));
     ui::setLogos(m_logos.get());
     m_libraryAdapter = std::make_unique<LibraryAdapter>(
         *m_library, *m_catalogue, m_library->isOpen() ? m_library->connection().path() : QString());

@@ -326,7 +326,12 @@ private Q_SLOTS:
     {
         QCOMPARE(ui::framedLogoSide(QSize(96, 96), 64), 0);
         QCOMPARE(ui::framedLogoSide(QSize(48, 48), 64), 0);
-        QCOMPARE(ui::framedLogoSide(QSize(32, 32), 64), 32);
+        QCOMPARE(ui::framedLogoSide(QSize(32, 32), 64), 0);
+        QCOMPARE(ui::framedLogoSide(QSize(31, 31), 64), 32);
+        // The owner's station on Now playing at 125%: a 192 px logo fills the 375 px picture; one
+        // of 150 is drawn in the middle, at half the picture, never below its own size.
+        QCOMPARE(ui::framedLogoSide(QSize(192, 192), 375), 0);
+        QCOMPARE(ui::framedLogoSide(QSize(150, 150), 375), 187);
         QCOMPARE(ui::framedLogoSide(QSize(64, 32), 240), 120);
         QCOMPARE(ui::framedLogoSide(QSize(48, 48), 240), 96);
         QCOMPARE(ui::framedLogoSide(QSize(200, 200), 240), 0);

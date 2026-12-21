@@ -9,6 +9,7 @@
 
 #include <QApplication>
 #include <QElapsedTimer>
+#include <QHash>
 #include <QImageReader>
 #include <QPainter>
 #include <QPainterPath>
@@ -26,6 +27,7 @@
 #include <array>
 #include <cmath>
 #include <numbers>
+#include <vector>
 
 using namespace Qt::StringLiterals;
 
@@ -696,6 +698,78 @@ int hueOf(const model::Station& station)
 
 namespace {
 
+/// A rounded box's soft shadow: the box `size` with corners `round`, blurred to fade out over
+/// `spread` on every side, in `colour` (its alpha the strength under the box), for a screen of
+/// `ratio`. Three box blurs, close to a Gaussian; made once for each size and kept.
+const QImage& softShadow(const QSizeF& size, qreal round, qreal spread, const QColor& colour, qreal ratio)
+{
+    thread_local QHash<QString, QImage> made;
+    const QString key = QString::number(size.width()) + u'x' + QString::number(size.height()) + u'r' +
+                        QString::number(round) + u's' + QString::number(spread) + u'c' +
+                        colour.name(QColor::HexArgb) + u'@' + QString::number(ratio);
+    if (const auto it = made.constFind(key); it != made.constEnd()) {
+        return it.value();
+    }
+    constexpr int kPasses = 3;
+    constexpr int kKept = 24;
+    const int reach = std::max(1, static_cast<int>(std::lround(spread * ratio)));
+    const int radius = std::max(1, reach / kPasses);
+    const QSize box(static_cast<int>(std::lround(size.width() * ratio)), static_cast<int>(std::lround(size.height() * ratio)));
+    QImage alpha(box + QSize(2 * reach, 2 * reach), QImage::Format_Alpha8);
+    alpha.fill(0);
+    {
+        QPainter p(&alpha);
+        p.setRenderHint(QPainter::Antialiasing);
+        p.setPen(Qt::NoPen);
+        // The shape, as a mask: only its alpha counts.
+        QColor solid = colour;
+        solid.setAlpha(255);
+        p.setBrush(solid);
+        p.drawRoundedRect(QRectF(QPointF(reach, reach), QSizeF(box)), round * ratio, round * ratio);
+    }
+    const int w = alpha.width();
+    const int h = alpha.height();
+    std::vector<int> line(static_cast<std::size_t>(std::max(w, h)));
+    // One pass along a row or a column of `count` values, `step` bytes apart from `first`.
+    const auto blurLine = [&line, radius](uchar* first, int count, qsizetype step) {
+        for (int i = 0; i < count; ++i) {
+            line[static_cast<std::size_t>(i)] = first[i * step];
+        }
+        const auto at = [&line, count](int i) { return i < 0 || i >= count ? 0 : line[static_cast<std::size_t>(i)]; };
+        const int width = (2 * radius) + 1;
+        int sum = 0;
+        for (int i = -radius; i <= radius; ++i) {
+            sum += at(i);
+        }
+        for (int i = 0; i < count; ++i) {
+            first[i * step] = static_cast<uchar>(sum / width);
+            sum += at(i + radius + 1) - at(i - radius);
+        }
+    };
+    for (int pass = 0; pass < kPasses; ++pass) {
+        for (int y = 0; y < h; ++y) {
+            blurLine(alpha.scanLine(y), w, 1);
+        }
+        for (int x = 0; x < w; ++x) {
+            blurLine(alpha.scanLine(0) + x, h, alpha.bytesPerLine());
+        }
+    }
+    QImage out(alpha.size(), QImage::Format_ARGB32_Premultiplied);
+    for (int y = 0; y < h; ++y) {
+        const uchar* from = alpha.constScanLine(y);
+        auto* to = reinterpret_cast<QRgb*>(out.scanLine(y));
+        for (int x = 0; x < w; ++x) {
+            const int a = from[x] * colour.alpha() / 255;
+            to[x] = qRgba(colour.red() * a / 255, colour.green() * a / 255, colour.blue() * a / 255, a);
+        }
+    }
+    out.setDevicePixelRatio(ratio);
+    if (made.size() >= kKept) {
+        made.clear();
+    }
+    return made.insert(key, out).value();
+}
+
 /// A logo too small for its tile: sharp in the middle, on a soft light in its own two colours
 /// (or the station's, for a grey one) mixed into the window's ground, so it suits either theme.
 void paintFramedLogo(QPainter* painter, const QRectF& box, const QPainterPath& shape, const QPixmap& logo,
@@ -714,10 +788,12 @@ void paintFramedLogo(QPainter* painter, const QRectF& box, const QPainterPath& s
     // a soft shadow under it in rings this share of its side apart.
     constexpr qreal kRound = 0.14;
     constexpr qreal kPad = 0.12;
-    constexpr int kShadowRings = 8;
-    constexpr qreal kShadowStep = 0.018;
-    constexpr qreal kShadowDrop = 0.04;
-    constexpr int kShadowRingAlpha = 8;
+    // Its shadow: spread over this share of its side, dropped by this share, this strong under it
+    // and fading to nothing at the spread's end (owner, 2026-12-21: the rings were too dark and
+    // too tight).
+    constexpr qreal kShadowSpread = 0.11;
+    constexpr qreal kShadowDrop = 0.035;
+    constexpr int kShadowPeak = 72;
     const bool dark = tk::ui::isDark();
     const QColor bg = tk::ui::tokens().bg;
     const QColor ground = hueColor(colours.hue, kGround[0], kGround[1]);
@@ -747,15 +823,14 @@ void paintFramedLogo(QPainter* painter, const QRectF& box, const QPainterPath& s
     const qreal round = std::max(plate.width(), plate.height()) * kRound;
     painter->save();
     painter->setPen(Qt::NoPen);
-    // The picture's shadow colour, thin, ring over ring: soft at its edge, darker under the logo.
+    // A soft shadow, blurred from the plate's own shape: lighter than the ground under the logo,
+    // fading out evenly round it.
+    const qreal ratio = painter->device() != nullptr ? painter->device()->devicePixelRatioF() : 1.0;
     QColor shade = onPicture::shadow();
-    shade.setAlpha(kShadowRingAlpha);
-    painter->setBrush(shade);
-    for (int ring = kShadowRings; ring >= 1; --ring) {
-        const qreal grow = longer * kShadowStep * ring;
-        painter->drawRoundedRect(plate.adjusted(-grow, -grow, grow, grow).translated(0, longer * kShadowDrop),
-                                 round + grow, round + grow);
-    }
+    shade.setAlpha(kShadowPeak);
+    const qreal spread = longer * kShadowSpread;
+    const QImage shadow = softShadow(plate.size(), round, spread, shade, ratio);
+    painter->drawImage(plate.topLeft() - QPointF(spread, spread) + QPointF(0, longer * kShadowDrop), shadow);
     QPainterPath plateShape;
     plateShape.addRoundedRect(plate, round, round);
     if (edge.cutOut) {

@@ -91,8 +91,10 @@ struct LogoColours
 
 /// A logo with fewer pixels than its tile shows is drawn sharp in the middle, at most twice its
 /// own size and half the tile, on a soft light in its colours, never stretched to a blur. It
-/// fills the tile when its longer side has at least this share of the tile's pixels.
-inline constexpr qreal kLogoFillShare = 0.75;
+/// fills the tile when its longer side has at least this share of the tile's pixels: a logo of
+/// half the tile is good enough to be drawn twice its size, and drawn in the middle it would be
+/// smaller than it is (owner, 2026-12-21: a 192 px logo showed at 150 on Now playing).
+inline constexpr qreal kLogoFillShare = 0.5;
 /// The side in pixels a small logo is drawn at in a tile `tile` pixels wide; 0 when it fills the
 /// tile.
 [[nodiscard]] int framedLogoSide(const QSize& logo, int tile);
