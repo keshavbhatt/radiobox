@@ -63,6 +63,19 @@ void retip(QAbstractButton* button, const QString& icon, const QString& name, co
     setButtonIcon(button, icon);
 }
 
+// The speaker draws the level: no wave when quiet, one in the middle, two when loud, the X when
+// muted or at nothing (owner, 2026-12-21).
+QString volumeGlyph(int volume, bool muted)
+{
+    if (muted || volume <= 0) {
+        return u"volume-x"_s;
+    }
+    if (volume <= 33) {
+        return u"volume"_s;
+    }
+    return volume <= 66 ? u"volume-1"_s : u"volume-2"_s;
+}
+
 QHBoxLayout* rowOf(QWidget* holder, int spacing)
 {
     auto* row = new QHBoxLayout(holder);
@@ -161,6 +174,7 @@ void PlayingBar::buildExt()
     m_sleepOn = new TimeButton(u"timer"_s, m_ext);
     m_equalizer = flat(u"sliders-vertical"_s, tr("Equalizer"), QKeySequence(Qt::CTRL | Qt::Key_E), m_ext);
     m_mute = flat(u"volume-2"_s, tr("Mute"), QKeySequence(Qt::Key_M), m_ext);
+    m_mute->setObjectName(u"muteButton"_s);
     m_volume = new LineSlider(kVolume, m_ext);
     m_volume->setAccessibleName(tr("Volume"));
     QToolButton* small = flat(u"picture-in-picture-2"_s, tr("Small player"), QKeySequence(Qt::CTRL | Qt::Key_M), m_ext);
@@ -180,6 +194,8 @@ void PlayingBar::buildExt()
     m_art->installEventFilter(this);
     connect(m_volume, &LineSlider::valueChanged, this, [this](int value) {
         m_volume->setToolTip(tk::ui::plainTip(tr("Volume %1%").arg(value)));
+        // At once while the slider moves, before the player answers.
+        setButtonIcon(m_mute, volumeGlyph(value, false));
         if (value != m_state.volume || m_state.muted) {
             Q_EMIT volumeChanged(value);
         }
@@ -358,7 +374,7 @@ void PlayingBar::refresh()
     if (s.muted) {
         retip(m_mute, u"volume-x"_s, tr("Sound on"), QKeySequence(Qt::Key_M));
     } else {
-        retip(m_mute, u"volume-2"_s, tr("Mute"), QKeySequence(Qt::Key_M));
+        retip(m_mute, volumeGlyph(s.volume, false), tr("Mute"), QKeySequence(Qt::Key_M));
     }
     {
         const QSignalBlocker quiet(m_volume);

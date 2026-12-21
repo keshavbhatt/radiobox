@@ -621,6 +621,31 @@ private Q_SLOTS:
 
     // Next and Previous favourite, and Ctrl+1 to Ctrl+9, did nothing and said nothing without
     // the favourites they step through: the buttons are grey with the reason, the keys say it.
+    // The speaker beside the volume draws the level (owner, 2026-12-21).
+    void theSpeakerShowsTheLevel()
+    {
+        Window w;
+        w.window.resize(1280, 800);
+        auto* mute = w.window.findChild<QAbstractButton*>(u"muteButton"_s);
+        QVERIFY(mute != nullptr);
+        const auto glyph = [mute] { return mute->property("glyph").toString(); };
+        const QList<std::pair<int, QString>> levels = {
+            {0, u"volume-x"_s}, {20, u"volume"_s}, {33, u"volume"_s}, {50, u"volume-1"_s}, {85, u"volume-2"_s}};
+        for (const auto& [volume, expected] : levels) {
+            w.data.player()->setVolume(volume);
+            QCoreApplication::processEvents();
+            QCOMPARE(glyph(), expected);
+        }
+        w.data.player()->setMuted(true);
+        QCoreApplication::processEvents();
+        QCOMPARE(glyph(), u"volume-x"_s);
+        QCOMPARE(mute->accessibleName(), u"Sound on"_s);
+        w.data.player()->setMuted(false);
+        QCoreApplication::processEvents();
+        QCOMPARE(glyph(), u"volume-2"_s);
+        QCOMPARE(mute->accessibleName(), u"Mute"_s);
+    }
+
     void steppingWithoutFavouritesSaysWhy()
     {
         Window w;
