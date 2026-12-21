@@ -322,6 +322,14 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Backdrop on Now playing</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The window takes the colours of the song&apos;s cover, or of the station&apos;s picture.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Shortcuts</source>
         <translation type="unfinished"></translation>
     </message>
