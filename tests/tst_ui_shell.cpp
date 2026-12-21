@@ -730,6 +730,21 @@ private Q_SLOTS:
         QWidget* focused = QApplication::focusWidget();
         QVERIFY2(focused == nullptr || !tk::ui::showsFocusRing(focused),
                  qPrintable(u"a ring on %1 with no key pressed"_s.arg(focused != nullptr ? focused->objectName() : QString())));
+
+        // Esc leaves Now playing: the part clicked there goes with it, and the focus Qt passes on
+        // (the rail's Home, the owner's report) shows no ring, since Esc moves no focus.
+        w.window.resize(1280, 800);
+        w.window.openPlace(MainWindow::NowPlaying);
+        QTRY_VERIFY(choice->isVisible());
+        QTest::mouseClick(window, Qt::LeftButton, {}, choice->mapTo(&w.window, choice->rect().center()));
+        QCoreApplication::processEvents();
+        QTRY_VERIFY(choice->isAncestorOf(QApplication::focusWidget()) || choice->hasFocus());
+        QTest::keyClick(window, Qt::Key_Escape);
+        QTRY_VERIFY(w.window.currentPlace() != MainWindow::NowPlaying);
+        QTRY_VERIFY(!choice->isVisible());
+        focused = QApplication::focusWidget();
+        QVERIFY2(focused == nullptr || !tk::ui::showsFocusRing(focused),
+                 qPrintable(u"a ring on %1 after Esc"_s.arg(focused != nullptr ? focused->objectName() : QString())));
     }
 
     void steppingWithoutFavouritesSaysWhy()
