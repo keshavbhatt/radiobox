@@ -1166,10 +1166,14 @@ private Q_SLOTS:
     }
 
     // Every sheet closes by Escape and by its Close button, leaves nothing over the window, and
-    // gives the keyboard back to the window.
+    // gives the keyboard back to the window. Over Now playing, Escape closes the sheet alone, not
+    // the page behind it too (owner, 2026-12-21: Esc on What's new also left Now playing).
     void everySheetClosesByEscapeAndByItsButton()
     {
         Window w;
+        Desk::Hooks hooks;
+        hooks.changelog = u"# Changelog\n\n## [0.1.0]\n\n- The first version.\n"_s;
+        w.desk().setHooks(hooks);
         player::PlayerScreens* screens = w.window.playerScreens();
         const QList<std::pair<QString, std::function<tk::ui::Sheet*()>>> doors{
             {u"Settings"_s, [&w] { return w.desk().openSettings(0); }},
@@ -1189,13 +1193,15 @@ private Q_SLOTS:
             }
             return open;
         };
-        for (const auto& [name, open] : doors) {
+        for (const bool overNowPlaying : {false, true}) {
+          if (overNowPlaying) {
+              w.window.openPlace(MainWindow::NowPlaying);
+              QCoreApplication::processEvents();
+              QCOMPARE(w.window.currentPlace(), int(MainWindow::NowPlaying));
+          }
+          for (const auto& [name, open] : doors) {
             for (const bool byKey : {true, false}) {
                 tk::ui::Sheet* opened = open();
-                if (opened == nullptr && name == u"What's new"_s) {
-                    // No changelog is given to the window in a test.
-                    break;
-                }
                 if (opened == nullptr) {
                     QFAIL(qPrintable(name + u": no sheet"_s));
                 }
@@ -1207,11 +1213,17 @@ private Q_SLOTS:
                     QFAIL(qPrintable(name + u": the keyboard is not in it"_s));
                 }
                 if (byKey) {
-                    QTest::keyClick(focus, Qt::Key_Escape);
+                    // Through the window, as a key press arrives: a window-wide shortcut sees it.
+                    QTest::keyClick(w.window.windowHandle(), Qt::Key_Escape);
                 } else {
                     QTest::mouseClick(opened->closeButton(), Qt::LeftButton);
                 }
-                QTest::qWait(10);
+                // A button's shortcut clicks it a moment later (Now playing's Back): wait for it.
+                QTest::qWait(overNowPlaying ? 250 : 10);
+                if (overNowPlaying) {
+                    QVERIFY2(w.window.currentPlace() == MainWindow::NowPlaying,
+                             qPrintable(name + u": Now playing closed with the sheet"_s));
+                }
                 const tk::ui::Sheet* still = sheet.data();
                 QVERIFY2(still == nullptr || !still->isVisible(),
                          qPrintable(name + (byKey ? u": Escape"_s : u": Close"_s) + u" left it open"_s));
@@ -1224,7 +1236,53 @@ private Q_SLOTS:
                                                            back->objectName() + u' ' +
                                                            QString::fromLatin1(back->parentWidget()->metaObject()->className()))));
             }
+          }
         }
+    }
+
+    // Over Now playing, Esc closes only what is on top: a menu, the equalizer, the search
+    // field's text; then, with nothing on top, it goes back (owner, 2026-12-21).
+    void escOverNowPlayingClosesOnlyWhatIsOnTop()
+    {
+        Window w;
+        w.window.activateWindow();
+        QVERIFY(QTest::qWaitForWindowActive(&w.window));
+        w.window.openPlace(MainWindow::Home);
+        w.window.openPlace(MainWindow::NowPlaying);
+        QCoreApplication::processEvents();
+        const auto stillThere = [&w](const QString& what) {
+            QTest::qWait(250);
+            QVERIFY2(w.window.currentPlace() == MainWindow::NowPlaying,
+                     qPrintable(what + u": Now playing closed too"_s));
+        };
+
+        QMenu* menu = w.window.openMainMenu();
+        QVERIFY(menu != nullptr);
+        QTRY_VERIFY(menu->isVisible());
+        QTest::keyClick(menu, Qt::Key_Escape);
+        QTRY_VERIFY(!menu->isVisible());
+        stillThere(u"The main menu"_s);
+
+        player::EqualizerPanel* panel = w.window.playerScreens()->openEqualizer();
+        QVERIFY(panel != nullptr);
+        QTRY_VERIFY(panel->isVisible());
+        QTest::keyClick(panel, Qt::Key_Escape);
+        QTRY_VERIFY(!panel->isVisible());
+        stillThere(u"The equalizer"_s);
+
+        QLineEdit* search = w.window.topBar()->search();
+        w.window.activateWindow();
+        QVERIFY(QTest::qWaitForWindowActive(&w.window));
+        search->setFocus();
+        QTRY_VERIFY(search->hasFocus());
+        search->setText(u"jazz"_s);
+        QTest::keyClick(w.window.windowHandle(), Qt::Key_Escape);
+        QVERIFY(search->text().isEmpty());
+        stillThere(u"The search field's text"_s);
+
+        // Nothing on top: Esc goes back to where the listener was.
+        QTest::keyClick(w.window.windowHandle(), Qt::Key_Escape);
+        QTRY_COMPARE(w.window.currentPlace(), int(MainWindow::Home));
     }
 
     void trayMenuFollowsThePlayer()
