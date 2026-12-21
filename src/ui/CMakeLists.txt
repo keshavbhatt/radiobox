@@ -35,6 +35,8 @@ qt_add_library(radiobox_ui STATIC
     player/equalizer_panel.h
     player/full_visualizer.cpp
     player/full_visualizer.h
+    player/now_backdrop.cpp
+    player/now_backdrop.h
     player/now_playing_page.cpp
     player/now_playing_page.h
     player/player_parts.cpp

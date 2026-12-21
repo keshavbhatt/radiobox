@@ -21,6 +21,7 @@
 #include "ui/player/alarm_sheet.h"
 #include "ui/player/equalizer_panel.h"
 #include "ui/player/full_visualizer.h"
+#include "ui/player/now_backdrop.h"
 #include "ui/player/now_playing_page.h"
 #include "ui/player/player_parts.h"
 #include "ui/player/player_screens.h"
@@ -482,26 +483,38 @@ private Q_SLOTS:
         w.faultless();
     }
 
-    void shortWindowPutsEarlierSongsUnderTheVisualizer()
+    // The visualizer lies behind the page and takes no room (design Backdrop, 2026-12-21): in a
+    // short window the earlier songs stay in their column beside the song, the page scrolling to
+    // what does not fit; only a page too narrow for three columns puts them under the song.
+    void earlierSongsStayBesideTheSongInAShortWindow()
     {
         Window w;
         w.openNowPlaying();
         auto* earlier = w.page().findChild<QWidget*>(u"earlier"_s);
-        auto* viz = w.page().findChild<QWidget*>(u"visualizerHolder"_s);
-        QVERIFY(earlier != nullptr && viz != nullptr);
+        auto* song = w.page().findChild<QWidget*>(u"nowMain"_s);
+        auto* title = w.page().findChild<QWidget*>(u"songTitle"_s);
+        QVERIFY(earlier != nullptr && song != nullptr && title != nullptr);
         const auto top = [](const QWidget* part) { return part->mapTo(part->window(), QPoint()).y(); };
-        const auto rows = [&w] { return w.page().earlierCount(); };
-        QVERIFY(top(earlier) < top(viz));
-        QCOMPARE(rows(), 2);
-        // Too short for it all: under the visualizer, with as many songs, the page scrolling.
+        const auto left = [](const QWidget* part) { return part->mapTo(part->window(), QPoint()).x(); };
+        const auto beside = [&] {
+            return left(earlier) > left(title) + (title->width() / 2) && top(earlier) < top(song) + song->height();
+        };
+        const auto under = [&] { return top(earlier) >= top(song) + song->height(); };
+        QVERIFY(beside());
+        QCOMPARE(w.page().earlierCount(), 2);
         w.window.resize(1280, 520);
         QCoreApplication::processEvents();
-        QVERIFY2(top(earlier) > top(viz), qPrintable(u"%1 %2"_s.arg(top(earlier)).arg(top(viz))));
-        QCOMPARE(rows(), 2);
-        // And back beside the picture when the window grows.
+        QTRY_VERIFY(beside());
+        QCOMPARE(w.page().earlierCount(), 2);
+        // Too narrow for three columns: under the song, with as many songs.
+        w.window.resize(860, 700);
+        QCoreApplication::processEvents();
+        QTRY_VERIFY2(under(), qPrintable(u"%1 %2"_s.arg(top(earlier)).arg(top(song) + song->height())));
+        QCOMPARE(w.page().earlierCount(), 2);
+        // And back beside the song when the window grows.
         w.window.resize(1280, 800);
         QCoreApplication::processEvents();
-        QVERIFY(top(earlier) < top(viz));
+        QTRY_VERIFY(beside());
         w.faultless();
     }
 
@@ -558,29 +571,34 @@ private Q_SLOTS:
         w.faultless();
     }
 
-    // With the visualizer off, the earlier songs fill the room it leaves, in a narrow window too
-    // (owner, 2026-12-20: one song where several fit).
-    void earlierSongsFillTheRoomWithTheVisualizerOff()
+    // The earlier songs fill the room under their label, in a narrow window too (owner,
+    // 2026-12-20: one song where several fit), and as many with the visualizer on as off: it lies
+    // behind the page and takes no room from them (design Backdrop, 2026-12-21).
+    void earlierSongsFillTheRoomWhateverTheVisualizer()
     {
         Window w;
         w.window.resize(860, 760);
         w.openNowPlaying();
         QCoreApplication::processEvents();
-        QCOMPARE(w.page().earlierCount(), 1);
+        const int on = w.page().earlierCount();
+        QVERIFY2(on > 1, qPrintable(QString::number(on)));
+        // And none falls below the window: the page does not scroll for them.
+        QTRY_COMPARE(w.page().verticalScrollBar()->maximum(), 0);
         w.tools.setVisualizerMode(VisualizerMode::Off);
         QCoreApplication::processEvents();
-        QVERIFY2(w.page().earlierCount() > 1, qPrintable(QString::number(w.page().earlierCount())));
-        // And none falls below the window: the page does not scroll for them.
+        QCOMPARE(w.page().earlierCount(), on);
         QTRY_COMPARE(w.page().verticalScrollBar()->maximum(), 0);
         w.tools.setVisualizerMode(VisualizerMode::Bars);
         QCoreApplication::processEvents();
-        QCOMPARE(w.page().earlierCount(), 1);
+        QCOMPARE(w.page().earlierCount(), on);
         w.faultless();
     }
 
-    // In a tall window Bars and Glow stand on the playing bar, as on a base; Wave and Mirror,
-    // which have none, sit in the middle of the room left (owner, 2026-12-19).
-    void tallWindowStandsTheBarsOnThePlayingBar()
+    // Every look lies behind the lower part of the page, across its width, standing on the
+    // playing bar, under the page's words, which the pointer reaches through it; the song's part
+    // stays where it is whatever the look, as it takes no room (design Backdrop, 2026-12-21,
+    // where Bars and Glow stood on the playing bar and the others in the room left, 2026-12-19).
+    void theVisualizerLiesBehindTheLowerPage()
     {
         Window w;
         w.openNowPlaying();
@@ -588,31 +606,145 @@ private Q_SLOTS:
         QCoreApplication::processEvents();
         auto* viz = w.page().findChild<QWidget*>(u"visualizerHolder"_s);
         auto* bar = w.window.findChild<QWidget*>(u"playingBar"_s);
-        auto* earlier = w.page().findChild<QWidget*>(u"earlier"_s);
-        QVERIFY(viz != nullptr && bar != nullptr && earlier != nullptr);
-        const auto top = [](const QWidget* part) { return part->mapTo(part->window(), QPoint()).y(); };
-        const auto bottom = [&top](const QWidget* part) { return top(part) + part->height(); };
-        const auto look = [&w](int index) {
+        auto* song = w.page().findChild<QWidget*>(u"nowMain"_s);
+        QVERIFY(viz != nullptr && bar != nullptr && song != nullptr);
+        const auto at = [](const QWidget* part) { return QRect(part->mapTo(part->window(), QPoint()), part->size()); };
+        const QRect songAt = at(song);
+        const QWidget* view = w.page().viewport();
+        const QRect viewAt = at(view);
+        for (int index = 0; index < 7; ++index) {
             w.page().visualizerChoice()->setCurrent(index);
             QCoreApplication::processEvents();
-        };
-        look(0);
-        QCOMPARE(w.tools.visualizerMode(), VisualizerMode::Bars);
-        // Room to spare: the picture is at its highest and leaves some of the page.
-        auto* song = w.page().findChild<QWidget*>(u"nowMain"_s);
-        QVERIFY(song != nullptr);
-        const int above = top(viz) - bottom(song);
-        QVERIFY2(above > viz->height() / 4, qPrintable(QString::number(above)));
-        QVERIFY2(top(bar) - bottom(viz) < 40, qPrintable(u"%1 %2"_s.arg(top(bar)).arg(bottom(viz))));
-        look(3);
-        QCOMPARE(w.tools.visualizerMode(), VisualizerMode::Glow);
-        QVERIFY(top(bar) - bottom(viz) < 40);
-        look(2);
-        QCOMPARE(w.tools.visualizerMode(), VisualizerMode::Mirror);
-        const int below = top(bar) - bottom(viz);
-        const int over = top(viz) - bottom(song);
-        QVERIFY2(below > viz->height() / 8 && std::abs(below - over) < 60, qPrintable(u"%1 %2"_s.arg(over).arg(below)));
+            const QRect box = at(viz);
+            const QByteArray where = u"look %1: %2,%3 %4x%5 in %6,%7 %8x%9"_s.arg(index)
+                                         .arg(box.x()).arg(box.y()).arg(box.width()).arg(box.height())
+                                         .arg(viewAt.x()).arg(viewAt.y()).arg(viewAt.width()).arg(viewAt.height())
+                                         .toUtf8();
+            QVERIFY2(std::abs(at(bar).top() - box.bottom() - 1) <= 1, where.constData());
+            QVERIFY2(box.width() >= songAt.width() * 9 / 10, where.constData());
+            QVERIFY2(box.top() >= viewAt.top() + (viewAt.height() / 4), where.constData());
+            QCOMPARE(at(song), songAt);
+            QVERIFY(viz->testAttribute(Qt::WA_TransparentForMouseEvents));
+            QVERIFY(view->children().indexOf(viz) < view->children().indexOf(w.page().widget()));
+        }
         w.faultless();
+    }
+
+    // The window takes the colours of the picture shown (design Backdrop, 2026-12-21): a red
+    // cover gives a red backdrop and a blue one a blue backdrop, behind the top bar too; a grey
+    // picture a grey one. Only Now playing has it; the other places keep their ground.
+    void theWindowTakesTheCoversColours()
+    {
+        QImage grey(16, 16, QImage::Format_RGB32);
+        grey.fill(tk::ui::tokens().muted);
+        QVERIFY(player::NowBackdrop::coloursOf(grey).colourful < 0.05);
+
+        Window w;
+        w.openNowPlaying();
+        QWidget* ground = w.window.sheetHost();
+        player::NowBackdrop* backdrop = w.page().backdrop();
+        QVERIFY(ground != nullptr && backdrop != nullptr && backdrop->isShown());
+        QTemporaryDir dir;
+        const auto hueAtTheTop = [&](const QColor& colour, const QString& name) {
+            QImage cover(64, 64, QImage::Format_RGB32);
+            cover.fill(colour);
+            const QString file = dir.filePath(name);
+            cover.save(file);
+            model::PlayingState state = w.data.player()->state();
+            state.song.coverFile = file;
+            w.data.player()->setState(state);
+            QCoreApplication::processEvents();
+            // Above the search field, where nothing else is drawn.
+            const QImage shown = w.window.grab(QRect(ground->mapTo(&w.window, QPoint(4, 4)), QSize(4, 4))).toImage();
+            return shown.pixelColor(1, 1);
+        };
+        const QColor red = hueAtTheTop(QColor::fromHsv(0, 220, 220), u"red.png"_s);
+        const QColor blue = hueAtTheTop(QColor::fromHsv(225, 220, 220), u"blue.png"_s);
+        qInfo() << "the top of the window: red cover" << red.name() << "blue cover" << blue.name();
+        QVERIFY2(red.red() > red.blue() + 10, qPrintable(red.name()));
+        QVERIFY2(blue.blue() > blue.red() + 10, qPrintable(blue.name()));
+        QCOMPARE(std::abs(backdrop->colours().first - (225.0 / 360.0)) < 0.02, true);
+
+        // Painted once for the size: the visualizer's frames repaint over it, never make it again.
+        const qint64 made = backdrop->picture(ground->size(), ground->devicePixelRatioF()).cacheKey();
+        for (int i = 0; i < 5; ++i) {
+            w.page().visualizer()->repaint();
+        }
+        QCOMPARE(backdrop->picture(ground->size(), ground->devicePixelRatioF()).cacheKey(), made);
+
+        // Another place: the page's own ground again.
+        w.window.openPlace(MainWindow::Home);
+        QCoreApplication::processEvents();
+        QVERIFY(!backdrop->isShown());
+        const QImage home = ground->grab(QRect(0, ground->height() - 8, 8, 8)).toImage();
+        QCOMPARE(home.pixelColor(2, 2), tk::ui::tokens().bg);
+        w.faultless();
+    }
+
+    // The visualizer shows dimmed behind the words, and fades out toward its top, into the
+    // backdrop (design Backdrop, 2026-12-21): what the window shows at the top of its box is the
+    // backdrop alone, and at its foot a loud bar is dimmed by the veil.
+    void theVisualizerIsDimmedBehindThePage()
+    {
+        tk::ui::setAnimationsOff(false);
+        Window w;
+        // Tall enough that no words lie over the top of its box.
+        w.window.resize(1280, 1000);
+        w.openNowPlaying();
+        w.page().visualizerChoice()->setCurrent(0);
+        QCoreApplication::processEvents();
+        auto* veil = w.page().findChild<player::BackdropVeil*>();
+        QVERIFY(veil != nullptr && veil->isVisible());
+        QVERIFY(veil->strength() > 0.2 && veil->strength() < 0.6);
+        player::VisualizerView* view = w.page().visualizer();
+        QCOMPARE(veil->geometry(), view->geometry());
+        QElapsedTimer settling;
+        settling.start();
+        while (settling.elapsed() < 800) {
+            view->showLevels(QList<float>(64, 1.0F));
+            view->repaint();
+            QTest::qWait(16);
+        }
+        QWidget* ground = w.window.sheetHost();
+        const QImage& backdrop = w.page().backdrop()->picture(ground->size(), ground->devicePixelRatioF());
+        const QImage shown = w.window.grab().toImage().convertToFormat(QImage::Format_RGB32);
+        const qreal ratio = shown.devicePixelRatio();
+        const auto onScreen = [&](const QPoint& inView) { return shown.pixelColor((QPointF(view->mapTo(&w.window, inView)) * ratio).toPoint()); };
+        const auto behind = [&](const QPoint& inView) {
+            return backdrop.pixelColor((QPointF(view->mapTo(ground, inView)) * backdrop.devicePixelRatio()).toPoint());
+        };
+        const auto apart = [](const QColor& a, const QColor& b) {
+            return std::max({std::abs(a.red() - b.red()), std::abs(a.green() - b.green()), std::abs(a.blue() - b.blue())});
+        };
+        // At the top of the box, the backdrop alone.
+        int sameAtTop = 0;
+        for (int x = 4; x < view->width() - 4; x += 16) {
+            sameAtTop += apart(onScreen(QPoint(x, 1)), behind(QPoint(x, 1))) <= 3 ? 1 : 0;
+        }
+        QVERIFY2(sameAtTop >= (view->width() - 8) / 16 - 1, qPrintable(QString::number(sameAtTop)));
+        // Low in the box, the look shows by the veil's strength: the backdrop, and that share of
+        // the way from it to the look as the view draws it alone.
+        const QImage alone = view->grab().toImage();
+        const qreal strength = veil->strength();
+        int looked = 0;
+        int asDimmed = 0;
+        for (int x = 2; x < view->width() - 2; x += 5) {
+            const QPoint low(x, view->height() * 4 / 5);
+            const QColor look = alone.pixelColor((QPointF(low) * alone.devicePixelRatio()).toPoint());
+            if (look.alphaF() < 0.6F) {
+                continue;
+            }
+            ++looked;
+            const QColor back = behind(low);
+            const qreal share = strength * static_cast<qreal>(look.alphaF());
+            const auto towards = [share](int from, int to) { return qRound(from + (share * (to - from))); };
+            const QColor expected(towards(back.red(), look.red()), towards(back.green(), look.green()),
+                                  towards(back.blue(), look.blue()));
+            asDimmed += apart(onScreen(low), expected) <= 8 ? 1 : 0;
+        }
+        qInfo() << "low in the box:" << looked << "points of the look," << asDimmed << "dimmed by" << strength;
+        QVERIFY(looked > 20);
+        QVERIFY2(asDimmed >= looked * 9 / 10, qPrintable(u"%1 of %2"_s.arg(asDimmed).arg(looked)));
     }
 
     void aVeryLongTitleKeepsTheLayout()
@@ -1398,8 +1530,9 @@ private Q_SLOTS:
         w.faultless(&w.window);
     }
 
-    // Owner, 2026-12-20: in a window the ring was small and crowded. With Ring the song takes
-    // its compact form, one earlier song, and the ring gets the height.
+    // Owner, 2026-12-20: in a window the ring was small and crowded. Behind the page it rises
+    // higher than the bars do, and still takes no room: the song and the earlier songs stay as
+    // they are (design Backdrop, 2026-12-21).
     void ringTakesTheRoomInAWindow()
     {
         Window w;
@@ -1408,15 +1541,18 @@ private Q_SLOTS:
         QCoreApplication::processEvents();
         w.tools.setVisualizerMode(VisualizerMode::Bars);
         QCoreApplication::processEvents();
+        auto* song = w.page().findChild<QWidget*>(u"nowMain"_s);
+        QVERIFY(song != nullptr);
+        const QRect songAt(song->mapTo(&w.window, QPoint()), song->size());
         const int barsHigh = w.page().visualizer()->height();
         const int barsEarlier = w.page().earlierCount();
         w.tools.setVisualizerMode(VisualizerMode::Ring);
         QCoreApplication::processEvents();
         const int ringHigh = w.page().visualizer()->height();
         qInfo() << "visualizer height: bars" << barsHigh << "ring" << ringHigh;
-        QVERIFY2(ringHigh > barsHigh * 4 / 3, qPrintable(u"%1 against %2"_s.arg(ringHigh).arg(barsHigh)));
-        QVERIFY(w.page().earlierCount() <= 1);
-        QVERIFY(barsEarlier >= w.page().earlierCount());
+        QVERIFY2(ringHigh > barsHigh * 11 / 10, qPrintable(u"%1 against %2"_s.arg(ringHigh).arg(barsHigh)));
+        QCOMPARE(w.page().earlierCount(), barsEarlier);
+        QCOMPARE(QRect(song->mapTo(&w.window, QPoint()), song->size()), songAt);
         w.faultless(&w.window);
     }
 

@@ -154,6 +154,8 @@ MainWindow::MainWindow(const Sources& sources, QWidget* parent)
 
     auto* ground = new Ground(this);
     m_ground = ground;
+    // Now playing's backdrop fills the main side, behind the top bar too, while it is open.
+    ground->setBackdrop(nowPlaying->backdrop());
     m_top = new TopBar(shownCount(m_catalogue), ground);
     auto* main = new QVBoxLayout(ground);
     main->setContentsMargins(0, 0, 0, 0);
