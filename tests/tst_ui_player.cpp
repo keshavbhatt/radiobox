@@ -444,7 +444,7 @@ private Q_SLOTS:
         QCoreApplication::processEvents();
         // It named a song a moment ago: it is between names, as on a jingle (owner's station,
         // 2026-12-20: "does not say what it plays" above the songs it had named).
-        QVERIFY2(w.shownLines(&w.page()).contains(u"Waiting for the station to name the song"_s),
+        QVERIFY2(w.shownLines(&w.page()).contains(u"No title for what is playing now"_s),
                  qPrintable(w.shownLines(&w.page()).join(u", ")));
         // Another station, never heard naming a song.
         state.station.id = u"never-named"_s;

@@ -2528,7 +2528,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Waiting for the station to name the song</source>
+        <source>No title for what is playing now</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

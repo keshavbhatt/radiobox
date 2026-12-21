@@ -526,8 +526,10 @@ void NowPlayingPage::refresh()
         words = tr("Connecting...");
         break;
     case Phase::Playing: {
-        // A station that named its songs before is only between names (just tuned in, or a
-        // jingle): saying it does not name them contradicts the songs listed under it.
+        // A station that named its songs before is only between names (just tuned in, a jingle,
+        // or talk: a news station names a spot now and then): saying it does not name them
+        // contradicts the songs listed under it, and "waiting for the song" promised one that may
+        // not come (owner, 2026-12-21).
         // Read once a station: the state changes many times a second.
         if (m_namesFor != s.station.id) {
             const QList<model::SongPlay> heard = m_library.songHistory();
@@ -535,7 +537,7 @@ void NowPlayingPage::refresh()
                                   [&s](const model::SongPlay& play) { return play.station.id == s.station.id; });
             m_namesFor = s.station.id;
         }
-        words = m_names ? tr("Waiting for the station to name the song") : tr("This station does not say what it plays");
+        words = m_names ? tr("No title for what is playing now") : tr("This station does not say what it plays");
         break;
     }
     case Phase::Reconnecting:
