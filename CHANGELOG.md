@@ -9,7 +9,9 @@
   before a window-wide Esc shortcut (such as a page's Back) behind it.
 - No focus ring or edge appears after a click when the part that had the focus is hidden (a
   narrower window folding it away) and the focus moves on by itself: a ring now needs the
-  keyboard to have been used last, as well as a keyboard reason.
+  keyboard to have been used last, as well as a keyboard reason. The key must be one that moves the
+  focus (Tab or an arrow): Esc leaving a page, Enter or a letter that hides the focused part no
+  longer leaves a ring where the focus lands.
 - New ListRow::setTitleMark(): a small mark, such as the Pro mark, right after a row's name. It
   follows the name however long it is, and the name is cut before the mark is pushed out.
 - A sheet's body scrolled away from its top passes under a hairline below the title, instead of

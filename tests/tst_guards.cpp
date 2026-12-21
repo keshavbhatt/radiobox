@@ -9,6 +9,7 @@
 #include <QComboBox>
 #include <QDialog> // ui_lint: dialog allowed: what the guard must catch
 #include <QHBoxLayout>
+#include <QKeyEvent>
 #include <QLineEdit>
 #include <QMenu>
 #include <QPlainTextEdit>
@@ -418,6 +419,9 @@ private Q_SLOTS:
             QApplication::processEvents();
             QVERIFY2(edge(field) == resting, qPrintable(name + u" shows focus after a click"_s));
             start->setFocus(Qt::MouseFocusReason);
+            // The Tab key as it arrives (ShortcutOverride, then the press that moves the focus).
+            QKeyEvent tab(QEvent::ShortcutOverride, Qt::Key_Tab, Qt::NoModifier);
+            QApplication::sendEvent(start, &tab);
             field->setFocus(Qt::TabFocusReason);
             QTRY_VERIFY(field->hasFocus());
             QApplication::processEvents();
@@ -461,6 +465,29 @@ private Q_SLOTS:
         folding->hide();
         QTRY_VERIFY(!folding->hasFocus());
         QVERIFY2(showsFocusRing(QApplication::focusWidget()), "no ring after a key, where a hidden part passed the focus on");
+
+        // A key that does not move the focus (Esc closing a page, Enter, a letter) hides the part
+        // that had it: the focus Qt passes on "by Tab" shows no ring (Radiobox, owner,
+        // 2026-12-21: a ring on the rail's Home "at random", after Esc left Now playing).
+        folding->show();
+        QTest::mouseClick(folding, Qt::LeftButton);
+        QTRY_VERIFY(folding->hasFocus());
+        for (const Qt::Key key : {Qt::Key_Escape, Qt::Key_Return, Qt::Key_A}) {
+            folding->show();
+            folding->setFocus(Qt::MouseFocusReason);
+            QTRY_VERIFY(folding->hasFocus());
+            QTest::keyClick(folding, key);
+            folding->hide();
+            QTRY_VERIFY(!folding->hasFocus());
+            QVERIFY2(!showsFocusRing(QApplication::focusWidget()),
+                     qPrintable(u"a ring after a key that moves nothing: "_s + QKeySequence(key).toString()));
+        }
+        // The arrows move the focus as Tab does.
+        QTest::keyClick(QApplication::focusWidget(), Qt::Key_Down);
+        folding->show();
+        folding->setFocus(Qt::TabFocusReason);
+        QTRY_VERIFY(folding->hasFocus());
+        QVERIFY2(showsFocusRing(folding), "no ring after an arrow key");
     }
 
     // Esc closes only what is on top: an open sheet, or the text in a search field, before a
