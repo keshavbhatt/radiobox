@@ -4,6 +4,7 @@
 #include "tk/ui/style.h"
 #include "tk/ui/tokens.h"
 #include "ui/model/sources.h"
+#include "ui/parts/art_fade.h"
 #include "ui/parts/text_lines.h"
 
 #include <QApplication>
@@ -22,6 +23,7 @@
 #include <QWidget>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <numbers>
 
@@ -143,22 +145,32 @@ public:
             reader.setAutoTransform(true);
             QImage image = reader.read();
             LogoEdge edge;
+            std::optional<LogoColours> framed;
             if (!image.isNull()) {
                 // Kept with the logo when it was fetched; worked out here for any other file.
                 edge = LogoEdge::fromText(image.text(kLogoEdgeKey)).value_or(logoEdgeOf(image));
-                // A square-ish logo fills the tile; a wide or tall one shows whole across it.
-                const qreal shape = static_cast<qreal>(image.width()) / std::max(1, image.height());
-                const bool square = shape > 1 / kSquareEnough && shape < kSquareEnough;
-                image = image.scaled(pixels, square ? Qt::KeepAspectRatioByExpanding : Qt::KeepAspectRatio,
-                                     Qt::SmoothTransformation);
+                if (const int side = framedLogoSide(image.size(), pixels.width()); side > 0) {
+                    // Too small to fill the tile without a blur: drawn sharp on a light in its colours.
+                    framed = logoColoursOf(image);
+                    image = image.scaled(side, side, Qt::KeepAspectRatio, Qt::SmoothTransformation);
+                } else {
+                    // A square-ish logo fills the tile; a wide or tall one shows whole across it.
+                    const qreal shape = static_cast<qreal>(image.width()) / std::max(1, image.height());
+                    const bool square = shape > 1 / kSquareEnough && shape < kSquareEnough;
+                    image = image.scaled(pixels, square ? Qt::KeepAspectRatioByExpanding : Qt::KeepAspectRatio,
+                                         Qt::SmoothTransformation);
+                }
             }
             QMetaObject::invokeMethod(
-                this, [this, key, file, image, edge] { take(key, file, image, edge); }, Qt::QueuedConnection);
+                this, [this, key, file, image, edge, framed] { take(key, file, image, edge, framed); },
+                Qt::QueuedConnection);
         });
     }
 
     /// The edge of the logo in `file`, once it has been read.
     [[nodiscard]] LogoEdge edgeOf(const QString& file) const { return m_edges.value(file); }
+    /// The colours of the logo kept under `key`, when it is too small to fill its tile.
+    [[nodiscard]] std::optional<LogoColours> framedOf(const QString& key) const { return m_framed.value(key); }
 
     /// The file the logo at `address` is kept in, once fetched; until then empty, and asked for
     /// on behalf of `asker`.
@@ -308,13 +320,15 @@ private:
         pump();
     }
 
-    void take(const QString& key, const QString& file, const QImage& image, const LogoEdge& edge)
+    void take(const QString& key, const QString& file, const QImage& image, const LogoEdge& edge,
+              const std::optional<LogoColours>& framed)
     {
         const QList<QPointer<QWidget>> askers = m_askers.take(key);
         if (image.isNull()) {
             return;
         }
         m_edges.insert(file, edge);
+        m_framed.insert(key, framed);
         QPixmapCache::insert(key, QPixmap::fromImage(image));
         // Read again when the cache lets it go.
         m_asked.remove(key);
@@ -328,6 +342,7 @@ private:
     QSet<QString> m_asked;
     QHash<QString, QList<QPointer<QWidget>>> m_askers;
     QHash<QString, LogoEdge> m_edges;
+    QHash<QString, std::optional<LogoColours>> m_framed;
     QPointer<model::Logos> m_logos;
     QHash<QString, Remote> m_remote;
     QStringList m_queue;
@@ -338,7 +353,8 @@ private:
     QTimer m_sweep;
 };
 
-QPixmap logoPixmap(const QString& file, const QSizeF& size, qreal ratio, QWidget* asker, LogoEdge* edge)
+QPixmap logoPixmap(const QString& file, const QSizeF& size, qreal ratio, QWidget* asker, LogoEdge* edge,
+                   std::optional<LogoColours>* framed)
 {
     const QSize pixels = (size * ratio).toSize();
     const QString key = u"rb-logo:"_s + file + u':' + QString::number(pixels.width());
@@ -349,11 +365,13 @@ QPixmap logoPixmap(const QString& file, const QSizeF& size, qreal ratio, QWidget
     }
     out.setDevicePixelRatio(ratio);
     *edge = LogoLoader::instance().edgeOf(file);
+    *framed = LogoLoader::instance().framedOf(key);
     return out;
 }
 
 /// The logo to paint for `station` and its edge, if it has one ready; asks for it otherwise.
-QPixmap logoOf(QPainter* painter, const model::Station& station, const QSizeF& size, LogoEdge* edge)
+QPixmap logoOf(QPainter* painter, const model::Station& station, const QSizeF& size, LogoEdge* edge,
+               std::optional<LogoColours>* framed)
 {
     auto* asker = dynamic_cast<QWidget*>(painter->device());
     if (asker != nullptr && asker->property(kWantsLogo).toString() != station.logoAddress) {
@@ -361,13 +379,13 @@ QPixmap logoOf(QPainter* painter, const model::Station& station, const QSizeF& s
     }
     const qreal ratio = painter->device()->devicePixelRatioF();
     if (!station.logoFile.isEmpty()) {
-        return logoPixmap(station.logoFile, size, ratio, asker, edge);
+        return logoPixmap(station.logoFile, size, ratio, asker, edge, framed);
     }
     if (station.logoAddress.isEmpty()) {
         return {};
     }
     const QString file = LogoLoader::instance().remoteFile(station.logoAddress, asker);
-    return file.isEmpty() ? QPixmap() : logoPixmap(file, size, ratio, asker, edge);
+    return file.isEmpty() ? QPixmap() : logoPixmap(file, size, ratio, asker, edge, framed);
 }
 
 } // namespace
@@ -452,6 +470,91 @@ LogoBacking logoBacking(const LogoEdge& edge, bool dark)
         return near >= kPlateShare ? LogoBacking::Plate : LogoBacking::Ground;
     }
     return near >= kHairlineShare ? LogoBacking::Hairline : LogoBacking::Ground;
+}
+
+LogoColours logoColoursOf(const QImage& source)
+{
+    constexpr int kSide = 32;
+    constexpr int kBins = 36;
+    constexpr int kBinWidth = kHues / kBins;
+    // A pixel counts by how colourful it is; under this much it is grey.
+    constexpr qreal kColourful = 0.15;
+    // Colourful pixels must weigh this share of the logo for its hues to be taken.
+    constexpr qreal kEnough = 0.08;
+    // The second hue: this far round the wheel from the first, and weighing this share of it.
+    constexpr int kApart = 4;
+    constexpr qreal kSecondShare = 0.25;
+    constexpr int kNear = 30;
+    if (source.isNull()) {
+        return {};
+    }
+    QImage image = source.convertToFormat(QImage::Format_ARGB32);
+    if (std::max(image.width(), image.height()) > kSide) {
+        image = image.scaled(kSide, kSide, Qt::KeepAspectRatio, Qt::SmoothTransformation);
+    }
+    std::array<qreal, kBins> bins{};
+    std::array<qreal, kBins> sines{};
+    std::array<qreal, kBins> cosines{};
+    qreal colourful = 0;
+    int seen = 0;
+    for (int y = 0; y < image.height(); ++y) {
+        const auto* line = reinterpret_cast<const QRgb*>(image.constScanLine(y));
+        for (int x = 0; x < image.width(); ++x) {
+            if (qAlpha(line[x]) < kSeeThrough) {
+                continue;
+            }
+            ++seen;
+            const QColor c(line[x]);
+            const int high = std::max({c.red(), c.green(), c.blue()});
+            const int low = std::min({c.red(), c.green(), c.blue()});
+            const qreal chroma = (high - low) / 255.0;
+            if (chroma < kColourful || c.hue() < 0) {
+                continue;
+            }
+            const auto bin = static_cast<std::size_t>(std::min(kBins - 1, c.hue() / kBinWidth));
+            const qreal rad = c.hue() * std::numbers::pi / 180.0;
+            bins.at(bin) += chroma;
+            sines.at(bin) += chroma * std::sin(rad);
+            cosines.at(bin) += chroma * std::cos(rad);
+            colourful += chroma;
+        }
+    }
+    if (seen == 0 || colourful < kEnough * seen) {
+        return {};
+    }
+    // The hue of a bin and its two neighbours, averaged round the wheel.
+    const auto hueAround = [&](int bin) {
+        qreal sx = 0;
+        qreal cx = 0;
+        for (int d = -1; d <= 1; ++d) {
+            const auto at = static_cast<std::size_t>((bin + d + kBins) % kBins);
+            sx += sines.at(at);
+            cx += cosines.at(at);
+        }
+        const int hue = static_cast<int>(std::lround(std::atan2(sx, cx) * 180.0 / std::numbers::pi));
+        return (hue + kHues) % kHues;
+    };
+    const auto first = static_cast<int>(std::distance(bins.begin(), std::ranges::max_element(bins)));
+    int second = -1;
+    for (int bin = 0; bin < kBins; ++bin) {
+        const int apart = std::min((bin - first + kBins) % kBins, (first - bin + kBins) % kBins);
+        if (apart >= kApart && bins.at(static_cast<std::size_t>(bin)) >= kSecondShare * bins.at(static_cast<std::size_t>(first))
+            && (second < 0 || bins.at(static_cast<std::size_t>(bin)) > bins.at(static_cast<std::size_t>(second)))) {
+            second = bin;
+        }
+    }
+    LogoColours colours{.colourful = true, .hue = hueAround(first), .second = 0};
+    colours.second = second >= 0 ? hueAround(second) : (colours.hue + kNear) % kHues;
+    return colours;
+}
+
+int framedLogoSide(const QSize& logo, int tile)
+{
+    const int longer = std::max(logo.width(), logo.height());
+    if (longer <= 0 || tile <= 0 || longer >= tile * kLogoFillShare) {
+        return 0;
+    }
+    return std::max(1, std::min(2 * longer, tile / 2));
 }
 
 QColor hueColor(int hue, qreal saturation, qreal lightness)
@@ -591,6 +694,80 @@ int hueOf(const model::Station& station)
     return static_cast<int>(h % kHues);
 }
 
+namespace {
+
+/// A logo too small for its tile: sharp in the middle, on a soft light in its own two colours
+/// (or the station's, for a grey one) mixed into the window's ground, so it suits either theme.
+void paintFramedLogo(QPainter* painter, const QRectF& box, const QPainterPath& shape, const QPixmap& logo,
+                     const LogoEdge& edge, const LogoColours& colours)
+{
+    // As the mock draws it: a ground of the first hue, a light of it at the top left and one of
+    // the second at the bottom right.
+    constexpr qreal kGround[] = {0.45, 0.30};
+    constexpr qreal kGroundShare = 0.7;
+    constexpr qreal kFirst[] = {0.75, 0.55, 0.70};
+    constexpr qreal kSecond[] = {0.70, 0.45, 0.60};
+    constexpr QPointF kFirstAt{0.18, 0.12};
+    constexpr QPointF kSecondAt{0.92, 0.96};
+    constexpr qreal kReach = 0.85;
+    // The logo's plate: rounded by this share of its side, a cut-out one padded by this share, and
+    // a soft shadow under it in rings this share of its side apart.
+    constexpr qreal kRound = 0.14;
+    constexpr qreal kPad = 0.12;
+    constexpr int kShadowRings = 8;
+    constexpr qreal kShadowStep = 0.018;
+    constexpr qreal kShadowDrop = 0.04;
+    constexpr int kShadowRingAlpha = 8;
+    const bool dark = tk::ui::isDark();
+    const QColor bg = tk::ui::tokens().bg;
+    const QColor ground = hueColor(colours.hue, kGround[0], kGround[1]);
+    const auto mix = [](const QColor& a, const QColor& b, qreal share) {
+        const auto channel = [share](int x, int y) { return static_cast<int>(std::lround((x * share) + (y * (1 - share)))); };
+        return QColor(channel(a.red(), b.red()), channel(a.green(), b.green()), channel(a.blue(), b.blue()));
+    };
+    painter->fillPath(shape, mix(ground, bg, kGroundShare));
+    const auto light = [&](const QPointF& at, int hue, const qreal (&hsl)[3]) {
+        QRadialGradient glow(box.left() + (box.width() * at.x()), box.top() + (box.height() * at.y()), box.width() * kReach);
+        QColor c = hueColor(hue, hsl[0], hsl[1]);
+        c.setAlphaF(static_cast<float>(hsl[2]));
+        glow.setColorAt(0, c);
+        c.setAlphaF(0);
+        glow.setColorAt(1, c);
+        painter->fillPath(shape, glow);
+    };
+    light(kFirstAt, colours.hue, kFirst);
+    light(kSecondAt, colours.second, kSecond);
+
+    const QSizeF shown = logo.deviceIndependentSize();
+    const QRectF logoBox(box.center().x() - (shown.width() / 2), box.center().y() - (shown.height() / 2), shown.width(),
+                         shown.height());
+    const qreal longer = std::max(shown.width(), shown.height());
+    const qreal pad = edge.cutOut ? longer * kPad : 0;
+    const QRectF plate = logoBox.adjusted(-pad, -pad, pad, pad);
+    const qreal round = std::max(plate.width(), plate.height()) * kRound;
+    painter->save();
+    painter->setPen(Qt::NoPen);
+    // The picture's shadow colour, thin, ring over ring: soft at its edge, darker under the logo.
+    QColor shade = onPicture::shadow();
+    shade.setAlpha(kShadowRingAlpha);
+    painter->setBrush(shade);
+    for (int ring = kShadowRings; ring >= 1; --ring) {
+        const qreal grow = longer * kShadowStep * ring;
+        painter->drawRoundedRect(plate.adjusted(-grow, -grow, grow, grow).translated(0, longer * kShadowDrop),
+                                 round + grow, round + grow);
+    }
+    QPainterPath plateShape;
+    plateShape.addRoundedRect(plate, round, round);
+    if (edge.cutOut) {
+        painter->fillPath(plateShape, logoBacking(edge, dark) == LogoBacking::Plate ? plateFor(dark) : tk::ui::tokens().panel);
+    }
+    painter->setClipPath(plateShape, Qt::IntersectClip);
+    painter->drawPixmap(logoBox.topLeft(), logo);
+    painter->restore();
+}
+
+} // namespace
+
 void paintStationArt(QPainter* painter, const QRectF& box, const model::Station& station, qreal corner,
                      const ArtLook& look)
 {
@@ -601,8 +778,11 @@ void paintStationArt(QPainter* painter, const QRectF& box, const model::Station&
     painter->setClipPath(shape);
     const int hue = hueOf(station);
     LogoEdge edge;
-    const QPixmap logo = look.song ? QPixmap() : logoOf(painter, station, box.size(), &edge);
-    if (!logo.isNull()) {
+    std::optional<LogoColours> framed;
+    const QPixmap logo = look.song ? QPixmap() : logoOf(painter, station, box.size(), &edge, &framed);
+    if (!logo.isNull() && framed.has_value()) {
+        paintFramedLogo(painter, box, shape, logo, edge, framed->colourful ? *framed : LogoColours{.colourful = false, .hue = hue, .second = hue + kTileShift});
+    } else if (!logo.isNull()) {
         const bool dark = tk::ui::isDark();
         const LogoBacking backing = logoBacking(edge, dark);
         painter->fillPath(shape, backing == LogoBacking::Plate ? plateFor(dark) : tk::ui::tokens().panel);
@@ -660,6 +840,25 @@ void StationArt::setStation(const model::Station& station)
     update();
 }
 
+void StationArt::setPlaying(const model::Station& station, const QString& cover)
+{
+    // The player's state comes many times a second: only another picture fades in.
+    const QString playing = station.id + u'\n' + station.logoFile + u'\n' + station.logoAddress + u'\n' + cover;
+    if (playing != m_playing) {
+        if (m_fade == nullptr) {
+            m_fade = new ArtFade(this);
+        }
+        if (!m_playing.isEmpty()) {
+            m_fade->from();
+        }
+        m_playing = playing;
+    }
+    m_station = station;
+    m_song = false;
+    m_cover = cover;
+    update();
+}
+
 void StationArt::setSong(bool song)
 {
     m_song = song;
@@ -690,11 +889,12 @@ void StationArt::paintEvent(QPaintEvent* /*event*/)
 {
     QPainter p(this);
     constexpr qreal kFaded = 0.5;
-    p.setOpacity(m_faded ? kFaded : 1.0);
+    const qreal fadingIn = m_fade != nullptr ? m_fade->paintBefore(&p) : 1.0;
+    p.setOpacity((m_faded ? kFaded : 1.0) * fadingIn);
     const qreal side = std::min(width(), height());
     const QRectF box((width() - side) / 2, (height() - side) / 2, side, side);
     const qreal corner = tk::ui::scaled(8);
-    if (m_song && !m_cover.isEmpty()) {
+    if (!m_cover.isEmpty()) {
         const qreal dpr = devicePixelRatioF();
         const QSize want = (box.size() * dpr).toSize();
         if (m_scaledFrom != m_cover || m_scaledFor != want) {

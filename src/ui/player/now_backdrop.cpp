@@ -161,7 +161,7 @@ void NowBackdrop::setArt(const model::Station& station, const model::Song& song,
     }
     if (!read) {
         QPainter p(&sample);
-        paintStationArt(&p, QRectF(sample.rect()), station, 0, ArtLook{.letters = 0, .song = songPicture});
+        paintStationArt(&p, QRectF(sample.rect()), station, 0, ArtLook{.letters = 0, .song = false});
     }
     const Colours colours = coloursOf(sample);
     if (!(colours == m_colours)) {

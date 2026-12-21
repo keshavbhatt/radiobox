@@ -22,6 +22,7 @@
 #include <QVBoxLayout>
 
 #include <algorithm>
+#include <cmath>
 #include <memory>
 
 using namespace Qt::StringLiterals;
@@ -89,13 +90,13 @@ QImage logoImage(const QColor& ink, const QColor& ground = Qt::transparent, int 
 }
 
 /// The art of a station whose logo is the file `file`, grabbed.
-QImage artOf(const QString& file)
+QImage artOf(const QString& file, int side = 64)
 {
     ui::model::Station station;
     station.id = file;
     station.name = u"Logo"_s;
     station.logoFile = file;
-    ui::StationArt art(64);
+    ui::StationArt art(side);
     art.resize(art.sizeHint());
     // The station's tile, shown until the file is read: the logo is in once the art differs.
     // (Its initials alone can make the centre differ from the edge, with a system's fonts.)
@@ -315,6 +316,51 @@ private Q_SLOTS:
             } else {
                 QCOMPARE(edge, tk::ui::tokens().border);
             }
+        }
+        tk::ui::setTheme(tk::ui::Theme::Dark);
+    }
+
+    // A logo with fewer pixels than its tile shows is drawn sharp in the middle, on a light in its
+    // own colours (the station's, for a grey one), never stretched to a blur.
+    void aSmallLogoIsDrawnSharpOnItsColours()
+    {
+        QCOMPARE(ui::framedLogoSide(QSize(96, 96), 64), 0);
+        QCOMPARE(ui::framedLogoSide(QSize(48, 48), 64), 0);
+        QCOMPARE(ui::framedLogoSide(QSize(32, 32), 64), 32);
+        QCOMPARE(ui::framedLogoSide(QSize(64, 32), 240), 120);
+        QCOMPARE(ui::framedLogoSide(QSize(48, 48), 240), 96);
+        QCOMPARE(ui::framedLogoSide(QSize(200, 200), 240), 0);
+
+        QImage orange(32, 32, QImage::Format_RGB32);
+        orange.fill(Qt::white);
+        QPainter(&orange).fillRect(QRect(8, 8, 16, 16), QColor::fromHsv(25, 230, 255));
+        const ui::LogoColours colours = ui::logoColoursOf(orange);
+        QVERIFY(colours.colourful);
+        QVERIFY2(std::abs(colours.hue - 25) <= 8, qPrintable(QString::number(colours.hue)));
+        QImage grey(32, 32, QImage::Format_RGB32);
+        grey.fill(Qt::lightGray);
+        QPainter(&grey).fillRect(QRect(8, 8, 16, 16), Qt::darkGray);
+        QVERIFY(!ui::logoColoursOf(grey).colourful);
+
+        const QString small = m_dir.filePath(u"small-orange.png"_s);
+        const QString greySmall = m_dir.filePath(u"small-grey.png"_s);
+        QVERIFY(orange.save(small));
+        QVERIFY(grey.save(greySmall));
+        for (const tk::ui::Theme theme : {tk::ui::Theme::Light, tk::ui::Theme::Dark}) {
+            tk::ui::setTheme(theme);
+            const QImage shot = artOf(small, 120);
+            // The logo whole and sharp in the middle: its white ground round its orange mark.
+            const QColor middle = shot.pixelColor(shot.width() / 2, shot.height() / 2);
+            QVERIFY2(std::abs(middle.hsvHue() - 25) <= 4 && middle.hsvSaturation() > 200, qPrintable(middle.name()));
+            QCOMPARE(shot.pixelColor((shot.width() / 2) - 28, shot.height() / 2), QColor(Qt::white));
+            // Round it, a light in the logo's colour, not white and not the page's ground.
+            const QColor round = shot.pixelColor(shot.width() / 10, shot.height() / 2);
+            QVERIFY2(round != QColor(Qt::white) && round != tk::ui::tokens().panel, qPrintable(round.name()));
+            QVERIFY2(round.hsvSaturation() > 60 && std::abs(round.hsvHue() - 25) <= 20, qPrintable(round.name()));
+            // A grey logo is shown on the station's own colours.
+            const QImage greyShot = artOf(greySmall, 120);
+            const QColor greyRound = greyShot.pixelColor(greyShot.width() / 10, greyShot.height() / 2);
+            QVERIFY2(greyRound.hsvSaturation() > 60, qPrintable(greyRound.name()));
         }
         tk::ui::setTheme(tk::ui::Theme::Dark);
     }

@@ -411,6 +411,17 @@ void open(MainWindow& window, ui::model::FakeData* data, const QString& step)
         } else {
             qWarning("RADIOBOX_DEBUG_OPEN: no switch \"%s\" shown", qPrintable(rest));
         }
+    } else if ((what == u"logo"_s || what == u"cover"_s) && data != nullptr) {
+        // logo:<file> and cover:<file>: the playing station's logo or the song's cover, a file on
+        // this computer, for the pictures' grabs (cover: alone takes the cover away).
+        ui::model::PlayingState state = data->player()->state();
+        if (what == u"logo"_s) {
+            state.station.logoFile = rest;
+            state.station.logoAddress.clear();
+        } else {
+            state.song.coverFile = rest;
+        }
+        data->player()->setState(state);
     } else if (what == u"back"_s) {
         window.goBack();
     } else if (what == u"menu"_s && rest == u"main"_s) {

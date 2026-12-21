@@ -59,6 +59,8 @@ qt_add_library(radiobox_ui STATIC
     look.h
     parts/accent_swatches.cpp
     parts/accent_swatches.h
+    parts/art_fade.cpp
+    parts/art_fade.h
     parts/choice_box.cpp
     parts/choice_box.h
     parts/controls.cpp

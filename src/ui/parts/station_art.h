@@ -19,6 +19,8 @@ class Logos;
 
 namespace radiobox::ui {
 
+class ArtFade;
+
 /// Where stations' logos come from when the station list names an address for one; without it
 /// only logo files on this computer show. At most a few are fetched at a time, the ones asked for
 /// last first, and only while a part on the screen shows the station.
@@ -75,6 +77,26 @@ inline constexpr QLatin1StringView kLogoEdgeKey{"Radiobox-Edge"};
 enum class LogoBacking : quint8 { Ground, Hairline, Plate };
 [[nodiscard]] LogoBacking logoBacking(const LogoEdge& edge, bool dark);
 
+/// The colours of a logo, for the soft light a logo too small for its tile is drawn on.
+struct LogoColours
+{
+    /// Enough of it is colourful to take its hues; a grey, black or white logo is not.
+    bool colourful = false;
+    /// The hue covering the most of it, and the next one well apart (or near it, when it has one).
+    int hue = 0;
+    int second = 0;
+    bool operator==(const LogoColours&) const = default;
+};
+[[nodiscard]] LogoColours logoColoursOf(const QImage& image);
+
+/// A logo with fewer pixels than its tile shows is drawn sharp in the middle, at most twice its
+/// own size and half the tile, on a soft light in its colours, never stretched to a blur. It
+/// fills the tile when its longer side has at least this share of the tile's pixels.
+inline constexpr qreal kLogoFillShare = 0.75;
+/// The side in pixels a small logo is drawn at in a tile `tile` pixels wide; 0 when it fills the
+/// tile.
+[[nodiscard]] int framedLogoSide(const QSize& logo, int tile);
+
 /// How a station's picture is drawn.
 struct ArtLook
 {
@@ -100,6 +122,9 @@ public:
     ~StationArt() override;
 
     void setStation(const model::Station& station);
+    /// What is playing: the song's cover when it has one, else the station's picture (never the
+    /// made-up song picture); each change fades in.
+    void setPlaying(const model::Station& station, const QString& cover);
     /// Draws the song's picture in place of the station's.
     void setSong(bool song);
     /// The song's cover, a picture file, drawn while the song's picture is shown; empty draws
@@ -123,6 +148,9 @@ private:
     QPixmap m_scaled;
     QString m_scaledFrom;
     QSize m_scaledFor;
+    /// What setPlaying shows, and the fade to it.
+    QString m_playing;
+    ArtFade* m_fade = nullptr;
 };
 
 } // namespace radiobox::ui

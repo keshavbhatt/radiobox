@@ -15,6 +15,7 @@
 #include "ui/model/fake_data.h"
 #include "ui/model/fake_player_tools.h"
 #include "ui/model/sources.h"
+#include "ui/parts/art_fade.h"
 #include "ui/parts/controls.h"
 #include "ui/parts/menus.h"
 #include "ui/parts/station_art.h"
@@ -760,6 +761,62 @@ private Q_SLOTS:
         w.window.openPlace(MainWindow::Home);
         QCoreApplication::processEvents();
         QVERIFY(!backdrop->isShown());
+        w.faultless();
+    }
+
+    // A song whose cover is not found (yet, or at all) shows the station's picture, never a
+    // made-up one; the cover, once found, fades in over it, as the playing bar's does.
+    void aSongWithoutCoverShowsTheStation()
+    {
+        Window w;
+        w.openNowPlaying();
+        auto* art = w.page().findChild<player::NowArt*>(u"nowArt"_s);
+        QVERIFY(art != nullptr && art->isVisible());
+        model::PlayingState state = w.data.player()->state();
+        QCOMPARE(state.phase, model::PlayingState::Phase::Playing);
+        state.song.coverFile.clear();
+        w.data.player()->setState(state);
+        QCoreApplication::processEvents();
+        const QImage withSong = art->grab().toImage();
+        model::PlayingState bare = state;
+        bare.song = {};
+        w.data.player()->setState(bare);
+        QCoreApplication::processEvents();
+        QCOMPARE(art->grab().toImage(), withSong);
+
+        tk::ui::setAnimationsOff(false);
+        QTemporaryDir dir;
+        QImage cover(64, 64, QImage::Format_RGB32);
+        cover.fill(Qt::red);
+        const QString file = dir.filePath(u"cover.png"_s);
+        QVERIFY(cover.save(file));
+        state.song.coverFile = file;
+        w.data.player()->setState(state);
+        QCoreApplication::processEvents();
+        auto* fade = art->findChild<ArtFade*>();
+        QVERIFY(fade != nullptr);
+        QVERIFY(fade->isRunning());
+        // Half way, the station's picture still shows through the cover.
+        QTest::qWait(ArtFade::kFadeMs / 2);
+        const QColor half = art->grab().toImage().pixelColor(art->width() / 2, art->height() / 2);
+        QVERIFY2(half != QColor(Qt::red), qPrintable(half.name()));
+        QTRY_VERIFY(!fade->isRunning());
+        QCOMPARE(art->grab().toImage().pixelColor(art->width() / 2, art->height() / 2), QColor(Qt::red));
+        // The same state again (it comes many times a second) does not fade again.
+        w.data.player()->setState(state);
+        QCoreApplication::processEvents();
+        QVERIFY(!fade->isRunning());
+
+        // The playing bar fades its picture in the same way.
+        auto* bar = w.window.findChild<PlayingBar*>();
+        QVERIFY(bar != nullptr);
+        auto* barArt = bar->findChild<StationArt*>();
+        QVERIFY(barArt != nullptr);
+        w.data.player()->setState(bare);
+        QCoreApplication::processEvents();
+        auto* barFade = barArt->findChild<ArtFade*>();
+        QVERIFY(barFade != nullptr);
+        QTRY_VERIFY(!barFade->isRunning());
         w.faultless();
     }
 

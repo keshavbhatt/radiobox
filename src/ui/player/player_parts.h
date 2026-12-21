@@ -11,6 +11,10 @@
 
 class QMenu;
 
+namespace radiobox::ui {
+class ArtFade;
+}
+
 namespace radiobox::ui::player {
 
 /// The large picture of Now playing: the song's cover when there is one, else the song's tile,
@@ -26,7 +30,7 @@ public:
     ~NowArt() override;
 
     void setSide(int side);
-    /// The song's picture (`songPicture`), or the station's.
+    /// The song's cover (`songPicture`, once found), or the station's picture.
     void setArt(const model::Station& station, const model::Song& song, bool songPicture);
     [[nodiscard]] QSize sizeHint() const override;
     [[nodiscard]] QSize minimumSizeHint() const override { return sizeHint(); }
@@ -38,7 +42,9 @@ private:
     int m_side;
     model::Station m_station;
     QString m_cover;
-    bool m_song = false;
+    /// What is shown, and the fade to it when that changes.
+    QString m_shown;
+    ArtFade* m_fade;
     /// The cover read and scaled for the last paint, read again only when it or the size changes.
     QImage m_scaled;
     QString m_scaledFrom;

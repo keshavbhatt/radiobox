@@ -317,9 +317,7 @@ void PlayingBar::refresh()
     m_art->setVisible(any);
     m_mid->setVisible(any);
     m_ext->setVisible(any);
-    m_art->setStation(s.station);
-    m_art->setSong(withSong);
-    m_art->setCover(withSong ? s.song.coverFile : QString());
+    m_art->setPlaying(s.station, withSong ? s.song.coverFile : QString());
 
     QString sub;
     Tone tone = Tone::Muted;

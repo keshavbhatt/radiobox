@@ -1,6 +1,8 @@
 #pragma once
 
+#include <QImage>
 #include <QPointer>
+#include <QVariantAnimation>
 #include <QWidget>
 
 namespace radiobox::ui {
@@ -28,6 +30,10 @@ protected:
 
 private:
     QPointer<player::NowBackdrop> m_backdrop;
+    /// The backdrop painted last, and the one a new one fades in over.
+    QImage m_last;
+    QImage m_before;
+    QVariantAnimation m_fade;
 };
 
 } // namespace radiobox::ui

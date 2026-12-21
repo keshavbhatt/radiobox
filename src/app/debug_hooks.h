@@ -23,7 +23,8 @@ void applyDebugLook();
 ///       home:hover, bar:<state> (see FakeData::barStates), menu:main, menu:station, wait:<ms>,
 ///       search:<text>, focus:search, filter:<country|language|style|quality|format>=<key>,
 ///       sort:open, row:hover=<i>, row:menu=<i>, online:<checking|found|offline>, setup, setup:done,
-///       perf:<what> (timed steps, perf_debug.h)
+///       perf:<what> (timed steps, perf_debug.h), logo:<file> and cover:<file> (the playing
+///       station's logo and the song's cover)
 ///   RADIOBOX_DEBUG_TIMERS=<seconds>       a count of the timers that fire (perf_debug.h)
 ///   RADIOBOX_DEBUG_GRAB=<file.png>        saves the window once it settles, then quits
 ///   RADIOBOX_DEBUG_GRAB_MS=<ms>           how long it settles (1500)

@@ -4,6 +4,7 @@
 #include "tk/ui/style.h"
 #include "tk/ui/text.h"
 #include "tk/ui/tokens.h"
+#include "ui/parts/art_fade.h"
 #include "ui/parts/station_art.h"
 #include "ui/parts/text_lines.h"
 
@@ -46,6 +47,7 @@ constexpr int kNoteBottom = 4;
 NowArt::NowArt(int side, QWidget* parent)
     : QWidget(parent)
     , m_side(side)
+    , m_fade(new ArtFade(this))
 {
     setObjectName(u"nowArt"_s);
     setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
@@ -64,9 +66,19 @@ void NowArt::setSide(int side)
 
 void NowArt::setArt(const model::Station& station, const model::Song& song, bool songPicture)
 {
+    // A song with no cover (yet, or at all) shows the station's picture: the cover fades in over
+    // it when it is found, and nothing jumps to a made-up picture in between. The player's state
+    // comes many times a second: only another picture fades in.
+    const QString cover = songPicture ? song.coverFile : QString();
+    const QString shown = station.id + u'\n' + station.logoFile + u'\n' + station.logoAddress + u'\n' + cover;
+    if (shown != m_shown) {
+        if (!m_shown.isEmpty()) {
+            m_fade->from();
+        }
+        m_shown = shown;
+    }
     m_station = station;
-    m_cover = songPicture ? song.coverFile : QString();
-    m_song = songPicture;
+    m_cover = cover;
     update();
 }
 
@@ -79,6 +91,7 @@ QSize NowArt::sizeHint() const
 void NowArt::paintEvent(QPaintEvent* /*event*/)
 {
     QPainter p(this);
+    p.setOpacity(m_fade->paintBefore(&p));
     const QRectF box(0, 0, width(), height());
     const qreal corner = radius::card();
     if (!m_cover.isEmpty()) {
@@ -100,11 +113,13 @@ void NowArt::paintEvent(QPaintEvent* /*event*/)
             QPainterPath shape;
             shape.addRoundedRect(box, corner, corner);
             p.setClipPath(shape);
-            p.drawImage(box.topLeft(), cover);
+            // Cut to a square from the middle.
+            const QSizeF size = cover.deviceIndependentSize();
+            p.drawImage(QPointF(box.center().x() - (size.width() / 2), box.center().y() - (size.height() / 2)), cover);
             return;
         }
     }
-    paintStationArt(&p, box, m_station, corner, ArtLook{.letters = kWideLetters, .song = m_song});
+    paintStationArt(&p, box, m_station, corner, ArtLook{.letters = kWideLetters, .song = false});
 }
 
 // ---- facts ----
