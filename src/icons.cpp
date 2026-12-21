@@ -201,7 +201,7 @@ void Icon::paintEvent(QPaintEvent* /*event*/)
     }
     const int side = size();
     const qreal stroke = side >= size::iconLarge() ? 1.75 : 2.0;
-    const QColor c = color(isEnabled() ? m_tone : Tone::Faint);
+    const QColor c = color(isEnabled() ? m_tone : Tone::Faint, this);
     p.drawPixmap(QPointF((width() - side) / 2.0, (height() - side) / 2.0),
                  icons::pixmap(m_name, c, side, devicePixelRatioF(), stroke));
 }

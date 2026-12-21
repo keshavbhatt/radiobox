@@ -2,6 +2,11 @@
 
 ## 0.2.0 (unreleased)
 
+- A part of a window can have an accent of its own: `setScopedBrand(scope, brand)` makes the
+  widgets in `scope` draw their accent, links, main buttons, switches, toned icons and busy
+  rings from `brand`, worked out for the theme and mood as the app's brand is, while the rest of
+  the window keeps the app's. `tokens(widget)` and `color(tone, widget)` give what a part that
+  paints itself should use. Set again with nearby colours, frame by frame, it fades.
 - Fields, text areas, number boxes and drop-downs show their focus edge only when the keyboard
   brought the focus there, as the focus ring does; a click no longer leaves them outlined. In a
   clicked field the caret says where the typing goes.

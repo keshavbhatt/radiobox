@@ -92,6 +92,17 @@ void setConfig(const Config& config);
 [[nodiscard]] const Tokens& tokens();
 [[nodiscard]] QColor color(Tone tone);
 
+/// A part of a window with an accent of its own, such as a player in the colours of its song:
+/// `scope` and every widget in it draw their accent, links and main buttons from `brand`, worked
+/// out for the theme and mood in use as the app's own brand is. Everything else stays the app's.
+/// An invalid `brand.brand` gives the app's accent back. Called again with a nearby colour on
+/// every frame of an animation, it fades the part from one accent to the next.
+void setScopedBrand(QWidget* scope, const Brand& brand);
+/// The tokens `widget` draws with: the app's, with the accent of the nearest scope around it
+/// (setScopedBrand). A part that paints itself asks with itself, so it follows its scope.
+[[nodiscard]] const Tokens& tokens(const QWidget* widget);
+[[nodiscard]] QColor color(Tone tone, const QWidget* widget);
+
 /// Tells when the theme, the brand, the mood, the desktop's font or the app's size of text and
 /// controls changed. Colours, fonts,
 /// the gaps and margins of every layout and the fixed sizes of every part follow by themselves,

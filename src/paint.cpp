@@ -77,7 +77,7 @@ Spec specOf(const QWidget* widget, const QString& text)
     s.size = widget->property("ksize").toString();
     s.glyph = widget->property("glyph").toString();
     if (const QVariant tone = widget->property("glyphTone"); tone.isValid() && widget->isEnabled()) {
-        s.glyphColor = color(static_cast<Tone>(tone.toInt()));
+        s.glyphColor = color(static_cast<Tone>(tone.toInt()), widget);
     }
     s.trail = widget->property("trail").toString();
     s.pro = widget->property("pro").toBool();
@@ -108,9 +108,9 @@ struct Colours
     QColor fore;
 };
 
-Colours coloursOf(const Spec& s, bool enabled, bool hover, bool pressed, bool checked)
+Colours coloursOf(const Spec& s, const QWidget* widget, bool enabled, bool hover, bool pressed, bool checked)
 {
-    const Tokens& t = tokens();
+    const Tokens& t = tokens(widget);
     const QColor none(Qt::transparent);
     const bool quiet = s.kind == u"flat" || s.link() || s.segment();
     if (!enabled) {
@@ -289,7 +289,7 @@ void button(QPainter* painter, const QStyleOption* option, const QWidget* widget
     const bool hover = enabled && !s.busy && (option->state.testFlag(QStyle::State_MouseOver) || frozen == u"hover");
     const bool pressed = enabled && !s.busy && (option->state.testFlag(QStyle::State_Sunken) || frozen == u"pressed");
     const bool checked = option->state.testFlag(QStyle::State_On);
-    const Colours c = coloursOf(s, enabled, hover, pressed, checked);
+    const Colours c = coloursOf(s, widget, enabled, hover, pressed, checked);
     const QRectF box(option->rect);
 
     painter->save();
