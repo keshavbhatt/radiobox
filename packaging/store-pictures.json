@@ -1,0 +1,165 @@
+{
+  "grab": [
+    [
+      "{repo}/scripts/store-grabs.sh"
+    ]
+  ],
+  "watch": [
+    "src",
+    "libs",
+    "scripts/store-grabs.sh"
+  ],
+  "grabs": "dist/screenshots/1920x1080",
+  "colours": {
+    "stage": "#0a0a0a",
+    "glow": "#e8502a",
+    "glow_alpha": 40,
+    "text": "#f2eeea",
+    "accent": "#ff7a52"
+  },
+  "fonts": {
+    "bold": "Noto Sans:bold",
+    "regular": "Noto Sans"
+  },
+  "shots": [
+    {
+      "grab": "01-now-playing",
+      "headline": "Internet radio from every country",
+      "line": "The song, its album cover and the songs played before, in the cover's colours",
+      "caption": "Now playing: the station, the song and its album cover, the songs played earlier on the station and a visualizer, all in the colours of the cover."
+    },
+    {
+      "grab": "02-home",
+      "headline": "Your stations, one click away",
+      "line": "Favourites, what you played lately and what is popular where you are",
+      "caption": "Home: your favourite stations, the ones you played lately and the radio stations popular in your country."
+    },
+    {
+      "grab": "03-search",
+      "headline": "Find a station as you type",
+      "line": "By name, place or style, with filters for country, language and quality",
+      "caption": "Search tens of thousands of online radio stations by name, place or style, and filter by country, language, style, quality and format."
+    },
+    {
+      "grab": "04-favourites",
+      "headline": "Favourites in folders",
+      "line": "Morning, work, a language of your own: play any of the first nine with a key",
+      "caption": "Favourite stations in folders of your own, as cards or a list; the first nine play with Ctrl+1 to Ctrl+9."
+    },
+    {
+      "grab": "05-history",
+      "headline": "Every song you heard",
+      "line": "With the time and the station, to copy, look up or save as a list",
+      "caption": "History keeps every song you heard on the radio, with the time and the station, to search, copy, look up on the web or export."
+    },
+    {
+      "grab": "06-full-screen",
+      "headline": "A visualizer that moves with the music",
+      "line": "Seven looks, from bars to amplifier lights, in a window or full screen",
+      "caption": "The music visualizer full screen, here the Glow look: seven looks in all, from bars and a wave to a ring and amplifier lights."
+    },
+    {
+      "grab": "07-light",
+      "headline": "Light or dark, in your colours",
+      "line": "Eight accent colours, larger text, and the cover's colours when you like",
+      "caption": "The light theme with the Fade visualizer: choose light or dark, one of eight accent colours and the size of the text."
+    }
+  ],
+  "banner": {
+    "pictures": [
+      {
+        "path": "dist/screenshots/1920x1080/02-home.png"
+      },
+      {
+        "path": "dist/screenshots/1920x1080/01-now-playing.png"
+      }
+    ],
+    "icon": "dist/linux/icons/hicolor/scalable/apps/com.ktechpit.radiobox.svg",
+    "title": "Radiobox",
+    "line": "Internet radio from every country",
+    "tags": "Record  ·  Alarm  ·  Visualizer",
+    "fonts": {
+      "title": "Noto Sans:bold",
+      "line": "Noto Sans:medium",
+      "tags": "Noto Sans"
+    },
+    "colours": {
+      "stage": "#0a0a0a",
+      "title": "#f2eeea",
+      "line": "#f2eeea",
+      "tags": "#ff7a52"
+    },
+    "banner": {
+      "icon": [
+        120,
+        196,
+        140
+      ],
+      "title": [
+        290,
+        196,
+        112
+      ],
+      "line": [
+        124,
+        372,
+        58
+      ],
+      "tags": [
+        124,
+        462,
+        42
+      ],
+      "pictures": {
+        "height": 560,
+        "at": [
+          1180,
+          70
+        ],
+        "step": [
+          200,
+          110
+        ],
+        "radius": 16,
+        "border": "#3a3c42",
+        "shadow": true
+      }
+    },
+    "social": {
+      "icon": [
+        142,
+        56,
+        92
+      ],
+      "title": [
+        254,
+        56,
+        80
+      ],
+      "line": [
+        144,
+        168,
+        40
+      ],
+      "tags": [
+        144,
+        226,
+        30
+      ],
+      "pictures": {
+        "height": 520,
+        "at": [
+          "centre",
+          290
+        ],
+        "step": [
+          0,
+          0
+        ],
+        "radius": 12,
+        "border": "#3a3c42",
+        "shadow": true
+      }
+    }
+  }
+}
