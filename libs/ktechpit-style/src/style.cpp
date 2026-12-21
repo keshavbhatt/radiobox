@@ -109,7 +109,7 @@ void applyPalette()
 
 // Replacing one application style sheet with another makes Qt work out every widget's style
 // against both, several times over; clearing it first and then setting the new one is about
-// three times quicker on a full window (radiobird: 163 to 45 ms) and draws the same pixels.
+// three times quicker on a full window (163 to 45 ms) and draws the same pixels.
 void setAppSheet()
 {
     qApp->setStyleSheet(QString());
@@ -271,10 +271,10 @@ protected:
         }
         // Qt moves the focus "by Tab" on its own too, when the part that had it is hidden (a
         // narrower window folding it away): the reason alone is not the keyboard. Only while the
-        // keyboard was used last (owner, 2026-12-21: a ring on the rail after a click and a
+        // keyboard was used last (2026-12-21: a ring on the rail after a click and a
         // resize, gone only by clicking elsewhere).
         // Nor after a key that moves nothing (Esc leaving a page, Enter, a letter): the part it
-        // closed passes the focus on "by Tab" too (owner, 2026-12-21: a ring on the rail's Home
+        // closed passes the focus on "by Tab" too (2026-12-21: a ring on the rail's Home
         // after Esc). A shortcut that gives a part the focus (Ctrl+K to a search) shows it.
         const bool visible =
             state().keyboardLast &&
@@ -292,7 +292,7 @@ protected:
             // Fields and drop-downs draw their focus from the style sheet, which reads the property
             // only when the part is polished: polish it again when the answer changes, keeping its
             // own font. A click shows no focus edge on them either, as on every other part: the
-            // caret says where the typing goes (owner, 2026-12-21).
+            // caret says where the typing goes (2026-12-21).
             const bool styled = qobject_cast<QComboBox*>(field) != nullptr || qobject_cast<QLineEdit*>(field) != nullptr ||
                                 qobject_cast<QPlainTextEdit*>(field) != nullptr ||
                                 qobject_cast<QAbstractSpinBox*>(field) != nullptr;

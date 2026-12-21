@@ -377,7 +377,7 @@ private Q_SLOTS:
 
     // A field or drop-down shows its focus edge only when the keyboard brought the focus, as the
     // ring does: a click leaves the edge as it was, the caret saying where the typing goes
-    // (Radiobox, owner, 2026-12-20 and 2026-12-21).
+    // (2026-12-20 and 2026-12-21).
     void aClickedFieldShowsNoFocusEdge()
     {
         QWidget window;
@@ -431,7 +431,7 @@ private Q_SLOTS:
 
     // Qt moves the focus "by Tab" on its own when the part that has it is hidden (a narrower
     // window folding it away). After a click that shows no ring on the part it lands on; after a
-    // key it does (Radiobox, owner, 2026-12-21: a ring on the rail with no key pressed).
+    // key it does (2026-12-21: a ring on the rail with no key pressed).
     void focusMovedByAHiddenPartShowsNoRingAfterAClick()
     {
         QWidget window;
@@ -467,8 +467,8 @@ private Q_SLOTS:
         QVERIFY2(showsFocusRing(QApplication::focusWidget()), "no ring after a key, where a hidden part passed the focus on");
 
         // A key that does not move the focus (Esc closing a page, Enter, a letter) hides the part
-        // that had it: the focus Qt passes on "by Tab" shows no ring (Radiobox, owner,
-        // 2026-12-21: a ring on the rail's Home "at random", after Esc left Now playing).
+        // that had it: the focus Qt passes on "by Tab" shows no ring
+        // (2026-12-21: a ring on the rail's Home "at random", after Esc left Now playing).
         folding->show();
         QTest::mouseClick(folding, Qt::LeftButton);
         QTRY_VERIFY(folding->hasFocus());
@@ -491,7 +491,7 @@ private Q_SLOTS:
     }
 
     // A sheet closed with Esc gives its opener the ring back only if it showed one as the sheet
-    // opened: clicked, then Esc, it shows none (Radiobox, owner, 2026-12-21: a ring on the rail's
+    // opened: clicked, then Esc, it shows none (2026-12-21: a ring on the rail's
     // Settings after its sheet closed); reached by Tab, it does.
     void aSheetGivesTheRingBackOnlyWhereItWas()
     {
@@ -533,7 +533,7 @@ private Q_SLOTS:
     }
 
     // Esc closes only what is on top: an open sheet, or the text in a search field, before a
-    // window-wide Esc shortcut (a page's Back) is used (Radiobox, owner, 2026-12-21: Esc on What's
+    // window-wide Esc shortcut (a page's Back) is used (2026-12-21: Esc on What's
     // new also left Now playing behind it).
     void escClosesOnlyWhatIsOnTop()
     {
@@ -812,7 +812,7 @@ private Q_SLOTS:
 
     // A part of a window in an accent of its own (a player in its song's colours): the widgets in
     // it draw with it, those beside it keep the app's, and an invalid colour gives the app's back.
-    // The rail's app tile can take an accent of its own (Radiobox, owner, 2026-12-21: the tile
+    // The rail's app tile can take an accent of its own (2026-12-21: the tile
     // in the song's cover colours beside Now playing).
     void theRailsTileTakesAScopedAccent()
     {
