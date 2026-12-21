@@ -504,6 +504,31 @@ private Q_SLOTS:
         QCOMPARE(readProperty(*m_player, "volume").toDouble(), 50.0);
     }
 
+    // A change of station keeps the old station's level while it fades out, and gives the new
+    // one its own as it starts: set at once, the old station's last moment came out louder
+    // (owner, 2026-12-21: "a sudden volume bump").
+    void theOldStationFadesOutAtItsOwnLevel()
+    {
+        m_player->setVolume(8);
+        m_player->setFadeBetweenStations(true);
+        m_player->setLoudnessLevelling(false);
+        Station quiet = stationOf({m_station->url()});
+        quiet.volumeOffsetDb = -6.0;
+        m_player->play(quiet);
+        QVERIFY(reaches(*m_player, Player::State::Playing));
+        QTRY_VERIFY_WITH_TIMEOUT(readProperty(*m_player, "volume-gain").toDouble() < -5.0, 5000);
+        Station loud = stationOf({m_station->url(u"/loud"_s)}, u"Loud FM"_s);
+        loud.id = u"st-loud"_s;
+        loud.volumeOffsetDb = 6.0;
+        m_player->play(loud);
+        // Fading out: still the old station's level.
+        QVERIFY(m_player->fade() > 0.0);
+        const double fading = readProperty(*m_player, "volume-gain").toDouble();
+        QVERIFY2(fading < -5.0, qPrintable(QString::number(fading)));
+        QVERIFY(reaches(*m_player, Player::State::Playing));
+        QTRY_VERIFY_WITH_TIMEOUT(readProperty(*m_player, "volume-gain").toDouble() > 5.0, 5000);
+    }
+
     void alarmWhileAnotherStationPlaysStillStartsSlowly()
     {
         m_player->setVolume(60);

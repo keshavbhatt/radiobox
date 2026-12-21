@@ -324,8 +324,17 @@ void Player::play(const Station& station)
         m_facts = {};
         Q_EMIT factsChanged(m_facts);
     }
-    m_sound->startStation(station.loudnessLufs);
-    m_sound->setStationOffsetDb(station.volumeOffsetDb);
+    // The new station's level and offset: at once when nothing sounds, else once the old one
+    // has faded out. Set at once, they raised the old station's last moment (its levelling gone)
+    // as a sudden bump before the new one began (owner, 2026-12-21).
+    const auto levelForNew = [this, lufs = station.loudnessLufs, offset = station.volumeOffsetDb] {
+        m_sound->startStation(lufs);
+        m_sound->setStationOffsetDb(offset);
+    };
+    const bool fadesOut = wasSounding && m_fadeBetween && !m_candidates.isEmpty();
+    if (!fadesOut) {
+        levelForNew();
+    }
     m_playClock.start();
     Q_EMIT stationChanged(m_station);
     Q_EMIT streamIndexChanged(m_streamIndex);
@@ -344,14 +353,15 @@ void Player::play(const Station& station)
         Q_EMIT stationNotAnswering(m_station.id);
         return;
     }
-    if (wasSounding && m_fadeBetween) {
+    if (fadesOut) {
         // The old station fades out first; the new one starts as the fade ends.
         m_fadeInPending = true;
         m_sound->rampFade(0.0, kStationFadeMs);
         m_fadeWait = new QObject(this);
-        connect(m_sound, &SoundChain::fadeFinished, m_fadeWait, [this] {
+        connect(m_sound, &SoundChain::fadeFinished, m_fadeWait, [this, levelForNew] {
             m_fadeWait->deleteLater();
             if (m_state == State::Connecting) {
+                levelForNew();
                 startCandidate();
             }
         });
