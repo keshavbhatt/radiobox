@@ -116,6 +116,9 @@ private:
         QStringList groups;
         /// Asked title first, after nothing was found as sent.
         bool titleFirst = false;
+        /// Asked without the words naming a version (a remix, an edit), after nothing was found
+        /// with them: the song's own cover (owner, 2026-12-21).
+        bool plain = false;
         TitleOrder::Match match = TitleOrder::Match::None;
         /// The other searches still to ask, and whether any server failed to answer (then
         /// "no cover" is not remembered).
@@ -124,6 +127,8 @@ private:
     };
 
     void next();
+    /// The song as this round of the search asks for it: as sent, or without its version words.
+    [[nodiscard]] SongInfo searched() const;
     void askMusicBrainz();
     void onMusicBrainz(QNetworkReply* reply);
     void askCoverArt();

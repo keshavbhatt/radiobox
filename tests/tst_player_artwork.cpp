@@ -3,6 +3,7 @@
 #include "services/plain_request.h"
 #include "services/player/recording_file.h"
 #include "services/player/song_artwork.h"
+#include "services/player/song_title.h"
 
 #include <QDir>
 #include <QElapsedTimer>
@@ -277,6 +278,78 @@ private Q_SLOTS:
         art = found.takeFirst().first().value<SongArtwork::Art>();
         QCOMPARE(art.source, u"Deezer"_s);
         QVERIFY(asked.contains(u"/deezer/search"_s));
+    }
+
+    // The words naming a version go only where they do: a remix, an edit, a live take.
+    void withoutVersion_data()
+    {
+        QTest::addColumn<QString>("title");
+        QTest::addColumn<QString>("plain");
+        QTest::newRow("rmx") << u"Take A Moment (Morph rmx)"_s << u"Take A Moment"_s;
+        QTest::newRow("remix") << u"Blue Monday (Extended Remix)"_s << u"Blue Monday"_s;
+        QTest::newRow("square") << u"Strobe [Club Edit]"_s << u"Strobe"_s;
+        QTest::newRow("dash") << u"Song For You - Radio Edit"_s << u"Song For You"_s;
+        QTest::newRow("remastered") << u"Heroes (2017 Remastered Version)"_s << u"Heroes"_s;
+        QTest::newRow("live") << u"Wonderwall (Live at Knebworth)"_s << u"Wonderwall"_s;
+        QTest::newRow("part of the name") << u"Hey (I Miss You)"_s << u"Hey (I Miss You)"_s;
+        QTest::newRow("a word inside") << u"Mixed Feelings"_s << u"Mixed Feelings"_s;
+        QTest::newRow("dash in the name") << u"Love - Hate"_s << u"Love - Hate"_s;
+        QTest::newRow("nothing left") << u"(Remix)"_s << u"(Remix)"_s;
+    }
+
+    void withoutVersion()
+    {
+        QFETCH(QString, title);
+        QFETCH(QString, plain);
+        QCOMPARE(songtitle::withoutVersion(title), plain);
+    }
+
+    // Nothing for a remix anywhere: once more for the song itself, and its cover is the remix's,
+    // kept under the remix's name (owner, 2026-12-21: "Take A Moment (Morph rmx)").
+    void aRemixGetsTheSongsCover()
+    {
+        const QByteArray jpeg = playerTestFile(u"cover.jpg"_s);
+        QStringList terms;
+        QString base;
+        FakeDirectory server([&](const FakeRequest& request) {
+            const auto reply = [](int status, const QByteArray& body) {
+                return FakeReply{.status = status, .body = body, .delayMs = 0, .cutShort = false, .neverAnswer = false};
+            };
+            if (request.path == u"/ws/2/recording") {
+                return reply(200, answer({}));
+            }
+            if (request.path == u"/itunes/search") {
+                const QString term = request.query.queryItemValue(u"term"_s, QUrl::FullyDecoded);
+                terms << term;
+                QJsonArray results;
+                if (!term.contains(u"rmx"_s)) {
+                    results.append(QJsonObject{{u"artistName"_s, u"Armin van Buuren"_s}, {u"trackName"_s, u"Take a Moment"_s},
+                                               {u"artworkUrl100"_s, QString(base + u"/art/it/100x100bb.jpg"_s)}});
+                }
+                return reply(200, QJsonDocument(QJsonObject{{u"results"_s, results}}).toJson());
+            }
+            if (request.path == u"/deezer/search") {
+                return reply(200, QJsonDocument(QJsonObject{{u"data"_s, QJsonArray{}}}).toJson());
+            }
+            if (request.path == u"/art/it/500x500bb.jpg") {
+                return reply(200, jpeg);
+            }
+            return reply(404, {});
+        });
+        base = server.url().toString();
+        SongArtwork artwork;
+        artwork.setServers(server.url(), server.url(), QUrl(base + u"/itunes"_s), QUrl(base + u"/deezer"_s));
+        QSignalSpy found(&artwork, &SongArtwork::found);
+        const SongInfo remix{.artist = u"ARMIN VAN BUUREN"_s, .title = u"Take A Moment (Morph rmx)"_s, .raw = {}};
+        artwork.lookUp(remix);
+        QVERIFY(found.wait(kWait * 2));
+        const auto art = found.takeFirst().first().value<SongArtwork::Art>();
+        QCOMPARE(art.image, jpeg);
+        QCOMPARE(art.song.title, remix.title);
+        QCOMPARE(terms.size(), 2);
+        QVERIFY(terms.first().contains(u"(Morph rmx)"_s));
+        QCOMPARE(terms.last(), u"ARMIN VAN BUUREN Take A Moment"_s);
+        QVERIFY(artwork.known(remix) != nullptr);
     }
 
     void deezerWhenITunesHasNone()

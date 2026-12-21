@@ -35,6 +35,13 @@ namespace radiobox::services::songtitle {
 /// anything after it (the album) goes.
 [[nodiscard]] SongInfo titleFirst(const SongInfo& song);
 
+/// `title` without the words that name a version of the song, which cover searches often find
+/// nothing for: a part in brackets that says remix, rmx, edit, mix, version, remastered, live and
+/// the like, or such a part after a dash ("Take A Moment (Morph rmx)", "Song - Radio Edit": the
+/// song's own name). Brackets that are part of the name ("Hey (I Miss You)") stay. The same
+/// title when there is nothing to take away, or when nothing would be left.
+[[nodiscard]] QString withoutVersion(const QString& title);
+
 } // namespace radiobox::services::songtitle
 
 namespace radiobox::services {

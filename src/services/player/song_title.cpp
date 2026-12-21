@@ -541,4 +541,21 @@ void RepeatedTitleFilter::reset()
     m_short.clear();
 }
 
+QString songtitle::withoutVersion(const QString& title)
+{
+    // Words that say which version: whole words, any case.
+    static const QString kVersion =
+        u"(?:re-?mix(?:es|ed)?|rmx|mix|edit|re-?edit|version|remaster(?:ed)?|live|extended|club|dub|vip|"
+        "bootleg|mash-?up|instrumental|acoustic|rework|reprise|demo|unplugged|mono|stereo)"_s;
+    static const QRegularExpression bracketed(u"\\s*[\\(\\[][^\\)\\]]*\\b"_s + kVersion + u"\\b[^\\)\\]]*[\\)\\]]"_s,
+                                              QRegularExpression::CaseInsensitiveOption);
+    static const QRegularExpression dashed(u"\\s+[-\u2013\u2014]\\s+[^-\u2013\u2014]*\\b"_s + kVersion + u"\\b[^-\u2013\u2014]*$"_s,
+                                           QRegularExpression::CaseInsensitiveOption);
+    QString plain = title;
+    plain.remove(bracketed);
+    plain.remove(dashed);
+    plain = plain.simplified();
+    return plain.isEmpty() ? title : plain;
+}
+
 } // namespace radiobox::services

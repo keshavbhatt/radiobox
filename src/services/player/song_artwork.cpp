@@ -280,6 +280,15 @@ void SongArtwork::cancelAll()
     m_busy = false;
 }
 
+SongInfo SongArtwork::searched() const
+{
+    SongInfo song = m_job.song;
+    if (m_job.plain) {
+        song.title = songtitle::withoutVersion(song.title);
+    }
+    return song;
+}
+
 void SongArtwork::next()
 {
     if (m_queue.isEmpty()) {
@@ -306,7 +315,7 @@ void SongArtwork::askMusicBrainz()
 {
     QUrl url = m_musicBrainz;
     url.setPath(url.path() + u"/ws/2/recording"_s);
-    const SongInfo asked = m_job.titleFirst ? songtitle::titleFirst(m_job.song) : m_job.song;
+    const SongInfo asked = m_job.titleFirst ? songtitle::titleFirst(searched()) : searched();
     url.setQuery(u"query="_s + QString::fromLatin1(QUrl::toPercentEncoding(queryFor(asked))) +
                  u"&fmt=json&limit=5"_s);
     m_lastMusicBrainz.start();
@@ -328,8 +337,8 @@ void SongArtwork::onMusicBrainz(QNetworkReply* reply)
     m_job.groups = releaseGroups(reply->readAll());
     if (m_job.groups.isEmpty()) {
         // Once more with the title first, after the gap MusicBrainz asks for.
-        if (const SongInfo turned = songtitle::titleFirst(m_job.song);
-            !m_job.titleFirst && SongArtwork::keyOf(turned) != m_job.key) {
+        if (const SongInfo turned = songtitle::titleFirst(searched());
+            !m_job.titleFirst && SongArtwork::keyOf(turned) != SongArtwork::keyOf(searched())) {
             m_job.titleFirst = true;
             m_wait.start(kMusicBrainzGapMs);
             return;
@@ -391,11 +400,20 @@ void SongArtwork::askOthers()
 void SongArtwork::askNextOther()
 {
     if (m_job.others.isEmpty()) {
+        // Nothing for a remix or an edit: once more for the song itself, from the first source.
+        if (!m_job.plain && songtitle::withoutVersion(m_job.song.title) != m_job.song.title) {
+            m_job.plain = true;
+            m_job.titleFirst = false;
+            m_job.groups.clear();
+            const qint64 since = m_lastMusicBrainz.isValid() ? m_lastMusicBrainz.elapsed() : kMusicBrainzGapMs;
+            m_wait.start(int(std::max<qint64>(0, kMusicBrainzGapMs - since)));
+            return;
+        }
         finish(noCover(m_job.song), !m_job.failed);
         return;
     }
     const Source source = m_job.others.takeFirst();
-    const SongInfo& song = m_job.song;
+    const SongInfo song = searched();
     QUrl url = source == Source::ITunes ? m_iTunes : m_deezer;
     const auto encoded = [](const QString& text) { return QString::fromLatin1(QUrl::toPercentEncoding(text)); };
     url.setPath(url.path() + u"/search"_s);
@@ -431,7 +449,7 @@ void SongArtwork::onOther(QNetworkReply* reply, Source source)
         return;
     }
     const QByteArray json = reply->read(kMaxImage);
-    QUrl image = source == Source::ITunes ? iTunesCover(json, m_job.song) : deezerCover(json, m_job.song);
+    QUrl image = source == Source::ITunes ? iTunesCover(json, searched()) : deezerCover(json, searched());
     if (!trusted(image)) {
         askNextOther();
         return;

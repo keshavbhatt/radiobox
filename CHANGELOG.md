@@ -17,13 +17,13 @@ The first version of Radiobox, in development.
 - **Favourites** in folders of your own, **History** of the songs and stations you heard
   (searchable, with export), and stations added by their address. Favourites come in from
   playlists, and go out as a backup.
-- **Now playing**: the station, the song and its cover (from MusicBrainz, iTunes or Deezer),
-  the songs played before on the station (Show all lists every one History keeps) and a
+- **Now playing**: the station, the song and its cover (from MusicBrainz, iTunes or Deezer; a
+  remix or an edit with no cover of its own shows the song's), the songs played before on the station (Show all lists every one History keeps) and a
   choice of the station's streams. It slides up
   from the playing bar; a click on the bar's picture opens it and closes it again. A backdrop in
   the colours of the song's cover can be turned on in Settings, Appearance, and so can the
-  player in the cover's colours: Now playing, the playing bar under it and the small player take
-  their accent from the cover, fading as the song changes. The station's
+  player in the cover's colours: Now playing, the playing bar under it, the Radiobox icon in the
+  side panel and the small player take their accent from the cover, fading as the song changes. The station's
   picture shows until a cover is found, which then fades in; a small station logo is shown sharp
   on its own colours, never stretched to a blur.
 - **A visualizer that moves with the sound**, in eight looks: bars, a wave, a mirror, a glow, a
