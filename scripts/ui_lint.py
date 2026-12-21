@@ -206,7 +206,7 @@ RICH_SAMPLES = (
     (1, 'm_volume->setToolTip(tr("Volume %1%").arg(value));'),
     (1, 'row->setToolTip(cut ? m_name : QString());'),
     (0, 'm_add->setToolTip(tr("Add a station"));'),
-    (0, 'setToolTip(u"Radiobird"_s);'),
+    (0, 'setToolTip(u"Example"_s);'),
     (0, "setToolTip(QString());"),
     (0, "setToolTip({});"),
     (0, "setToolTip(plainTip(station.name));"),

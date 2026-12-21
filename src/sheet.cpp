@@ -766,8 +766,8 @@ void Sheet::finish(bool wasAccepted)
     restoreUnder();
     if (m_opener) {
         // Closed from the keyboard, the part it goes back to shows where it is, when it showed it
-        // as the sheet opened: a button clicked, then Esc, gets no ring (Radiobox, owner,
-        // 2026-12-21: a ring on the rail's Settings after its sheet closed).
+        // as the sheet opened: a button clicked, then Esc, gets no ring
+        // (2026-12-21: a ring on the rail's Settings after its sheet closed).
         const bool ring = m_openerRing && internal::keyboardWasLast();
         m_opener->setFocus(ring ? Qt::ShortcutFocusReason : Qt::OtherFocusReason);
     }
