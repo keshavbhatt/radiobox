@@ -79,23 +79,25 @@ struct StationFacts
     QList<StreamChoice> streams;
 };
 
-/// In the order the choice shows them.
+/// In the order the choice shows them: first those in the player's colour (Bars, Wave, Fade), then
+/// the Ring, whose rays take it, then those with colours of their own (owner, 2026-12-22). Saved
+/// by name, so the order can change.
 enum class VisualizerMode
 {
     Bars,
     Wave,
-    /// Thin lines mirrored about the middle, from the spectrum, coloured by the stereo.
-    Mirror,
-    /// Bars in the colours of the rainbow from low to high, with glowing tips and trails.
-    Glow,
+    /// Wide bars in the app's colour, solid at the foot and fading to nothing at the top.
+    Fade,
     /// The spectrum round a circle with rays, and the wave as a loop inside. Its frames carry
     /// the spectrum's levels and colours, then kRingWaveColumns levels of the wave after them.
     Ring,
+    /// Bars in the colours of the rainbow from low to high, with glowing tips and trails.
+    Glow,
+    /// Thin lines mirrored about the middle, from the spectrum, coloured by the stereo.
+    Mirror,
     /// An amplifier's lights: a column of round lights for each band of the spectrum, lit from
     /// the bottom, green, then amber, orange and red at the top.
     Lights,
-    /// Wide bars in the app's colour, solid at the foot and fading to nothing at the top.
-    Fade,
     Off,
 };
 

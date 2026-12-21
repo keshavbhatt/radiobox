@@ -613,10 +613,10 @@ private Q_SLOTS:
         const int above = top(viz) - bottom(song);
         QVERIFY2(above > viz->height() / 4, qPrintable(QString::number(above)));
         QVERIFY2(top(bar) - bottom(viz) < 40, qPrintable(u"%1 %2"_s.arg(top(bar)).arg(bottom(viz))));
-        look(3);
+        look(static_cast<int>(VisualizerMode::Glow));
         QCOMPARE(w.tools.visualizerMode(), VisualizerMode::Glow);
         QVERIFY(top(bar) - bottom(viz) < 40);
-        look(2);
+        look(static_cast<int>(VisualizerMode::Mirror));
         QCOMPARE(w.tools.visualizerMode(), VisualizerMode::Mirror);
         const int below = top(bar) - bottom(viz);
         const int over = top(viz) - bottom(song);
@@ -1115,13 +1115,22 @@ private Q_SLOTS:
         w.openNowPlaying();
         QVERIFY(w.page().visualizer()->isVisible());
         QVERIFY(w.page().fullScreenButton()->isVisible());
-        // Bars, Wave, Mirror, Glow, Ring, Lights, Fade, Off.
-        QCOMPARE(w.page().visualizerChoice()->group()->buttons().size(), 8);
-        QCOMPARE(w.page().visualizerChoice()->segment(2)->text(), u"Mirror"_s);
-        QCOMPARE(w.page().visualizerChoice()->segment(3)->text(), u"Glow"_s);
-        QCOMPARE(w.page().visualizerChoice()->segment(4)->text(), u"Ring"_s);
-        QCOMPARE(w.page().visualizerChoice()->segment(5)->text(), u"Lights"_s);
-        QCOMPARE(w.page().visualizerChoice()->segment(6)->text(), u"Fade"_s);
+        // First the looks in the player's colour, then the Ring (its rays take it), then those with
+        // colours of their own (owner, 2026-12-22), each choosing its own look.
+        const QList<std::pair<QString, VisualizerMode>> order{
+            {u"Bars"_s, VisualizerMode::Bars},     {u"Wave"_s, VisualizerMode::Wave},
+            {u"Fade"_s, VisualizerMode::Fade},     {u"Ring"_s, VisualizerMode::Ring},
+            {u"Glow"_s, VisualizerMode::Glow},     {u"Mirror"_s, VisualizerMode::Mirror},
+            {u"Lights"_s, VisualizerMode::Lights}, {u"Off"_s, VisualizerMode::Off}};
+        QCOMPARE(w.page().visualizerChoice()->group()->buttons().size(), order.size());
+        for (int i = 0; i < order.size(); ++i) {
+            QCOMPARE(w.page().visualizerChoice()->segment(i)->text(), order.at(i).first);
+            w.page().visualizerChoice()->setCurrent(i);
+            QCoreApplication::processEvents();
+            QCOMPARE(w.tools.visualizerMode(), order.at(i).second);
+        }
+        w.tools.setVisualizerMode(VisualizerMode::Bars);
+        QCoreApplication::processEvents();
         w.page().visualizerChoice()->setCurrent(7);
         QCoreApplication::processEvents();
         QCOMPARE(w.tools.visualizerMode(), VisualizerMode::Off);
@@ -1176,8 +1185,8 @@ private Q_SLOTS:
         const auto* title = w.page().head()->findChild<tk::ui::ElidedLabel*>();
         QVERIFY(title != nullptr);
         QVERIFY2(!title->isCut(), "the title is cut in the narrowest window");
-        list->setCurrentIndex(4);
-        Q_EMIT list->activated(4);
+        list->setCurrentIndex(static_cast<int>(VisualizerMode::Ring));
+        Q_EMIT list->activated(static_cast<int>(VisualizerMode::Ring));
         QCOMPARE(w.tools.visualizerMode(), VisualizerMode::Ring);
         w.tools.setVisualizerMode(VisualizerMode::Wave);
         QCOMPARE(list->currentIndex(), 1);
@@ -1260,6 +1269,11 @@ private Q_SLOTS:
         QVERIFY(w.window.windowState().testFlag(Qt::WindowFullScreen));
         player::FullVisualizer* full = w.screens().fullScreen();
         QCOMPARE(full->geometry(), w.window.rect());
+        // Its choice of looks reads as Now playing's, in the same order.
+        QCOMPARE(full->choice()->group()->buttons().size(), w.page().visualizerChoice()->group()->buttons().size());
+        for (int i = 0; i < full->choice()->group()->buttons().size(); ++i) {
+            QCOMPARE(full->choice()->segment(i)->text(), w.page().visualizerChoice()->segment(i)->text());
+        }
         QVERIFY(w.shownLines(full).contains(u"Blue Hour in Lyon"_s));
         QVERIFY(w.shownLines(full).contains(u"Camille Darcy Trio · Jazz Cellar"_s));
         // The song's cover under the bars, as in Now playing, not the song's tile.
@@ -1666,7 +1680,7 @@ private Q_SLOTS:
     {
         Window w;
         w.openNowPlaying();
-        w.page().visualizerChoice()->setCurrent(2);
+        w.page().visualizerChoice()->setCurrent(static_cast<int>(VisualizerMode::Mirror));
         QCoreApplication::processEvents();
         QCOMPARE(w.tools.visualizerMode(), VisualizerMode::Mirror);
         player::VisualizerView* view = w.page().visualizer();
@@ -1741,14 +1755,14 @@ private Q_SLOTS:
         // Kept like the other looks, in the full screen too.
         w.screens().openFullScreen(false);
         QCoreApplication::processEvents();
-        QCOMPARE(w.screens().fullScreen()->choice()->current(), 2);
+        QCOMPARE(w.screens().fullScreen()->choice()->current(), static_cast<int>(VisualizerMode::Mirror));
     }
 
     void glowHasColouredBarsAndGlowingTips()
     {
         Window w;
         w.openNowPlaying();
-        w.page().visualizerChoice()->setCurrent(3);
+        w.page().visualizerChoice()->setCurrent(static_cast<int>(VisualizerMode::Glow));
         QCoreApplication::processEvents();
         QCOMPARE(w.tools.visualizerMode(), VisualizerMode::Glow);
         player::VisualizerView* view = w.page().visualizer();
@@ -1800,7 +1814,7 @@ private Q_SLOTS:
         Window w;
         w.openNowPlaying();
         w.window.resize(1280, 1100);
-        w.page().visualizerChoice()->setCurrent(4);
+        w.page().visualizerChoice()->setCurrent(static_cast<int>(VisualizerMode::Ring));
         QCoreApplication::processEvents();
         QCOMPARE(w.tools.visualizerMode(), VisualizerMode::Ring);
         player::VisualizerView* view = w.page().visualizer();
@@ -1947,7 +1961,7 @@ private Q_SLOTS:
         Window w;
         w.openNowPlaying();
         w.window.resize(1280, 1000);
-        w.page().visualizerChoice()->setCurrent(5);
+        w.page().visualizerChoice()->setCurrent(static_cast<int>(VisualizerMode::Lights));
         QCoreApplication::processEvents();
         QCOMPARE(w.tools.visualizerMode(), VisualizerMode::Lights);
         player::VisualizerView* view = w.page().visualizer();
@@ -1995,7 +2009,7 @@ private Q_SLOTS:
         {
             Window w;
             w.openNowPlaying();
-            w.page().visualizerChoice()->setCurrent(6);
+            w.page().visualizerChoice()->setCurrent(static_cast<int>(VisualizerMode::Fade));
             QCoreApplication::processEvents();
             QCOMPARE(w.tools.visualizerMode(), VisualizerMode::Fade);
             w.faultless(&w.window);

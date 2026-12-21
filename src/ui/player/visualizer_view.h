@@ -40,7 +40,7 @@ private:
     VisualizerFrame m_last;
 };
 
-/// The visualizer, in the look the listener chose (Bars, Wave, Mirror, Glow or Ring). The player's
+/// The visualizer, in the look the listener chose (model::VisualizerMode). The player's
 /// frames come at their own rate; the view paints at the screen's rate while it is on screen
 /// and something moves, moving smoothly from one frame to the next (VisualizerMotion), and
 /// stops painting when it is hidden, covered, switched off or nothing moves any more.

@@ -176,7 +176,7 @@ void NowPlayingPage::buildHead()
     connect(back, &QPushButton::clicked, this, &NowPlayingPage::backRequested);
 
     m_choiceLabel = label(tr("Visualizer"), Role::Small, Tone::Muted, this);
-    const QStringList looks{tr("Bars"), tr("Wave"), tr("Mirror"), tr("Glow"), tr("Ring"), tr("Lights"), tr("Fade"), tr("Off")};
+    const QStringList looks{tr("Bars"), tr("Wave"), tr("Fade"), tr("Ring"), tr("Glow"), tr("Mirror"), tr("Lights"), tr("Off")};
     m_choice = segmentBox(looks, static_cast<int>(m_tools.visualizerMode()), nullptr, this);
     m_choice->setObjectName(u"visualizerChoice"_s);
     m_choice->setAccessibleName(tr("Visualizer"));
