@@ -5,6 +5,7 @@
 #include "paint.h"
 #include "tk/ui/icons.h"
 
+#include <QKeyEvent>
 #include <QApplication>
 #include <QComboBox>
 #include <QAbstractSpinBox>
@@ -54,6 +55,7 @@ struct State
     bool still = false;
     bool rescaling = false;
     bool keyboardLast = false; // the last press was a key, not the pointer
+    bool movingKeyLast = false; // and that key moves the focus (Tab, an arrow), not Esc or a letter
     StyleNotifier* notifier = nullptr;
 };
 
@@ -204,8 +206,32 @@ protected:
         // A shortcut's key is taken as a shortcut before it is a key press: count it too.
         if (event->type() == QEvent::KeyPress || event->type() == QEvent::ShortcutOverride) {
             state().keyboardLast = true;
+            switch (static_cast<QKeyEvent*>(event)->key()) {
+            case Qt::Key_Tab:
+            case Qt::Key_Backtab:
+            case Qt::Key_Left:
+            case Qt::Key_Right:
+            case Qt::Key_Up:
+            case Qt::Key_Down:
+            case Qt::Key_Home:
+            case Qt::Key_End:
+            case Qt::Key_PageUp:
+            case Qt::Key_PageDown:
+                state().movingKeyLast = true;
+                break;
+            case Qt::Key_Shift:
+            case Qt::Key_Control:
+            case Qt::Key_Alt:
+            case Qt::Key_Meta:
+                // Held on the way to Shift+Tab: changes nothing yet.
+                break;
+            default:
+                state().movingKeyLast = false;
+                break;
+            }
         } else if (event->type() == QEvent::MouseButtonPress || event->type() == QEvent::TouchBegin) {
             state().keyboardLast = false;
+            state().movingKeyLast = false;
         }
         if (event->type() != QEvent::FocusIn || !watched->isWidgetType()) {
             return false;
@@ -219,9 +245,13 @@ protected:
         // narrower window folding it away): the reason alone is not the keyboard. Only while the
         // keyboard was used last (owner, 2026-12-21: a ring on the rail after a click and a
         // resize, gone only by clicking elsewhere).
-        const bool visible = (reason == Qt::TabFocusReason || reason == Qt::BacktabFocusReason ||
-                              reason == Qt::ShortcutFocusReason) &&
-                             state().keyboardLast;
+        // Nor after a key that moves nothing (Esc leaving a page, Enter, a letter): the part it
+        // closed passes the focus on "by Tab" too (owner, 2026-12-21: a ring on the rail's Home
+        // after Esc). A shortcut that gives a part the focus (Ctrl+K to a search) shows it.
+        const bool visible =
+            state().keyboardLast &&
+            (reason == Qt::ShortcutFocusReason ||
+             ((reason == Qt::TabFocusReason || reason == Qt::BacktabFocusReason) && state().movingKeyLast));
         // A number box hands the keyboard to the line inside it: its own edge reads the answer too.
         auto* part = static_cast<QWidget*>(watched);
         QWidget* holder = part->parentWidget();
