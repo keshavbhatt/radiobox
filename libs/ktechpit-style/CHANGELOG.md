@@ -5,6 +5,9 @@
 - Fields, text areas, number boxes and drop-downs show their focus edge only when the keyboard
   brought the focus there, as the focus ring does; a click no longer leaves them outlined. In a
   clicked field the caret says where the typing goes.
+- No focus ring or edge appears after a click when the part that had the focus is hidden (a
+  narrower window folding it away) and the focus moves on by itself: a ring now needs the
+  keyboard to have been used last, as well as a keyboard reason.
 - New ListRow::setTitleMark(): a small mark, such as the Pro mark, right after a row's name. It
   follows the name however long it is, and the name is cut before the mark is pushed out.
 - A sheet's body scrolled away from its top passes under a hairline below the title, instead of
