@@ -47,6 +47,8 @@ constexpr int kStationArt = 28;
 constexpr int kBars = 72;
 constexpr int kBarsNarrow = 56;
 constexpr int kVizLeast = 64;
+/// The least a short window's visualizer gives way to, when the song takes more of the room.
+constexpr int kVizSmallest = 32;
 constexpr int kVizMost = 160;
 /// The Ring needs height more than width: with it the song takes its compact form, and the
 /// ring may be this high (owner, 2026-12-20: small and crowded in a window).
@@ -116,6 +118,7 @@ NowPlayingPage::NowPlayingPage(model::Player& player, model::Library& library, m
     body()->addSpacerItem(m_vizAbove);
     body()->addWidget(m_vizHolder, kVizStretch);
     body()->addSpacerItem(m_vizBelow);
+    m_main->installEventFilter(this);
     // A Back flat button stands out by its own padding, so its arrow lines up with the page.
     connect(notifier(), &StyleNotifier::scaleChanged, this, &NowPlayingPage::fitHead);
     fitHead();
@@ -351,8 +354,9 @@ void NowPlayingPage::fit()
     body()->setStretch(body()->indexOf(m_vizBelow), standing || off ? 0 : 1);
     m_viz->setBars(narrow ? kBarsNarrow : kBars);
     const bool shortWindow = high < kShortBelow;
+    m_short = shortWindow;
     if (shortWindow) {
-        m_vizHolder->setFixedHeight(scaled(kVizLeast));
+        fitShortVisualizer();
     } else {
         m_vizHolder->setMinimumHeight(scaled(kVizLeast));
         const int tall = top != nullptr ? qRound(top->height() * (ring ? kRingShare : kVizShare)) : 0;
@@ -363,6 +367,25 @@ void NowPlayingPage::fit()
     placeEarlier(shortWindow);
     m_earlierFor.clear();
     refreshEarlier();
+}
+
+bool NowPlayingPage::eventFilter(QObject* watched, QEvent* event)
+{
+    if (watched == m_main && (event->type() == QEvent::Resize || event->type() == QEvent::Move)) {
+        fitShortVisualizer();
+    }
+    return Page::eventFilter(watched, event);
+}
+
+void NowPlayingPage::fitShortVisualizer()
+{
+    if (!m_short) {
+        return;
+    }
+    // In a short window nothing stretches above it: it stands one gap under the song's part.
+    const int top = m_main->mapTo(widget(), QPoint(0, m_main->height())).y() + body()->spacing();
+    const int room = viewport()->height() - top - gap::items();
+    m_vizHolder->setFixedHeight(std::clamp(room, scaled(kVizSmallest), scaled(kVizLeast)));
 }
 
 void NowPlayingPage::placeEarlier(bool under)

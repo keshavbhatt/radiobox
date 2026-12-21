@@ -40,6 +40,7 @@
 #include <QComboBox>
 #include <QElapsedTimer>
 #include <QImage>
+#include <QLabel>
 #include <QMenu>
 #include <QPaintEngine>
 #include <QPainterPath>
@@ -54,6 +55,7 @@
 #include <QTimer>
 #include <QToolButton>
 
+#include <algorithm>
 #include <array>
 #include <ctime>
 #include <limits>
@@ -500,6 +502,45 @@ private Q_SLOTS:
         w.window.resize(1280, 800);
         QCoreApplication::processEvents();
         QVERIFY(top(earlier) < top(viz));
+        w.faultless();
+    }
+
+    // In a short window the visualizer stays whole in sight under the song, whatever the song
+    // brings: a cover with its "Cover from" line under it did push it down past the bottom
+    // (owner, 2026-12-21). The earlier songs still scroll under it.
+    void shortWindowKeepsTheVisualizerInSight()
+    {
+        Window w;
+        w.openNowPlaying();
+        auto* viz = w.page().findChild<QWidget*>(u"visualizerHolder"_s);
+        QVERIFY(viz != nullptr);
+        QTemporaryDir dir;
+        const QString cover = dir.filePath(u"cover.png"_s);
+        QImage picture(300, 300, QImage::Format_RGB32);
+        picture.fill(QColor(70, 130, 170));
+        QVERIFY(picture.save(cover));
+        const auto inSight = [&w, viz] {
+            const int bottom = viz->mapTo(w.page().viewport(), QPoint(0, viz->height())).y();
+            return bottom <= w.page().viewport()->height() && viz->height() > 0;
+        };
+        for (const QSize size : {QSize(920, 520), QSize(920, 545), QSize(1280, 540)}) {
+            w.window.resize(size);
+            QCoreApplication::processEvents();
+            model::PlayingState state = w.data.player()->state();
+            state.song.coverFile.clear();
+            w.data.player()->setState(state);
+            QCoreApplication::processEvents();
+            QVERIFY2(inSight(), qPrintable(u"no cover at %1x%2"_s.arg(size.width()).arg(size.height())));
+            state.song.coverFile = cover;
+            state.song.coverFrom = u"iTunes"_s;
+            w.data.player()->setState(state);
+            QCoreApplication::processEvents();
+            QVERIFY(w.shownLines(&w.page()).contains(u"Cover from iTunes"_s) ||
+                    std::ranges::any_of(w.page().findChildren<QLabel*>(), [](const QLabel* l) { return l->isVisible() && l->text() == u"Cover from iTunes"_s; }));
+            QVERIFY2(inSight(), qPrintable(u"with a cover at %1x%2: visualizer %3 to %4, viewport %5"_s.arg(size.width()).arg(size.height())
+                                               .arg(viz->mapTo(w.page().viewport(), QPoint()).y()).arg(viz->mapTo(w.page().viewport(), QPoint(0, viz->height())).y())
+                                               .arg(w.page().viewport()->height())));
+        }
         w.faultless();
     }
 
@@ -1382,6 +1423,62 @@ private Q_SLOTS:
             }
             QCOMPARE(topLit, 0);
             QCOMPARE(middleLit, 320);
+        }
+    }
+
+    // The looks drawn as bars move alike, and nothing of them runs out of the box, at the
+    // loudest either (owner, 2026-12-21: Bars jumped far more than Glow; keep them inside).
+    void barLooksMoveAlikeAndStayInTheirBox()
+    {
+        // One motion: a sudden loud note is met within a few frames, not in one, and a tall
+        // (full screen) box moves a little gentler than a short one.
+        QVERIFY(player::BarHeights::riseTime(900) > player::BarHeights::riseTime(200));
+        QVERIFY(player::BarHeights::fallTime(900) > player::BarHeights::fallTime(200));
+        QVERIFY(player::BarHeights::riseTime(200) < player::BarHeights::fallTime(200));
+        player::BarHeights heights;
+        const QList<float> loud(8, 1.0F);
+        heights.listen(loud, 0.016);
+        QList<float> targets;
+        for (const float level : loud) {
+            targets << heights.measured(level);
+        }
+        heights.move(targets, 0.016, 200);
+        QVERIFY2(heights.at(0) > 0.2F && heights.at(0) < 0.6F, qPrintable(QString::number(static_cast<double>(heights.at(0)))));
+        for (int i = 0; i < 20; ++i) {
+            heights.move(targets, 0.016, 200);
+        }
+        QVERIFY(qAbs(heights.at(0) - player::BarHeights::kHeadroom) < 0.01F);
+
+        // Painted on a larger clear picture, the loudest sound, steady and beating, leaves no ink
+        // outside the box, in a short box and a tall one.
+        for (const QSize box : {QSize(360, 120), QSize(900, 600)}) {
+            player::BarsLook bars;
+            player::GlowLook glow;
+            player::RingLook ring;
+            player::LightsLook lights;
+            player::FadeLook fade;
+            const std::array<std::pair<const char*, player::VisualizerLook*>, 5> looks{
+                {{"Bars", &bars}, {"Glow", &glow}, {"Ring", &ring}, {"Lights", &lights}, {"Fade", &fade}}};
+            for (const auto& [name, look] : looks) {
+                look->setBars(48);
+                QImage picture(box + QSize(80, 80), QImage::Format_ARGB32_Premultiplied);
+                const QRect inside(QPoint(40, 40), box);
+                for (int step = 0; step < 60; ++step) {
+                    player::VisualizerFrame frame;
+                    const float level = step % 10 < 5 ? 1.0F : 0.6F;
+                    frame.levels = QList<float>(256 + model::kRingWaveColumns, level);
+                    picture.fill(Qt::transparent);
+                    QPainter p(&picture);
+                    look->paint(p, inside, frame, 0.016);
+                }
+                int outside = 0;
+                for (int y = 0; y < picture.height(); ++y) {
+                    for (int x = 0; x < picture.width(); ++x) {
+                        outside += !inside.contains(x, y) && qAlpha(picture.pixel(x, y)) > 8 ? 1 : 0;
+                    }
+                }
+                QVERIFY2(outside == 0, qPrintable(u"%1 in %2x%3: %4 pixels outside the box"_s.arg(QString::fromLatin1(name)).arg(box.width()).arg(box.height()).arg(outside)));
+            }
         }
     }
 

@@ -74,6 +74,8 @@ Q_SIGNALS:
 protected:
     void resizeEvent(QResizeEvent* event) override;
     void showEvent(QShowEvent* event) override;
+    /// Follows the song's part as it grows or shrinks, for fitShortVisualizer().
+    bool eventFilter(QObject* watched, QEvent* event) override;
 
 private:
     void buildHead();
@@ -85,6 +87,9 @@ private:
     /// The earlier songs in the right column, or under the visualizer in a short window.
     void placeEarlier(bool under);
     void fitHead();
+    /// In a short window: the visualizer as tall as the room left under the song in sight, so a
+    /// song that brings more (a cover and its note) does not push it past the bottom.
+    void fitShortVisualizer();
 
     model::Player& m_player;
     model::Library& m_library;
@@ -127,6 +132,7 @@ private:
     /// Whether the station m_namesFor named a song before (then a missing name is a wait).
     QString m_namesFor;
     bool m_names = false;
+    bool m_short = false;
 };
 
 } // namespace radiobox::ui::player
