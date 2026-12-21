@@ -11,7 +11,7 @@
 
 namespace radiobox::ui::player {
 
-/// Now playing's cover colours (Settings, Appearance; off unless chosen, owner 2026-12-21): the
+/// Now playing's cover colours (Settings, Appearance; on at first, owner 2026-12-21): the
 /// colours of the song's cover, or of the station's picture when there is no cover, fill the
 /// window's main side behind the top bar and the page, darkened toward the foot. The colours are
 /// worked out once a picture, and the backdrop is painted once for each size of the window,

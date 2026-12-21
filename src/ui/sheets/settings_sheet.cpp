@@ -58,7 +58,7 @@ tk::ui::SettingsSheet* settingsSheet(QWidget* parent, const SettingsContext& con
         });
     }
     if (options != nullptr) {
-        // Off unless chosen: the page keeps the window's own colour (owner, 2026-12-21).
+        // On at first; turned off, the page keeps the window's own colour (owner, 2026-12-21).
         tk::ui::Switch* colours = settings::addOptionSwitch(
             appearance->sections().first(), *options, model::Option::CoverColours, tr("Backdrop on Now playing"),
             tr("The window takes the colours of the song's cover, or of the station's picture."));

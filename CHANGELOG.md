@@ -21,8 +21,8 @@ The first version of Radiobox, in development.
   remix or an edit with no cover of its own shows the song's), the songs played before on the station (Show all lists every one History keeps) and a
   choice of the station's streams. It slides up
   from the playing bar; a click on the bar's picture opens it and closes it again. A backdrop in
-  the colours of the song's cover can be turned on in Settings, Appearance, and so can the
-  player in the cover's colours: Now playing, the playing bar under it, the Radiobox icon in the
+  the colours of the song's cover is on at first (Settings, Appearance turns it off), and so is
+  the player in the cover's colours: Now playing, the playing bar under it, the Radiobox icon in the
   side panel and the small player take their accent from the cover, fading as the song changes. The station's
   picture shows until a cover is found, which then fades in; a small station logo is shown sharp
   on its own colours, never stretched to a blur.

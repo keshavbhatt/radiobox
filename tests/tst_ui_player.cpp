@@ -683,7 +683,7 @@ private Q_SLOTS:
         menu->close();
     }
 
-    // The backdrop (Settings, Appearance; off unless chosen, owner 2026-12-21): off, the window
+    // The backdrop (Settings, Appearance; on at first, owner 2026-12-21): off, the window
     // keeps its own colour on Now playing; on, it takes the colours of the song's cover, made
     // once for the size, and another place has the page's own colour again.
     void backdropTakesTheCoversColoursWhenChosen()
@@ -976,7 +976,8 @@ private Q_SLOTS:
         const auto near = [](int a, int b) { return std::min(std::abs(a - b), 360 - std::abs(a - b)) <= 12; };
         PlayingBar* bar = w.window.playingBar();
 
-        // Off unless chosen: the cover changes nothing.
+        // Turned off: the cover changes nothing.
+        accent->setEnabled(false);
         w.openNowPlaying();
         play(QColor::fromHsv(225, 220, 200), u"blue.png"_s);
         QCOMPARE(tk::ui::tokens(&w.page()).accent, app);

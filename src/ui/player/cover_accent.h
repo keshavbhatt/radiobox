@@ -15,7 +15,7 @@
 
 namespace radiobox::ui::player {
 
-/// The player in the cover's colours (Settings, Appearance; off unless chosen, owner 2026-12-21,
+/// The player in the cover's colours (Settings, Appearance; on at first, owner 2026-12-21,
 /// mocks/cover-accent.html): Now playing, the playing bar while Now playing is open, the small
 /// player and the visualizer full screen take their accent from the song's cover. A cover with
 /// no colour of its own gives the station picture's colour, and a station picture with none

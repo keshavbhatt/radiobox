@@ -63,8 +63,8 @@ const std::array<Default, keys::kAll.size()>& defaults()
         Default{.key = keys::kTastes, .value = QStringList()},
         Default{.key = keys::kTextSize, .value = 1.0},
         Default{.key = keys::kAccent, .value = u"robin"_s},
-        Default{.key = keys::kCoverColours, .value = false},
-        Default{.key = keys::kCoverAccent, .value = false},
+        Default{.key = keys::kCoverColours, .value = true},
+        Default{.key = keys::kCoverAccent, .value = true},
         Default{.key = keys::kWindowGeometry, .value = QString()},
     };
     return kTable;

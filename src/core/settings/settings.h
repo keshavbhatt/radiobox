@@ -190,11 +190,12 @@ public:
     /// The accent colour's name ("robin", "blue"); the window brings an unknown one back to Robin.
     [[nodiscard]] QString accent() const;
     void setAccent(const QString& name);
-    /// Now playing takes the colours of the song's cover behind the page (off unless chosen).
+    /// Now playing takes the colours of the song's cover behind the page (on unless turned off:
+    /// owner, 2026-12-21).
     [[nodiscard]] bool coverColours() const;
     void setCoverColours(bool on);
     /// The player (Now playing, the playing bar under it, the small player) takes its accent from
-    /// the song's cover (off unless chosen).
+    /// the song's cover (on unless turned off: owner, 2026-12-21).
     [[nodiscard]] bool coverAccent() const;
     void setCoverAccent(bool on);
 

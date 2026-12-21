@@ -157,7 +157,7 @@ MainWindow::MainWindow(const Sources& sources, QWidget* parent)
     m_ground = ground;
     // Now playing's backdrop fills the main side, behind the top bar too, while it is open.
     ground->setBackdrop(nowPlaying->backdrop());
-    // Only when chosen in Settings, Appearance (owner, 2026-12-21: off unless chosen).
+    // As set in Settings, Appearance (on at first: owner, 2026-12-21).
     if (model::Options* options = sources.options; options != nullptr) {
         nowPlaying->setCoverColours(options->value(model::Option::CoverColours).toBool());
         // The player in the cover's colours, the rest of the app in its own (owner, 2026-12-21).
