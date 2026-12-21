@@ -27,6 +27,7 @@
 #include <QLocale>
 #include <QMenu>
 #include <QPushButton>
+#include <QResizeEvent>
 #include <QToolButton>
 #include <QUrl>
 #include <QVBoxLayout>
@@ -123,6 +124,9 @@ NowPlayingPage::NowPlayingPage(model::Player& player, model::Library& library, m
     body()->addWidget(m_vizHolder, kVizStretch);
     body()->addSpacerItem(m_vizBelow);
     m_main->installEventFilter(this);
+    // A scroll bar that comes or goes changes the room for the head's choices, without a resize
+    // of the page.
+    viewport()->installEventFilter(this);
     // A Back flat button stands out by its own padding, so its arrow lines up with the page.
     connect(notifier(), &StyleNotifier::scaleChanged, this, &NowPlayingPage::fitHead);
     fitHead();
@@ -411,6 +415,12 @@ bool NowPlayingPage::eventFilter(QObject* watched, QEvent* event)
     if (watched == m_main && (event->type() == QEvent::LayoutRequest || event->type() == QEvent::Move)) {
         fitRoom(false);
     }
+    if (watched == viewport() && event->type() == QEvent::Resize) {
+        const auto* resize = static_cast<QResizeEvent*>(event);
+        if (resize->size().width() != resize->oldSize().width()) {
+            fit();
+        }
+    }
     return Page::eventFilter(watched, event);
 }
 
@@ -444,8 +454,8 @@ void NowPlayingPage::fitRoom(bool rebuild)
     const bool under = m_shortWindow || (!off && need > view);
     if (under != m_short || rebuild) {
         m_short = under;
+        // The list moves whole; its rows stay, only as many as now fit.
         placeEarlier(under);
-        m_earlierFor.clear();
         refreshEarlier();
     }
     if (m_short) {
@@ -601,20 +611,29 @@ int NowPlayingPage::earlierCount() const
     return m_earlierRows->count();
 }
 
-void NowPlayingPage::refreshEarlier()
+void NowPlayingPage::takeEarlierFrom(int index)
 {
-    const bool withSong = !m_state.song.isEmpty();
-    const QString key = m_state.station.id + u'\n' + m_state.song.line() + (isNarrow() ? u"n"_s : u"w"_s);
-    if (key == m_earlierFor && isVisible()) {
-        return;
-    }
-    m_earlierFor = key;
-    while (QLayoutItem* item = m_earlierRows->takeAt(0)) {
+    while (m_earlierRows->count() > index) {
+        QLayoutItem* item = m_earlierRows->takeAt(index);
         if (QWidget* w = item->widget()) {
             w->hide();
             w->deleteLater();
         }
         delete item;
+    }
+}
+
+void NowPlayingPage::refreshEarlier()
+{
+    const bool withSong = !m_state.song.isEmpty();
+    const QString key = m_state.station.id + u'\n' + m_state.song.line() + (isNarrow() ? u"n"_s : u"w"_s);
+    // Another song, station or history starts the list afresh; a resize keeps the rows there
+    // and only adds or takes away the last ones (owner, 2026-12-21: rebuilt at every step of a
+    // resize, the list flickered).
+    const bool fresh = key != m_earlierFor || !isVisible();
+    m_earlierFor = key;
+    if (fresh) {
+        takeEarlierFrom(0);
     }
     if (!isVisible() || !m_state.hasStation()) {
         m_earlier->setVisible(m_state.hasStation() && !withSong);
@@ -646,31 +665,51 @@ void NowPlayingPage::refreshEarlier()
             skippedNow = true;
             continue;
         }
-        SongRow::Options options;
-        options.picture = false;
-        options.time = QLocale().toString(play.playedAt.time(), u"HH:mm"_s);
-        options.playAction = false;
-        auto* row = new SongRow(play.song, options, m_earlier);
+        const QString which = QString::number(play.playedAt.toMSecsSinceEpoch()) + u'\n' + play.song.line();
+        QWidget* row = shown < m_earlierRows->count() ? m_earlierRows->itemAt(shown)->widget() : nullptr;
+        if (row != nullptr && row->property("play").toString() != which) {
+            takeEarlierFrom(shown);
+            row = nullptr;
+        }
+        const bool made = row == nullptr;
+        if (made) {
+            SongRow::Options options;
+            options.picture = false;
+            options.time = QLocale().toString(play.playedAt.time(), u"HH:mm"_s);
+            options.playAction = false;
+            auto* songRow = new SongRow(play.song, options, m_earlier);
+            songRow->setProperty("play", which);
+            connect(songRow, &SongRow::copyRequested, this, [this, song = play.song] { Q_EMIT copyRequested(song); });
+            // The station already plays: a click on a song heard on it copies the song, gently.
+            connect(songRow, &SongRow::clicked, this, [this, song = play.song] { Q_EMIT copyRequested(song); });
+            connect(songRow, &SongRow::searchRequested, this,
+                    [this, song = play.song] { Q_EMIT searchWebRequested(song); });
+            row = songRow;
+        }
         const int rowHigh = row->sizeHint().height() + (shown > 0 ? m_earlierRows->spacing() : 0);
         if (off && shown >= kEarlierLow && used + rowHigh > room) {
-            row->deleteLater();
+            if (made) {
+                row->deleteLater();
+            }
             break;
         }
         used += rowHigh;
-        connect(row, &SongRow::copyRequested, this, [this, song = play.song] { Q_EMIT copyRequested(song); });
-        // The station already plays: a click on a song heard on it copies the song, gently.
-        connect(row, &SongRow::clicked, this, [this, song = play.song] { Q_EMIT copyRequested(song); });
-        connect(row, &SongRow::searchRequested, this, [this, song = play.song] { Q_EMIT searchWebRequested(song); });
-        m_earlierRows->addWidget(row);
+        if (made) {
+            m_earlierRows->addWidget(row);
+        }
         if (++shown >= most) {
             break;
         }
     }
+    takeEarlierFrom(shown);
     m_noEarlier->setVisible(!withSong && shown == 0);
     m_earlier->setVisible(shown > 0 || !withSong);
     // History keeps more of them than the page lists: Show all, with how many (the song playing
-    // counted, as History counts it).
-    const int kept = shown > 0 ? m_library.songHistoryCount({}, m_state.station.id) : 0;
+    // counted, as History counts it), asked of the library once for each song.
+    if (fresh) {
+        m_earlierKept = m_library.songHistoryCount({}, m_state.station.id);
+    }
+    const int kept = shown > 0 ? m_earlierKept : 0;
     const bool more = kept > shown + (skippedNow ? 1 : 0);
     m_allSongs->setText(tr("Show all %1").arg(QLocale().toString(kept)));
     m_allSongs->setAccessibleName(tr("Show all %Ln song(s) from this station", nullptr, kept));

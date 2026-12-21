@@ -91,6 +91,8 @@ private:
     void refresh();
     void refreshFacts();
     void refreshEarlier();
+    /// Takes away the earlier songs' rows from `index` on.
+    void takeEarlierFrom(int index);
     void fit();
     /// The earlier songs in the right column, or under the visualizer in a short window.
     void placeEarlier(bool under);
@@ -147,6 +149,8 @@ private:
     QVBoxLayout* m_right = nullptr;
     QVBoxLayout* m_earlierHead = nullptr;
     QString m_earlierFor;
+    /// How many songs History keeps from the station, asked once for each song.
+    int m_earlierKept = 0;
     /// Whether the station m_namesFor named a song before (then a missing name is a wait).
     QString m_namesFor;
     bool m_names = false;

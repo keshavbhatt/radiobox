@@ -58,6 +58,7 @@
 #include <QPainter>
 #include <QScrollArea>
 #include <QScrollBar>
+#include <QPointer>
 #include <QTest>
 #include <QTextDocumentFragment>
 #include <QTimer>
@@ -827,6 +828,31 @@ private Q_SLOTS:
 
     // Show all beside the earlier songs opens History on the station's songs alone, with a way to
     // every station's and a way back; leaving History ends the narrowing (owner, 2026-12-21).
+    // Resizing keeps the earlier songs' rows: they were all made again at every step of a
+    // resize, and the list flickered (owner, 2026-12-21). Only the last ones come and go.
+    void resizingKeepsTheEarlierSongs()
+    {
+        Window w;
+        w.openNowPlaying();
+        auto* list = w.page().findChild<QWidget*>(u"earlier"_s);
+        QVERIFY(list != nullptr);
+        QTRY_VERIFY(!list->findChildren<SongRow*>().isEmpty());
+        QApplication::processEvents();
+        const QList<SongRow*> before = list->findChildren<SongRow*>();
+        QList<QPointer<SongRow>> watched(before.cbegin(), before.cend());
+        for (const int wide : {1250, 1220, 1190, 1240, 1280}) {
+            w.window.resize(wide, 800);
+            QApplication::processEvents();
+        }
+        QTest::qWait(50);
+        QApplication::processEvents();
+        for (const QPointer<SongRow>& row : std::as_const(watched)) {
+            const SongRow* kept = row.data();
+            QVERIFY2(kept != nullptr && kept->isVisible(), "a row was made again on a resize");
+        }
+        QCOMPARE(list->findChildren<SongRow*>().size(), before.size());
+    }
+
     void showAllOpensTheStationsSongs()
     {
         Window w;
