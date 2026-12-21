@@ -26,8 +26,8 @@ The first version of Radiobox, in development.
   side panel and the small player take their accent from the cover, fading as the song changes. The station's
   picture shows until a cover is found, which then fades in; a small station logo is shown sharp
   on its own colours, never stretched to a blur.
-- **A visualizer that moves with the sound**, in eight looks: bars, a wave, a mirror, a glow, a
-  ring, lights in columns, fading bars, or off; also full screen.
+- **A visualizer that moves with the sound**, in seven looks or off: bars, a wave, fading bars, a
+  ring, a glow, a mirror and lights in columns; also full screen.
 - **A sleep timer**, **a wake-up alarm** that plays a station, **an equalizer** and the same
   loudness on every station, and **a small player** that stays on top. The wheel over the
   sound button changes the volume.

@@ -30,8 +30,9 @@
     <p>Radio player and music player</p>
     <ul>
       <li>Music streaming from live stations: web radio that starts quickly, fades between stations and reconnects by itself when the internet drops</li>
-      <li>Now playing shows the song, its cover from MusicBrainz and the songs played earlier on the station</li>
-      <li>Music visualizer with bars, wave and mirror looks, also full screen</li>
+      <li>Now playing shows the song, its album cover from MusicBrainz, iTunes or Deezer, and the songs played earlier on the station</li>
+      <li>Colours from the album cover: the player and a backdrop behind it take the colours of the song playing</li>
+      <li>Music visualizer in seven looks: bars, wave, fading bars, ring, glow, mirror and amplifier lights, also full screen</li>
       <li>Equalizer with 10 bands and ready-made sounds, and the same loudness on every station</li>
       <li>Choose the sound quality when a station offers more than one, and the speakers or headphones to play through</li>
       <li>Small player that stays out of the way, and a tray icon</li>
@@ -62,7 +63,8 @@
     <ul>
       <li>Media keys that work from any app, and keyboard shortcuts in Radiobox</li>
       <li>A notice when the song changes</li>
-      <li>Dark and light themes, and larger text</li>
+      <li>Dark and light themes, eight accent colours, and larger text</li>
+      <li>Play, stop and change station from the command line or the launcher</li>
     </ul>
   </description>
 
