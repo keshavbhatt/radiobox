@@ -50,6 +50,7 @@
 #include <QShortcut>
 #include <QToolButton>
 #include <QSignalSpy>
+#include <QWindow>
 #include <QScopeGuard>
 #include <QScrollArea>
 #include <QTest>
@@ -644,6 +645,67 @@ private Q_SLOTS:
         QCoreApplication::processEvents();
         QCOMPARE(glyph(), u"volume-2"_s);
         QCOMPARE(mute->accessibleName(), u"Mute"_s);
+    }
+
+    // Now playing is easy to find: a click anywhere on the bar where no control is opens it,
+    // and closes it again (owner, 2026-12-21). A control keeps its own click.
+    void aClickOnTheBarOpensNowPlaying()
+    {
+        Window w;
+        w.window.openPlace(MainWindow::Home);
+        auto* bar = w.window.findChild<PlayingBar*>(u"playingBar"_s);
+        QVERIFY(bar != nullptr);
+        // A point on the middle line of the bar with no control under it.
+        QPoint empty(-1, -1);
+        QPoint name(-1, -1);
+        for (int x = bar->width() / 4; x < bar->width() / 2 && empty.x() < 0; ++x) {
+            const QWidget* under = bar->childAt(x, bar->height() / 2);
+            if (under == nullptr || qstrcmp(under->metaObject()->className(), "QWidget") == 0) {
+                empty = QPoint(x, bar->height() / 2);
+            }
+        }
+        for (int x = 0; x < bar->width() / 3 && name.x() < 0; ++x) {
+            const QWidget* under = bar->childAt(x, bar->height() / 2 - tk::ui::scaled(6));
+            if (under != nullptr && qstrcmp(under->metaObject()->className(), "radiobox::ui::Line") == 0) {
+                name = QPoint(x, bar->height() / 2 - tk::ui::scaled(6));
+            }
+        }
+        QVERIFY2(empty.x() >= 0, "no empty spot on the playing bar");
+        QVERIFY2(name.x() >= 0, "the station's name is not on the playing bar");
+        QVERIFY(!bar->toolTip().isEmpty());
+
+        // Through the window, as a real click comes: to the part under the pointer first.
+        QWindow* window = w.window.windowHandle();
+        const auto click = [&](QPoint at, Qt::MouseButton button = Qt::LeftButton) {
+            QTest::mouseClick(window, button, {}, bar->mapTo(&w.window, at));
+            // Apart enough that the next click is not taken as the second half of a double one.
+            QTest::qWait(QApplication::doubleClickInterval() + 50);
+        };
+        click(empty);
+        QTRY_COMPARE(w.window.currentPlace(), int(MainWindow::NowPlaying));
+        click(empty);
+        QTRY_COMPARE(w.window.currentPlace(), int(MainWindow::Home));
+        click(name);
+        QTRY_COMPARE(w.window.currentPlace(), int(MainWindow::NowPlaying));
+        click(name);
+        QTRY_COMPARE(w.window.currentPlace(), int(MainWindow::Home));
+
+        // A double click opens it once: it does not open and close again.
+        QSignalSpy asked(bar, &PlayingBar::nowPlayingRequested);
+        QTest::mouseDClick(window, Qt::LeftButton, {}, bar->mapTo(&w.window, empty));
+        QTest::qWait(QApplication::doubleClickInterval() + 50);
+        QCOMPARE(asked.count(), 1);
+        QCOMPARE(w.window.currentPlace(), int(MainWindow::NowPlaying));
+        w.window.openPlace(MainWindow::Home);
+
+        // The right button, and a click on a control, leave it alone.
+        click(empty, Qt::RightButton);
+        auto* mute = bar->findChild<QAbstractButton*>(u"muteButton"_s);
+        QVERIFY(mute != nullptr);
+        click(mute->mapTo(bar, mute->rect().center()));
+        QVERIFY(w.data.player()->state().muted);
+        QCOMPARE(asked.count(), 1);
+        QCOMPARE(w.window.currentPlace(), int(MainWindow::Home));
     }
 
     void steppingWithoutFavouritesSaysWhy()

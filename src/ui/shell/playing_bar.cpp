@@ -204,6 +204,30 @@ void PlayingBar::buildExt()
     connect(m_nowPlaying, &QToolButton::clicked, this, &PlayingBar::nowPlayingRequested);
 }
 
+void PlayingBar::mousePressEvent(QMouseEvent* event)
+{
+    // Only presses no control took reach the bar: its background and the name lines.
+    m_pressed = event->button() == Qt::LeftButton;
+    event->setAccepted(m_pressed);
+}
+
+void PlayingBar::mouseReleaseEvent(QMouseEvent* event)
+{
+    // A double click's second release finds m_pressed clear, so it does not close again.
+    const bool click = m_pressed && event->button() == Qt::LeftButton && rect().contains(mapFromGlobal(event->globalPosition().toPoint()));
+    m_pressed = false;
+    if (click) {
+        Q_EMIT nowPlayingRequested();
+    }
+    event->accept();
+}
+
+void PlayingBar::mouseDoubleClickEvent(QMouseEvent* event)
+{
+    m_pressed = false;
+    event->accept();
+}
+
 bool PlayingBar::eventFilter(QObject* watched, QEvent* event)
 {
     if (watched == m_art && event->type() == QEvent::MouseButtonRelease) {
@@ -389,7 +413,10 @@ void PlayingBar::refresh()
         retip(m_nowPlaying, u"chevron-up"_s, tr("Now playing"), QKeySequence(Qt::CTRL | Qt::Key_L));
     }
     setLit(m_nowPlaying, m_nowPlayingOpen);
-    m_art->setToolTip(tk::ui::plainTip(m_nowPlayingOpen ? tr("Close Now playing") : tr("Now playing")));
+    // The picture and the bar's empty parts open it too, and say so.
+    const QString door = tk::ui::plainTip(m_nowPlayingOpen ? tr("Close Now playing") : tr("Now playing"));
+    m_art->setToolTip(door);
+    setToolTip(door);
     place();
 }
 

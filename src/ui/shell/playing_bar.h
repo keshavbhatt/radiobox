@@ -83,6 +83,12 @@ protected:
     /// The wheel over the sound button changes the volume, as over the line beside it (and
     /// where the line has no room).
     bool eventFilter(QObject* watched, QEvent* event) override;
+    /// A click on the bar where no control is (its background, the station's name) opens Now
+    /// playing, or closes it, as the picture and the arrow at the end do.
+    void mousePressEvent(QMouseEvent* event) override;
+    void mouseReleaseEvent(QMouseEvent* event) override;
+    /// A double click opens it once, not open and closed again.
+    void mouseDoubleClickEvent(QMouseEvent* event) override;
 
 private:
     void buildWho();
@@ -97,6 +103,7 @@ private:
     int m_wheelRest = 0;
     bool m_nowPlayingOpen = false;
     bool m_equalizerOpen = false;
+    bool m_pressed = false;
 
     QWidget* m_who;
     tk::ui::IconTile* m_idleTile = nullptr;
