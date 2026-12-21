@@ -708,6 +708,30 @@ private Q_SLOTS:
         QCOMPARE(w.window.currentPlace(), int(MainWindow::Home));
     }
 
+    // A click on a part that a narrower window then folds away passes the focus on by itself:
+    // no ring may show anywhere, with no key pressed (owner, 2026-12-21: a ring on the rail).
+    void noRingWithoutTheKeyboard()
+    {
+        Window w;
+        w.window.activateWindow();
+        QVERIFY(QTest::qWaitForWindowActive(&w.window));
+        w.window.openPlace(MainWindow::NowPlaying);
+        QCoreApplication::processEvents();
+        auto* choice = w.window.findChild<QWidget*>(u"visualizerChoice"_s);
+        QVERIFY(choice != nullptr && choice->isVisible());
+        QWindow* window = w.window.windowHandle();
+        QTest::mouseClick(window, Qt::LeftButton, {}, choice->mapTo(&w.window, choice->rect().center()));
+        QCoreApplication::processEvents();
+        for (int i = 0; i < 3; ++i) {
+            w.window.resize(760, 560);
+            QCoreApplication::processEvents();
+        }
+        QTRY_VERIFY(!choice->isVisible());
+        QWidget* focused = QApplication::focusWidget();
+        QVERIFY2(focused == nullptr || !tk::ui::showsFocusRing(focused),
+                 qPrintable(u"a ring on %1 with no key pressed"_s.arg(focused != nullptr ? focused->objectName() : QString())));
+    }
+
     void steppingWithoutFavouritesSaysWhy()
     {
         Window w;
