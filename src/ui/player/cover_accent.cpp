@@ -9,8 +9,10 @@
 
 #include <algorithm>
 #include <array>
-#include <iterator>
+#include <cmath>
 #include <cstdlib>
+#include <iterator>
+#include <numbers>
 
 namespace radiobox::ui::player {
 
@@ -25,6 +27,11 @@ constexpr qreal kVividShare = 0.0075;
 constexpr float kVividSaturation = 0.45F;
 constexpr float kVividValue = 0.35F;
 constexpr int kHueBins = 36;
+/// A muted picture has a tint of its own when its pixels are this colourful on average
+/// (saturation times value: a sage green cover 0.09, a black and white one 0.00 to 0.01) ...
+constexpr qreal kTintEnough = 0.05;
+/// ... and its colours lean this much one way round the wheel (1: all one hue).
+constexpr qreal kTintOneHue = 0.6;
 /// The player's brand from a hue: a colour strong enough to fill the main parts in the light
 /// theme, and a lighter one for the dark, as the eight accent colours have.
 constexpr float kSaturation = 0.70F;
@@ -94,6 +101,11 @@ std::optional<int> CoverAccent::hueOf(const QImage& picture)
     std::array<qreal, kHueBins> bins{};
     int counted = 0;
     int vivid = 0;
+    // The whole picture's tint, as the backdrop reads it: hues round the wheel, each pixel weighed
+    // by how colourful it is.
+    qreal tintX = 0;
+    qreal tintY = 0;
+    qreal tintWeight = 0;
     for (int y = 0; y < straight.height(); ++y) {
         for (int x = 0; x < straight.width(); ++x) {
             const QColor c = straight.pixelColor(x, y);
@@ -105,7 +117,15 @@ std::optional<int> CoverAccent::hueOf(const QImage& picture)
             float saturation = 0;
             float value = 0;
             c.getHsvF(&hue, &saturation, &value);
-            if (hue < 0 || saturation < kVividSaturation || value < kVividValue) {
+            if (hue < 0) {
+                continue;
+            }
+            const qreal weight = static_cast<qreal>(saturation) * static_cast<qreal>(value);
+            const qreal angle = static_cast<qreal>(hue) * 2 * std::numbers::pi;
+            tintX += weight * std::cos(angle);
+            tintY += weight * std::sin(angle);
+            tintWeight += weight;
+            if (saturation < kVividSaturation || value < kVividValue) {
                 continue;
             }
             ++vivid;
@@ -113,8 +133,20 @@ std::optional<int> CoverAccent::hueOf(const QImage& picture)
             bins.at(bin) += static_cast<qreal>(saturation * value);
         }
     }
-    if (counted == 0 || vivid < std::max(1.0, kVividShare * counted)) {
+    if (counted == 0) {
         return std::nullopt;
+    }
+    if (vivid < std::max(1.0, kVividShare * counted)) {
+        // Muted all over, in one hue (a sage green, a sepia): that hue, as the backdrop takes it,
+        // so the window and its accent come from one picture (owner, 2026-12-21: blue bars, from
+        // the station's logo, under a green cover and a green backdrop). A picture with next to
+        // no colour, or with colours that cancel out, has none.
+        const qreal length = std::hypot(tintX, tintY);
+        if (tintWeight / counted < kTintEnough || length < kTintOneHue * tintWeight) {
+            return std::nullopt;
+        }
+        const qreal turns = std::atan2(tintY, tintX) / (2 * std::numbers::pi);
+        return static_cast<int>(std::lround((turns < 0 ? turns + 1 : turns) * kTurn)) % kTurn;
     }
     const auto top = static_cast<int>(std::distance(bins.begin(), std::ranges::max_element(bins)));
     return (top * kTurn / kHueBins) + (kTurn / kHueBins / 2);

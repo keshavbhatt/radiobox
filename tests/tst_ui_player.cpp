@@ -1053,6 +1053,18 @@ private Q_SLOTS:
         const std::optional<int> title = player::CoverAccent::hueOf(brown);
         QVERIFY(title.has_value());
         QVERIFY2(*title < 20 || *title > 345, qPrintable(QString::number(*title)));
+        // A muted cover in one hue (the owner's sage green "Oak", 2026-12-21): that hue, as the
+        // backdrop takes it, not the station's.
+        QImage sage(64, 64, QImage::Format_RGB32);
+        sage.fill(QColor(116, 134, 106));
+        for (int y = 0; y < 20; ++y) {
+            for (int x = 0; x < 64; ++x) {
+                sage.setPixelColor(x, y, QColor(238, 240, 236));
+            }
+        }
+        const std::optional<int> green = player::CoverAccent::hueOf(sage);
+        QVERIFY(green.has_value());
+        QVERIFY2(*green > 80 && *green < 130, qPrintable(QString::number(*green)));
         // A speck of colour is no title: a black and white cover with a few coloured pixels stays
         // without a colour of its own.
         QImage speck(64, 64, QImage::Format_RGB32);
