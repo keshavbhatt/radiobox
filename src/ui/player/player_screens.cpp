@@ -1,5 +1,6 @@
 #include "ui/player/player_screens.h"
 
+#include "tk/ui/surfaces.h"
 #include "tk/ui/overlays.h"
 #include "tk/ui/style.h"
 #include "ui/model/player_tools.h"
@@ -180,8 +181,13 @@ NowPlayingPage* PlayerScreens::nowPlaying(QWidget* pages)
 void PlayerScreens::wireBar()
 {
     PlayingBar* bar = m_window.playingBar();
-    // The bar is in the cover's colour while Now playing is open over it (setNowPlayingOpen).
+    // The bar is in the cover's colour while Now playing is open over it (setNowPlayingOpen),
+    // and so is the app's tile at the top of the side rail (owner, 2026-12-21).
     m_accent->addScope(bar, false);
+    m_railTile = m_window.rail()->findChild<QWidget*>(u"railBrand"_s);
+    if (QWidget* tile = m_railTile.data()) {
+        m_accent->addScope(tile, false);
+    }
     connect(bar, &PlayingBar::equalizerRequested, this, [this] {
         if (m_equalizer != nullptr) {
             m_equalizer->close();
@@ -207,6 +213,9 @@ void PlayerScreens::wireBar()
 void PlayerScreens::setNowPlayingOpen(bool open)
 {
     m_accent->setActive(m_window.playingBar(), open);
+    if (QWidget* tile = m_railTile.data()) {
+        m_accent->setActive(tile, open);
+    }
 }
 
 void PlayerScreens::showState()

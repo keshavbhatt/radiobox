@@ -960,7 +960,12 @@ private Q_SLOTS:
         QVERIFY2(near(hueOf(blue), 225), qPrintable(blue.name()));
         QCOMPARE(tk::ui::tokens(w.page().visualizer()).accent, blue);
         QCOMPARE(tk::ui::tokens(bar).accent, blue);
-        // The rail and the top bar keep the app's.
+        // So does the app's tile at the top of the rail (owner, 2026-12-21); the rest of the rail
+        // and the top bar keep the app's.
+        auto* tile = w.window.rail()->findChild<QWidget*>(u"railBrand"_s);
+        QVERIFY(tile != nullptr);
+        QCOMPARE(tk::ui::tokens(tile).accent, blue);
+        QCOMPARE(tk::ui::tokens(w.window.rail()).accent, app);
         QCOMPARE(tk::ui::tokens(w.window.topBar()).accent, app);
         // Its links and main buttons read on the page: the kit works the family out as for the app.
         QVERIFY(tk::ui::contrast(tk::ui::tokens(&w.page()).link, tk::ui::tokens().bg) >= 4.5);
@@ -980,8 +985,10 @@ private Q_SLOTS:
         w.window.openPlace(MainWindow::Home);
         QCoreApplication::processEvents();
         QCOMPARE(tk::ui::tokens(bar).accent, app);
+        QCOMPARE(tk::ui::tokens(tile).accent, app);
         w.openNowPlaying();
         QVERIFY(tk::ui::tokens(bar).accent != app);
+        QVERIFY(tk::ui::tokens(tile).accent != app);
 
         // Turned off: the app's accent everywhere, and a change of the app's accent reaches it.
         accent->setEnabled(false);

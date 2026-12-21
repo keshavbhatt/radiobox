@@ -54,8 +54,8 @@ enum class Option
     Accent,
     /// Now playing takes the colours of the song's cover behind the page.
     CoverColours,
-    /// Now playing, the playing bar under it and the small player take their accent from the
-    /// song's cover.
+    /// Now playing, the playing bar under it, the app's tile at the top of the rail and the small
+    /// player take their accent from the song's cover.
     CoverAccent,
 };
 

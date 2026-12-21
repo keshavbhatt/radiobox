@@ -67,7 +67,7 @@ tk::ui::SettingsSheet* settingsSheet(QWidget* parent, const SettingsContext& con
         // 2026-12-21, mocks/cover-accent.html).
         tk::ui::Switch* accent = settings::addOptionSwitch(
             appearance->sections().first(), *options, model::Option::CoverAccent, tr("Player in the cover's colours"),
-            tr("Now playing, the playing bar under it and the small player take their colour from the song's cover, "
+            tr("Now playing, the playing bar under it, the Radiobox icon at the top of the side panel and the small player take their colour from the song's cover, "
                "or the station's picture. The rest of the app keeps the accent above."));
         accent->setObjectName(u"coverAccent"_s);
     }

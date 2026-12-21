@@ -334,7 +334,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Now playing, the playing bar under it and the small player take their colour from the song&apos;s cover, or the station&apos;s picture. The rest of the app keeps the accent above.</source>
+        <source>Now playing, the playing bar under it, the Radiobox icon at the top of the side panel and the small player take their colour from the song&apos;s cover, or the station&apos;s picture. The rest of the app keeps the accent above.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

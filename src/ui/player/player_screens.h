@@ -92,6 +92,8 @@ private:
     std::unique_ptr<VisualizerFeed> m_feed;
     NowPlayingPage* m_nowPlaying = nullptr;
     CoverAccent* m_accent = nullptr;
+    /// The app's tile at the top of the side rail: in the cover's colour with the bar.
+    QPointer<QWidget> m_railTile;
     FullVisualizer* m_full = nullptr;
     QPointer<EqualizerPanel> m_equalizer;
     QPointer<QMenu> m_sleepMenu;
