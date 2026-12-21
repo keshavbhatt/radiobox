@@ -2,6 +2,7 @@
 
 #include "tk/ui/style.h"
 #include "tk/ui/tokens.h"
+#include "ui/parts/picture_hue.h"
 #include "ui/parts/station_art.h"
 
 #include <QImageReader>
@@ -11,7 +12,6 @@
 
 #include <algorithm>
 #include <cmath>
-#include <numbers>
 
 using namespace Qt::StringLiterals;
 
@@ -19,11 +19,11 @@ namespace radiobox::ui::player {
 
 namespace {
 
-/// The picture is read this small for its colours: enough for two hues, quick to read.
-constexpr int kSample = 32;
-/// Two hues closer than this are one: the second light then takes the hue beside it, as drawn.
-constexpr qreal kSameHue = 0.03;
-constexpr qreal kHueBeside = 50.0 / 360.0;
+/// The picture is read at this side for its colours.
+constexpr int kSample = kPictureHueSide;
+/// A picture with one hue only: the second light takes the hue beside it, as drawn.
+constexpr int kHueBeside = 50;
+constexpr int kTurn = 360;
 /// A picture whose colours weigh this much on average (saturation times value) is fully colourful.
 constexpr qreal kFullColour = 0.4;
 
@@ -49,12 +49,6 @@ constexpr Recipe kLight{0.40, 0.95, 0.70, 0.82, 0.60, 0.87, 0.20, 0.60};
 constexpr int kSettleMs = 150;
 /// Where the middle stop of the ground over it is, from the top.
 constexpr qreal kVeilMiddleAt = 0.55;
-
-qreal hueOf(qreal x, qreal y)
-{
-    const qreal turn = std::atan2(y, x) / (2 * std::numbers::pi);
-    return turn < 0 ? turn + 1 : turn;
-}
 
 QColor hsl(qreal hue, qreal saturation, qreal lightness)
 {
@@ -172,57 +166,18 @@ void NowBackdrop::setArt(const model::Station& station, const model::Song& song,
 
 NowBackdrop::Colours NowBackdrop::coloursOf(const QImage& picture)
 {
-    // Hues averaged round the colour wheel, each pixel weighed by how colourful and how light it
-    // is, so a grey or a dark corner says little; the left half gives the first, the right half
-    // the second, as the lights stand in the backdrop.
-    qreal leftX = 0;
-    qreal leftY = 0;
-    qreal leftWeight = 0;
-    qreal rightX = 0;
-    qreal rightY = 0;
-    qreal rightWeight = 0;
-    int counted = 0;
-    const QImage straight = picture.convertToFormat(QImage::Format_ARGB32);
-    for (int y = 0; y < straight.height(); ++y) {
-        for (int x = 0; x < straight.width(); ++x) {
-            const QColor c = straight.pixelColor(x, y);
-            if (c.alpha() < 128) {
-                continue;
-            }
-            ++counted;
-            float hue = 0;
-            float saturation = 0;
-            float value = 0;
-            c.getHsvF(&hue, &saturation, &value);
-            if (hue < 0) {
-                continue;
-            }
-            const qreal weight = static_cast<qreal>(saturation) * static_cast<qreal>(value);
-            const qreal angle = static_cast<qreal>(hue) * 2 * std::numbers::pi;
-            if (x < straight.width() / 2) {
-                leftX += weight * std::cos(angle);
-                leftY += weight * std::sin(angle);
-                leftWeight += weight;
-            } else {
-                rightX += weight * std::cos(angle);
-                rightY += weight * std::sin(angle);
-                rightWeight += weight;
-            }
-        }
-    }
+    // The formula the player's accent reads too (pictureHues), so the two always agree: the
+    // first light in the picture's hue, the second in its second hue or the hue beside it.
+    const PictureHues hues = pictureHues(picture);
     Colours out;
-    if (counted == 0 || leftWeight + rightWeight <= 0) {
+    if (!hues.first) {
         return out;
     }
-    out.colourful = std::clamp((leftWeight + rightWeight) / counted / kFullColour, 0.0, 1.0);
-    const qreal all = hueOf(leftX + rightX, leftY + rightY);
-    out.first = leftWeight > 0 ? hueOf(leftX, leftY) : all;
-    out.second = rightWeight > 0 ? hueOf(rightX, rightY) : all;
-    qreal apart = std::abs(out.first - out.second);
-    apart = std::min(apart, 1 - apart);
-    if (apart < kSameHue) {
-        out.second = std::fmod(out.first + kHueBeside, 1.0);
-    }
+    out.colourful = std::clamp(hues.colourful / kFullColour, 0.0, 1.0);
+    const int first = *hues.first;
+    const int second = hues.second.value_or((first + kHueBeside) % kTurn);
+    out.first = first / static_cast<qreal>(kTurn);
+    out.second = second / static_cast<qreal>(kTurn);
     return out;
 }
 

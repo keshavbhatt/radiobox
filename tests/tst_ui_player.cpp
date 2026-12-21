@@ -1072,6 +1072,27 @@ private Q_SLOTS:
         speck.setPixelColor(5, 5, QColor(30, 90, 230));
         speck.setPixelColor(6, 5, QColor(30, 90, 230));
         QVERIFY(!player::CoverAccent::hueOf(speck).has_value());
+        // One blue word on a black and white cover (the owner's "Imagine"): the word's colour.
+        QImage word = speck;
+        for (int y = 40; y < 43; ++y) {
+            for (int x = 20; x < 26; ++x) {
+                word.setPixelColor(x, y, QColor(30, 150, 220));
+            }
+        }
+        const std::optional<int> blue = player::CoverAccent::hueOf(word);
+        QVERIFY(blue.has_value());
+        QVERIFY2(*blue > 185 && *blue < 215, qPrintable(QString::number(*blue)));
+        // The backdrop reads every one of them the same way: its first light in the accent's
+        // hue, and none for a picture that gives no hue.
+        for (const QImage& picture : {grey, mostlyRed, brown, sage, speck, word}) {
+            const std::optional<int> accentHue = player::CoverAccent::hueOf(picture);
+            const player::NowBackdrop::Colours colours = player::NowBackdrop::coloursOf(picture);
+            if (!accentHue) {
+                QCOMPARE(colours.colourful, 0.0);
+                continue;
+            }
+            QCOMPARE(qRound(colours.first * 360), *accentHue);
+        }
         // The brand of any hue gives an accent that reads in both themes.
         for (int h = 0; h < 360; h += 15) {
             const tk::ui::Brand brand = player::CoverAccent::brandOf(h);

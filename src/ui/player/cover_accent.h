@@ -47,7 +47,7 @@ public:
 
     /// The hue the player is in, in degrees, or none for the app's accent.
     [[nodiscard]] std::optional<int> hue() const { return m_hue; }
-    /// The hue a picture gives: the one covering most of it, or none for a grey picture.
+    /// The hue a picture gives (pictureHues: its vivid parts count most), or none for a grey one.
     [[nodiscard]] static std::optional<int> hueOf(const QImage& picture);
     /// The brand a hue gives the player: a colour of that hue, light and strong enough for the
     /// kit to work out an accent that reads in both themes.

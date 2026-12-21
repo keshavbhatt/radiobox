@@ -81,6 +81,8 @@ qt_add_library(radiobox_ui STATIC
     parts/rows.h
     parts/shelf.cpp
     parts/shelf.h
+    parts/picture_hue.cpp
+    parts/picture_hue.h
     parts/station_art.cpp
     parts/station_art.h
     parts/station_card.cpp
