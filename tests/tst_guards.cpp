@@ -490,6 +490,48 @@ private Q_SLOTS:
         QVERIFY2(showsFocusRing(folding), "no ring after an arrow key");
     }
 
+    // A sheet closed with Esc gives its opener the ring back only if it showed one as the sheet
+    // opened: clicked, then Esc, it shows none (Radiobox, owner, 2026-12-21: a ring on the rail's
+    // Settings after its sheet closed); reached by Tab, it does.
+    void aSheetGivesTheRingBackOnlyWhereItWas()
+    {
+        QWidget window;
+        window.resize(640, 480);
+        auto* column = new QVBoxLayout(&window);
+        auto* first = new QPushButton(u"First"_s, &window);
+        auto* opener = new QPushButton(u"Settings"_s, &window);
+        column->addWidget(first);
+        column->addWidget(opener);
+        window.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&window));
+        window.activateWindow();
+        QVERIFY(QTest::qWaitForWindowActive(&window));
+        const auto openAndEscape = [&window] {
+            auto* sheet = new Sheet(u"Settings"_s, &window);
+            sheet->open(&window);
+            QTRY_VERIFY(sheet->isOpen());
+            bool closed = false;
+            QObject::connect(sheet, &Sheet::closed, &window, [&closed] { closed = true; });
+            QTest::keyClick(QApplication::focusWidget(), Qt::Key_Escape);
+            QTRY_VERIFY(closed);
+        };
+
+        QTest::mouseClick(opener, Qt::LeftButton);
+        QTRY_VERIFY(opener->hasFocus());
+        openAndEscape();
+        QTRY_VERIFY(opener->hasFocus());
+        QVERIFY2(!showsFocusRing(opener), "a ring on a clicked opener after Esc closed its sheet");
+
+        first->setFocus(Qt::MouseFocusReason);
+        QTRY_VERIFY(first->hasFocus());
+        QTest::keyClick(first, Qt::Key_Tab);
+        QTRY_VERIFY(opener->hasFocus());
+        QVERIFY(showsFocusRing(opener));
+        openAndEscape();
+        QTRY_VERIFY(opener->hasFocus());
+        QVERIFY2(showsFocusRing(opener), "no ring on an opener reached by Tab after Esc closed its sheet");
+    }
+
     // Esc closes only what is on top: an open sheet, or the text in a search field, before a
     // window-wide Esc shortcut (a page's Back) is used (Radiobox, owner, 2026-12-21: Esc on What's
     // new also left Now playing behind it).

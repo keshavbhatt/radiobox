@@ -2,6 +2,8 @@
 
 ## 0.2.0 (unreleased)
 
+- A sheet closed from the keyboard gives the part that opened it its focus ring back only if
+  that part showed one when the sheet opened: a button clicked, then Esc, shows no ring.
 - A part of a window can have an accent of its own: `setScopedBrand(scope, brand)` makes the
   widgets in `scope` draw their accent, links, main buttons, switches, toned icons and busy
   rings from `brand`, worked out for the theme and mood as the app's brand is, while the rest of

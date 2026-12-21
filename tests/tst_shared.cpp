@@ -1386,7 +1386,10 @@ private Q_SLOTS:
         Sheet* sheet = open();
         QTest::keyClick(QApplication::focusWidget(), Qt::Key_Escape);
         QTRY_VERIFY(opener->hasFocus());
-        QVERIFY2(showsFocusRing(opener), "closed by a key, the opener shows its ring");
+        // Closed by a key, the opener shows its ring only where it showed one before: given the
+        // focus without one here, it gets none (Radiobox, owner, 2026-12-21; the case with a ring
+        // is aSheetGivesTheRingBackOnlyWhereItWas in tst_guards).
+        QVERIFY2(!showsFocusRing(opener), "closed by a key, an opener that showed no ring shows none");
         delete sheet;
 
         sheet = open();

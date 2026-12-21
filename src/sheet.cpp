@@ -666,6 +666,7 @@ void Sheet::open(QWidget* window)
     // A control of this sheet is never where the keyboard goes back to.
     QWidget* focused = QApplication::focusWidget();
     m_opener = (focused != nullptr && (focused == this || isAncestorOf(focused))) ? nullptr : focused;
+    m_openerRing = m_opener != nullptr && showsFocusRing(m_opener);
     auto* scrim = new Scrim(window, this);
     m_scrim = scrim;
     setParent(scrim);
@@ -736,6 +737,7 @@ void Sheet::openOver(Sheet* under)
     m_under = under;
     open(below->parentWidget());
     m_opener = opener;
+    m_openerRing = opener != nullptr && showsFocusRing(opener);
 }
 
 Sheet* Sheet::under() const
@@ -763,8 +765,11 @@ void Sheet::finish(bool wasAccepted)
     }
     restoreUnder();
     if (m_opener) {
-        // Closed from the keyboard, the part it goes back to shows where it is.
-        m_opener->setFocus(internal::keyboardWasLast() ? Qt::ShortcutFocusReason : Qt::OtherFocusReason);
+        // Closed from the keyboard, the part it goes back to shows where it is, when it showed it
+        // as the sheet opened: a button clicked, then Esc, gets no ring (Radiobox, owner,
+        // 2026-12-21: a ring on the rail's Settings after its sheet closed).
+        const bool ring = m_openerRing && internal::keyboardWasLast();
+        m_opener->setFocus(ring ? Qt::ShortcutFocusReason : Qt::OtherFocusReason);
     }
     if (wasAccepted) {
         Q_EMIT accepted();
