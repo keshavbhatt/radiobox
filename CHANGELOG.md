@@ -2,6 +2,8 @@
 
 ## 0.2.0 (unreleased)
 
+- The rail's app tile is named `railBrand` and draws with `tokens(widget)`, so an app can give it
+  an accent of its own with `setScopedBrand`.
 - A sheet closed from the keyboard gives the part that opened it its focus ring back only if
   that part showed one when the sheet opened: a button clicked, then Esc, shows no ring.
 - A part of a window can have an accent of its own: `setScopedBrand(scope, brand)` makes the

@@ -812,6 +812,30 @@ private Q_SLOTS:
 
     // A part of a window in an accent of its own (a player in its song's colours): the widgets in
     // it draw with it, those beside it keep the app's, and an invalid colour gives the app's back.
+    // The rail's app tile can take an accent of its own (Radiobox, owner, 2026-12-21: the tile
+    // in the song's cover colours beside Now playing).
+    void theRailsTileTakesAScopedAccent()
+    {
+        Rail rail(u"App"_s, u"radio"_s);
+        rail.resize(rail.sizeHint().expandedTo(QSize(scaled(200), scaled(300))));
+        rail.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&rail));
+        auto* tile = rail.findChild<QWidget*>(u"railBrand"_s);
+        QVERIFY(tile != nullptr);
+        const auto tileColour = [tile] {
+            const QImage image = tile->grab().toImage();
+            // Just inside the tile's top left corner, past its rounding.
+            return image.pixelColor(QPoint(scaled(16), scaled(10)) * image.devicePixelRatio());
+        };
+        QCOMPARE(tileColour().rgb(), tokens().accentStrong.rgb());
+        const Brand green{QColor(0x2A, 0x8C, 0x4E), QColor(0x57, 0xE3, 0x89), {}, {}};
+        setScopedBrand(tile, green);
+        QCOMPARE(tileColour().rgb(), tokens(tile).accentStrong.rgb());
+        QVERIFY(tokens(tile).accentStrong != tokens().accentStrong);
+        setScopedBrand(tile, Brand{});
+        QCOMPARE(tileColour().rgb(), tokens().accentStrong.rgb());
+    }
+
     void aScopeDrawsInItsOwnAccent()
     {
         QWidget window;
