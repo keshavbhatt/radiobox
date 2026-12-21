@@ -45,12 +45,14 @@ public:
     qint64 addSong(qint64 stationId, const QString& stationName, const QString& artist, const QString& title,
                    const QDateTime& when = QDateTime::currentDateTimeUtc());
     /// Newest first; every word of `search` must be in the artist, title or station name, case
-    /// and accents ignored.
+    /// and accents ignored; with `stationId` (a library id), only that station's songs.
     [[nodiscard]] QList<SongPlay> songs(const QString& search = {}, const QDateTime& since = {},
-                                        int limit = 500, int offset = 0) const;
-    [[nodiscard]] int songCount(const QString& search = {}, const QDateTime& since = {}) const;
+                                        int limit = 500, int offset = 0, qint64 stationId = 0) const;
+    [[nodiscard]] int songCount(const QString& search = {}, const QDateTime& since = {},
+                                qint64 stationId = 0) const;
     /// When each song songs() finds was played, newest first, in seconds since 1970 (UTC).
-    [[nodiscard]] QList<qint64> songTimes(const QString& search = {}, const QDateTime& since = {}) const;
+    [[nodiscard]] QList<qint64> songTimes(const QString& search = {}, const QDateTime& since = {},
+                                          qint64 stationId = 0) const;
     bool clearSongs();
     /// "Keep songs for": forgets songs played before `before`.
     int forgetSongsBefore(const QDateTime& before);

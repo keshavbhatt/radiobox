@@ -77,8 +77,9 @@ public:
     ui::model::TransferResult exportFavourites(const QString& folderId, ui::model::ExportFormat format,
                                                const QString& path) override;
     ui::model::TransferResult backUp(const QString& path) override;
-    [[nodiscard]] QList<ui::model::SongPlay> songHistory(const QString& search = {}) const override;
-    [[nodiscard]] int songHistoryCount(const QString& search = {}) const override;
+    [[nodiscard]] QList<ui::model::SongPlay> songHistory(const QString& search = {},
+                                                         const QString& stationId = {}) const override;
+    [[nodiscard]] int songHistoryCount(const QString& search = {}, const QString& stationId = {}) const override;
     [[nodiscard]] QString coverFile(const ui::model::Song& song) const override;
     /// Where song covers are saved (SongArtwork::setCacheFolder()), for History's pictures.
     void setCoverFolder(const QString& folder) { m_coverFolder = folder; }
@@ -86,9 +87,11 @@ public:
     [[nodiscard]] int stationHistoryCount() const override;
     void clearSongHistory() override;
     void clearStationHistory() override;
-    ui::model::TransferResult exportSongs(const QString& path, bool csv, const QString& search) override;
-    quint64 requestHistoryDays(bool songs, const QString& search) override;
-    quint64 requestHistoryPage(bool songs, const QString& search, int offset, int count) override;
+    ui::model::TransferResult exportSongs(const QString& path, bool csv, const QString& search,
+                                          const QString& stationId = {}) override;
+    quint64 requestHistoryDays(bool songs, const QString& search, const QString& stationId = {}) override;
+    quint64 requestHistoryPage(bool songs, const QString& search, int offset, int count,
+                               const QString& stationId = {}) override;
     /// The songs as exportSongs() writes them.
     [[nodiscard]] static QByteArray songsText(const QList<ui::model::SongPlay>& songs, bool csv);
     /// The library's own picture folder: a picture chosen for a station is copied there, a
@@ -101,6 +104,8 @@ public:
     qint64 remember(const ui::model::Station& station);
     /// The library's id of the station when it is kept, else 0.
     [[nodiscard]] qint64 libraryId(const QString& stationId) const;
+    /// The library id History's songs are narrowed to: 0 for every station, -1 for one not kept.
+    [[nodiscard]] qint64 historyStation(const QString& stationId) const;
     /// The station as the directory lists it, else as the library keeps it.
     [[nodiscard]] std::optional<services::catalogue::Station> serviceStation(const QString& stationId) const;
     [[nodiscard]] services::library::Library& library() const { return m_library; }

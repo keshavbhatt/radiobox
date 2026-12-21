@@ -440,6 +440,7 @@ void SongRow::setSong(const model::Song& song, const Options& options)
     }
     if (m_station != nullptr) {
         m_station->setText(options.station);
+        m_station->setVisible(options.stationColumn);
     }
     if (m_time != nullptr) {
         m_time->setText(options.time);

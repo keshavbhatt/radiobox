@@ -212,6 +212,13 @@ private Q_SLOTS:
         QCOMPARE(history.songs().first().title, u"News at ten"_s);
         QCOMPARE(history.songs(u"ines tram"_s).value(0).artist, u"Inès Morel"_s);
         QCOMPARE(history.songCount(u"jazz cellar"_s), 2);
+        // One station's songs (Now playing's Show all), with a search among them too.
+        QCOMPARE(history.songCount({}, {}, jazz), 2);
+        QCOMPARE(history.songCount({}, {}, news), 1);
+        QCOMPARE(history.songs({}, {}, 500, 0, jazz).value(0).title, u"Night Tram"_s);
+        QCOMPARE(history.songTimes({}, {}, jazz).size(), 2);
+        QCOMPARE(history.songCount(u"news"_s, {}, jazz), 0);
+        QCOMPARE(history.songCount({}, {}, -1), 0);
         QCOMPARE(history.forgetSongsBefore(t0.addSecs(300)), 1);
         QCOMPARE(history.songCount(), 2);
         // Played stations stay in the library while the history needs them.

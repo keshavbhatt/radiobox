@@ -16,6 +16,7 @@
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QLineEdit>
+#include <QFontMetrics>
 #include <QLocale>
 #include <QMenu>
 #include <QPushButton>
@@ -35,6 +36,8 @@ constexpr int kReadingAfterMs = 300;
 
 /// The search field in the head, at the base text size, as the mock draws it.
 constexpr int kSearchWide = 220;
+/// The station's name on the button that shows every station's songs again, at most this wide.
+constexpr int kStationNameWide = 200;
 /// The kinds of rows: the first day's heading, the other days' (with the room between days),
 /// a song and a station.
 enum Kind : std::uint8_t
@@ -82,6 +85,8 @@ HistoryPage::HistoryPage(model::Library& library, model::Player& player, QWidget
                                      tr("Radiobox keeps the stations you play, so you can go back to one. The list "
                                         "stays on this computer."),
                                      EmptyKind::Neutral, widget()))
+    , m_stationButton(button({}, tk::ui::Kind::Default, Size::Small, u"radio"_s, widget()))
+    , m_nothingHolder(new QWidget(widget()))
 {
     setObjectName(u"historyPage"_s);
     m_search->setFixedWidth(scaled(kSearchWide));
@@ -106,7 +111,17 @@ HistoryPage::HistoryPage(model::Library& library, model::Player& player, QWidget
     auto* bar = new QHBoxLayout;
     bar->setContentsMargins(Shelf::bleed(), 0, Shelf::bleed(), 0);
     bar->addWidget(m_views);
+    bar->addWidget(m_stationButton);
     bar->addStretch(1);
+    // The songs of one station (Now playing's Show all): its name, and an x to show every station's.
+    m_stationButton->setObjectName(u"historyStation"_s);
+    m_stationButton->setProperty("trail", u"x"_s);
+    m_stationButton->setToolTip(plainTip(tr("Show the songs of every station")));
+    m_stationButton->hide();
+    connect(m_stationButton, &QPushButton::clicked, this, [this] { showStation({}); });
+    auto* nothing = new QVBoxLayout(m_nothingHolder);
+    nothing->setContentsMargins(0, 0, 0, 0);
+    m_nothingHolder->hide();
     m_views->setAccessibleName(tr("Show"));
     connect(m_views, &SegmentBox::currentChanged, this,
             [this](int index) { setView(index == 0 ? View::Stations : View::Songs); });
@@ -126,6 +141,7 @@ HistoryPage::HistoryPage(model::Library& library, model::Player& player, QWidget
     body()->addWidget(m_list);
     body()->addWidget(m_empty, 1);
     body()->addWidget(m_emptyStations, 1);
+    body()->addWidget(m_nothingHolder, 1);
     body()->addStretch(0);
 
     connect(&m_library, &model::Library::historyDaysAnswered, this, &HistoryPage::takeDays);
@@ -179,10 +195,44 @@ void HistoryPage::setView(View view)
     m_view = view;
     m_views->setCurrent(view == View::Stations ? 0 : 1);
     m_search->clear();
-    m_search->setPlaceholderText(view == View::Songs ? tr("Search songs") : tr("Search stations"));
+    if (view == View::Stations) {
+        // The stations played are every station's: the narrowing ends here.
+        m_station = {};
+        m_stationButton->hide();
+    }
+    m_search->setPlaceholderText(view == View::Stations ? tr("Search stations")
+                                 : m_station.isValid()  ? tr("Search these songs")
+                                                        : tr("Search songs"));
     m_searchButton->setToolTip(tk::ui::plainTip(m_search->placeholderText()));
     rebuild();
     Q_EMIT viewChanged(view);
+}
+
+void HistoryPage::showStation(const model::Station& station)
+{
+    const bool same = station.id == m_station.id;
+    m_station = station.isValid() ? station : model::Station{};
+    if (m_station.isValid()) {
+        const QFontMetrics metrics(m_stationButton->font());
+        m_stationButton->setText(metrics.elidedText(m_station.name, Qt::ElideRight, scaled(kStationNameWide)));
+        m_stationButton->setAccessibleName(tr("Songs from %1: show every station's").arg(m_station.name));
+    }
+    m_stationButton->setVisible(m_station.isValid());
+    if (m_view != View::Songs) {
+        // Songs, read once, narrowed.
+        setView(View::Songs);
+        return;
+    }
+    // Opened again for the station: from the start. Every station's again: the words stay, so the
+    // search looks among them all.
+    if (m_station.isValid()) {
+        m_search->clear();
+    }
+    m_search->setPlaceholderText(m_station.isValid() ? tr("Search these songs") : tr("Search songs"));
+    m_searchButton->setToolTip(tk::ui::plainTip(m_search->placeholderText()));
+    if (!same || m_station.isValid()) {
+        rebuild();
+    }
 }
 
 QString HistoryPage::dayText(const QDate& day, const QDate& today)
@@ -218,7 +268,7 @@ void HistoryPage::rebuild()
     // The list shown stays until the new one can be shown: its days, and the plays in sight.
     m_next.reset();
     m_nextWaiting.clear();
-    m_daysTicket = m_library.requestHistoryDays(songs, search);
+    m_daysTicket = m_library.requestHistoryDays(songs, search, songs ? m_station.id : QString());
 }
 
 void HistoryPage::takeDays(quint64 ticket, const QList<model::HistoryDay>& days)
@@ -229,6 +279,7 @@ void HistoryPage::takeDays(quint64 ticket, const QList<model::HistoryDay>& days)
     Shown next;
     next.songs = m_view == View::Songs;
     next.search = m_search->text().trimmed();
+    next.station = next.songs ? m_station.id : QString();
     const QDate today = QDate::currentDate();
     for (const model::HistoryDay& day : days) {
         next.entries.append({next.entries.isEmpty() ? kFirstDay : kDay, -1, dayText(day.day, today)});
@@ -241,7 +292,8 @@ void HistoryPage::takeDays(quint64 ticket, const QList<model::HistoryDay>& days)
     const QList<int> inSight = m_rows->rowsInSight().keys();
     int first = 0;
     int last = std::min(m_next->count, kPage) - 1;
-    if (m_known && m_shown.songs == m_next->songs && m_shown.search == m_next->search && !inSight.isEmpty()) {
+    if (m_known && m_shown.songs == m_next->songs && m_shown.search == m_next->search &&
+        m_shown.station == m_next->station && !inSight.isEmpty()) {
         first = std::max(0, m_shown.entries.value(inSight.constFirst()).item);
         last = std::max(first, m_shown.entries.value(inSight.constLast()).item);
     }
@@ -260,7 +312,7 @@ void HistoryPage::askPage(Shown& shown, int page)
         return;
     }
     shown.pagesAsked.insert(page);
-    const quint64 ticket = m_library.requestHistoryPage(shown.songs, shown.search, page * kPage, kPage);
+    const quint64 ticket = m_library.requestHistoryPage(shown.songs, shown.search, page * kPage, kPage, shown.station);
     m_pageTickets.insert(ticket, {page, &shown != &m_shown});
 }
 
@@ -318,10 +370,16 @@ void HistoryPage::swapIn()
     m_reading->hide();
     m_rows->setCount(static_cast<int>(m_shown.entries.size()));
     showCount();
-    const bool none = m_shown.entries.isEmpty() && m_shown.search.isEmpty();
+    const bool none = m_shown.entries.isEmpty() && m_shown.search.isEmpty() && m_shown.station.isEmpty();
+    const bool nothing = m_shown.entries.isEmpty() && !none;
     m_empty->setVisible(none && m_shown.songs);
     m_emptyStations->setVisible(none && !m_shown.songs);
-    m_list->setVisible(!none);
+    m_list->setVisible(!none && !nothing);
+    if (nothing) {
+        showNothingFound();
+    } else {
+        m_nothingHolder->hide();
+    }
     // With nothing kept there is nothing to search, save or clear.
     m_none = none;
     const bool songs = m_shown.songs;
@@ -333,13 +391,56 @@ void HistoryPage::swapIn()
 
 QString HistoryPage::exportTitle() const
 {
+    if (!exportStation().isEmpty()) {
+        return tr("Save the %Ln song(s) from %1", nullptr, m_shown.count).arg(m_station.name);
+    }
     return exportSearch().isEmpty() ? tr("Export the song history")
                                     : tr("Save the %Ln song(s) shown", nullptr, m_shown.count);
 }
 
+void HistoryPage::showNothingFound()
+{
+    if (m_nothing != nullptr) {
+        m_nothing->hide();
+        m_nothing->deleteLater();
+    }
+    const QString words = QLocale().quoteString(m_shown.search);
+    const bool narrowed = m_shown.songs && !m_shown.station.isEmpty();
+    QString title;
+    QString why;
+    if (!m_shown.songs) {
+        title = tr("No station matches %1").arg(words);
+        why = tr("Try other words: a part of the station's name, its country or its style.");
+    } else if (!narrowed) {
+        title = tr("No song matches %1").arg(words);
+        why = tr("Try other words: a part of the artist, the title or the station's name.");
+    } else if (m_shown.search.isEmpty()) {
+        title = tr("No songs from %1").arg(m_station.name);
+        why = tr("Its songs are no longer in the history. Show every station's songs to see the others.");
+    } else {
+        title = tr("No song matches %1").arg(words);
+        why = tr("Not among the songs from %1. Show every station's songs to look among them all.").arg(m_station.name);
+    }
+    m_nothing = new EmptyState(narrowed || m_shown.songs ? u"list-music"_s : u"radio"_s, title, why, EmptyKind::Neutral,
+                               m_nothingHolder);
+    m_nothing->setObjectName(u"historyNothing"_s);
+    if (narrowed) {
+        QPushButton* every = button(tr("Show every station"), tk::ui::Kind::Default, Size::Default, {}, m_nothing);
+        every->setObjectName(u"showEveryStation"_s);
+        connect(every, &QPushButton::clicked, this, [this] { showStation({}); });
+        m_nothing->addAction(every);
+    }
+    m_nothingHolder->layout()->addWidget(m_nothing);
+    m_nothingHolder->show();
+}
+
 void HistoryPage::showCount()
 {
-    if (m_shown.songs) {
+    if (m_shown.songs && !m_shown.station.isEmpty()) {
+        setSubtitle(tr("%Ln song(s) from %1 in the last %2 days", nullptr, m_shown.count)
+                        .arg(m_station.name)
+                        .arg(model::kHistoryDays));
+    } else if (m_shown.songs) {
         const int count = m_shown.count;
         setSubtitle(count == 0 && m_shown.search.isEmpty() ? QString()
                     : tr("%Ln song(s) in the last %1 days", nullptr, count).arg(model::kHistoryDays));
@@ -421,6 +522,8 @@ void HistoryPage::fillRow(QWidget* row, int index)
         options.hue = hueOf(play.station);
         options.time = play.playedAt.isValid() ? QLocale().toString(play.playedAt.time(), u"HH:mm"_s) : QString();
         options.playAction = play.station.isValid();
+        // Every row is the same station's: its column goes.
+        options.stationColumn = m_shown.station.isEmpty();
         static_cast<SongRow*>(row)->setSong(play.song, options);
         return;
     }

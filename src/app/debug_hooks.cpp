@@ -273,6 +273,9 @@ void openHistory(MainWindow& window, ui::model::FakeData* data, const QString& r
         page->setView(ui::HistoryPage::View::Songs);
     } else if (what == u"stations"_s) {
         page->setView(ui::HistoryPage::View::Stations);
+    } else if (what == u"search"_s) {
+        page->searchBox()->show();
+        page->searchBox()->setText(arg);
     } else if (what == u"hover"_s) {
         // The history is read off the window's thread: the rows come a moment later.
         hoverHistoryRow(page, arg.toInt(), kHoverTries);

@@ -32,6 +32,19 @@ QDateTime fromSeconds(qint64 seconds)
     return QDateTime::fromSecsSinceEpoch(seconds, QTimeZone::UTC);
 }
 
+/// Only one station's songs, when `stationId` names one: the condition, bound by bindStation().
+QString stationMatch(qint64 stationId)
+{
+    return stationId != 0 ? u"station_id = ?"_s : u"1"_s;
+}
+
+void bindStation(QSqlQuery& q, qint64 stationId)
+{
+    if (stationId != 0) {
+        q.addBindValue(stationId);
+    }
+}
+
 // "word1 word2" -> "key LIKE ? AND key LIKE ?" with "%word1%", "%word2%".
 QString wordsMatch(QStringView column, const QString& search, QVariantList& values)
 {
@@ -209,18 +222,21 @@ qint64 History::addSong(qint64 stationId, const QString& stationName, const QStr
     return q.lastInsertId().toLongLong();
 }
 
-QList<SongPlay> History::songs(const QString& search, const QDateTime& since, int limit, int offset) const
+QList<SongPlay> History::songs(const QString& search, const QDateTime& since, int limit, int offset,
+                               qint64 stationId) const
 {
     RADIOBOX_DB_GUARD();
     QVariantList values;
     const QString match = wordsMatch(u"search_key", search, values);
     QSqlQuery q = m_connection.query();
     q.prepare(u"SELECT id, COALESCE(station_id, 0), station_name, artist, title, played_at FROM song_history "
-              "WHERE played_at >= ? AND %1 ORDER BY played_at DESC, id DESC LIMIT ? OFFSET ?"_s.arg(match));
+              "WHERE played_at >= ? AND %1 AND %2 ORDER BY played_at DESC, id DESC LIMIT ? OFFSET ?"_s.arg(
+                  match, stationMatch(stationId)));
     q.addBindValue(since.isValid() ? since.toSecsSinceEpoch() : 0);
     for (const QVariant& v : values) {
         q.addBindValue(v);
     }
+    bindStation(q, stationId);
     q.addBindValue(limit);
     q.addBindValue(offset);
     QList<SongPlay> result;
@@ -238,18 +254,19 @@ QList<SongPlay> History::songs(const QString& search, const QDateTime& since, in
     return result;
 }
 
-QList<qint64> History::songTimes(const QString& search, const QDateTime& since) const
+QList<qint64> History::songTimes(const QString& search, const QDateTime& since, qint64 stationId) const
 {
     RADIOBOX_DB_GUARD();
     QVariantList values;
     const QString match = wordsMatch(u"search_key", search, values);
     QSqlQuery q = m_connection.query();
-    q.prepare(u"SELECT played_at FROM song_history WHERE played_at >= ? AND %1 ORDER BY played_at DESC, id DESC"_s
-                  .arg(match));
+    q.prepare(u"SELECT played_at FROM song_history WHERE played_at >= ? AND %1 AND %2 "
+              "ORDER BY played_at DESC, id DESC"_s.arg(match, stationMatch(stationId)));
     q.addBindValue(since.isValid() ? since.toSecsSinceEpoch() : 0);
     for (const QVariant& v : values) {
         q.addBindValue(v);
     }
+    bindStation(q, stationId);
     QList<qint64> result;
     if (!run(q)) {
         return result;
@@ -260,17 +277,19 @@ QList<qint64> History::songTimes(const QString& search, const QDateTime& since) 
     return result;
 }
 
-int History::songCount(const QString& search, const QDateTime& since) const
+int History::songCount(const QString& search, const QDateTime& since, qint64 stationId) const
 {
     RADIOBOX_DB_GUARD();
     QVariantList values;
     const QString match = wordsMatch(u"search_key", search, values);
     QSqlQuery q = m_connection.query();
-    q.prepare(u"SELECT COUNT(*) FROM song_history WHERE played_at >= ? AND %1"_s.arg(match));
+    q.prepare(u"SELECT COUNT(*) FROM song_history WHERE played_at >= ? AND %1 AND %2"_s.arg(match,
+                                                                                         stationMatch(stationId)));
     q.addBindValue(since.isValid() ? since.toSecsSinceEpoch() : 0);
     for (const QVariant& v : values) {
         q.addBindValue(v);
     }
+    bindStation(q, stationId);
     return run(q) && q.next() ? q.value(0).toInt() : 0;
 }
 

@@ -75,6 +75,8 @@ Q_SIGNALS:
     void copyRequested(const radiobox::ui::model::Song& song);
     void searchWebRequested(const radiobox::ui::model::Song& song);
     void websiteRequested(const radiobox::ui::model::Station& station);
+    /// Show all beside the earlier songs: every song the station played, in History.
+    void allSongsRequested(const radiobox::ui::model::Station& station);
 
 protected:
     void resizeEvent(QResizeEvent* event) override;
@@ -134,6 +136,8 @@ private:
     QWidget* m_earlier = nullptr;
     QVBoxLayout* m_earlierRows = nullptr;
     tk::ui::StatusLine* m_noEarlier = nullptr;
+    /// "Show all 23", when History keeps more of the station's songs than are listed.
+    QPushButton* m_allSongs = nullptr;
     VisualizerView* m_viz = nullptr;
     QWidget* m_vizHolder = nullptr;
     QSpacerItem* m_vizAbove = nullptr;

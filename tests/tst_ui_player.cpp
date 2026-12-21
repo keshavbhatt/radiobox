@@ -14,10 +14,12 @@
 #include "ui/look.h"
 #include "ui/model/fake_data.h"
 #include "ui/model/fake_player_tools.h"
+#include "ui/pages/history_page.h"
 #include "ui/model/sources.h"
 #include "ui/parts/art_fade.h"
 #include "ui/parts/controls.h"
 #include "ui/parts/menus.h"
+#include "ui/parts/rows.h"
 #include "ui/parts/station_art.h"
 #include "ui/parts/text_lines.h"
 #include "ui/player/alarm_sheet.h"
@@ -35,6 +37,7 @@
 #include "ui/player/visualizer_view.h"
 #include "ui/shell/main_window.h"
 #include "ui/shell/playing_bar.h"
+#include "ui/shell/top_bar.h"
 
 #include <QAbstractButton>
 #include <QAction>
@@ -44,6 +47,7 @@
 #include <QElapsedTimer>
 #include <QImage>
 #include <QLabel>
+#include <QLineEdit>
 #include <QMenu>
 #include <QPaintEngine>
 #include <QPainterPath>
@@ -817,6 +821,80 @@ private Q_SLOTS:
         auto* barFade = barArt->findChild<ArtFade*>();
         QVERIFY(barFade != nullptr);
         QTRY_VERIFY(!barFade->isRunning());
+        w.faultless();
+    }
+
+    // Show all beside the earlier songs opens History on the station's songs alone, with a way to
+    // every station's and a way back; leaving History ends the narrowing (owner, 2026-12-21).
+    void showAllOpensTheStationsSongs()
+    {
+        Window w;
+        w.openNowPlaying();
+        auto* all = w.page().findChild<QPushButton*>(u"allSongs"_s);
+        QVERIFY(all != nullptr);
+        QTRY_VERIFY(all->isVisible());
+        QCOMPARE(all->text(), u"Show all 8"_s);
+        const QString jazz = w.data.player()->state().station.id;
+
+        all->click();
+        QCOMPARE(w.window.currentPlace(), int(MainWindow::History));
+        HistoryPage* history = w.window.historyPage();
+        QCOMPARE(history->view(), HistoryPage::View::Songs);
+        QCOMPARE(history->station().id, jazz);
+        QVERIFY(history->stationButton()->isVisible());
+        QCOMPARE(history->searchBox()->placeholderText(), u"Search these songs"_s);
+        QTRY_COMPARE(history->songRows().size(), 8);
+        for (SongRow* row : history->songRows()) {
+            const QList<Line*> lines = row->findChildren<Line*>();
+            QVERIFY2(std::ranges::none_of(lines, [](Line* line) { return line->isVisible() && line->text() == u"Jazz Cellar"_s; }),
+                     "the station's column shows on one station's songs");
+        }
+        const auto subtitleShows = [&history](const QString& words) {
+            const QList<QLabel*> labels = history->findChildren<QLabel*>();
+            return std::ranges::any_of(labels, [&words](QLabel* l) { return l->isVisible() && l->text() == words; });
+        };
+        QVERIFY(subtitleShows(u"8 songs from Jazz Cellar in the last 30 days"_s));
+        QCOMPARE(history->exportStation(), jazz);
+        const auto backShown = [&w] {
+            const QList<QToolButton*> buttons = w.window.topBar()->findChildren<QToolButton*>();
+            return std::ranges::any_of(buttons, [](QToolButton* b) { return b->isVisible() && b->accessibleName() == u"Back"_s; });
+        };
+        QVERIFY(backShown());
+
+        // A search that finds nothing among them says so, with every station's songs one click on.
+        history->searchBox()->setText(u"tram lines"_s);
+        QTRY_VERIFY(history->nothingFound() != nullptr && history->nothingFound()->isVisible());
+        auto* every = history->nothingFound()->findChild<QPushButton*>(u"showEveryStation"_s);
+        QVERIFY(every != nullptr);
+        every->click();
+        QVERIFY(!history->station().isValid());
+        QVERIFY(!history->stationButton()->isVisible());
+        QCOMPARE(history->searchBox()->text(), u"tram lines"_s);
+        // Among every station's songs it finds nothing either: said, with no button to press.
+        QTRY_VERIFY(history->nothingFound() != nullptr && history->nothingFound()->isVisible() &&
+                    history->nothingFound()->findChild<QPushButton*>(u"showEveryStation"_s) == nullptr);
+        history->searchBox()->clear();
+        QTRY_VERIFY(history->songRows().size() > 8);
+        QVERIFY(history->nothingFound() == nullptr || !history->nothingFound()->isVisible());
+
+        // Back returns to Now playing; History from the rail shows every station's songs.
+        QVERIFY(w.window.goBack());
+        QCOMPARE(w.window.currentPlace(), int(MainWindow::NowPlaying));
+        all->click();
+        QCOMPARE(history->station().id, jazz);
+        w.window.openPlace(MainWindow::Home);
+        QVERIFY(!history->station().isValid());
+        w.window.openPlace(MainWindow::History);
+        QVERIFY(!backShown());
+
+        // A station whose songs are all listed has no Show all.
+        model::PlayingState state = w.data.player()->state();
+        state.station = model::FakeData::station(u"gold"_s);
+        state.song = model::Song{.artist = u"Meera Kapoor, Arjun Sethi"_s, .title = u"Chaand Si Raat"_s, .coverFile = {}, .coverFrom = {}};
+        w.data.player()->setState(state);
+        w.openNowPlaying();
+        QCoreApplication::processEvents();
+        QVERIFY(!all->isVisible());
         w.faultless();
     }
 

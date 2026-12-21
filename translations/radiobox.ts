@@ -740,6 +740,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Show the songs of every station</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Show</source>
         <translation type="unfinished"></translation>
     </message>
@@ -753,6 +757,14 @@
     </message>
     <message>
         <source>Search stations</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Search these songs</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Songs from %1: show every station&apos;s</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -771,12 +783,56 @@
         <source>%1 · %2</source>
         <translation type="unfinished"></translation>
     </message>
+    <message numerus="yes">
+        <source>Save the %Ln song(s) from %1</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+        </translation>
+    </message>
     <message>
         <source>Export the song history</source>
         <translation type="unfinished"></translation>
     </message>
     <message numerus="yes">
         <source>Save the %Ln song(s) shown</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>No station matches %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Try other words: a part of the station&apos;s name, its country or its style.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No song matches %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Try other words: a part of the artist, the title or the station&apos;s name.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No songs from %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Its songs are no longer in the history. Show every station&apos;s songs to see the others.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Not among the songs from %1. Show every station&apos;s songs to look among them all.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Show every station</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <source>%Ln song(s) from %1 in the last %2 days</source>
         <translation type="unfinished">
             <numerusform></numerusform>
         </translation>
@@ -2423,6 +2479,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>The songs this station played, in History</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Songs appear here on stations that send their titles.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -2502,6 +2562,16 @@
     <message>
         <source>The sound quality you hear</source>
         <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Show all %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <source>Show all %Ln song(s) from this station</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+        </translation>
     </message>
     <message>
         <source>Sound quality</source>

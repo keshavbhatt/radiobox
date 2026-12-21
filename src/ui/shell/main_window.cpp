@@ -196,6 +196,11 @@ MainWindow::MainWindow(const Sources& sources, QWidget* parent)
     connect(m_top, &TopBar::menuRequested, this, &MainWindow::openMainMenu);
     connect(m_top, &TopBar::backRequested, this, &MainWindow::goBack);
     connect(nowPlaying, &player::NowPlayingPage::backRequested, this, &MainWindow::goBack);
+    // Show all beside the earlier songs: History's songs, only that station's; Back returns.
+    connect(nowPlaying, &player::NowPlayingPage::allSongsRequested, this, [this](const model::Station& station) {
+        m_history->showStation(station);
+        openPlace(History);
+    });
     connect(m_home, &HomePage::playRequested, &m_player, &model::Player::play);
     connect(m_home, &HomePage::stationMenuRequested, this, &MainWindow::openStationMenu);
     // Show all under Recently played: the stations played, whichever list History showed last.
@@ -353,13 +358,14 @@ void MainWindow::exportSongs()
                               .filePath(u"radiobox-songs.txt"_s);
     QString kind;
     const QString search = m_history->exportSearch();
+    const QString station = m_history->exportStation();
     const QString path = QFileDialog::getSaveFileName(this, titleWithApp(m_history->exportTitle()), start,
                                                       tr("Text (*.txt);;CSV (*.csv)"), &kind);
     if (path.isEmpty()) {
         return;
     }
     const bool csv = path.endsWith(u".csv"_s, Qt::CaseInsensitive) || kind.startsWith(u"CSV"_s);
-    const model::TransferResult result = m_library.exportSongs(path, csv, search);
+    const model::TransferResult result = m_library.exportSongs(path, csv, search, station);
     if (!result.ok()) {
         toast(tr("Could not save the file: %1").arg(result.error));
         return;
@@ -679,6 +685,10 @@ void MainWindow::openPlace(int place)
         }
     }
     const int from = currentPlace();
+    // History narrowed to one station from Now playing shows every station's songs once left.
+    if (from == History && place != History && m_history->station().isValid()) {
+        m_history->showStation({});
+    }
     if (from != place) {
         m_trail << from;
         if (m_trail.size() > kTrailLength) {
@@ -723,7 +733,9 @@ void MainWindow::openPlace(int place)
     } else {
         m_rail->setCurrent(place == Results ? Browse : place);
     }
-    m_top->setBackShown(place == Results);
+    // Back leads to where a search, or Now playing's Show all, came from.
+    const bool fromShowAll = place == History && from == NowPlaying && m_history->station().isValid();
+    m_top->setBackShown(place == Results || fromShowAll);
     if (place != Results && !m_top->search()->text().isEmpty()) {
         m_top->clearSearchQuietly();
     }

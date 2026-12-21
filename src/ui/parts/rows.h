@@ -160,6 +160,8 @@ public:
         QString time;
         /// Play the station again, at the end of the actions.
         bool playAction = true;
+        /// The station's column shown; left out when every row is the same station's.
+        bool stationColumn = true;
     };
 
     SongRow(const model::Song& song, const Options& options, QWidget* parent = nullptr);

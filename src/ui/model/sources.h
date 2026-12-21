@@ -279,9 +279,10 @@ public:
     [[nodiscard]] virtual Stations recentlyPlayed(int count) const = 0;
 
     /// The songs of the last kHistoryDays, newest first; every word of `search` must be in the
-    /// artist, title or station.
-    [[nodiscard]] virtual QList<SongPlay> songHistory(const QString& search = {}) const = 0;
-    [[nodiscard]] virtual int songHistoryCount(const QString& search = {}) const = 0;
+    /// artist, title or station. With `stationId`, only the songs that station played (History
+    /// opened from Now playing's Show all).
+    [[nodiscard]] virtual QList<SongPlay> songHistory(const QString& search = {}, const QString& stationId = {}) const = 0;
+    [[nodiscard]] virtual int songHistoryCount(const QString& search = {}, const QString& stationId = {}) const = 0;
     /// The cover kept on this computer for a song, a picture file, or empty.
     [[nodiscard]] virtual QString coverFile(const Song& song) const
     {
@@ -297,14 +298,17 @@ public:
     virtual void clearStationHistory() = 0;
     /// The songs `search` finds (every song when it is empty) as text
     /// ("21:42  Artist - Title  (Station)") or CSV.
-    virtual TransferResult exportSongs(const QString& path, bool csv, const QString& search) = 0;
+    virtual TransferResult exportSongs(const QString& path, bool csv, const QString& search,
+                                       const QString& stationId = {}) = 0;
 
     /// Asks how many of the songs (`songs`), or of the station plays, of the last kHistoryDays that
     /// `search` finds fall on each day, newest first, without waiting: historyDaysAnswered() brings
     /// them with the number returned here. History reads its rows this way, a page at a time.
-    virtual quint64 requestHistoryDays(bool songs, const QString& search) = 0;
+    /// `stationId` keeps only that station's songs.
+    virtual quint64 requestHistoryDays(bool songs, const QString& search, const QString& stationId = {}) = 0;
     /// Asks for `count` of them from `offset`: historyPageAnswered() brings them.
-    virtual quint64 requestHistoryPage(bool songs, const QString& search, int offset, int count) = 0;
+    virtual quint64 requestHistoryPage(bool songs, const QString& search, int offset, int count,
+                                       const QString& stationId = {}) = 0;
 
 Q_SIGNALS:
     void favouritesChanged();

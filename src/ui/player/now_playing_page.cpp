@@ -297,7 +297,17 @@ void NowPlayingPage::buildBody()
     earlier->setSpacing(gap::items());
     m_earlierHead = new QVBoxLayout;
     m_earlierHead->setSpacing(gap::items());
-    m_earlierHead->addWidget(sectionLabel(tr("Earlier on this station"), m_earlier));
+    auto* label = new QHBoxLayout;
+    label->setSpacing(gap::items());
+    label->addWidget(sectionLabel(tr("Earlier on this station"), m_earlier), 0, Qt::AlignBaseline);
+    label->addStretch(1);
+    m_allSongs = button({}, tk::ui::Kind::Link, Size::Small, {}, m_earlier);
+    m_allSongs->setObjectName(u"allSongs"_s);
+    m_allSongs->setToolTip(plainTip(tr("The songs this station played, in History")));
+    m_allSongs->hide();
+    connect(m_allSongs, &QPushButton::clicked, this, [this] { Q_EMIT allSongsRequested(m_state.station); });
+    label->addWidget(m_allSongs, 0, Qt::AlignBaseline);
+    m_earlierHead->addLayout(label);
     m_noEarlier = new StatusLine(State::Note, tr("Songs appear here on stations that send their titles."), {}, m_earlier);
     m_earlierHead->addWidget(m_noEarlier);
     earlier->addLayout(m_earlierHead);
@@ -609,6 +619,7 @@ void NowPlayingPage::refreshEarlier()
     if (!isVisible() || !m_state.hasStation()) {
         m_earlier->setVisible(m_state.hasStation() && !withSong);
         m_noEarlier->setVisible(!withSong);
+        m_allSongs->hide();
         return;
     }
     const QWidget* top = window();
@@ -657,6 +668,13 @@ void NowPlayingPage::refreshEarlier()
     }
     m_noEarlier->setVisible(!withSong && shown == 0);
     m_earlier->setVisible(shown > 0 || !withSong);
+    // History keeps more of them than the page lists: Show all, with how many (the song playing
+    // counted, as History counts it).
+    const int kept = shown > 0 ? m_library.songHistoryCount({}, m_state.station.id) : 0;
+    const bool more = kept > shown + (skippedNow ? 1 : 0);
+    m_allSongs->setText(tr("Show all %1").arg(QLocale().toString(kept)));
+    m_allSongs->setAccessibleName(tr("Show all %Ln song(s) from this station", nullptr, kept));
+    m_allSongs->setVisible(more);
 }
 
 QMenu* NowPlayingPage::openStreams()

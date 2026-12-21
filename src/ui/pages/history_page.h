@@ -45,6 +45,13 @@ public:
     void setNarrow(bool narrow) override;
     [[nodiscard]] View view() const { return m_view; }
     void setView(View view);
+    /// Only the songs `station` played (Now playing's Show all), with a button beside the views to
+    /// show every station's again; an invalid station shows every station's.
+    void showStation(const model::Station& station);
+    [[nodiscard]] const model::Station& station() const { return m_station; }
+    [[nodiscard]] QPushButton* stationButton() const { return m_stationButton; }
+    /// What Export saves the songs of: the station shown, or every station.
+    [[nodiscard]] QString exportStation() const { return m_shown.songs ? m_shown.station : QString(); }
     [[nodiscard]] QLineEdit* searchBox() const { return m_search; }
     [[nodiscard]] QList<SongRow*> songRows() const;
     [[nodiscard]] QList<StationRow*> stationRows() const;
@@ -52,6 +59,8 @@ public:
     void openMoreMenu();
     /// What Export saves: the songs the search shown finds, all of them without one.
     [[nodiscard]] QString exportSearch() const { return m_shown.songs ? m_shown.search : QString(); }
+    /// What a search that finds nothing says, or nothing while the list shows rows.
+    [[nodiscard]] tk::ui::EmptyState* nothingFound() const { return m_nothing; }
     /// The save window's title: the whole history, or "Save the 2 songs shown".
     [[nodiscard]] QString exportTitle() const;
 
@@ -89,6 +98,8 @@ private:
     {
         bool songs = true;
         QString search;
+        /// The station the songs are narrowed to, by its id; empty for every station.
+        QString station;
         QList<Entry> entries;
         int count = 0;
         QHash<int, model::SongPlay> songPlays;
@@ -106,6 +117,7 @@ private:
     QWidget* makeRow(int kind, QWidget* parent);
     void fillRow(QWidget* row, int index);
     void fitSearch();
+    void showNothingFound();
 
     model::Library& m_library;
     model::Player& m_player;
@@ -131,6 +143,11 @@ private:
     QHash<const QWidget*, int> m_itemOf;
     tk::ui::EmptyState* m_empty;
     tk::ui::EmptyState* m_emptyStations;
+    model::Station m_station;
+    QPushButton* m_stationButton;
+    /// A search that finds nothing, said in words with the way on.
+    QWidget* m_nothingHolder;
+    tk::ui::EmptyState* m_nothing = nullptr;
 };
 
 } // namespace radiobox::ui

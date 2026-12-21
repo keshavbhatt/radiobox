@@ -52,10 +52,24 @@
 <context>
     <name>radiobox::ui::HistoryPage</name>
     <message numerus="yes">
+        <source>Save the %Ln song(s) from %1</source>
+        <translation>
+            <numerusform>Save the %Ln song from %1</numerusform>
+            <numerusform>Save the %Ln songs from %1</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
         <source>Save the %Ln song(s) shown</source>
         <translation>
             <numerusform>Save the %Ln song shown</numerusform>
             <numerusform>Save the %Ln songs shown</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%Ln song(s) from %1 in the last %2 days</source>
+        <translation>
+            <numerusform>%Ln song from %1 in the last %2 days</numerusform>
+            <numerusform>%Ln songs from %1 in the last %2 days</numerusform>
         </translation>
     </message>
     <message numerus="yes">
@@ -274,6 +288,16 @@
         <translation>
             <numerusform>Sleep timer: stops in %n minute. Click to change or turn it off</numerusform>
             <numerusform>Sleep timer: stops in %n minutes. Click to change or turn it off</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
+    <name>radiobox::ui::player::NowPlayingPage</name>
+    <message numerus="yes">
+        <source>Show all %Ln song(s) from this station</source>
+        <translation>
+            <numerusform>Show the %Ln song from this station</numerusform>
+            <numerusform>Show all %Ln songs from this station</numerusform>
         </translation>
     </message>
 </context>

@@ -106,6 +106,8 @@ private Q_SLOTS:
     void songsAndStationsByDay()
     {
         Window w;
+        // Tall enough for every song of the invented history to be a row in sight.
+        w.window.resize(1280, 1500);
         w.window.openPlace(MainWindow::History);
         HistoryPage* page = w.window.historyPage();
         // Stations first (owner, 2026-12-20); a change of list is told, so it can be kept.

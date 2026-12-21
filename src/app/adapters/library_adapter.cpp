@@ -802,23 +802,34 @@ LibraryAdapter::Played LibraryAdapter::readPlayed(const lib::Library& library)
     return played;
 }
 
-QList<ui::model::SongPlay> LibraryAdapter::songHistory(const QString& search) const
+QList<ui::model::SongPlay> LibraryAdapter::songHistory(const QString& search, const QString& stationId) const
 {
-    if (search.isEmpty() && m_played) {
+    if (search.isEmpty() && stationId.isEmpty() && m_played) {
         return m_played->songs;
     }
     if (!m_library.isOpen()) {
         return {};
     }
-    return songPlays(m_library, m_library.history().songs(search, historyStart()));
+    return songPlays(m_library,
+                     m_library.history().songs(search, historyStart(), kSongsKept, 0, historyStation(stationId)));
 }
 
-int LibraryAdapter::songHistoryCount(const QString& search) const
+int LibraryAdapter::songHistoryCount(const QString& search, const QString& stationId) const
 {
-    if (search.isEmpty() && m_played) {
+    if (search.isEmpty() && stationId.isEmpty() && m_played) {
         return m_played->songCount;
     }
-    return m_library.isOpen() ? m_library.history().songCount(search, historyStart()) : 0;
+    return m_library.isOpen() ? m_library.history().songCount(search, historyStart(), historyStation(stationId)) : 0;
+}
+
+qint64 LibraryAdapter::historyStation(const QString& stationId) const
+{
+    if (stationId.isEmpty()) {
+        return 0;
+    }
+    // A station the library does not keep played nothing that is kept: no song matches it.
+    const qint64 id = libraryId(stationId);
+    return id != 0 ? id : -1;
 }
 
 QList<ui::model::StationPlay> LibraryAdapter::stationHistory(const QString& search) const
@@ -838,12 +849,13 @@ int LibraryAdapter::stationHistoryCount() const
     return m_played ? m_played->stationCount : 0;
 }
 
-quint64 LibraryAdapter::requestHistoryDays(bool songs, const QString& search)
+quint64 LibraryAdapter::requestHistoryDays(bool songs, const QString& search, const QString& stationId)
 {
     const quint64 ticket = ++m_historyTicket;
-    onReader([this, ticket, songs, search, since = historyStart()](const lib::Library& library) {
-        const QList<qint64> times =
-            songs ? library.history().songTimes(search, since) : library.history().stationTimes(search, since);
+    onReader([this, ticket, songs, search, since = historyStart(),
+              station = historyStation(stationId)](const lib::Library& library) {
+        const QList<qint64> times = songs ? library.history().songTimes(search, since, station)
+                                          : library.history().stationTimes(search, since);
         QList<ui::model::HistoryDay> days;
         for (const qint64 at : times) {
             const QDate day = QDateTime::fromSecsSinceEpoch(at).date();
@@ -858,14 +870,16 @@ quint64 LibraryAdapter::requestHistoryDays(bool songs, const QString& search)
     return ticket;
 }
 
-quint64 LibraryAdapter::requestHistoryPage(bool songs, const QString& search, int offset, int count)
+quint64 LibraryAdapter::requestHistoryPage(bool songs, const QString& search, int offset, int count,
+                                           const QString& stationId)
 {
     const quint64 ticket = ++m_historyTicket;
-    onReader([this, ticket, songs, search, offset, count, since = historyStart()](const lib::Library& library) {
+    onReader([this, ticket, songs, search, offset, count, since = historyStart(),
+              station = historyStation(stationId)](const lib::Library& library) {
         QList<ui::model::SongPlay> songPage;
         QList<ui::model::StationPlay> stationPage;
         if (songs) {
-            songPage = songPlays(library, library.history().songs(search, since, count, offset));
+            songPage = songPlays(library, library.history().songs(search, since, count, offset, station));
         } else {
             for (const lib::StationPlay& play : library.history().stations(search, since, count, offset)) {
                 stationPage << ui::model::StationPlay{convert::toModel(play.station), play.startedAt.toLocalTime(),
@@ -911,13 +925,15 @@ QByteArray LibraryAdapter::songsText(const QList<ui::model::SongPlay>& songs, bo
     return text.toUtf8();
 }
 
-ui::model::TransferResult LibraryAdapter::exportSongs(const QString& path, bool csv, const QString& search)
+ui::model::TransferResult LibraryAdapter::exportSongs(const QString& path, bool csv, const QString& search,
+                                                     const QString& stationId)
 {
     // Every song the search finds, not only those read ahead.
     const QList<ui::model::SongPlay> songs =
-        m_library.isOpen()
-            ? songPlays(m_library, m_library.history().songs(search, historyStart(), std::numeric_limits<int>::max()))
-            : QList<ui::model::SongPlay>();
+        m_library.isOpen() ? songPlays(m_library, m_library.history().songs(search, historyStart(),
+                                                                           std::numeric_limits<int>::max(), 0,
+                                                                           historyStation(stationId)))
+                           : QList<ui::model::SongPlay>();
     ui::model::TransferResult result;
     result.error = save(path, songsText(songs, csv));
     result.count = static_cast<int>(songs.size());

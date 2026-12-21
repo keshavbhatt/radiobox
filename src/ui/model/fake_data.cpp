@@ -842,6 +842,12 @@ const QList<Heard>& heard()
         {0, QTime(20, 55), u"Paper Lanterns"_s, u"Kaito"_s, u"lofi"_s},
         {0, QTime(20, 51), u"Rain on Tin"_s, u"Mellow Sato"_s, u"lofi"_s},
         {0, QTime(20, 46), u"Harbour Lights"_s, u"Umi and the Gulls"_s, u"lofi"_s},
+        // Jazz Cellar's songs of the night before: more than Now playing lists, for its Show all.
+        {1, QTime(23, 26), u"Slow Boats"_s, u"Nadia Okafor"_s, u"jazz"_s},
+        {1, QTime(23, 20), u"Rue des Martyrs"_s, u"Camille Darcy Trio"_s, u"jazz"_s},
+        {1, QTime(23, 15), u"Low Light Waltz"_s, u"Theo Lindqvist"_s, u"jazz"_s},
+        {1, QTime(22, 58), u"Blue Note Morning"_s, u"Sam Achebe Quintet"_s, u"jazz"_s},
+        {1, QTime(22, 51), u"Copper Kettle"_s, u"The Hollis Five"_s, u"jazz"_s},
         {1, QTime(22, 20), u"Evening Bulletin"_s, u"Newsline 24"_s, u"news"_s},
         {1, QTime(21, 58), u"Low Tide"_s, u"Marea"_s, u"tide"_s},
         {1, QTime(21, 44), u"Salt Air"_s, u"Marea"_s, u"tide"_s},
@@ -887,7 +893,7 @@ bool matches(const QString& search, const QStringList& texts)
 
 } // namespace
 
-QList<SongPlay> FakeLibrary::songHistory(const QString& search) const
+QList<SongPlay> FakeLibrary::songHistory(const QString& search, const QString& stationId) const
 {
     QList<SongPlay> out;
     if (m_songsCleared) {
@@ -896,14 +902,14 @@ QList<SongPlay> FakeLibrary::songHistory(const QString& search) const
     for (const Heard& h : heard()) {
         const Station st = FakeData::station(h.station);
         const Song song = hardRow(h.station) != nullptr ? songOf(h.station) : Song{h.artist, h.title, {}, {}};
-        if (matches(search, {song.title, song.artist, st.name})) {
+        if (matches(search, {song.title, song.artist, st.name}) && (stationId.isEmpty() || st.id == stationId)) {
             out << SongPlay{song, st, dayAt(h.day, h.at)};
         }
     }
     return out;
 }
 
-quint64 FakeLibrary::requestHistoryDays(bool songs, const QString& search)
+quint64 FakeLibrary::requestHistoryDays(bool songs, const QString& search, const QString& stationId)
 {
     const quint64 ticket = ++m_historyTicket;
     QList<HistoryDay> days;
@@ -914,7 +920,7 @@ quint64 FakeLibrary::requestHistoryDays(bool songs, const QString& search)
         ++days.last().count;
     };
     if (songs) {
-        for (const SongPlay& play : songHistory(search)) {
+        for (const SongPlay& play : songHistory(search, stationId)) {
             count(play.playedAt.date());
         }
     } else {
@@ -927,10 +933,11 @@ quint64 FakeLibrary::requestHistoryDays(bool songs, const QString& search)
     return ticket;
 }
 
-quint64 FakeLibrary::requestHistoryPage(bool songs, const QString& search, int offset, int count)
+quint64 FakeLibrary::requestHistoryPage(bool songs, const QString& search, int offset, int count,
+                                        const QString& stationId)
 {
     const quint64 ticket = ++m_historyTicket;
-    const QList<SongPlay> songPage = songs ? songHistory(search).mid(offset, count) : QList<SongPlay>();
+    const QList<SongPlay> songPage = songs ? songHistory(search, stationId).mid(offset, count) : QList<SongPlay>();
     const QList<StationPlay> stationPage = songs ? QList<StationPlay>() : stationHistory(search).mid(offset, count);
     QMetaObject::invokeMethod(
         this, [this, ticket, songPage, stationPage] { Q_EMIT historyPageAnswered(ticket, songPage, stationPage); },
@@ -938,12 +945,13 @@ quint64 FakeLibrary::requestHistoryPage(bool songs, const QString& search, int o
     return ticket;
 }
 
-int FakeLibrary::songHistoryCount(const QString& search) const
+int FakeLibrary::songHistoryCount(const QString& search, const QString& stationId) const
 {
     if (m_songsCleared) {
         return 0;
     }
-    return search.trimmed().isEmpty() ? kSongsHeard : static_cast<int>(songHistory(search).size());
+    return search.trimmed().isEmpty() && stationId.isEmpty() ? kSongsHeard
+                                                             : static_cast<int>(songHistory(search, stationId).size());
 }
 
 QList<StationPlay> FakeLibrary::stationHistory(const QString& search) const
@@ -979,9 +987,10 @@ void FakeLibrary::clearStationHistory()
     Q_EMIT historyChanged();
 }
 
-TransferResult FakeLibrary::exportSongs(const QString& /*path*/, bool /*csv*/, const QString& search)
+TransferResult FakeLibrary::exportSongs(const QString& /*path*/, bool /*csv*/, const QString& search,
+                                        const QString& stationId)
 {
-    return TransferResult{{}, static_cast<int>(songHistory(search).size()), {}};
+    return TransferResult{{}, static_cast<int>(songHistory(search, stationId).size()), {}};
 }
 
 // ---- Recordings ----

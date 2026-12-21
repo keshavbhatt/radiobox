@@ -98,8 +98,8 @@ public:
     TransferResult exportFavourites(const QString& folderId, ExportFormat format, const QString& path) override;
     TransferResult backUp(const QString& path) override;
     [[nodiscard]] Stations recentlyPlayed(int count) const override;
-    [[nodiscard]] QList<SongPlay> songHistory(const QString& search = {}) const override;
-    [[nodiscard]] int songHistoryCount(const QString& search = {}) const override;
+    [[nodiscard]] QList<SongPlay> songHistory(const QString& search = {}, const QString& stationId = {}) const override;
+    [[nodiscard]] int songHistoryCount(const QString& search = {}, const QString& stationId = {}) const override;
     [[nodiscard]] QString coverFile(const Song& song) const override { return m_covers.value(song.line()); }
     /// A cover kept for a song, for tests.
     void setCoverFile(const Song& song, const QString& file) { m_covers.insert(song.line(), file); }
@@ -107,9 +107,11 @@ public:
     [[nodiscard]] int stationHistoryCount() const override;
     void clearSongHistory() override;
     void clearStationHistory() override;
-    TransferResult exportSongs(const QString& path, bool csv, const QString& search) override;
-    quint64 requestHistoryDays(bool songs, const QString& search) override;
-    quint64 requestHistoryPage(bool songs, const QString& search, int offset, int count) override;
+    TransferResult exportSongs(const QString& path, bool csv, const QString& search,
+                               const QString& stationId = {}) override;
+    quint64 requestHistoryDays(bool songs, const QString& search, const QString& stationId = {}) override;
+    quint64 requestHistoryPage(bool songs, const QString& search, int offset, int count,
+                               const QString& stationId = {}) override;
 
     /// Address checks wait for answerCheck(), for pictures of a check under way.
     void setChecksHeld(bool held) { m_checksHeld = held; }

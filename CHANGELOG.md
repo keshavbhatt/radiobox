@@ -18,7 +18,8 @@ The first version of Radiobox, in development.
   (searchable, with export), and stations added by their address. Favourites come in from
   playlists, and go out as a backup.
 - **Now playing**: the station, the song and its cover (from MusicBrainz, iTunes or Deezer),
-  the songs played before on the station and a choice of the station's streams. It slides up
+  the songs played before on the station (Show all lists every one History keeps) and a
+  choice of the station's streams. It slides up
   from the playing bar; a click on the bar's picture opens it and closes it again. A backdrop in
   the colours of the song's cover can be turned on in Settings, Appearance. The station's
   picture shows until a cover is found, which then fades in; a small station logo is shown sharp
