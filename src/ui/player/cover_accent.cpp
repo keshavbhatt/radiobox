@@ -8,14 +8,23 @@
 #include <QPainter>
 
 #include <algorithm>
+#include <array>
+#include <iterator>
 #include <cstdlib>
 
 namespace radiobox::ui::player {
 
 namespace {
 
-/// The side a picture is read at to find its hue: a hue needs few pixels.
-constexpr int kSample = 32;
+/// The side a picture is read at to find its hue: enough pixels for thin lettering to keep its
+/// colour (a red title on a brown cover).
+constexpr int kSample = 64;
+/// A picture of dull colours with a vivid part (lettering, a stripe): the vivid part's hue when
+/// at least this share of the pixels is vivid. 0.75% of a cover is a title in a few lines.
+constexpr qreal kVividShare = 0.0075;
+constexpr float kVividSaturation = 0.45F;
+constexpr float kVividValue = 0.35F;
+constexpr int kHueBins = 36;
 /// The player's brand from a hue: a colour strong enough to fill the main parts in the light
 /// theme, and a lighter one for the dark, as the eight accent colours have.
 constexpr float kSaturation = 0.70F;
@@ -58,10 +67,39 @@ CoverAccent::~CoverAccent()
 std::optional<int> CoverAccent::hueOf(const QImage& picture)
 {
     const LogoColours colours = logoColoursOf(picture);
-    if (!colours.colourful) {
+    if (colours.colourful) {
+        return colours.hue;
+    }
+    // Mostly black, white, grey or brown, with a vivid part: that part's colour, as a designer
+    // would take the red title off a dark cover (owner, 2026-12-21).
+    const QImage straight = picture.convertToFormat(QImage::Format_ARGB32);
+    std::array<qreal, kHueBins> bins{};
+    int counted = 0;
+    int vivid = 0;
+    for (int y = 0; y < straight.height(); ++y) {
+        for (int x = 0; x < straight.width(); ++x) {
+            const QColor c = straight.pixelColor(x, y);
+            if (c.alpha() < 128) {
+                continue;
+            }
+            ++counted;
+            float hue = 0;
+            float saturation = 0;
+            float value = 0;
+            c.getHsvF(&hue, &saturation, &value);
+            if (hue < 0 || saturation < kVividSaturation || value < kVividValue) {
+                continue;
+            }
+            ++vivid;
+            const auto bin = std::min(static_cast<std::size_t>(hue * kHueBins), bins.size() - 1);
+            bins.at(bin) += static_cast<qreal>(saturation * value);
+        }
+    }
+    if (counted == 0 || vivid < std::max(1.0, kVividShare * counted)) {
         return std::nullopt;
     }
-    return colours.hue;
+    const auto top = static_cast<int>(std::distance(bins.begin(), std::ranges::max_element(bins)));
+    return (top * kTurn / kHueBins) + (kTurn / kHueBins / 2);
 }
 
 tk::ui::Brand CoverAccent::brandOf(int hue)

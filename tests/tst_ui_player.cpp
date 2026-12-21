@@ -980,6 +980,25 @@ private Q_SLOTS:
         const std::optional<int> hue = player::CoverAccent::hueOf(mostlyRed);
         QVERIFY(hue.has_value());
         QVERIFY2(*hue < 20 || *hue > 345, qPrintable(QString::number(*hue)));
+        // A dull cover with a vivid title (a red word on dark brown, as the owner's "Mirage" cover,
+        // 2026-12-21): the title's colour, not the app's.
+        QImage brown(64, 64, QImage::Format_RGB32);
+        brown.fill(QColor(58, 48, 38));
+        for (int y = 30; y < 33; ++y) {
+            for (int x = 20; x < 44; ++x) {
+                brown.setPixelColor(x, y, QColor(225, 40, 35));
+            }
+        }
+        const std::optional<int> title = player::CoverAccent::hueOf(brown);
+        QVERIFY(title.has_value());
+        QVERIFY2(*title < 20 || *title > 345, qPrintable(QString::number(*title)));
+        // A speck of colour is no title: a black and white cover with a few coloured pixels stays
+        // without a colour of its own.
+        QImage speck(64, 64, QImage::Format_RGB32);
+        speck.fill(QColor(30, 30, 30));
+        speck.setPixelColor(5, 5, QColor(30, 90, 230));
+        speck.setPixelColor(6, 5, QColor(30, 90, 230));
+        QVERIFY(!player::CoverAccent::hueOf(speck).has_value());
         // The brand of any hue gives an accent that reads in both themes.
         for (int h = 0; h < 360; h += 15) {
             const tk::ui::Brand brand = player::CoverAccent::brandOf(h);
