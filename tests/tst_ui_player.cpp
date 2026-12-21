@@ -950,8 +950,8 @@ private Q_SLOTS:
         state.song = {};
         w.data.player()->setState(state);
         QCoreApplication::processEvents();
-        const auto near = [](int a, int b) { return std::min(std::abs(a - b), 360 - std::abs(a - b)) <= 15; };
-        QTRY_VERIFY2(accent->hue().has_value() && near(*accent->hue(), 4),
+        const auto closeTo = [](int a, int b) { return std::min(std::abs(a - b), 360 - std::abs(a - b)) <= 15; };
+        QTRY_VERIFY2(accent->hue().has_value() && closeTo(*accent->hue(), 4),
                      qPrintable(QString::number(accent->hue().value_or(-1))));
         // The backdrop too, and in the same hue (owner, 2026-12-22: green behind a blue logo).
         player::NowBackdrop* backdrop = w.page().backdrop();
@@ -978,7 +978,7 @@ private Q_SLOTS:
         };
         const QColor app = tk::ui::tokens().accent;
         const auto hueOf = [](const QColor& c) { return c.toHsv().hsvHue(); };
-        const auto near = [](int a, int b) { return std::min(std::abs(a - b), 360 - std::abs(a - b)) <= 12; };
+        const auto closeTo = [](int a, int b) { return std::min(std::abs(a - b), 360 - std::abs(a - b)) <= 12; };
         PlayingBar* bar = w.window.playingBar();
 
         // Turned off: the cover changes nothing.
@@ -988,9 +988,9 @@ private Q_SLOTS:
         QCOMPARE(tk::ui::tokens(&w.page()).accent, app);
 
         accent->setEnabled(true);
-        QVERIFY(accent->hue().has_value() && near(*accent->hue(), 225));
+        QVERIFY(accent->hue().has_value() && closeTo(*accent->hue(), 225));
         const QColor blue = tk::ui::tokens(&w.page()).accent;
-        QVERIFY2(near(hueOf(blue), 225), qPrintable(blue.name()));
+        QVERIFY2(closeTo(hueOf(blue), 225), qPrintable(blue.name()));
         QCOMPARE(tk::ui::tokens(w.page().visualizer()).accent, blue);
         QCOMPARE(tk::ui::tokens(bar).accent, blue);
         // So does the app's tile at the top of the rail (owner, 2026-12-21); the rest of the rail
@@ -1008,7 +1008,7 @@ private Q_SLOTS:
         QCOMPARE(tk::ui::tokens(&w.page()).accent, blue);
         // Another colour moves to it.
         play(QColor::fromHsv(120, 200, 180), u"green.png"_s);
-        QVERIFY(near(hueOf(tk::ui::tokens(&w.page()).accent), 120));
+        QVERIFY(closeTo(hueOf(tk::ui::tokens(&w.page()).accent), 120));
         // A black and white cover: the station picture's colour, not a grey.
         play(QColor(128, 128, 128), u"grey.png"_s);
         QVERIFY(accent->hue().has_value());

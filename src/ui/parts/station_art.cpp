@@ -477,11 +477,11 @@ LogoEdge logoEdgeOf(const QImage& source)
 
 LogoBacking logoBacking(const LogoEdge& edge, bool dark)
 {
-    const int near = dark ? edge.dark : edge.light;
+    const int alike = dark ? edge.dark : edge.light;
     if (edge.cutOut) {
-        return near >= kPlateShare ? LogoBacking::Plate : LogoBacking::Ground;
+        return alike >= kPlateShare ? LogoBacking::Plate : LogoBacking::Ground;
     }
-    return near >= kHairlineShare ? LogoBacking::Hairline : LogoBacking::Ground;
+    return alike >= kHairlineShare ? LogoBacking::Hairline : LogoBacking::Ground;
 }
 
 LogoColours logoColoursOf(const QImage& source)
