@@ -1170,6 +1170,36 @@ private Q_SLOTS:
         folders->close();
     }
 
+    // The rail's Settings, clicked, shows no focus ring when its sheet closes, by Esc or by its
+    // Close button (owner, 2026-12-21).
+    void settingsClosedLeavesNoRingOnTheRail()
+    {
+        Window w;
+        QAbstractButton* button = nullptr;
+        for (QAbstractButton* each : w.window.rail()->findChildren<QAbstractButton*>()) {
+            if (each->accessibleName() == u"Settings"_s) {
+                button = each;
+            }
+        }
+        QVERIFY(button != nullptr);
+        for (const bool byKey : {true, false}) {
+            QTest::mouseClick(button, Qt::LeftButton);
+            auto* sheet = w.window.findChild<tk::ui::SettingsSheet*>();
+            QTRY_VERIFY(sheet != nullptr && sheet->isOpen());
+            QTest::keyClicks(sheet->searchField(), u"so"_s);
+            sheet->searchField()->clear();
+            if (byKey) {
+                QTest::keyClick(QApplication::focusWidget(), Qt::Key_Escape);
+            } else {
+                QTest::mouseClick(sheet->closeButton(), Qt::LeftButton);
+            }
+            QTRY_VERIFY(!sheet->isOpen());
+            QTRY_VERIFY(button->hasFocus());
+            QVERIFY2(!tk::ui::showsFocusRing(button), byKey ? "a ring after Esc" : "a ring after Close");
+            delete sheet;
+        }
+    }
+
     // Settings opens with its search field taken, not the first page's first control.
     void settingsOpensOnItsSearch()
     {
