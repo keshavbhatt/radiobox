@@ -100,13 +100,21 @@ QWidget* NowBackdrop::canvas() const
 
 bool NowBackdrop::isShown() const
 {
-    return m_shown && !m_canvas.isNull();
+    return m_shown && m_enabled && !m_canvas.isNull();
 }
 
 void NowBackdrop::setShown(bool shown)
 {
     if (shown != m_shown) {
         m_shown = shown;
+        Q_EMIT changed();
+    }
+}
+
+void NowBackdrop::setEnabled(bool enabled)
+{
+    if (enabled != m_enabled) {
+        m_enabled = enabled;
         Q_EMIT changed();
     }
 }
@@ -249,65 +257,6 @@ const QImage& NowBackdrop::picture(const QSize& size, qreal ratio)
     }
     m_picture = out;
     return m_picture;
-}
-
-BackdropVeil::BackdropVeil(NowBackdrop& backdrop, QWidget* parent)
-    : QWidget(parent)
-    , m_backdrop(backdrop)
-{
-    setObjectName(u"backdropVeil"_s);
-    // Over the visualizer on purpose, as a sheet's scrim lies over a page.
-    setProperty("floating", true);
-    setAttribute(Qt::WA_TransparentForMouseEvents);
-    setFocusPolicy(Qt::NoFocus);
-    connect(&backdrop, &NowBackdrop::changed, this, qOverload<>(&QWidget::update));
-}
-
-BackdropVeil::~BackdropVeil() = default;
-
-void BackdropVeil::setShowing(qreal strength, qreal whole)
-{
-    if (!qFuzzyCompare(strength, m_strength) || !qFuzzyCompare(whole, m_whole)) {
-        m_strength = strength;
-        m_whole = whole;
-        update();
-    }
-}
-
-void BackdropVeil::paintEvent(QPaintEvent* /*event*/)
-{
-    QWidget* canvas = m_backdrop.canvas();
-    if (!m_backdrop.isShown() || canvas == nullptr || !canvas->isAncestorOf(this)) {
-        return;
-    }
-    const qreal ratio = devicePixelRatioF();
-    const QImage& picture = m_backdrop.picture(canvas->size(), ratio);
-    const QRect at(mapTo(canvas, QPoint()), size());
-    if (at != m_veilAt || picture.cacheKey() != m_veilFrom || !qFuzzyCompare(m_strength, m_veilStrength) ||
-        !qFuzzyCompare(m_whole, m_veilWhole)) {
-        m_veilAt = at;
-        m_veilFrom = picture.cacheKey();
-        m_veilStrength = m_strength;
-        m_veilWhole = m_whole;
-        // The backdrop where the veil lies, then see-through by as much as the visualizer
-        // shows: all of it at the top, where the visualizer fades out, less toward the foot.
-        const QRect device(QPointF(QPointF(at.topLeft()) * ratio).toPoint(), (QSizeF(at.size()) * ratio).toSize());
-        m_veil = picture.copy(device).convertToFormat(QImage::Format_ARGB32_Premultiplied);
-        m_veil.setDevicePixelRatio(ratio);
-        QPainter p(&m_veil);
-        p.setCompositionMode(QPainter::CompositionMode_DestinationIn);
-        QLinearGradient keep(0, 0, 0, height());
-        QColor all = tk::ui::tokens().bg;
-        all.setAlphaF(1);
-        QColor part = all;
-        part.setAlphaF(static_cast<float>(1 - m_strength));
-        keep.setColorAt(0, all);
-        keep.setColorAt(std::clamp(1 - m_whole, 0.0, 1.0), part);
-        keep.setColorAt(1, part);
-        p.fillRect(QRectF(QPointF(0, 0), QSizeF(size())), keep);
-    }
-    QPainter p(this);
-    p.drawImage(QPoint(0, 0), m_veil);
 }
 
 } // namespace radiobox::ui::player

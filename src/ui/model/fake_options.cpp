@@ -50,7 +50,8 @@ FakeOptions::FakeOptions(QObject* parent)
                {Option::NotifyRecording, true},
                {Option::WelcomeDone, true},
                {Option::Tastes, QStringList()},
-               {Option::Accent, u"robin"_s}}
+               {Option::Accent, u"robin"_s},
+               {Option::CoverColours, false}}
     , m_list{.stations = kStations, .updatedAt = todayAt(kUpdatedHour, kUpdatedMinute)}
     , m_hidden{{.id = u"hidden-1"_s, .name = u"Static Night"_s, .hiddenAt = todayAt(7, 0).addDays(-3)},
                {.id = u"hidden-2"_s, .name = u"Radio Ninety"_s, .hiddenAt = todayAt(7, 0).addDays(-9)}}

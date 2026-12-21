@@ -156,6 +156,15 @@ MainWindow::MainWindow(const Sources& sources, QWidget* parent)
     m_ground = ground;
     // Now playing's backdrop fills the main side, behind the top bar too, while it is open.
     ground->setBackdrop(nowPlaying->backdrop());
+    // Only when chosen in Settings, Appearance (owner, 2026-12-21: off unless chosen).
+    if (model::Options* options = sources.options; options != nullptr) {
+        nowPlaying->setCoverColours(options->value(model::Option::CoverColours).toBool());
+        connect(options, &model::Options::changed, nowPlaying, [options, nowPlaying](model::Option option) {
+            if (option == model::Option::CoverColours) {
+                nowPlaying->setCoverColours(options->value(option).toBool());
+            }
+        });
+    }
     m_top = new TopBar(shownCount(m_catalogue), ground);
     auto* main = new QVBoxLayout(ground);
     main->setContentsMargins(0, 0, 0, 0);

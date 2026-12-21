@@ -404,6 +404,13 @@ void open(MainWindow& window, ui::model::FakeData* data, const QString& step)
         } else {
             qWarning("RADIOBOX_DEBUG_OPEN: no accent \"%s\" (open settings:4 first)", qPrintable(rest));
         }
+    } else if (what == u"switch"_s) {
+        // switch:backdrop clicks that switch in an open Settings (settings:4 first).
+        if (auto* toggle = window.findChild<QAbstractButton*>(rest); toggle != nullptr && toggle->isVisible()) {
+            toggle->click();
+        } else {
+            qWarning("RADIOBOX_DEBUG_OPEN: no switch \"%s\" shown", qPrintable(rest));
+        }
     } else if (what == u"back"_s) {
         window.goBack();
     } else if (what == u"menu"_s && rest == u"main"_s) {

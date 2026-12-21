@@ -18,9 +18,9 @@ The first version of Radiobox, in development.
   (searchable, with export), and stations added by their address. Favourites come in from
   playlists, and go out as a backup.
 - **Now playing**: the station, the song and its cover (from MusicBrainz, iTunes or Deezer),
-  the songs played before on the station and a choice of the station's streams. The window
-  takes the colours of the song's cover, and the visualizer rises faintly behind the page. It
-  slides up from the playing bar; a click on the bar's picture opens it and closes it again.
+  the songs played before on the station and a choice of the station's streams. It slides up
+  from the playing bar; a click on the bar's picture opens it and closes it again. A backdrop in
+  the colours of the song's cover can be turned on in Settings, Appearance.
 - **A visualizer that moves with the sound**, in eight looks: bars, a wave, a mirror, a glow, a
   ring, lights in columns, fading bars, or off; also full screen.
 - **A sleep timer**, **a wake-up alarm** that plays a station, **an equalizer** and the same

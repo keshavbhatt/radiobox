@@ -22,10 +22,8 @@
 #include <QAbstractButton>
 #include <QAction>
 #include <QComboBox>
-#include <QEvent>
 #include <QHBoxLayout>
 #include <QLabel>
-#include <QLayout>
 #include <QLocale>
 #include <QMenu>
 #include <QPushButton>
@@ -43,32 +41,37 @@ namespace radiobox::ui::player {
 
 namespace {
 
-// In px at the base text size, as the sheet draws Now playing's backdrop design.
-constexpr int kArt = 240;
-constexpr int kArtNarrow = 150;
+// In px at the base text size, as the mock draws Now playing.
+constexpr int kArt = 300;
+constexpr int kArtLow = 220;
 constexpr int kStationArt = 28;
-constexpr int kBars = 120;
-constexpr int kBarsNarrow = 70;
+constexpr int kBars = 72;
+constexpr int kBarsNarrow = 56;
 constexpr int kVizLeast = 64;
-/// The earlier songs' column on the right.
-constexpr int kEarlierColumn = 300;
-/// Beside the earlier songs' column the song keeps at least this much; with less, the earlier
-/// songs go under it, as in the narrow window.
-constexpr int kSongLeast = 320;
-/// The visualizer rises behind this share of the page's height from its foot; the Ring, a
-/// circle that needs height more than width, behind more of it.
-constexpr qreal kVizShare = 0.55;
-constexpr qreal kVizShareNarrow = 0.36;
-constexpr qreal kRingShare = 0.62;
-constexpr qreal kRingShareNarrow = 0.5;
-/// How strongly it shows at its foot, dimmed so the words over it stay readable: less in the
-/// light theme and in the narrow window, where the words lie over more of it.
-constexpr qreal kVizStrength = 0.45;
-constexpr qreal kVizStrengthSoft = 0.35;
-/// The share of its height, from the foot, where it shows that strongly; above it fades out.
-constexpr qreal kVizWhole = 0.4;
+/// The least a short window's visualizer gives way to, when the song takes more of the room.
+constexpr int kVizSmallest = 32;
+/// The Ring is a circle: beside the earlier songs it wants this much at least, or it is a dot.
+constexpr int kRingLeast = 120;
+constexpr int kVizMost = 160;
+/// The Ring needs height more than width: with it the song takes its compact form, and the
+/// ring may be this high (owner, 2026-12-20: small and crowded in a window).
+constexpr int kRingMost = 340;
+/// And in a tall window it may take this share of the window's height, more than the others.
+constexpr qreal kRingShare = 0.45;
+/// In a tall window the visualizer may take this share of the window's height, so a large
+/// screen is not left empty under it.
+constexpr qreal kVizShare = 0.3;
+/// The visualizer takes the page's spare height first, up to its highest; the spaces round it
+/// get the rest.
+constexpr int kVizStretch = 1000;
+/// Below this many px of window height at the user's text size the picture is smaller and one
+/// earlier song is listed; below the second the page scrolls and the earlier songs go under the
+/// visualizer.
+constexpr int kLowBelow = 700;
+constexpr int kShortBelow = 560;
 constexpr int kEarlier = 2;
-/// As many as fit in sight, up to this many.
+constexpr int kEarlierLow = 1;
+/// With the visualizer off: as many as fit, up to this many.
 constexpr int kEarlierMost = 8;
 constexpr int kStreamsMenu = 280;
 /// The song's title stands closer to its own lines than a page title.
@@ -106,19 +109,20 @@ NowPlayingPage::NowPlayingPage(model::Player& player, model::Library& library, m
     buildHead();
     buildBody();
     body()->setSpacing(gap::sections());
-    body()->addStretch(1);
-    // The visualizer lies behind the page's words, which scroll over it: a part of the view the
-    // page scrolls in, under what it holds, not of its layout.
-    m_vizHolder = new QWidget(viewport());
+    m_vizHolder = new QWidget(widget());
     m_vizHolder->setObjectName(u"visualizerHolder"_s);
-    m_vizHolder->setAttribute(Qt::WA_TransparentForMouseEvents);
+    auto* vizRow = new QHBoxLayout(m_vizHolder);
     m_viz = new VisualizerView(feed, kBars, m_vizHolder);
-    m_viz->setAttribute(Qt::WA_TransparentForMouseEvents);
-    m_veil = new BackdropVeil(*m_backdrop, m_vizHolder);
-    m_vizHolder->lower();
+    m_viz->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
+    vizRow->addWidget(m_viz);
+    // Past its highest, the visualizer leaves the rest of the page empty: above it for the looks
+    // that stand on a base (Bars and Glow stand on the playing bar), around it for the others.
+    m_vizAbove = new QSpacerItem(0, 0, QSizePolicy::Minimum, QSizePolicy::Expanding);
+    m_vizBelow = new QSpacerItem(0, 0, QSizePolicy::Minimum, QSizePolicy::Expanding);
+    body()->addSpacerItem(m_vizAbove);
+    body()->addWidget(m_vizHolder, kVizStretch);
+    body()->addSpacerItem(m_vizBelow);
     m_main->installEventFilter(this);
-    m_earlier->installEventFilter(this);
-    connect(notifier(), &StyleNotifier::changed, this, &NowPlayingPage::fitBackdrop);
     // A Back flat button stands out by its own padding, so its arrow lines up with the page.
     connect(notifier(), &StyleNotifier::scaleChanged, this, &NowPlayingPage::fitHead);
     fitHead();
@@ -154,7 +158,7 @@ void NowPlayingPage::fitHead()
     m_columns->setSpacing(gap::sections() - row);
     m_upper->setContentsMargins(row, 0, row, 0);
     m_earlierHead->setContentsMargins(row, 0, row, 0);
-    m_rightColumn->setFixedWidth(scaled(kEarlierColumn));
+    m_vizHolder->layout()->setContentsMargins(row, 0, row, 0);
 }
 
 void NowPlayingPage::buildHead()
@@ -219,11 +223,12 @@ void NowPlayingPage::buildBody()
     left->addStretch(1);
     columns->addLayout(left);
 
-    auto* middle = new QVBoxLayout;
+    auto* right = new QVBoxLayout;
+    m_right = right;
+    right->setSpacing(gap::groups());
     m_upper = new QVBoxLayout;
     m_upper->setSpacing(gap::groups());
-    middle->addLayout(m_upper);
-    middle->addStretch(1);
+    right->addLayout(m_upper);
     auto* who = new QVBoxLayout;
     who->setSpacing(gap::small());
     auto* station = new QHBoxLayout;
@@ -264,10 +269,8 @@ void NowPlayingPage::buildBody()
     connect(m_stream, &QPushButton::clicked, this, &NowPlayingPage::openStreams);
     m_upper->addWidget(facts);
 
-    // The song's column is narrower beside the earlier songs: the actions go on to a second line
-    // where they do not fit, as drawn.
-    auto* actions = new FlowRow(m_main);
-    actions->setObjectName(u"actions"_s);
+    auto* actions = new QWidget(m_main);
+    QHBoxLayout* actionRow = rowIn(actions, gap::related());
     m_record = action(tr("Record"), u"circle-dot"_s, actions);
     m_record->setObjectName(u"record"_s);
     m_copy = action(tr("Copy song"), u"copy"_s, actions);
@@ -277,23 +280,17 @@ void NowPlayingPage::buildBody()
     m_more = iconButton(u"ellipsis"_s, tr("More"), {}, tk::ui::Kind::Default, Size::Default, actions);
     m_more->setObjectName(u"more"_s);
     for (QWidget* w : std::initializer_list<QWidget*>{m_record, m_copy, m_searchWeb, m_website, m_more}) {
-        actions->addPart(w);
+        actionRow->addWidget(w);
     }
+    actionRow->addStretch(1);
     m_upper->addWidget(actions);
-    columns->addLayout(middle, 1);
     connect(m_record, &QPushButton::clicked, this, [this] { m_player.setRecording(!m_state.recording); });
     connect(m_copy, &QPushButton::clicked, this, [this] { Q_EMIT copyRequested(m_state.song); });
     connect(m_searchWeb, &QPushButton::clicked, this, [this] { Q_EMIT searchWebRequested(m_state.song); });
     connect(m_website, &QPushButton::clicked, this, [this] { Q_EMIT websiteRequested(m_state.station); });
     connect(m_more, &QToolButton::clicked, this, [this] { Q_EMIT moreRequested(m_more); });
 
-    // The earlier songs in a column of their own on the right.
-    m_rightColumn = new QWidget(m_main);
-    m_rightColumn->setObjectName(u"earlierColumn"_s);
-    m_right = new QVBoxLayout(m_rightColumn);
-    m_right->setContentsMargins(0, 0, 0, 0);
-    m_right->setSpacing(0);
-    m_earlier = new QWidget(m_rightColumn);
+    m_earlier = new QWidget(m_main);
     m_earlier->setObjectName(u"earlier"_s);
     auto* earlier = new QVBoxLayout(m_earlier);
     earlier->setContentsMargins(0, 0, 0, 0);
@@ -309,9 +306,9 @@ void NowPlayingPage::buildBody()
     m_earlierRows->setContentsMargins(0, 0, 0, 0);
     m_earlierRows->setSpacing(gap::tight());
     earlier->addLayout(m_earlierRows);
-    m_right->addWidget(m_earlier);
-    m_right->addStretch(1);
-    columns->addWidget(m_rightColumn);
+    right->addWidget(m_earlier);
+    right->addStretch(1);
+    columns->addLayout(right, 1);
     body()->addWidget(m_main);
 }
 
@@ -343,12 +340,21 @@ void NowPlayingPage::hideEvent(QHideEvent* event)
     m_backdrop->setShown(false);
 }
 
+void NowPlayingPage::setCoverColours(bool on)
+{
+    m_backdrop->setEnabled(on);
+}
+
 void NowPlayingPage::fit()
 {
+    const QWidget* top = window();
+    const qreal high = (top != nullptr ? top->height() : height()) / textScale();
     const bool narrow = isNarrow();
     const model::VisualizerMode mode = m_tools.visualizerMode();
+    const bool ring = mode == model::VisualizerMode::Ring;
+    const bool low = narrow || ring || high < kLowBelow;
     const bool off = mode == model::VisualizerMode::Off;
-    m_art->setSide(narrow ? kArtNarrow : kArt);
+    m_art->setSide(low ? kArtLow : kArt);
     // Eight choices: in a narrow window, or wherever they would cut the title (a window just
     // wide enough not to be narrow, with the side rail open: owner, 2026-12-21), they are a
     // drop-down naming the look, so the title keeps its room and the page fits the narrowest
@@ -361,24 +367,14 @@ void NowPlayingPage::fit()
     m_choice->setVisible(!folded);
     m_choiceList->setVisible(folded);
     m_fullScreen->setVisible(!off);
-    // At once, not at the next pass of the event loop: a window dragged wider showed the title
-    // cut for a moment, beside parts laid out for the narrower one.
-    if (QLayout* row = head()->layout()) {
-        row->activate();
-    }
     m_vizHolder->setVisible(!off);
+    const bool standing = mode == model::VisualizerMode::Bars || mode == model::VisualizerMode::Glow ||
+                          mode == model::VisualizerMode::Lights || mode == model::VisualizerMode::Fade;
+    body()->setStretch(body()->indexOf(m_vizAbove), 1);
+    body()->setStretch(body()->indexOf(m_vizBelow), standing || off ? 0 : 1);
     m_viz->setBars(narrow ? kBarsNarrow : kBars);
-    // Three columns where the song keeps its least width beside the earlier songs; else they go
-    // under the song, as in the narrow window. The page's right margin gives way to a scroll bar,
-    // so the room is the same with one or without.
-    const QMargins outer = widget()->layout()->contentsMargins();
-    const int room = viewport()->width() - outer.left() - outer.right() - body()->contentsMargins().left() -
-                     m_main->layout()->contentsMargins().left();
-    const int beside = scaled(kArt) + scaled(kSongLeast) + scaled(kEarlierColumn) + (2 * m_columns->spacing());
-    placeEarlier(narrow || room < beside);
-    m_earlierFor.clear();
-    refreshEarlier();
-    fitBackdrop();
+    m_shortWindow = high < kShortBelow;
+    fitRoom(true);
 }
 
 NowPlayingPage::ChoiceRoom NowPlayingPage::choiceRoom() const
@@ -401,48 +397,67 @@ NowPlayingPage::ChoiceRoom NowPlayingPage::choiceRoom() const
 
 bool NowPlayingPage::eventFilter(QObject* watched, QEvent* event)
 {
-    const QEvent::Type type = event->type();
-    // The song's part moved or changed its width: the visualizer follows it across. The earlier
-    // songs moved (the song's part grew or shrank above them): their room changed.
-    if (watched == m_main && (type == QEvent::Move || type == QEvent::Resize)) {
-        fitBackdrop();
-    } else if (watched == m_earlier && (type == QEvent::Move || type == QEvent::Resize) && isVisible()) {
-        refreshEarlier();
+    // What the song's part asks for changes with its parts (a cover's note, a longer title).
+    if (watched == m_main && (event->type() == QEvent::LayoutRequest || event->type() == QEvent::Move)) {
+        fitRoom(false);
     }
     return Page::eventFilter(watched, event);
 }
 
-void NowPlayingPage::fitBackdrop()
+void NowPlayingPage::fitRoom(bool rebuild)
 {
-    const bool narrow = isNarrow();
-    const bool ring = m_tools.visualizerMode() == model::VisualizerMode::Ring;
-    const QRect view = viewport()->rect();
-    const qreal share = ring ? (narrow ? kRingShareNarrow : kRingShare) : (narrow ? kVizShareNarrow : kVizShare);
-    const int high = std::min(view.height(), std::max(scaled(kVizLeast), qRound(view.height() * share)));
-    // As wide as the page's words: from the picture's left edge to the earlier songs' right,
-    // standing on the foot of the page, the playing bar.
-    const int left = m_main->mapTo(viewport(), QPoint(m_main->layout()->contentsMargins().left(), 0)).x();
-    const int right = m_main->mapTo(viewport(), QPoint(m_main->width(), 0)).x() - pad::row();
-    const QRect box(left, view.height() - high, std::max(0, right - left), high);
-    if (box != m_vizHolder->geometry()) {
-        m_vizHolder->setGeometry(box);
-        m_viz->setGeometry(m_vizHolder->rect());
-        m_veil->setGeometry(m_vizHolder->rect());
+    const QWidget* top = window();
+    const model::VisualizerMode mode = m_tools.visualizerMode();
+    const bool ring = mode == model::VisualizerMode::Ring;
+    const bool off = mode == model::VisualizerMode::Off;
+    const int most = std::max(scaled(ring ? kRingMost : kVizMost),
+                              top != nullptr ? qRound(top->height() * (ring ? kRingShare : kVizShare)) : 0);
+    // Heights as the parts ask for them, never as they are drawn this moment: while the
+    // visualizer grows, the song's part is squeezed for a moment, and a visualizer sized from
+    // that went on changing the two in turn.
+    const auto mainHigh = [this] {
+        return m_main->hasHeightForWidth() ? m_main->heightForWidth(m_main->width()) : m_main->sizeHint().height();
+    };
+    // How tall the song's part is with the earlier songs beside it, wherever they are now: as
+    // it asked the last time they were beside it for this song, else as their parts ask. An
+    // estimate alone came out a few px short, and the page swung between the two for ever.
+    const int mainTop = m_main->mapTo(widget(), QPoint()).y();
+    int beside = mainHigh();
+    if (!m_short) {
+        m_besideHigh = beside;
+    } else if (!m_earlier->isHidden()) {
+        beside = std::max(beside + m_right->spacing() + m_earlier->sizeHint().height(), m_besideHigh);
     }
-    m_veil->setShowing(narrow || !tk::ui::isDark() ? kVizStrengthSoft : kVizStrength, kVizWhole);
+    const int view = viewport()->height();
+    const int least = scaled(ring ? kRingLeast : kVizLeast);
+    const int need = mainTop + beside + body()->spacing() + least + gap::items();
+    const bool under = m_shortWindow || (!off && need > view);
+    if (under != m_short || rebuild) {
+        m_short = under;
+        placeEarlier(under);
+        m_earlierFor.clear();
+        refreshEarlier();
+    }
+    if (m_short) {
+        // Nothing stretches above it here: it stands one gap under the song's part, and takes
+        // the room left in sight, at least a small strip.
+        const int room = view - (mainTop + mainHigh() + body()->spacing()) - gap::items();
+        m_vizHolder->setFixedHeight(std::clamp(room, scaled(kVizSmallest), std::max(scaled(kVizSmallest), most)));
+    } else {
+        m_vizHolder->setMinimumHeight(least);
+        m_vizHolder->setMaximumHeight(std::max(least, most));
+    }
 }
 
 void NowPlayingPage::placeEarlier(bool under)
 {
-    m_under = under;
-    m_rightColumn->setVisible(!under);
     QVBoxLayout* to = under ? body() : m_right;
     if (to->indexOf(m_earlier) >= 0) {
         return;
     }
     (under ? m_right : body())->removeWidget(m_earlier);
     if (under) {
-        body()->insertWidget(body()->indexOf(m_main) + 1, m_earlier);
+        body()->insertWidget(body()->indexOf(m_vizHolder) + 1, m_earlier);
     } else {
         // Before the column's closing stretch.
         m_right->insertWidget(m_right->count() - 1, m_earlier);
@@ -453,9 +468,14 @@ void NowPlayingPage::refresh()
 {
     m_state = m_player.state();
     const model::PlayingState& s = m_state;
+    // Another song may make the song's part taller or shorter: measure it beside again.
+    if (const QString song = s.station.id + u'\n' + s.song.line(); song != m_besideFor) {
+        m_besideFor = song;
+        m_besideHigh = 0;
+    }
     const bool withSong = !s.song.isEmpty() && (s.phase == Phase::Playing || s.phase == Phase::Reconnecting);
     m_art->setArt(s.station, s.song, withSong);
-    // The window takes the colours of the picture shown: the song's cover, or the station's.
+    // With the cover's colours chosen, the window takes the colours of the picture shown.
     m_backdrop->setArt(s.station, s.song, withSong);
     m_coverNote->setVisible(withSong && !s.song.coverFile.isEmpty());
     //: %1 is where the song's cover came from: MusicBrainz, iTunes or Deezer.
@@ -571,32 +591,10 @@ int NowPlayingPage::earlierCount() const
     return m_earlierRows->count();
 }
 
-int NowPlayingPage::earlierRoom() const
-{
-    // Wherever they are, as many as the room from their list down to the foot of the page holds;
-    // the visualizer behind takes none of it (in the narrowest window one is in sight, and the
-    // page scrolls to the rest).
-    const qreal size = textScale();
-    if (m_rowHigh <= 0 || !qFuzzyCompare(size, m_rowHighFor)) {
-        SongRow::Options options;
-        options.picture = false;
-        options.time = u"00:00"_s;
-        options.playAction = false;
-        const SongRow sample(model::Song{u"A"_s, u"A"_s, {}, {}}, options);
-        m_rowHigh = sample.sizeHint().height() + m_earlierRows->spacing();
-        m_rowHighFor = size;
-    }
-    const int listTop = m_earlier->mapTo(widget(), QPoint(0, m_earlierRows->geometry().top())).y();
-    const int room = viewport()->height() - listTop - pad::page() + m_earlierRows->spacing();
-    return std::clamp(room / std::max(1, m_rowHigh), kEarlier, kEarlierMost);
-}
-
 void NowPlayingPage::refreshEarlier()
 {
     const bool withSong = !m_state.song.isEmpty();
-    const int most = isVisible() ? earlierRoom() : kEarlier;
-    const QString key = m_state.station.id + u'\n' + m_state.song.line() + (isNarrow() ? u"n"_s : u"w"_s) +
-                        QString::number(most);
+    const QString key = m_state.station.id + u'\n' + m_state.song.line() + (isNarrow() ? u"n"_s : u"w"_s);
     if (key == m_earlierFor && isVisible()) {
         return;
     }
@@ -613,6 +611,19 @@ void NowPlayingPage::refreshEarlier()
         m_noEarlier->setVisible(!withSong);
         return;
     }
+    const QWidget* top = window();
+    const qreal high = (top != nullptr ? top->height() : height()) / textScale();
+    // Under the visualizer in a short window there is room for as many as in a tall one.
+    const bool ring = m_tools.visualizerMode() == model::VisualizerMode::Ring;
+    const bool off = m_tools.visualizerMode() == model::VisualizerMode::Off;
+    const int most = off ? kEarlierMost
+                     : high >= kShortBelow && (isNarrow() || ring || high < kLowBelow) ? kEarlierLow
+                                                                                       : kEarlier;
+    // With the visualizer off, as many as the room under the song holds (owner, 2026-12-20:
+    // one song in a smaller window, with nothing else under it).
+    const int listTop = m_earlier->mapTo(widget(), QPoint(0, m_earlierRows->geometry().top())).y();
+    const int room = viewport()->height() - listTop - pad::page();
+    int used = 0;
     int shown = 0;
     // The song playing heads the history: the ones before it are listed.
     bool skippedNow = false;
@@ -629,6 +640,12 @@ void NowPlayingPage::refreshEarlier()
         options.time = QLocale().toString(play.playedAt.time(), u"HH:mm"_s);
         options.playAction = false;
         auto* row = new SongRow(play.song, options, m_earlier);
+        const int rowHigh = row->sizeHint().height() + (shown > 0 ? m_earlierRows->spacing() : 0);
+        if (off && shown >= kEarlierLow && used + rowHigh > room) {
+            row->deleteLater();
+            break;
+        }
+        used += rowHigh;
         connect(row, &SongRow::copyRequested, this, [this, song = play.song] { Q_EMIT copyRequested(song); });
         // The station already plays: a click on a song heard on it copies the song, gently.
         connect(row, &SongRow::clicked, this, [this, song = play.song] { Q_EMIT copyRequested(song); });

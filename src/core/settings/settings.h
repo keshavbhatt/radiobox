@@ -190,6 +190,9 @@ public:
     /// The accent colour's name ("robin", "blue"); the window brings an unknown one back to Robin.
     [[nodiscard]] QString accent() const;
     void setAccent(const QString& name);
+    /// Now playing takes the colours of the song's cover behind the page (off unless chosen).
+    [[nodiscard]] bool coverColours() const;
+    void setCoverColours(bool on);
 
 Q_SIGNALS:
     /// Any key from settings_keys.h was given a new value.

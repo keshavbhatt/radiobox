@@ -204,4 +204,14 @@ void Settings::setAccent(const QString& name)
     write(keys::kAccent, name);
 }
 
+bool Settings::coverColours() const
+{
+    return read(keys::kCoverColours).toBool();
+}
+
+void Settings::setCoverColours(bool on)
+{
+    write(keys::kCoverColours, on);
+}
+
 } // namespace radiobox::core

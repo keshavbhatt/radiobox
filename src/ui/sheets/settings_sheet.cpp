@@ -5,6 +5,7 @@
 #include "ui/model/options.h"
 #include "ui/parts/accent_swatches.h"
 #include "ui/settings/settings_pages.h"
+#include "ui/settings/settings_parts.h"
 
 #include <QCoreApplication>
 
@@ -55,6 +56,13 @@ tk::ui::SettingsSheet* settingsSheet(QWidget* parent, const SettingsContext& con
                 swatches->setCurrent(key);
             }
         });
+    }
+    if (options != nullptr) {
+        // Off unless chosen: the page keeps the window's own colour (owner, 2026-12-21).
+        tk::ui::Switch* colours = settings::addOptionSwitch(
+            appearance->sections().first(), *options, model::Option::CoverColours, tr("Backdrop on Now playing"),
+            tr("The window takes the colours of the song's cover, or of the station's picture."));
+        colours->setObjectName(u"backdrop"_s);
     }
     tk::ui::SettingsPage* shortcuts = sheet->addPage(u"keyboard"_s, tr("Shortcuts"));
     if (context.options != nullptr) {

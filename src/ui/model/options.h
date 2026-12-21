@@ -52,6 +52,8 @@ enum class Option
     Tastes,
     /// QString: the accent colour's name, "robin" (the app's own) first.
     Accent,
+    /// Now playing takes the colours of the song's cover behind the page.
+    CoverColours,
 };
 
 /// The station list on this computer, as Settings, Stations says it.
