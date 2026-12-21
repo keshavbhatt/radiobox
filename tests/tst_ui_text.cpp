@@ -63,8 +63,19 @@ private Q_SLOTS:
     // ink as the same words on an open page, and stays the mocks' height when it can.
     void aTightLineKeepsItsInk()
     {
-        for (const QString& words : {u"This Light Between Us"_s, u"\u00c9gypte, Jy\u00e4skyl\u00e4"_s}) {
-            radiobox::ui::Line line(words, tk::ui::Role::Title, tk::ui::Tone::Text, 1.15);
+        // In every role and at many sizes of text, so each way the text's top rounds is met
+        // (CI's fonts lost a row where these did not).
+        const QFont before = QApplication::font();
+        for (const QString& family : {before.family(), u"DejaVu Sans"_s, u"Liberation Sans"_s, u"Noto Sans"_s}) {
+        QFont base = before;
+        base.setFamily(family);
+        QApplication::setFont(base);
+        for (int step = 0; step <= 25; ++step) {
+          tk::ui::setTextSize(1.0 + (step * 0.02));
+          for (const tk::ui::Role role : {tk::ui::Role::Display, tk::ui::Role::Title, tk::ui::Role::Heading, tk::ui::Role::Body}) {
+          for (const QString& words : {u"This Light Between Us"_s, u"\u00c9gypte, Jy\u00e4skyl\u00e4"_s}) {
+            radiobox::ui::Line line(words, role, tk::ui::Tone::Text, 1.15);
+            const QFont font = line.font();
             line.resize(line.sizeHint().width() + 20, line.sizeHint().height());
             const QImage drawn = line.grab().toImage();
             QImage open(drawn.width(), drawn.height() * 3, QImage::Format_ARGB32);
@@ -74,7 +85,7 @@ private Q_SLOTS:
                 QPainter painter(&open);
                 painter.setFont(line.font());
                 painter.setPen(line.palette().color(line.foregroundRole()));
-                painter.drawText(QPointF(0, drawn.height() * 1.5), words);
+                painter.drawText(QPointF(0, qRound(drawn.height() * 1.5)), words);
             }
             // The rows the words leave ink in: a cut tail or accent leaves fewer.
             const auto inkRows = [](const QImage& image, const QColor& paper) {
@@ -90,8 +101,13 @@ private Q_SLOTS:
             };
             const int shown = inkRows(drawn, ground);
             const int whole = inkRows(open, ground);
-            QVERIFY2(shown >= whole, qPrintable(u"%1: %2 of %3 rows"_s.arg(words).arg(shown).arg(whole)));
+            QVERIFY2(shown >= whole, qPrintable(u"%1 in %5 at %2 pt: %3 of %4 rows"_s.arg(words).arg(font.pointSizeF()).arg(shown).arg(whole).arg(font.family())));
+          }
+          }
         }
+        }
+        QApplication::setFont(before);
+        tk::ui::setTextSize(1.0);
         radiobox::ui::Line plain(u"This Light Between Us"_s, tk::ui::Role::Title, tk::ui::Tone::Text, 1.15);
         QCOMPARE(plain.sizeHint().height(), radiobox::ui::lineBox(plain.font(), 1.15));
     }

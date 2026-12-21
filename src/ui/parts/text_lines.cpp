@@ -138,11 +138,22 @@ void Line::paintEvent(QPaintEvent* /*event*/)
     qreal baseline = area.top() + ((area.height() - metrics.ascent() - metrics.descent()) / 2) + metrics.ascent();
     baseline = std::min(baseline, area.bottom() + 1 - ink.bottom());
     baseline = std::max(baseline, area.top() - ink.top());
-    const int top = qFloor(baseline - metrics.ascent());
-    const QRect line(area.left(), top, area.width(), qCeil(metrics.ascent() + metrics.descent()) + 1);
-    const int across = static_cast<int>(alignment() & Qt::AlignHorizontal_Mask);
-    style()->drawItemText(&painter, line, across | Qt::AlignTop, palette(), isEnabled(), isolated(shown),
-                          foregroundRole());
+    // Drawn at its baseline, a whole pixel: placed by its top, the line would take its height
+    // from the tallest font in it, and the marks that set the words apart in their direction can
+    // come from another font, taller than this one (DejaVu Sans pushed the words 4 px down and
+    // cut their tails, on CI). Rounded down, as the words stood before, but never so far up
+    // that an accent leaves the box.
+    const int at = std::max(qFloor(baseline), qCeil(area.top() - ink.top()));
+    const qreal wide = metrics.horizontalAdvance(shown);
+    const Qt::Alignment across = QStyle::visualAlignment(layoutDirection(), alignment()) & Qt::AlignHorizontal_Mask;
+    qreal x = area.left();
+    if (across.testFlag(Qt::AlignRight)) {
+        x = area.left() + area.width() - wide;
+    } else if (across.testFlag(Qt::AlignHCenter)) {
+        x = area.left() + ((area.width() - wide) / 2);
+    }
+    painter.setPen(palette().color(isEnabled() ? QPalette::Normal : QPalette::Disabled, foregroundRole()));
+    painter.drawText(QPointF(x, at), isolated(shown));
 }
 
 } // namespace radiobox::ui
