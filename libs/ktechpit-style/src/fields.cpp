@@ -384,12 +384,19 @@ QLineEdit* searchField(const QString& placeholder, const QKeySequence& key, QWid
         bool eventFilter(QObject* watched, QEvent* event) override
         {
             auto* field = static_cast<QLineEdit*>(watched);
-            if (event->type() == QEvent::KeyPress && static_cast<QKeyEvent*>(event)->key() == Qt::Key_Escape &&
-                !field->text().isEmpty()) {
-                field->clear();
+            const bool esc = (event->type() == QEvent::KeyPress || event->type() == QEvent::ShortcutOverride) &&
+                             static_cast<QKeyEvent*>(event)->key() == Qt::Key_Escape && !field->text().isEmpty();
+            if (!esc) {
+                return false;
+            }
+            // Asked first whether a shortcut may have the key: no, the text goes first. Esc on an
+            // empty field goes on to the window (a page's Back).
+            if (event->type() == QEvent::ShortcutOverride) {
+                event->accept();
                 return true;
             }
-            return false;
+            field->clear();
+            return true;
         }
     };
     edit->installEventFilter(new EscClears(edit));
