@@ -425,6 +425,44 @@ private Q_SLOTS:
         }
     }
 
+    // Qt moves the focus "by Tab" on its own when the part that has it is hidden (a narrower
+    // window folding it away). After a click that shows no ring on the part it lands on; after a
+    // key it does (Radiobox, owner, 2026-12-21: a ring on the rail with no key pressed).
+    void focusMovedByAHiddenPartShowsNoRingAfterAClick()
+    {
+        QWidget window;
+        window.resize(300, 200);
+        auto* column = new QVBoxLayout(&window);
+        auto* first = new QPushButton(u"First"_s, &window);
+        auto* folding = new QPushButton(u"Folding"_s, &window);
+        auto* next = new QPushButton(u"Next"_s, &window);
+        for (QPushButton* button : {first, folding, next}) {
+            column->addWidget(button);
+        }
+        window.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&window));
+        window.activateWindow();
+        QVERIFY(QTest::qWaitForWindowActive(&window));
+
+        QTest::mouseClick(folding, Qt::LeftButton);
+        QTRY_VERIFY(folding->hasFocus());
+        folding->hide();
+        QTRY_VERIFY(next->hasFocus() || first->hasFocus());
+        QWidget* landed = QApplication::focusWidget();
+        QVERIFY2(!showsFocusRing(landed), "a ring after a click, where a hidden part passed the focus on");
+
+        // From the keyboard the ring shows, on Tab and on a part hidden after a key.
+        QTest::keyClick(landed, Qt::Key_Tab);
+        QTRY_VERIFY(QApplication::focusWidget() != landed);
+        QVERIFY2(showsFocusRing(QApplication::focusWidget()), "no ring after Tab");
+        folding->show();
+        folding->setFocus(Qt::TabFocusReason);
+        QTRY_VERIFY(folding->hasFocus());
+        folding->hide();
+        QTRY_VERIFY(!folding->hasFocus());
+        QVERIFY2(showsFocusRing(QApplication::focusWidget()), "no ring after a key, where a hidden part passed the focus on");
+    }
+
     void aToolBarKeepsHiddenWhatTheAppHid()
     {
         QWidget window;

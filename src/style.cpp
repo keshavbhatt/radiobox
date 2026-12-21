@@ -201,7 +201,8 @@ protected:
             }
             return false;
         }
-        if (event->type() == QEvent::KeyPress) {
+        // A shortcut's key is taken as a shortcut before it is a key press: count it too.
+        if (event->type() == QEvent::KeyPress || event->type() == QEvent::ShortcutOverride) {
             state().keyboardLast = true;
         } else if (event->type() == QEvent::MouseButtonPress || event->type() == QEvent::TouchBegin) {
             state().keyboardLast = false;
@@ -214,8 +215,13 @@ protected:
             reason == Qt::MenuBarFocusReason) {
             return false;
         }
-        const bool visible = reason == Qt::TabFocusReason || reason == Qt::BacktabFocusReason ||
-                             reason == Qt::ShortcutFocusReason;
+        // Qt moves the focus "by Tab" on its own too, when the part that had it is hidden (a
+        // narrower window folding it away): the reason alone is not the keyboard. Only while the
+        // keyboard was used last (owner, 2026-12-21: a ring on the rail after a click and a
+        // resize, gone only by clicking elsewhere).
+        const bool visible = (reason == Qt::TabFocusReason || reason == Qt::BacktabFocusReason ||
+                              reason == Qt::ShortcutFocusReason) &&
+                             state().keyboardLast;
         // A number box hands the keyboard to the line inside it: its own edge reads the answer too.
         auto* part = static_cast<QWidget*>(watched);
         QWidget* holder = part->parentWidget();
