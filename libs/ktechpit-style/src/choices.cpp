@@ -161,7 +161,7 @@ bool SegmentBox::event(QEvent* event)
 
 void SegmentBox::paintEvent(QPaintEvent* /*event*/)
 {
-    const Tokens& t = tokens();
+    const Tokens& t = tokens(this);
     QPainter p(this);
     if (!isEnabled()) {
         p.setOpacity(0.5);
@@ -353,7 +353,7 @@ bool Switch::event(QEvent* event)
 
 void Switch::paintEvent(QPaintEvent* /*event*/)
 {
-    const Tokens& t = tokens();
+    const Tokens& t = tokens(this);
     QPainter p(this);
     p.setRenderHint(QPainter::Antialiasing);
     const Lines l = lines(width());
@@ -508,7 +508,7 @@ void Tabs::focusInEvent(QFocusEvent* event)
 
 void Tabs::paintEvent(QPaintEvent* /*event*/)
 {
-    const Tokens& t = tokens();
+    const Tokens& t = tokens(this);
     QPainter p(this);
     p.fillRect(QRect(0, height() - 1, width(), 1), hairlineColor(this));
     const int hover = property("hoverTab").isValid() ? property("hoverTab").toInt() : m_hover;

@@ -767,6 +767,69 @@ private Q_SLOTS:
         setButtonIcon(mark, u"bookmark"_s);
         QVERIFY(!has(mark, accent));
     }
+
+    // A part of a window in an accent of its own (a player in its song's colours): the widgets in
+    // it draw with it, those beside it keep the app's, and an invalid colour gives the app's back.
+    void aScopeDrawsInItsOwnAccent()
+    {
+        QWidget window;
+        auto* row = new QHBoxLayout(&window);
+        auto* scope = new QWidget(&window);
+        auto* inner = new QHBoxLayout(scope);
+        QToolButton* inside = iconButton(u"heart"_s, u"Favourite"_s, {}, Kind::Flat, Size::Default, scope);
+        inner->addWidget(inside);
+        QToolButton* outside = iconButton(u"heart"_s, u"Favourite"_s, {}, Kind::Flat, Size::Default, &window);
+        row->addWidget(scope);
+        row->addWidget(outside);
+        setButtonIcon(inside, u"heart"_s, Tone::Accent);
+        setButtonIcon(outside, u"heart"_s, Tone::Accent);
+        window.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&window));
+
+        const QColor app = color(Tone::Accent);
+        const Brand green{QColor(0x2A, 0x8C, 0x4E), QColor(0x57, 0xE3, 0x89), {}, {}};
+        setScopedBrand(scope, green);
+        const QColor own = tokens(inside).accent;
+        QVERIFY(own != app);
+        QCOMPARE(own, tokensFor(green, config().mood, isDark()).accent);
+        QCOMPARE(tokens(scope).link, tokensFor(green, config().mood, isDark()).link);
+        QCOMPARE(tokens(outside).accent, app);
+        QCOMPARE(tokens(&window).accent, app);
+        QCOMPARE(color(Tone::Accent, inside), own);
+        QCOMPARE(color(Tone::Accent), app);
+        // Only the accent moves: the page's colours stay the app's.
+        QCOMPARE(tokens(inside).bg, tokens().bg);
+        QCOMPARE(tokens(inside).text, tokens().text);
+
+        // Drawn: the heart in the scope is green, the one beside it the app's colour.
+        const auto has = [](QWidget* widget, const QColor& wanted) {
+            const QImage picture = widget->grab().toImage();
+            for (int y = 0; y < picture.height(); ++y) {
+                for (int x = 0; x < picture.width(); ++x) {
+                    const QColor c = picture.pixelColor(x, y);
+                    if (qAbs(c.red() - wanted.red()) + qAbs(c.green() - wanted.green()) + qAbs(c.blue() - wanted.blue()) < 12) {
+                        return true;
+                    }
+                }
+            }
+            return false;
+        };
+        QVERIFY(has(inside, own));
+        QVERIFY(!has(inside, app));
+        QVERIFY(has(outside, app));
+
+        // A change of theme works the scope's accent out again for the new theme.
+        setTheme(Theme::Dark);
+        QCOMPARE(tokens(inside).accent, tokensFor(green, config().mood, true).accent);
+        setTheme(Theme::Light);
+
+        setScopedBrand(scope, {});
+        QCOMPARE(tokens(inside).accent, app);
+        // A scope that goes away takes its accent with it.
+        setScopedBrand(scope, green);
+        delete scope;
+        QCOMPARE(tokens(&window).accent, app);
+    }
 };
 
 QTEST_MAIN(GuardsTest)

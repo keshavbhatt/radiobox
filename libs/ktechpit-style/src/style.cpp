@@ -28,6 +28,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <map>
 
 using namespace Qt::StringLiterals;
 
@@ -57,6 +58,12 @@ struct State
     bool keyboardLast = false; // the last press was a key, not the pointer
     bool movingKeyLast = false; // and that key moves the focus (Tab, an arrow), not Esc or a letter
     StyleNotifier* notifier = nullptr;
+    struct Scope
+    {
+        Brand brand;
+        Tokens tokens;
+    };
+    std::map<const QWidget*, Scope> scopes; // setScopedBrand, by the widget that holds the accent
 };
 
 State& state()
@@ -109,11 +116,32 @@ void setAppSheet()
     qApp->setStyleSheet(internal::buildSheet());
 }
 
+// The app's tokens with the accent, its family and the link of `brand`: what a scope draws with.
+Tokens scopedTokens(const Brand& brand)
+{
+    const State& s = state();
+    Tokens t = s.tokens;
+    Brand own = brand;
+    own.redBrand = false;
+    const Tokens other = tokensFor(own, s.config.mood, s.dark);
+    t.accent = other.accent;
+    t.accentStrong = other.accentStrong;
+    t.accentHover = other.accentHover;
+    t.accentPressed = other.accentPressed;
+    t.accentSoft = other.accentSoft;
+    t.accentText = other.accentText;
+    t.link = other.link;
+    return t;
+}
+
 void apply()
 {
     State& s = state();
     s.dark = s.theme == Theme::Dark || (s.theme == Theme::System && systemIsDark());
     s.tokens = tokensFor(s.config.brand, s.config.mood, s.dark);
+    for (auto& [widget, scope] : s.scopes) {
+        scope.tokens = scopedTokens(scope.brand);
+    }
     applyPalette();
     if (qApp != nullptr) {
         setAppSheet();
@@ -373,7 +401,46 @@ const Tokens& tokens()
 
 QColor color(Tone tone)
 {
-    const Tokens& t = state().tokens;
+    return color(tone, nullptr);
+}
+
+void setScopedBrand(QWidget* scope, const Brand& brand)
+{
+    if (scope == nullptr) {
+        return;
+    }
+    State& s = state();
+    if (!brand.brand.isValid()) {
+        if (s.scopes.erase(scope) > 0) {
+            scope->update();
+        }
+        return;
+    }
+    if (!scope->property("tkScoped").toBool()) {
+        scope->setProperty("tkScoped", true);
+        QObject::connect(scope, &QObject::destroyed, [scope] { state().scopes.erase(scope); });
+    }
+    s.scopes.insert_or_assign(scope, State::Scope{brand, scopedTokens(brand)});
+    // The scope and everything drawn over it paint again, in the new colours.
+    scope->update();
+}
+
+const Tokens& tokens(const QWidget* widget)
+{
+    const State& s = state();
+    if (!s.scopes.empty()) {
+        for (const QWidget* w = widget; w != nullptr; w = w->isWindow() ? nullptr : w->parentWidget()) {
+            if (const auto it = s.scopes.find(w); it != s.scopes.end()) {
+                return it->second.tokens;
+            }
+        }
+    }
+    return s.tokens;
+}
+
+QColor color(Tone tone, const QWidget* widget)
+{
+    const Tokens& t = tokens(widget);
     switch (tone) {
     case Tone::Text:
         return t.text;

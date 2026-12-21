@@ -98,7 +98,7 @@ void BusyRing::paintEvent(QPaintEvent* /*event*/)
     QPainter p(this);
     const int side = m_large ? size::iconLarge() : size::icon();
     const QRectF box((width() - side) / 2.0, (height() - side) / 2.0, side, side);
-    paint::busyRing(&p, box, color(m_tone), m_large ? 3.0 : 2.0, paint::ringAngle());
+    paint::busyRing(&p, box, color(m_tone, this), m_large ? 3.0 : 2.0, paint::ringAngle());
 }
 
 QWidget* busyLine(const QString& text, bool centered, QWidget* parent)
@@ -141,7 +141,7 @@ public:
 protected:
     void paintEvent(QPaintEvent* /*event*/) override
     {
-        const Tokens& t = tokens();
+        const Tokens& t = tokens(this);
         QPainter p(this);
         const QRectF whole(rect());
         paint::fillRounded(&p, whole, 2, t.track);
