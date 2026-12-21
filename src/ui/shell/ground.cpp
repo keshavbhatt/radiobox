@@ -30,7 +30,14 @@ void Ground::paintEvent(QPaintEvent* /*event*/)
     QPainter p(this);
     if (player::NowBackdrop* backdrop = m_backdrop.data(); backdrop != nullptr && backdrop->isShown()) {
         // Made once for the size: a frame of the visualizer over it only copies the part under it.
-        p.drawImage(QPoint(0, 0), backdrop->picture(size(), devicePixelRatioF()));
+        // While the window is being resized, the last one is stretched over the new size (soft
+        // colours, nothing to see lost) until the size stays put and a new one is made.
+        const QImage& picture = backdrop->picture(size(), devicePixelRatioF());
+        if (picture.deviceIndependentSize().toSize() == size()) {
+            p.drawImage(QPoint(0, 0), picture);
+        } else {
+            p.drawImage(QRectF(rect()), picture);
+        }
         return;
     }
     p.fillRect(rect(), tk::ui::tokens().bg);

@@ -725,6 +725,33 @@ private Q_SLOTS:
         }
         QCOMPARE(backdrop->picture(ground->size(), ground->devicePixelRatioF()).cacheKey(), made);
 
+        // While the window is dragged to new sizes, the last backdrop is stretched, not made
+        // again at each step; once the size stays put, it is made for the size reached.
+        const QSize before = w.window.size();
+        for (int step = 1; step <= 6; ++step) {
+            w.window.resize(before + QSize(step * 20, step * 10));
+            QCoreApplication::processEvents();
+            ground->repaint();
+            QVERIFY(backdrop->isResizing());
+            QCOMPARE(backdrop->picture(ground->size(), ground->devicePixelRatioF()).cacheKey(), made);
+        }
+        // The visualizer's frames go on painting over it meanwhile: they do not hold it back.
+        QElapsedTimer playing;
+        playing.start();
+        while (backdrop->isResizing() && playing.elapsed() < 2000) {
+            w.page().visualizer()->repaint();
+            ground->repaint(QRect(0, ground->height() - 40, 40, 40));
+            QTest::qWait(16);
+        }
+        QVERIFY2(!backdrop->isResizing(), "the visualizer's frames held the backdrop back");
+        QCoreApplication::processEvents();
+        ground->repaint();
+        const QImage& settled = backdrop->picture(ground->size(), ground->devicePixelRatioF());
+        QVERIFY(settled.cacheKey() != made);
+        QCOMPARE(settled.deviceIndependentSize().toSize(), ground->size());
+        QVERIFY(!backdrop->isResizing());
+        w.window.resize(before);
+
         // Turned off again: the window's own colour at once.
         w.page().setCoverColours(false);
         QCOMPARE(topColour(), plain);

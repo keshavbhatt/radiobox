@@ -6,6 +6,7 @@
 #include <QImage>
 #include <QObject>
 #include <QPointer>
+#include <QTimer>
 #include <QWidget>
 
 namespace radiobox::ui::player {
@@ -46,8 +47,13 @@ public:
     void setArt(const model::Station& station, const model::Song& song, bool songPicture);
     [[nodiscard]] const Colours& colours() const { return m_colours; }
     /// The backdrop for a canvas of `size`, made again only when the size, the colours or the
-    /// theme change.
+    /// theme change. While the window is being resized (sizes coming in quick turns) the last
+    /// one is given as it is, for the canvas to stretch, and the backdrop is made again once
+    /// the size has stayed put for a moment: making it costs up to tens of milliseconds on a
+    /// large screen, too much for each step of a drag (owner, 2026-12-21).
     [[nodiscard]] const QImage& picture(const QSize& size, qreal ratio);
+    /// The last picture was given for another size, to be stretched while a resize goes on.
+    [[nodiscard]] bool isResizing() const { return m_settle.isActive(); }
 
     /// The colours a picture gives.
     [[nodiscard]] static Colours coloursOf(const QImage& picture);
@@ -67,6 +73,12 @@ private:
     Colours m_pictureColours;
     QColor m_pictureGround;
     bool m_pictureDark = false;
+    /// Runs while sizes keep changing; when it ends, the backdrop is made for the size reached.
+    QTimer m_settle;
+    /// The resize is over: the next picture is made for the size asked.
+    bool m_settled = false;
+    /// The last size asked for while resizing.
+    QSize m_asked;
 };
 
 } // namespace radiobox::ui::player

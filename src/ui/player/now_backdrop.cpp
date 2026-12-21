@@ -45,6 +45,8 @@ struct Recipe
 
 constexpr Recipe kDark{0.32, 0.13, 0.56, 0.44, 0.50, 0.30, 0.35, 0.72};
 constexpr Recipe kLight{0.40, 0.95, 0.70, 0.82, 0.60, 0.87, 0.20, 0.60};
+/// A resize is over when the size has not changed for this long.
+constexpr int kSettleMs = 150;
 /// Where the middle stop of the ground over it is, from the top.
 constexpr qreal kVeilMiddleAt = 0.55;
 
@@ -83,6 +85,13 @@ void paintLight(QPainter& p, const QRectF& box, QPointF centre, QSizeF radii, co
 NowBackdrop::NowBackdrop(QObject* parent)
     : QObject(parent)
 {
+    m_settle.setSingleShot(true);
+    m_settle.setInterval(kSettleMs);
+    // The size has stayed put: the canvas paints again, and gets a backdrop made for it.
+    connect(&m_settle, &QTimer::timeout, this, [this] {
+        m_settled = true;
+        Q_EMIT changed();
+    });
 }
 
 NowBackdrop::~NowBackdrop() = default;
@@ -221,10 +230,22 @@ const QImage& NowBackdrop::picture(const QSize& size, qreal ratio)
 {
     const tk::ui::Tokens& t = tk::ui::tokens();
     const bool dark = tk::ui::isDark();
-    if (size == m_pictureFor && qFuzzyCompare(ratio, m_pictureRatio) && m_colours == m_pictureColours &&
-        t.bg == m_pictureGround && dark == m_pictureDark && !m_picture.isNull()) {
+    const bool same = m_colours == m_pictureColours && t.bg == m_pictureGround && dark == m_pictureDark;
+    if (size == m_pictureFor && qFuzzyCompare(ratio, m_pictureRatio) && same && !m_picture.isNull()) {
         return m_picture;
     }
+    // Only the size changed: while it keeps changing, the last backdrop serves, stretched.
+    if (same && !m_picture.isNull() && qFuzzyCompare(ratio, m_pictureRatio) && !m_settled) {
+        // Only a new size starts the wait again: the visualizer's frames ask for the same one
+        // many times a second, and must not hold the backdrop back while it plays.
+        if (size != m_asked || !m_settle.isActive()) {
+            m_asked = size;
+            m_settle.start();
+        }
+        return m_picture;
+    }
+    m_settle.stop();
+    m_settled = false;
     m_pictureFor = size;
     m_pictureRatio = ratio;
     m_pictureColours = m_colours;
