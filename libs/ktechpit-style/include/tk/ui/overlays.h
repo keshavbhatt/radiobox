@@ -160,6 +160,8 @@ private:
     QPushButton* m_cancel = nullptr;
     QPointer<QWidget> m_scrim;
     QPointer<QWidget> m_opener;
+    /// Whether the opener showed the focus ring as this opened: only then it shows it again.
+    bool m_openerRing = false;
     QPointer<QWidget> m_under;
     void restoreUnder();
     std::function<bool()> m_mayClose;
