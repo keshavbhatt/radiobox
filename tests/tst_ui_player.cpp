@@ -263,6 +263,54 @@ private Q_SLOTS:
         tk::ui::setAnimationsOff(true);
     }
 
+    // The knob is whole at the first and the last value: it never runs past the slider's edge,
+    // where it would be cut off (owner, 2026-12-21: the volume knob at 100 was half drawn).
+    void sliderKnobsStayWholeAtBothEnds()
+    {
+        // The inked pixels along one line through the knob, beside (not on) the track.
+        const auto span = [](QWidget* slider, bool across) {
+            QImage img(slider->size(), QImage::Format_ARGB32_Premultiplied);
+            img.fill(Qt::transparent);
+            slider->render(&img, {}, {}, QWidget::DrawChildren);
+            const int off = tk::ui::scaled(4);
+            const int line = across ? (img.width() / 2) + off : (img.height() / 2) - off;
+            const int length = across ? img.height() : img.width();
+            int first = -1;
+            int last = -1;
+            for (int i = 0; i < length; ++i) {
+                const QRgb px = across ? img.pixel(line, i) : img.pixel(i, line);
+                if (qAlpha(px) > 128) {
+                    first = first < 0 ? i : first;
+                    last = i;
+                }
+            }
+            return std::array<int, 3>{first, last, length};
+        };
+
+        LineSlider volume(110);
+        volume.resize(volume.sizeHint());
+        for (const int value : {0, 100}) {
+            volume.setValue(value);
+            const auto [first, last, length] = span(&volume, false);
+            QVERIFY2(first > 0 && last < length - 1, qPrintable(u"volume %1: knob ink from %2 to %3 of %4"_s.arg(value).arg(first).arg(last).arg(length)));
+        }
+
+        player::BandSlider band;
+        band.resize(band.sizeHint());
+        for (const int value : {band.minimum(), band.maximum()}) {
+            band.setValue(value);
+            const auto [first, last, length] = span(&band, true);
+            QVERIFY2(first > 0 && last < length - 1, qPrintable(u"band %1: knob ink from %2 to %3 of %4"_s.arg(value).arg(first).arg(last).arg(length)));
+        }
+
+        // A press on the knob's centre at either end gives that end's value.
+        const int half = tk::ui::scaled(12) / 2;
+        QTest::mouseClick(&volume, Qt::LeftButton, {}, QPoint(volume.width() - half, volume.height() / 2));
+        QCOMPARE(volume.value(), 100);
+        QTest::mouseClick(&volume, Qt::LeftButton, {}, QPoint(half, volume.height() / 2));
+        QCOMPARE(volume.value(), 0);
+    }
+
     void words()
     {
         QCOMPARE(player::clockText(24 * 60 + 10), u"24:10"_s);

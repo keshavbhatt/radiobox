@@ -171,8 +171,10 @@ QRectF BandSlider::track() const
 
 int BandSlider::valueAt(qreal y) const
 {
-    const QRectF line = track();
-    const qreal share = 1.0 - std::clamp((y - line.top()) / line.height(), 0.0, 1.0);
+    // The knob's centre travels between half a knob from each end, so it is whole at both.
+    const qreal knob = scaled(kKnob);
+    const qreal travel = std::max(1.0, track().height() - knob);
+    const qreal share = 1.0 - std::clamp((y - (knob / 2)) / travel, 0.0, 1.0);
     return minimum() + qRound(share * (maximum() - minimum()));
 }
 
@@ -188,14 +190,14 @@ void BandSlider::paintEvent(QPaintEvent* /*event*/)
     p.drawRoundedRect(line, corner, corner);
     const qreal span = maximum() - minimum();
     const qreal share = span > 0 ? (value() - minimum()) / span : 0.5;
-    const qreal y = line.bottom() - (share * line.height());
+    const qreal knob = scaled(kKnob);
+    const qreal y = line.bottom() - (knob / 2) - (share * std::max(0.0, line.height() - knob));
     const qreal middle = line.center().y();
     const bool faint = m_quiet || !isEnabled();
     p.setBrush(faint ? t.faint : t.accent);
     p.drawRoundedRect(QRectF(line.left(), std::min(y, middle), line.width(), std::abs(middle - y)), corner, corner);
-    const qreal knob = scaled(kKnob);
     p.setBrush(faint ? t.faint : t.text);
-    p.drawEllipse(QPointF(line.center().x(), std::clamp(y, knob / 2, height() - (knob / 2))), knob / 2, knob / 2);
+    p.drawEllipse(QPointF(line.center().x(), y), knob / 2, knob / 2);
 }
 
 void BandSlider::mousePressEvent(QMouseEvent* event)

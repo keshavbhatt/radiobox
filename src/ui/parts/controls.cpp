@@ -320,7 +320,10 @@ QSize LineSlider::sizeHint() const
 
 int LineSlider::valueAt(qreal x) const
 {
-    const qreal share = std::clamp(x / std::max(1, width()), 0.0, 1.0);
+    // The knob's centre travels between half a knob from each end, so it is whole at both.
+    const qreal knob = scaled(kKnob);
+    const qreal travel = std::max(1.0, width() - knob);
+    const qreal share = std::clamp((x - (knob / 2)) / travel, 0.0, 1.0);
     return minimum() + qRound(share * (maximum() - minimum()));
 }
 
@@ -389,9 +392,12 @@ void LineSlider::paintEvent(QPaintEvent* /*event*/)
     const qreal share = span > 0 ? (value() - minimum()) / span : 0.0;
     const QColor ink = m_quiet || !isEnabled() ? t.faint : t.text;
     p.setBrush(ink);
-    p.drawRoundedRect(QRectF(line.left(), line.top(), line.width() * share, track), corner, corner);
+    // The line runs the full width; the knob stops half its size short of each end, so it is
+    // never cut off at the first or the last value.
     const qreal knob = scaled(kKnob);
-    p.drawEllipse(QPointF(line.width() * share, line.center().y()), knob / 2, knob / 2);
+    const qreal at = (knob / 2) + (std::max(0.0, line.width() - knob) * share);
+    p.drawRoundedRect(QRectF(line.left(), line.top(), at, track), corner, corner);
+    p.drawEllipse(QPointF(at, line.center().y()), knob / 2, knob / 2);
 }
 
 } // namespace radiobox::ui
