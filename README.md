@@ -9,11 +9,7 @@ folders and record songs from the radio.
 
 <p align="center">
   <a href="https://snapcraft.io/radiobox"><img src="dist/screenshots/badges/snap-store.png" alt="Get it from the Snap Store" height="56"></a>
-  <img src="dist/screenshots/badges/flathub.png" alt="Flathub: coming soon" height="56">
-  <img src="dist/screenshots/badges/microsoft-store.png" alt="Microsoft Store: coming soon" height="56">
 </p>
-
-<p align="center">Flathub and the Microsoft Store are coming soon.</p>
 
 <!-- screenshots:lead:begin -->
 ![Internet radio from every country](dist/screenshots/1920x1080/01-now-playing.png)
