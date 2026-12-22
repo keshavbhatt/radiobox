@@ -17,54 +17,55 @@
   </branding>
 
   <description>
-    <p>Radiobox is an internet radio player for the desktop. Find live radio from anywhere in the world in a list of tens of thousands of stations, play one with a single click and keep the ones you like.</p>
+    <p>Radiobox is a free <em>internet radio player</em> for Linux. Listen to <em>online radio</em>, <em>FM radio</em> and <em>web radio</em> from every country: more than 64,000 live radio stations playing music, news, talk and sport. Find a station as you type, play it with one click, keep your favourites in folders and <em>record songs</em> from the radio.</p>
     <p>World radio: online radio stations from every country</p>
     <ul>
-      <li>Radio stations by country, language and style: pop, rock, jazz, classical, news, talk, lofi, Bollywood, devotional and more</li>
-      <li>FM radio stations from your city and far away, as they broadcast online</li>
-      <li>Search stations as you type, by name, place or style, forgiving of typos and accents</li>
-      <li>Station list from the Radio Browser community, kept on your computer, so search is instant and works offline</li>
-      <li>Filter by quality and format, and sort by most popular, most votes or name</li>
-      <li>Add a station by its address: any Icecast or Shoutcast stream, or an M3U or PLS link</li>
+      <li><em>Radio stations by country</em>, language and style: pop, rock, jazz, classical, dance, hip hop, lofi, news, talk, Bollywood and Indian radio, devotional and more</li>
+      <li><em>FM radio stations</em> from your city and from far away, as they broadcast online, and stations that are only on the internet</li>
+      <li><em>Station search as you type</em>, by name, place or style, forgiving of typos and accents</li>
+      <li><em>Browse</em> by style, country and language, and see what is popular where you are</li>
+      <li><em>Works offline</em>: the station list from the Radio Browser community is kept on your computer, so search is instant</li>
+      <li><em>Filters</em> for country, language, style, quality and format, sorted by popularity, votes, trending or name</li>
+      <li><em>Add any station</em> by its address: an Icecast or Shoutcast stream, or an M3U or PLS playlist link</li>
     </ul>
     <p>Radio player and music player</p>
     <ul>
-      <li>Music streaming from live stations: web radio that starts quickly, fades between stations and reconnects by itself when the internet drops</li>
-      <li>Now playing shows the song, its album cover from MusicBrainz, iTunes or Deezer, and the songs played earlier on the station</li>
-      <li>Colours from the album cover: the player and a backdrop behind it take the colours of the song playing</li>
-      <li>Music visualizer in seven looks: bars, wave, fading bars, ring, glow, mirror and amplifier lights, also full screen</li>
-      <li>Equalizer with 10 bands and ready-made sounds, and the same loudness on every station</li>
-      <li>Choose the sound quality when a station offers more than one, and the speakers or headphones to play through</li>
-      <li>Small player that stays out of the way, and a tray icon</li>
+      <li><em>Live radio streaming</em> that starts quickly, fades between stations and reconnects by itself when the internet drops</li>
+      <li><em>Now playing</em>: the song and artist, the <em>album cover</em> from MusicBrainz, iTunes or Deezer, and the songs played earlier on the station</li>
+      <li><em>Colours from the album cover</em>: the player and a backdrop behind it take the colours of the song playing</li>
+      <li><em>Music visualizer</em> in seven looks: bars, wave, fading bars, ring, glow, mirror and amplifier lights, in the window or <em>full screen</em></li>
+      <li><em>Equalizer</em> with 10 bands and ready-made sounds, and the <em>same loudness</em> on every station</li>
+      <li><em>Sound quality</em>: choose the stream when a station offers more than one, and the speakers or headphones to play through</li>
+      <li><em>Mini player</em> that stays on top, and a <em>tray icon</em> that keeps the radio playing when the window is closed</li>
     </ul>
     <p>Favourites</p>
     <ul>
-      <li>Favourite stations in folders, pinned to the top or in your own order</li>
-      <li>Play the first nine favourites with Ctrl+1 to Ctrl+9</li>
-      <li>Import stations from M3U, PLS, OPML and JSON files</li>
-      <li>Export favourites, and a full backup to restore on another computer</li>
+      <li><em>Favourite stations</em> in folders, pinned to the top or in your own order</li>
+      <li><em>Keyboard shortcuts</em>: play the first nine favourites with Ctrl+1 to Ctrl+9</li>
+      <li><em>Import stations</em> from M3U, PLS, OPML and JSON playlist files</li>
+      <li><em>Backup</em> of your favourites, to restore on another computer</li>
     </ul>
     <p>Radio recorder</p>
     <ul>
-      <li>Record radio as the station sends it, with no loss of quality</li>
-      <li>Each song as its own file, named after the artist and title, or one file until you stop</li>
+      <li><em>Record radio</em> as the station sends it, with no loss of quality</li>
+      <li><em>Each song as its own file</em>, named after the artist and title, or one recording until you stop</li>
     </ul>
     <p>Song history</p>
     <ul>
-      <li>Every song you heard, with the time and the station, to search, copy or look up on the web</li>
-      <li>Save the song list as a text or CSV file</li>
+      <li><em>Every song you heard</em>, with the time and the station, to search, copy or look up on the web</li>
+      <li><em>Export the song list</em> as a text or CSV file</li>
     </ul>
     <p>Alarm clock and sleep timer</p>
     <ul>
-      <li>Radio alarm clock: wake up to a station on the days you choose, starting quietly</li>
-      <li>Sleep timer that fades the sound out</li>
+      <li><em>Radio alarm clock</em>: wake up to a station on the days you choose, starting quietly</li>
+      <li><em>Sleep timer</em> that fades the sound out</li>
     </ul>
-    <p>On your desktop</p>
+    <p>On your Linux desktop</p>
     <ul>
-      <li>Media keys that work from any app, and keyboard shortcuts in Radiobox</li>
-      <li>A notice when the song changes</li>
-      <li>Dark and light themes, eight accent colours, and larger text</li>
-      <li>Play, stop and change station from the command line or the launcher</li>
+      <li><em>Media keys</em> and the desktop's media controls, from any app</li>
+      <li><em>Song notifications</em> when the song changes</li>
+      <li><em>Dark and light themes</em>, eight accent colours, and larger text</li>
+      <li><em>Command line</em>: play, stop and change station from a terminal or the launcher, and start with the computer in the tray</li>
     </ul>
   </description>
 
