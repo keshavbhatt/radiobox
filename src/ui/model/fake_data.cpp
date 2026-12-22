@@ -187,6 +187,18 @@ constexpr std::array kHard{
     HardRow{u"city", u"도쿄 시티 팝 라디오", u"Japan", u"竹内まりや", u"プラスティック・ラブ"},
 };
 
+/// RADIOBOX_DEMO_LOGOS=<folder>: the stations' logos, <key>.png there (the store pictures use
+/// DOCS/mocks/rb/img/logos); without it they show their lettered tiles.
+QString demoLogo(const QString& key)
+{
+    static const QString folder = qEnvironmentVariable("RADIOBOX_DEMO_LOGOS");
+    if (folder.isEmpty()) {
+        return {};
+    }
+    const QString file = folder + u'/' + key + u".png"_s;
+    return QFileInfo::exists(file) ? file : QString();
+}
+
 const HardRow* hardRow(QStringView key)
 {
     if (!hardText()) {
@@ -1237,6 +1249,7 @@ Station FakeData::station(const QString& key)
             s.address = key == u"jazz" ? u"https://stream.jazzcellar.example/live.aac"_s
                                        : u"https://stream."_s + key + u".example/live"_s;
             s.homepage = u"https://"_s + key + u".example"_s;
+            s.logoFile = demoLogo(key);
             return s;
         }
     }
