@@ -130,6 +130,17 @@
   <content_rating type="oars-1.1"/>
 
   <releases>
-    <release version="0.1.0" date="2026-12-19" type="development"/>
+    <release version="1.0.0" date="2026-12-22">
+      <description>
+        <p>The first release of Radiobox: internet radio from every country on the Linux desktop.</p>
+        <ul>
+          <li>More than 64,000 stations, found as you type, with filters and a Home of your own</li>
+          <li>Favourites in folders, a History of every song you heard, and playlist import</li>
+          <li>Now playing with the album cover, the songs played before and the cover's colours</li>
+          <li>A visualizer in seven looks, a radio recorder, an alarm, a sleep timer and an equalizer</li>
+          <li>The tray, media keys, song notifications, keyboard shortcuts and a command line</li>
+        </ul>
+      </description>
+    </release>
   </releases>
 </component>
