@@ -1,8 +1,10 @@
 #include "catalogue_test_data.h"
+#include "core/db/checkpointer.h"
 #include "core/db/connection.h"
 #include "services/library/history.h"
 #include "services/library/library.h"
 
+#include <QFileInfo>
 #include <QSignalSpy>
 #include <QTemporaryDir>
 #include <QTest>
@@ -32,6 +34,33 @@ private:
     }
 
 private Q_SLOTS:
+    // Seen on CI: pinning a favourite held the window for 182 ms, the commit that filled the log
+    // checkpointing it. A connection handed to a Checkpointer never checkpoints by itself; the
+    // checkpointer moves the log into the file on its own thread.
+    void checkpointsLeaveTheWindowsThread()
+    {
+        const QString path = newPath();
+        radiobox::core::db::Connection connection;
+        QVERIFY(connection.open(path));
+        radiobox::core::db::Checkpointer checkpointer;
+        QVERIFY(checkpointer.start(connection, std::chrono::hours(1)));
+        QSqlQuery q = connection.query();
+        QVERIFY(q.exec(u"PRAGMA wal_autocheckpoint"_s) && q.next());
+        QCOMPARE(q.value(0).toInt(), 0);
+        QVERIFY(connection.exec(u"CREATE TABLE t (v TEXT)"_s));
+        for (int i = 0; i < 300; ++i) {
+            QVERIFY(connection.exec(u"INSERT INTO t VALUES (hex(randomblob(500)))"_s));
+        }
+        // About 300 KB, all still in the log and not in the file until the checkpointer runs.
+        const qint64 before = QFileInfo(path).size();
+        checkpointer.checkpointNow();
+        checkpointer.stop();
+        QVERIFY2(QFileInfo(path).size() > before + 100 * 1024,
+                 qPrintable(u"%1 -> %2"_s.arg(before).arg(QFileInfo(path).size())));
+        q.clear();
+        connection.close();
+    }
+
     void migrations()
     {
         const QString path = newPath();

@@ -280,6 +280,49 @@ private Q_SLOTS:
         QVERIFY(!info.complete);
     }
 
+    // Seen on CI: the stream's first title came after the recording had begun, was taken for
+    // a new song, and the song joined in its middle was kept as "(incomplete)" though the
+    // recording was to leave it out. The first title names the song already playing.
+    void aLateFirstTitleIsTheSongAlreadyPlaying_data()
+    {
+        QTest::addColumn<bool>("skip");
+        QTest::newRow("left out") << true;
+        QTest::newRow("kept") << false;
+    }
+
+    void aLateFirstTitleIsTheSongAlreadyPlaying()
+    {
+        QFETCH(bool, skip);
+        FakeStation station;
+        station.setAudio(playerTestFile(u"tone-1k.mp3"_s), "audio/mpeg", 4000);
+        station.setMetaInterval(2000);
+        station.setTitle("Artist A - Song A");
+        station.setTitleDelay(8);
+        QVERIFY(station.listen());
+        QTemporaryDir folder;
+        Recorder recorder;
+        QSignalSpy finished(&recorder, &Recorder::recordingFinished);
+        QSignalSpy stopped(&recorder, &Recorder::stopped);
+        RecordingOptions given = options(folder.path());
+        given.skipIncompleteFirst = skip;
+        QVERIFY(recorder.start(stationOf(station.url(), u"Test FM"_s), given));
+        QTRY_COMPARE_WITH_TIMEOUT(recorder.state(), Recorder::State::Recording, kWait);
+        QVERIFY2(recorder.song().isEmpty(), "the title came before the recording began");
+        QTRY_COMPARE_WITH_TIMEOUT(recorder.song().title, u"Song A"_s, kWait);
+        QTest::qWait(2500);
+        recorder.stop();
+        QVERIFY(stopped.wait(kWait));
+        if (skip) {
+            QCOMPARE(finished.count(), 0);
+            QVERIFY(QDir(folder.path()).entryList(QDir::Files).isEmpty());
+        } else {
+            QCOMPARE(finished.count(), 1);
+            const auto info = finished.first().first().value<RecordingInfo>();
+            QCOMPARE(info.path, folder.filePath(u"Artist A - Song A (incomplete).mp3"_s));
+            QVERIFY(!info.complete);
+        }
+    }
+
     void quittingWhileRecordingLeavesOneProperFile()
     {
         FakeStation station;

@@ -1,6 +1,8 @@
 # core/db: SQLite connections, transactions and schema migrations for the stores of the services
 # layer, and text folded the way search compares it. Depends on Qt only.
 qt_add_library(radiobox_core_db STATIC
+    checkpointer.cpp
+    checkpointer.h
     connection.cpp
     connection.h
     gui_guard.cpp

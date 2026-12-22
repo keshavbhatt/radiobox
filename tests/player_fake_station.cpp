@@ -154,7 +154,8 @@ void FakeStation::sendAudio(Client& client, qint64 bytes)
             client.untilMeta -= int(take);
             if (client.untilMeta == 0) {
                 client.untilMeta = m_metaInterval;
-                QByteArray text = m_title.isEmpty() ? QByteArray() : "StreamTitle='" + m_title + "';";
+                const bool titled = ++client.metaBlocks > m_titleDelay && !m_title.isEmpty();
+                QByteArray text = titled ? "StreamTitle='" + m_title + "';" : QByteArray();
                 const auto blocks = int((text.size() + 15) / 16);
                 text.resize(qsizetype(blocks) * 16, '\0');
                 out += char(blocks) + text;

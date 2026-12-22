@@ -1,6 +1,7 @@
 #include "services/library/library.h"
 
 #include "core/app_paths.h"
+#include "core/db/checkpointer.h"
 #include "core/db/connection.h"
 #include "core/db/gui_guard.h"
 #include "services/library/history.h"
@@ -118,6 +119,9 @@ bool Library::openFile(const QString& file)
         return false;
     }
     m_history = std::make_unique<History>(*m_connection);
+    // Favourites and history are written on the window's thread: their checkpoints are not.
+    m_checkpointer = std::make_unique<core::db::Checkpointer>();
+    m_checkpointer->start(*m_connection);
     // What was removed in an earlier session can no longer be undone.
     tidy();
     return true;
@@ -147,6 +151,7 @@ bool Library::openToRead(const QString& path)
 
 void Library::close()
 {
+    m_checkpointer.reset();
     m_history.reset();
     m_connection.reset();
     m_standIn.reset();

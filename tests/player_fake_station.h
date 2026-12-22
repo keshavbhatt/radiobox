@@ -33,6 +33,9 @@ public:
     void setMetaInterval(int bytes) { m_metaInterval = bytes; }
     /// The raw bytes of StreamTitle from the next metadata block on; empty sends no title.
     void setTitle(const QByteArray& title) { m_title = title; }
+    /// Each listener's first `blocks` metadata blocks carry no title, as when a listener joins
+    /// and the title comes only later.
+    void setTitleDelay(int blocks) { m_titleDelay = blocks; }
     void setStationName(const QByteArray& name) { m_name = name; }
     /// New listeners are cut off at once.
     void setRefusing(bool refuse) { m_refuse = refuse; }
@@ -63,6 +66,7 @@ private:
         qint64 sent = 0;
         qint64 position = 0;
         int untilMeta = 0;
+        int metaBlocks = 0;
         QElapsedTimer since;
     };
 
@@ -81,6 +85,7 @@ private:
     double m_burstSeconds = 1.0;
     int m_metaInterval = 4000;
     QByteArray m_title;
+    int m_titleDelay = 0;
     QByteArray m_name = "Test FM";
     bool m_refuse = false;
     int m_status = 0;

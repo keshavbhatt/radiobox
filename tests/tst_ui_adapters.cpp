@@ -415,7 +415,7 @@ private Q_SLOTS:
 
         FakeStation titled;
         titled.setAudio(playerTestFile(u"tone-1k.mp3"_s), "audio/mpeg", 16000);
-        titled.setTitle("StreamTitle='Some Artist - Some Song';");
+        titled.setTitle("Some Artist - Some Song");
         QVERIFY(titled.listen());
         record(titled, u"titled"_s);
         QCOMPARE(finished.count(), 1);

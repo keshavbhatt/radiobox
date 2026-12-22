@@ -247,10 +247,21 @@ void Recorder::onMetadata(const QVariantMap& metadata)
     if (song.raw == m_song.raw && song == m_song) {
         return;
     }
+    // The first title on this connection names the song already playing when the recording
+    // joined the stream, even when it comes after the recording began (on a slow machine it
+    // can): it is not a new song starting.
+    const bool firstTitle = !m_sawTitles && !song.isEmpty();
     m_sawTitles = m_sawTitles || !song.isEmpty();
     m_song = song;
     Q_EMIT songChanged(m_song);
     if (m_state != State::Recording || !m_options.perSong) {
+        return;
+    }
+    if (firstTitle && m_cutAt < 0) {
+        if (m_dump != 0 && m_current.song.isEmpty()) {
+            // The part kept from the start of the stream is this song, incomplete.
+            m_current.song = song;
+        }
         return;
     }
     if (m_cutAt >= 0) {

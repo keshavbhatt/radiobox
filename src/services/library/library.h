@@ -14,6 +14,7 @@
 class QTemporaryDir;
 
 namespace radiobox::core::db {
+class Checkpointer;
 class Connection;
 }
 
@@ -160,6 +161,7 @@ private:
     [[nodiscard]] bool writable() const;
 
     std::unique_ptr<core::db::Connection> m_connection;
+    std::unique_ptr<core::db::Checkpointer> m_checkpointer;
     std::unique_ptr<History> m_history;
     std::unique_ptr<QTemporaryDir> m_standIn;
     Problem m_problem;
