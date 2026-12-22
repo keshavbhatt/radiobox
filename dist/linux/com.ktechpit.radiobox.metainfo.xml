@@ -72,7 +72,42 @@
   <launchable type="desktop-id">com.ktechpit.radiobox.desktop</launchable>
   <icon type="stock">com.ktechpit.radiobox</icon>
 
-  <url type="homepage">https://ktechpit.com</url>
+  <url type="homepage">https://ktechpit.com/USS/public/product.php?slug=radiobox</url>
+  <url type="bugtracker">https://github.com/keshavbhatt/radiobox/issues</url>
+  <url type="vcs-browser">https://github.com/keshavbhatt/radiobox</url>
+  <url type="donation">https://www.paypal.com/paypalme/keshavnrj/11</url>
+  <url type="contact">https://ktechpit.com/USS/public/contact.php</url>
+
+  <screenshots>
+    <screenshot type="default">
+      <caption>The song, its album cover and the songs played before</caption>
+      <image type="source" width="1920" height="1080">https://raw.githubusercontent.com/keshavbhatt/radiobox/main/dist/screenshots/1920x1080/01-now-playing.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Favourites, recent stations and what is popular where you are</caption>
+      <image type="source" width="1920" height="1080">https://raw.githubusercontent.com/keshavbhatt/radiobox/main/dist/screenshots/1920x1080/02-home.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Search stations by name, place or style, with filters</caption>
+      <image type="source" width="1920" height="1080">https://raw.githubusercontent.com/keshavbhatt/radiobox/main/dist/screenshots/1920x1080/03-search.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Favourite stations in folders of your own</caption>
+      <image type="source" width="1920" height="1080">https://raw.githubusercontent.com/keshavbhatt/radiobox/main/dist/screenshots/1920x1080/04-favourites.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Every song you heard, with the time and the station</caption>
+      <image type="source" width="1920" height="1080">https://raw.githubusercontent.com/keshavbhatt/radiobox/main/dist/screenshots/1920x1080/05-history.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>The music visualizer full screen</caption>
+      <image type="source" width="1920" height="1080">https://raw.githubusercontent.com/keshavbhatt/radiobox/main/dist/screenshots/1920x1080/06-full-screen.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>The light theme with another visualizer look</caption>
+      <image type="source" width="1920" height="1080">https://raw.githubusercontent.com/keshavbhatt/radiobox/main/dist/screenshots/1920x1080/07-light.png</image>
+    </screenshot>
+  </screenshots>
 
   <provides>
     <binary>radiobox</binary>

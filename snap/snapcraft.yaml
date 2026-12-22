@@ -59,8 +59,9 @@ confinement: strict
 base: core24
 compression: lzo
 license: GPL-3.0-or-later
-# source-code and issues return when the repository is public: until then they lead nowhere.
-website: https://ktechpit.com
+website: https://ktechpit.com/USS/public/product.php?slug=radiobox
+source-code: https://github.com/keshavbhatt/radiobox
+issues: https://github.com/keshavbhatt/radiobox/issues
 contact: https://ktechpit.com/USS/public/contact.php
 donation: https://www.paypal.com/paypalme/keshavnrj/11
 

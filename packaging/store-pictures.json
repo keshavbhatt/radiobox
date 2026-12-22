@@ -161,5 +161,10 @@
         "shadow": true
       }
     }
-  }
+  },
+  "readme": {
+    "path": "README.md",
+    "images": "dist/screenshots/1920x1080"
+  },
+  "listing": "packaging/windows/store-listing.md"
 }

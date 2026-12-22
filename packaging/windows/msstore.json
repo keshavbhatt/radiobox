@@ -1,0 +1,26 @@
+{
+  "product_name": "Radiobox",
+  "replace": {
+    "for Linux": "for Windows",
+    "On your Linux desktop": "On your Windows desktop"
+  },
+  "drop": [
+    "Media keys",
+    "Command line",
+    "Song notifications"
+  ],
+  "category": "Music",
+  "notes": [
+    "The package is `Radiobox-<version>-x64.msix` from the Windows workflow run of the tagged commit.",
+    "No Store ID yet: the owner reserves the name in Partner Center and records the ID in the studio registry."
+  ],
+  "keywords": [
+    "internet radio",
+    "online radio",
+    "radio player",
+    "fm radio",
+    "radio stations",
+    "web radio",
+    "radio recorder"
+  ]
+}
