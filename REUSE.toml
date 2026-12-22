@@ -1,14 +1,25 @@
 version = 1
 SPDX-PackageName = "Radiobox"
 SPDX-PackageSupplier = "Keshav Bhatt <connect@ktechpit.com>"
-SPDX-PackageDownloadLocation = "NOASSERTION"
+SPDX-PackageDownloadLocation = "https://github.com/keshavbhatt/radiobox"
 
-# Everything is GPL-3.0-or-later except what is listed below.
+# Everything is GPL-3.0-or-later except what is listed below (LICENSING.md).
 [[annotations]]
 path = "**"
 precedence = "aggregate"
 SPDX-FileCopyrightText = "2026 Keshav Bhatt (Ktechpit)"
 SPDX-License-Identifier = "GPL-3.0-or-later"
+
+# The licensing module (reserved paths): account, licence and evaluation code.
+[[annotations]]
+path = [
+    "src/modules/AccountAndLicense/**",
+    "src/core/licensing/**",
+    "src/services/licensing/**"
+]
+precedence = "override"
+SPDX-FileCopyrightText = "2026 Keshav Bhatt (Ktechpit)"
+SPDX-License-Identifier = "LicenseRef-Ktechpit-Licensing-Module"
 
 # Ktechpit's shared modules.
 [[annotations]]
