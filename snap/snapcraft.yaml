@@ -59,6 +59,8 @@ compression: lzo
 license: GPL-3.0-or-later
 # source-code and issues return when the repository is public: until then they lead nowhere.
 website: https://ktechpit.com
+contact: https://ktechpit.com/USS/public/contact.php
+donation: https://www.paypal.com/paypalme/keshavnrj/11
 
 platforms:
   amd64:
