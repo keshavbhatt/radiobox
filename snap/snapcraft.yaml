@@ -2,7 +2,7 @@ name: radiobox
 title: "Radiobox: Internet Radio Player"
 summary: Play online radio and FM stations from around the world, and record songs
 description: |
-  Radiobox is an internet radio player for the desktop. Find live radio from anywhere in the world in a list of tens of thousands of stations, play one with a single click and keep the ones you like. It is free and open source.
+  Radiobox is an internet radio player for the desktop. Find live radio from anywhere in the world in a list of tens of thousands of stations, play one with a single click and keep the ones you like.
 
   **World radio: online radio stations from every country**
 
@@ -57,8 +57,7 @@ confinement: strict
 base: core24
 compression: lzo
 license: GPL-3.0-or-later
-source-code: https://github.com/keshavbhatt/radiobox
-issues: https://github.com/keshavbhatt/radiobox/issues
+# source-code and issues return when the repository is public: until then they lead nowhere.
 website: https://ktechpit.com
 
 platforms:
