@@ -20,3 +20,4 @@ __pycache__/
 
 # The bundled station list: made by scripts/fetch-stations.py, too large for git
 /data/stations.seed
+dist/ci/
