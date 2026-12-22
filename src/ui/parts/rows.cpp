@@ -433,9 +433,16 @@ void SongRow::setSong(const model::Song& song, const Options& options)
     m_title->setText(song.title);
     m_artist->setText(song.artist);
     if (m_art != nullptr) {
-        model::Station tint;
-        tint.hue = options.hue;
-        m_art->setStation(tint);
+        if (song.coverFile.isEmpty() && options.from.isValid()) {
+            // No cover: the station's own picture says more than a made-up one.
+            m_art->setSong(false);
+            m_art->setStation(options.from);
+        } else {
+            model::Station tint;
+            tint.hue = options.hue;
+            m_art->setSong(true);
+            m_art->setStation(tint);
+        }
         m_art->setCover(song.coverFile);
     }
     if (m_station != nullptr) {

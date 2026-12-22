@@ -162,6 +162,8 @@ public:
         bool playAction = true;
         /// The station's column shown; left out when every row is the same station's.
         bool stationColumn = true;
+        /// The station it played on: its picture stands in for a song with no cover.
+        model::Station from = {};
     };
 
     SongRow(const model::Song& song, const Options& options, QWidget* parent = nullptr);

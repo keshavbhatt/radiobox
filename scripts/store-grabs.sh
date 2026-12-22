@@ -14,7 +14,7 @@ grab() {
 grab 01-now-playing "bar:playing;cover:$covers/cover-blue.jpg;now-playing;wait:1800"
 grab 02-home "home;wait:1500"
 grab 03-search "search:jazz;wait:1800"
-grab 04-favourites "fav;wait:1500"
+grab 04-favourites "fav:list;wait:1500"
 grab 05-history "hist:songs;wait:1500"
 grab 06-full-screen "bar:playing;cover:$covers/cover-a.jpg;now-playing;player:viz-glow;player:full;wait:1800"
 grab 07-light "bar:playing;cover:$covers/cover-green.jpg;now-playing;player:viz-fade;wait:1800" light

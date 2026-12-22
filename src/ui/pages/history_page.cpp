@@ -520,6 +520,7 @@ void HistoryPage::fillRow(QWidget* row, int index)
         SongRow::Options options;
         options.station = play.station.name;
         options.hue = hueOf(play.station);
+        options.from = play.station;
         options.time = play.playedAt.isValid() ? QLocale().toString(play.playedAt.time(), u"HH:mm"_s) : QString();
         options.playAction = play.station.isValid();
         // Every row is the same station's: its column goes.
