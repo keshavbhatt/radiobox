@@ -161,6 +161,10 @@ jobs:
             cp -v "$QT_ROOT_DIR/plugins/$dir"/*.so "AppDir/usr/plugins/$dir/"
             more+=(--deploy-deps-only "AppDir/usr/plugins/$dir")
           done
+          # linuxdeploy puts the SVG at the top; appimagetool makes the file managers' icon
+          # (.DirIcon) only from a PNG there.
+          cp AppDir/usr/share/icons/hicolor/256x256/apps/com.ktechpit.radiobox.png AppDir/
+          cp AppDir/com.ktechpit.radiobox.png AppDir/.DirIcon
           retry ./linuxdeploy-x86_64.AppImage --appdir AppDir "${more[@]}" --output appimage
 
       - name: Check it
@@ -174,6 +178,7 @@ jobs:
             apprun-hooks/radiobox-player.sh; do
             need "$part"
           done
+          [ -s AppDir/.DirIcon ] || { echo "::error::no .DirIcon: the AppImage would show no icon"; exit 1; }
           [ -s AppDir/usr/share/radiobox/stations.seed ] || echo "::warning::no station list in this build"
           need 'wayland-graphics-integration-client/*egl*.so'
           for text in mpv/LICENSE.LGPL ffmpeg/COPYING.LGPLv2.1 libplacebo/LICENSE libass/COPYING harfbuzz/COPYING \
@@ -187,7 +192,9 @@ jobs:
             fi
           done
           # What it does not bring must be on every desktop; this machine has more than that.
-          everywhere='ld-linux-x86-64 libEGL libGL libGLdispatch libGLX libX11-xcb libX11 libasound libc libdl libdrm
+          # libcom_err (for Qt's Kerberos libraries) is on the AppImage excludelist, so linuxdeploy
+          # leaves it out: every system has it.
+          everywhere='ld-linux-x86-64 libEGL libGL libGLdispatch libGLX libX11-xcb libX11 libasound libc libcom_err libdl libdrm
             libexpat libfontconfig libfreetype libgbm libgcc_s libm libpthread libresolv librt libstdc++
             libwayland-client libwayland-cursor libwayland-egl libxcb-dri3 libxcb libz'
           find AppDir/usr -type f \( -name '*.so*' -o -perm -u+x \) -exec readelf -d {} + 2>/dev/null |
