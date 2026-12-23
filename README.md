@@ -9,6 +9,7 @@ folders and record songs from the radio.
 
 <p align="center">
   <a href="https://snapcraft.io/radiobox"><img src="dist/screenshots/badges/snap-store.png" alt="Get it from the Snap Store" height="56"></a>
+  <a href="https://github.com/keshavbhatt/radiobox/releases/latest"><img src="dist/screenshots/badges/appimage.png" alt="Download the AppImage" height="56"></a>
 </p>
 
 <!-- screenshots:lead:begin -->
@@ -33,6 +34,18 @@ sudo snap refresh radiobox --edge
 ```
 
 Start it from the applications menu, or run `radiobox`. Updates arrive by themselves.
+
+Or, with nothing to install, the AppImage from the
+[latest release](https://github.com/keshavbhatt/radiobox/releases/latest) (x86_64, distributions
+from 2022 on):
+
+```sh
+chmod +x radiobox-*-x86_64.AppImage
+./radiobox-*-x86_64.AppImage
+```
+
+It does not update itself: download the file of each new release and delete the old one. Your
+settings and favourites stay.
 
 ## Features
 
