@@ -21,6 +21,17 @@ MediaControls::MediaControls(Identity identity, QObject* parent)
 
 MediaControls::~MediaControls() = default;
 
+QString MediaControls::busName(const QProcessEnvironment& environment, const QString& appName)
+{
+    for (const char* sandbox : {"FLATPAK_ID", "SNAP_INSTANCE_NAME"}) {
+        const QString name = environment.value(QString::fromLatin1(sandbox));
+        if (!name.isEmpty()) {
+            return name;
+        }
+    }
+    return appName;
+}
+
 bool MediaControls::publish()
 {
     if (m_backend != nullptr) {

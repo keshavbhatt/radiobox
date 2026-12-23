@@ -181,6 +181,46 @@ private Q_SLOTS:
         }
     }
 
+    void busNameFromTheSandbox_data()
+    {
+        QTest::addColumn<QString>("flatpak");
+        QTest::addColumn<QString>("snap");
+        QTest::addColumn<QString>("expected");
+        QTest::newRow("Flatpak") << u"com.ktechpit.radiobox"_s << QString() << u"com.ktechpit.radiobox"_s;
+        QTest::newRow("snap") << QString() << u"radiobox"_s << u"radiobox"_s;
+        QTest::newRow("snap installed twice") << QString() << u"radiobox_beta"_s << u"radiobox_beta"_s;
+        QTest::newRow("Flatpak wins") << u"com.ktechpit.radiobox"_s << u"radiobox"_s << u"com.ktechpit.radiobox"_s;
+        QTest::newRow("neither") << QString() << QString() << u"radiobox"_s;
+    }
+
+    void busNameFromTheSandbox()
+    {
+        QFETCH(QString, flatpak);
+        QFETCH(QString, snap);
+        QFETCH(QString, expected);
+        QProcessEnvironment env;
+        if (!flatpak.isEmpty()) {
+            env.insert(u"FLATPAK_ID"_s, flatpak);
+        }
+        if (!snap.isEmpty()) {
+            env.insert(u"SNAP_INSTANCE_NAME"_s, snap);
+        }
+        QCOMPARE(MediaControls::busName(env, u"radiobox"_s), expected);
+    }
+
+    void publishedUnderTheFlatpakId()
+    {
+        if (m_address.isEmpty()) {
+            QSKIP("no dbus-daemon for a private bus");
+        }
+        MediaControls controls(MediaControls::Identity{.name = u"com.ktechpit.radioboxtest"_s,
+                                                       .displayName = u"Radiobox"_s,
+                                                       .desktopEntry = u"com.ktechpit.radiobox"_s});
+        MprisService service(&controls);
+        QVERIFY(service.registerOn(bus(u"f"_s)));
+        QCOMPARE(service.serviceName(), u"org.mpris.MediaPlayer2.com.ktechpit.radioboxtest"_s);
+    }
+
     void metadata()
     {
         MediaControls controls(identity());

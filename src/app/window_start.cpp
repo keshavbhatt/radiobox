@@ -138,7 +138,8 @@ int runWindow(QApplication& app, bool demo, const core::SingleInstance* instance
     std::unique_ptr<MediaLink> link;
     if (real) {
         controls = std::make_unique<platform::MediaControls>(platform::MediaControls::Identity{
-            .name = QCoreApplication::applicationName(),
+            .name = platform::MediaControls::busName(QProcessEnvironment::systemEnvironment(),
+                                                     QCoreApplication::applicationName()),
             .displayName = QString::fromLatin1(version::kDisplayName),
             .desktopEntry = QString::fromLatin1(version::kDesktopId)});
         // Raise brings the window back from the tray or from the small player; Quit quits even

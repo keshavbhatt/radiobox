@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QObject>
+#include <QProcessEnvironment>
 #include <QString>
 #include <QUrl>
 
@@ -53,6 +54,10 @@ public:
 
     explicit MediaControls(Identity identity, QObject* parent = nullptr);
     ~MediaControls() override;
+
+    /// The Identity name the sandbox lets the app own without asking: the Flatpak's app id
+    /// (FLATPAK_ID), else the snap's instance name (SNAP_INSTANCE_NAME), else appName.
+    [[nodiscard]] static QString busName(const QProcessEnvironment& environment, const QString& appName);
 
     /// Shows the app in the desktop's media controls. False when this build or system has no
     /// way to (no D-Bus, no session bus, the name refused); the app works on without them.
