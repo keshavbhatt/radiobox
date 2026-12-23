@@ -74,7 +74,7 @@ settings and favourites stay.
 |---|---|
 | ![Your stations, one click away](dist/screenshots/1920x1080/02-home.png)<br>Home: your favourite stations, the ones you played lately and the radio stations popular in your country. | ![Find a station as you type](dist/screenshots/1920x1080/03-search.png)<br>Search tens of thousands of online radio stations by name, place or style, and filter by country, language, style, quality and format. |
 | ![Favourites in folders](dist/screenshots/1920x1080/04-favourites.png)<br>Favourite stations in folders of your own, as cards or a list; the first nine play with Ctrl+1 to Ctrl+9. | ![Every song you heard](dist/screenshots/1920x1080/05-history.png)<br>History keeps every song you heard on the radio, with the time and the station, to search, copy, look up on the web or export. |
-| ![A visualizer that moves with the music](dist/screenshots/1920x1080/06-full-screen.png)<br>The music visualizer full screen, here the Glow look: seven looks in all, from bars and a wave to a ring and amplifier lights. | ![Light or dark, in your colours](dist/screenshots/1920x1080/07-light.png)<br>The light theme with the Fade visualizer: choose light or dark, one of eight accent colours and the size of the text. |
+| ![A visualizer that moves with the music](dist/screenshots/1920x1080/06-full-screen.png)<br>The music visualizer full screen, here the Glow look: seven looks in all, from bars and a wave to a ring and amplifier lights. | ![Light or dark, in your colours](dist/screenshots/1920x1080/07-dark.png)<br>The dark theme with the Amplifier lights visualizer: choose light or dark, one of eight accent colours and the size of the text. |
 <!-- screenshots:end -->
 
 ## Help
