@@ -14,9 +14,8 @@
 #include "ui/look.h"
 #include "ui/model/fake_data.h"
 #include "ui/model/fake_player_tools.h"
-#include "ui/pages/history_page.h"
-#include "ui/player/cover_accent.h"
 #include "ui/model/sources.h"
+#include "ui/pages/history_page.h"
 #include "ui/parts/art_fade.h"
 #include "ui/parts/controls.h"
 #include "ui/parts/menus.h"
@@ -24,6 +23,7 @@
 #include "ui/parts/station_art.h"
 #include "ui/parts/text_lines.h"
 #include "ui/player/alarm_sheet.h"
+#include "ui/player/cover_accent.h"
 #include "ui/player/equalizer_panel.h"
 #include "ui/player/full_visualizer.h"
 #include "ui/player/now_backdrop.h"
@@ -49,16 +49,17 @@
 #include <QImage>
 #include <QLabel>
 #include <QLineEdit>
+#include <QLocale>
 #include <QMenu>
 #include <QPaintEngine>
-#include <QPainterPath>
-#include <QPushButton>
-#include <QSignalSpy>
-#include <QTemporaryDir>
 #include <QPainter>
+#include <QPainterPath>
+#include <QPointer>
+#include <QPushButton>
 #include <QScrollArea>
 #include <QScrollBar>
-#include <QPointer>
+#include <QSignalSpy>
+#include <QTemporaryDir>
 #include <QTest>
 #include <QTextDocumentFragment>
 #include <QTimer>
@@ -1471,13 +1472,85 @@ private Q_SLOTS:
         QCOMPARE(w.data.player()->state().phase, model::PlayingState::Phase::Stopped);
     }
 
+    // On a 12-hour clock the hour runs 12, 1 to 11 beside am or pm, and the two keep in step.
+    void alarmTimeOnA12HourClock()
+    {
+        Window w;
+        player::AlarmSheet* sheet = w.screens().openAlarm();
+        player::HourSpin* hour = sheet->hour();
+        tk::ui::SegmentBox* half = sheet->half();
+        auto* edit = hour->findChild<QLineEdit*>();
+        QVERIFY(edit != nullptr);
+        QVERIFY(half != nullptr);
+        QCOMPARE(half->segment(0)->text(), QLocale().amText());
+        QCOMPARE(half->segment(1)->text(), QLocale().pmText());
+
+        // pm moves the same hour to the afternoon, and back.
+        half->segment(1)->click();
+        QCOMPARE(hour->value(), 18);
+        QCOMPARE(hour->text(), u"6"_s);
+        half->segment(0)->click();
+        QCOMPARE(hour->value(), 6);
+
+        // Up past 11 comes to 12 pm, as a clock does; down from 12 pm to 11 am; 12 am is midnight.
+        hour->setValue(11);
+        hour->stepUp();
+        QCOMPARE(hour->value(), 12);
+        QCOMPARE(hour->text(), u"12"_s);
+        QCOMPARE(half->current(), 1);
+        hour->stepDown();
+        QCOMPARE(hour->value(), 11);
+        QCOMPARE(half->current(), 0);
+        hour->setValue(0);
+        QCOMPARE(hour->text(), u"12"_s);
+        QCOMPARE(half->current(), 0);
+
+        // A typed hour stays in the half of the day chosen.
+        half->segment(1)->click();
+        edit->selectAll();
+        QTest::keyClicks(edit, u"9"_s);
+        hour->interpretText();
+        QCOMPARE(hour->value(), 21);
+        sheet->minute()->setValue(30);
+        QCOMPARE(sheet->chosen().time, QTime(21, 30));
+        // 13 is no hour on this clock: the 3 is refused.
+        edit->selectAll();
+        QTest::keyClicks(edit, u"13"_s);
+        QCOMPARE(edit->text(), u"1"_s);
+        sheet->close();
+    }
+
+    void hourBoxIn24Hours()
+    {
+        player::HourSpin hour;
+        hour.setRange(0, 23);
+        hour.setValue(21);
+        QCOMPARE(hour.text(), u"21"_s);
+        hour.setTwelveHours(true);
+        QCOMPARE(hour.text(), u"9"_s);
+        hour.setTwelveHours(false);
+        QCOMPARE(hour.text(), u"21"_s);
+    }
+
+    void twelveOr24HourClocks()
+    {
+        QVERIFY(clockIn12Hours(QLocale(u"en_IN"_s)));
+        QVERIFY(clockIn12Hours(QLocale(u"en_US"_s)));
+        QVERIFY(!clockIn12Hours(QLocale(u"de_DE"_s)));
+        QVERIFY(!clockIn12Hours(QLocale(u"en_GB"_s)));
+        QVERIFY(!clockIn12Hours(QLocale(u"fr_FR"_s)));
+    }
+
     void alarmSetChangedAndOff()
     {
         Window w;
         player::AlarmSheet* sheet = w.screens().openAlarm();
         QCOMPARE(sheet->primaryButton()->text(), u"Set alarm"_s);
         QVERIFY(sheet->turnOff() == nullptr);
-        QCOMPARE(sheet->hour()->text(), u"06"_s);
+        // The tests run in en_IN, a 12-hour clock.
+        QCOMPARE(sheet->hour()->text(), u"6"_s);
+        QVERIFY(sheet->half() != nullptr);
+        QCOMPARE(sheet->half()->current(), 0);
         QCOMPARE(sheet->station()->currentText(), u"Sunrise Bhakti"_s);
         sheet->hour()->setValue(7);
         sheet->minute()->setValue(5);
@@ -1500,7 +1573,7 @@ private Q_SLOTS:
         sheet = w.screens().openAlarm();
         QCOMPARE(sheet->primaryButton()->text(), u"Save"_s);
         QVERIFY(sheet->turnOff() != nullptr);
-        QCOMPARE(sheet->hour()->text(), u"07"_s);
+        QCOMPARE(sheet->hour()->text(), u"7"_s);
         // No day: it cannot be set.
         sheet->days()->setDays(0);
         QVERIFY(!sheet->primaryButton()->isEnabled());

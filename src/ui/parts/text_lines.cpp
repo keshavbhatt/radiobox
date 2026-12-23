@@ -47,6 +47,26 @@ QString timeOfDay(const QTime& time, const QLocale& formatOf)
     return QLocale().toString(time, formatOf.timeFormat(QLocale::ShortFormat));
 }
 
+bool clockIn12Hours()
+{
+    return clockIn12Hours(QLocale::system());
+}
+
+bool clockIn12Hours(const QLocale& formatOf)
+{
+    // The am/pm letters of Qt's format, outside the quoted words some formats carry.
+    const QString format = formatOf.timeFormat(QLocale::ShortFormat);
+    bool quoted = false;
+    for (const QChar c : format) {
+        if (c == u'\'') {
+            quoted = !quoted;
+        } else if (!quoted && (c == u'a' || c == u'A')) {
+            return true;
+        }
+    }
+    return false;
+}
+
 qreal pixelSize(const QFont& font)
 {
     if (font.pixelSize() > 0) {

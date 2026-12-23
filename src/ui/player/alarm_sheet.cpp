@@ -7,12 +7,16 @@
 #include "tk/ui/style.h"
 #include "tk/ui/text.h"
 #include "ui/parts/controls.h"
+#include "ui/parts/text_lines.h"
 #include "ui/player/player_parts.h"
 
 #include <QComboBox>
 #include <QHBoxLayout>
 #include <QLabel>
+#include <QLineEdit>
+#include <QLocale>
 #include <QPushButton>
+#include <QSignalBlocker>
 
 using namespace Qt::StringLiterals;
 using namespace tk::ui;
@@ -27,6 +31,7 @@ constexpr int kTimeWidth = 84;
 constexpr int kLoudnessWidth = 220;
 constexpr int kLoudnessStep = 5;
 constexpr int kLastHour = 23;
+constexpr int kHalfDay = 12;
 constexpr int kLastMinute = 59;
 
 } // namespace
@@ -38,12 +43,61 @@ QString TwoDigitSpin::textFromValue(int value) const
     return u"%1"_s.arg(value, 2, 10, QChar(u'0'));
 }
 
-AlarmSheet::AlarmSheet(model::PlayerTools& tools, const model::Stations& stations, const model::Station& station,
-                       QWidget* parent)
+HourSpin::~HourSpin() = default;
+
+void HourSpin::setTwelveHours(bool twelve)
+{
+    m_twelve = twelve;
+    // Writes the hour again in the new form.
+    setValue(value());
+    lineEdit()->setText(textFromValue(value()));
+}
+
+QString HourSpin::textFromValue(int value) const
+{
+    if (!m_twelve) {
+        return u"%1"_s.arg(value, 2, 10, QChar(u'0'));
+    }
+    const int onClock = value % kHalfDay;
+    return QString::number(onClock == 0 ? kHalfDay : onClock);
+}
+
+int HourSpin::valueFromText(const QString& text) const
+{
+    if (!m_twelve) {
+        return QSpinBox::valueFromText(text);
+    }
+    const int onClock = text.trimmed().toInt() % kHalfDay;
+    return onClock + (value() >= kHalfDay ? kHalfDay : 0);
+}
+
+QValidator::State HourSpin::validate(QString& input, int& pos) const
+{
+    if (!m_twelve) {
+        return QSpinBox::validate(input, pos);
+    }
+    const QString text = input.trimmed();
+    if (text.isEmpty()) {
+        return QValidator::Intermediate;
+    }
+    bool number = false;
+    const int n = text.toInt(&number);
+    if (!number || text.size() > 2) {
+        return QValidator::Invalid;
+    }
+    if (n >= 1 && n <= kHalfDay) {
+        return QValidator::Acceptable;
+    }
+    return n == 0 ? QValidator::Intermediate : QValidator::Invalid;
+}
+
+AlarmSheet::AlarmSheet(model::PlayerTools& tools, const model::Stations& stations,
+                       const model::Station& station, QWidget* parent)
     : Sheet(tr("Wake me with a station"), parent)
     , m_tools(tools)
-    , m_hour(new TwoDigitSpin(this))
+    , m_hour(new HourSpin(this))
     , m_minute(new TwoDigitSpin(this))
+    , m_half(new SegmentBox({QLocale().amText(), QLocale().pmText()}, 0, nullptr, this))
     , m_days(new DayPicker(this))
     , m_station(new QComboBox(this))
     , m_loudness(new LineSlider(kLoudnessWidth, this))
@@ -62,12 +116,29 @@ AlarmSheet::AlarmSheet(model::PlayerTools& tools, const model::Stations& station
     m_minute->setValue(alarm.time.minute());
     auto* time = new QHBoxLayout;
     time->setSpacing(gap::related());
-    for (auto [field, spin] : {std::pair{tr("Hour"), m_hour}, std::pair{tr("Minute"), m_minute}}) {
+    for (auto [field, spin] : {std::pair<QString, QSpinBox*>{tr("Hour"), m_hour},
+                               std::pair<QString, QSpinBox*>{tr("Minute"), m_minute}}) {
         spin->setFixedWidth(scaled(kTimeWidth));
         spin->setAlignment(Qt::AlignLeft | Qt::AlignVCenter);
         auto* f = new Field(field, spin, this);
         f->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Preferred);
         time->addWidget(f, 0, Qt::AlignBottom);
+    }
+    if (clockIn12Hours()) {
+        // As the desktop's clock: 12, 1 to 11, then am or pm in its own words.
+        m_hour->setTwelveHours(true);
+        m_half->setCurrent(alarm.time.hour() >= kHalfDay ? 1 : 0);
+        m_half->setAccessibleName(tr("am or pm"));
+        time->addWidget(m_half, 0, Qt::AlignBottom);
+        connect(m_half, &SegmentBox::currentChanged, this,
+                [this](int half) { m_hour->setValue((m_hour->value() % kHalfDay) + (half * kHalfDay)); });
+        connect(m_hour, &QSpinBox::valueChanged, this, [this](int hour) {
+            const QSignalBlocker quiet(m_half);
+            m_half->setCurrent(hour >= kHalfDay ? 1 : 0);
+        });
+    } else {
+        delete m_half;
+        m_half = nullptr;
     }
     time->addStretch(1);
     body()->addLayout(time);

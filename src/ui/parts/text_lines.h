@@ -23,6 +23,10 @@ inline constexpr qreal kBar = 1.3;
 [[nodiscard]] QString timeOfDay(const QTime& time);
 /// The same in the time format of `formatOf`, for tests.
 [[nodiscard]] QString timeOfDay(const QTime& time, const QLocale& formatOf);
+/// Whether the desktop's clock counts 12 hours with am and pm (its time format has them).
+[[nodiscard]] bool clockIn12Hours();
+/// The same for the time format of `formatOf`, for tests.
+[[nodiscard]] bool clockIn12Hours(const QLocale& formatOf);
 
 /// The height of one line of `font` at `ratio` of its size: what the mocks give a line of text.
 [[nodiscard]] int lineBox(const QFont& font, qreal ratio = leading::kBody);
