@@ -37,7 +37,7 @@ Add com.ktechpit.radiobox
 
 ### Notes for reviewers
 
-- Licence: GPL-3.0-or-later. The manifest builds the release tag v1.0.0 of
+- Licence: GPL-3.0-or-later. The manifest builds the release tag v1.0.1 of
   https://github.com/keshavbhatt/radiobox from source, pinned to its commit, with
   `x-checker-data` for later tags.
 - Development history: the repository is public since 2026-12-22, and 1.0.0 is on the Snap

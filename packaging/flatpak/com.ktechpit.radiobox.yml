@@ -123,8 +123,8 @@ modules:
       # the working tree swaps it for `type: dir` with `path: ../..`.
       - type: git
         url: https://github.com/keshavbhatt/radiobox.git
-        tag: v1.0.0
-        commit: 450c7e4b9bb6776a33f08c9883fdbd9f742e67f2
+        tag: v1.0.1
+        commit: 64b6902a04ef3f3089b654c234947032570d2c19
         x-checker-data:
           type: git
           tag-pattern: ^v([\d.]+)$
