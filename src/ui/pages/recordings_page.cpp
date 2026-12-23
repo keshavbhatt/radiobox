@@ -9,6 +9,7 @@
 #include "ui/parts/rows.h"
 #include "ui/parts/shelf.h"
 #include "ui/parts/station_art.h"
+#include "ui/player/player_text.h"
 
 #include <QFileInfo>
 #include <QHBoxLayout>
@@ -123,7 +124,7 @@ QString RecordingsPage::fileLine(const model::Recording& recording, const QDate&
     const QString length =
         u"%1:%2"_s.arg(recording.seconds / kSecondsInMinute).arg(recording.seconds % kSecondsInMinute, 2, 10, QLatin1Char('0'));
     const QDate day = recording.finishedAt.date();
-    const QString at = QLocale().toString(recording.finishedAt.time(), u"HH:mm"_s);
+    const QString at = player::timeText(recording.finishedAt.time());
     QString when;
     if (day == today) {
         when = tr("today %1").arg(at);

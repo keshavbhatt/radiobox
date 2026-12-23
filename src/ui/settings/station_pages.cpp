@@ -10,6 +10,7 @@
 #include "ui/settings/hidden_sheet.h"
 #include "ui/settings/settings_pages.h"
 #include "ui/settings/settings_parts.h"
+#include "ui/player/player_text.h"
 
 #include <QComboBox>
 #include <QCoreApplication>
@@ -138,7 +139,7 @@ void addHistory(SettingsPage* page, Sheet* sheet, model::Options& options)
 
 QString updatedWords(const QDateTime& at, const QDateTime& now)
 {
-    const QString time = QLocale().toString(at.time(), u"HH:mm"_s);
+    const QString time = player::timeText(at.time());
     const qint64 days = at.date().daysTo(now.date());
     if (days <= 0) {
         return tr("updated today at %1").arg(time);

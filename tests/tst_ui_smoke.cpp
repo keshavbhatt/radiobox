@@ -26,6 +26,8 @@
 #include <QApplication>
 #include <QComboBox>
 #include <QLabel>
+#include <QLocale>
+#include <QTime>
 #include <QLineEdit>
 #include <QMenu>
 #include <QPushButton>
@@ -425,6 +427,27 @@ private Q_SLOTS:
         song.show();
         const QStringList faults = tk::ui::testing::allFaults(&song) + tk::ui::testing::allFaults(&row);
         QVERIFY2(faults.isEmpty(), qPrintable(faults.join(u'\n')));
+    }
+
+    // Times of day differ in width ("9:42 pm", "11:26 pm"), yet the station column stays in line
+    // from row to row.
+    void songTimesKeepTheColumnsInLine()
+    {
+        auto stationX = [](const QString& time) {
+            SongRow song({u"Camille Darcy Trio"_s, u"Blue Hour in Lyon"_s, {}, {}},
+                         {.picture = true, .station = u"Jazz Cellar"_s, .hue = 30, .time = time});
+            song.resize(900, song.sizeHint().height());
+            song.show();
+            for (QLabel* label : song.findChildren<QLabel*>()) {
+                if (label->text() == u"Jazz Cellar"_s) {
+                    return label->x();
+                }
+            }
+            return -1;
+        };
+        const int first = stationX(timeOfDay(QTime(9, 42)));
+        QVERIFY(first > 0);
+        QCOMPARE(stationX(timeOfDay(QTime(23, 26))), first);
     }
 
     // A station's name, place and style come from the directory, where anyone writes them: tags

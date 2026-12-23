@@ -1,5 +1,7 @@
 #include "ui/player/player_text.h"
 
+#include "ui/parts/text_lines.h"
+
 #include <QCoreApplication>
 #include <QTimeZone>
 #include <QStringList>
@@ -116,7 +118,7 @@ QString daysText(quint8 days)
 
 QString timeText(const QTime& time)
 {
-    return time.toString(u"HH:mm"_s);
+    return timeOfDay(time);
 }
 
 QString alarmMenuText(const model::AlarmState& alarm)

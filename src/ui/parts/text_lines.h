@@ -4,6 +4,8 @@
 #include "tk/ui/text.h"
 
 #include <QFont>
+#include <QLocale>
+#include <QTime>
 
 namespace radiobox::ui {
 
@@ -15,6 +17,12 @@ inline constexpr qreal kTitle = 1.2;
 /// Two stacked lines in the playing bar and the small player.
 inline constexpr qreal kBar = 1.3;
 } // namespace leading
+
+/// A time of day as the desktop writes it: the system's time format (LC_TIME, which the desktop's
+/// clock follows too: "9:05 pm" or "21:05"), with the window's English words for am and pm.
+[[nodiscard]] QString timeOfDay(const QTime& time);
+/// The same in the time format of `formatOf`, for tests.
+[[nodiscard]] QString timeOfDay(const QTime& time, const QLocale& formatOf);
 
 /// The height of one line of `font` at `ratio` of its size: what the mocks give a line of text.
 [[nodiscard]] int lineBox(const QFont& font, qreal ratio = leading::kBody);

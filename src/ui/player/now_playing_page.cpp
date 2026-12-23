@@ -677,7 +677,7 @@ void NowPlayingPage::refreshEarlier()
         if (made) {
             SongRow::Options options;
             options.picture = false;
-            options.time = QLocale().toString(play.playedAt.time(), u"HH:mm"_s);
+            options.time = timeText(play.playedAt.time());
             options.playAction = false;
             auto* songRow = new SongRow(play.song, options, m_earlier);
             songRow->setProperty("play", which);

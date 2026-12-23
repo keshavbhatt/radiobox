@@ -305,9 +305,9 @@ private Q_SLOTS:
     void stationListWords()
     {
         const QDateTime now(QDate(2026, 12, 19), QTime(18, 0));
-        QCOMPARE(ui::settings::updatedWords(QDateTime(QDate(2026, 12, 19), QTime(8, 10)), now), u"updated today at 08:10"_s);
+        QCOMPARE(ui::settings::updatedWords(QDateTime(QDate(2026, 12, 19), QTime(8, 10)), now), u"updated today at 8:10\u202fam"_s);
         QCOMPARE(ui::settings::updatedWords(QDateTime(QDate(2026, 12, 18), QTime(21, 5)), now),
-                 u"updated yesterday at 21:05"_s);
+                 u"updated yesterday at 9:05\u202fpm"_s);
         QVERIFY(ui::settings::updatedWords(QDateTime(QDate(2026, 12, 1), QTime(9, 0)), now).startsWith(u"updated on "_s));
     }
 

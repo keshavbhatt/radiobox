@@ -83,10 +83,10 @@ private Q_SLOTS:
 
     void wordsForWhenAndHowLong()
     {
-        QCOMPARE(HistoryPage::playedText(playOf(21, 0, 15 * 60), false), u"21:00 · 15 min"_s);
-        QCOMPARE(HistoryPage::playedText(playOf(21, 30, 70 * 60), false), u"21:30 · 1 h 10 min"_s);
-        QCOMPARE(HistoryPage::playedText(playOf(18, 0, 120 * 60), false), u"18:00 · 2 h"_s);
-        QCOMPARE(HistoryPage::playedText(playOf(21, 15, 0), true), u"since 21:15"_s);
+        QCOMPARE(HistoryPage::playedText(playOf(21, 0, 15 * 60), false), u"9:00\u202fpm · 15 min"_s);
+        QCOMPARE(HistoryPage::playedText(playOf(21, 30, 70 * 60), false), u"9:30\u202fpm · 1 h 10 min"_s);
+        QCOMPARE(HistoryPage::playedText(playOf(18, 0, 120 * 60), false), u"6:00\u202fpm · 2 h"_s);
+        QCOMPARE(HistoryPage::playedText(playOf(21, 15, 0), true), u"since 9:15\u202fpm"_s);
         const QDate today(2026, 12, 19);
         QCOMPARE(HistoryPage::dayText(today, today), u"Today"_s);
         QCOMPARE(HistoryPage::dayText(today.addDays(-1), today), u"Yesterday"_s);
@@ -100,7 +100,7 @@ private Q_SLOTS:
         r.station.name = u"Jazz Cellar"_s;
         r.seconds = 308;
         r.finishedAt = QDateTime(today, QTime(21, 37));
-        QCOMPARE(RecordingsPage::fileLine(r, today), u"Jazz Cellar · 5:08 · today 21:37"_s);
+        QCOMPARE(RecordingsPage::fileLine(r, today), u"Jazz Cellar · 5:08 · today 9:37\u202fpm"_s);
     }
 
     void songsAndStationsByDay()

@@ -21,7 +21,7 @@ namespace radiobox::ui::player {
 [[nodiscard]] QString sleepTip(int seconds);
 /// "weekdays", "weekends", "every day", "Monday", "Monday, Wednesday and Friday"; empty for none.
 [[nodiscard]] QString daysText(quint8 days);
-/// "06:30".
+/// A time of day as the user's locale writes it: "6:30 am" or "06:30".
 [[nodiscard]] QString timeText(const QTime& time);
 /// The main menu's entry for a set alarm: "Alarm 06:30, weekdays".
 [[nodiscard]] QString alarmMenuText(const model::AlarmState& alarm);

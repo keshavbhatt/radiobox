@@ -347,10 +347,36 @@ private Q_SLOTS:
         model::AlarmState alarm;
         alarm.enabled = true;
         alarm.station = model::FakeData::station(u"sunr"_s);
-        QCOMPARE(player::alarmSetText(alarm), u"Alarm set: Sunrise Bhakti at 06:30 on weekdays."_s);
-        QCOMPARE(player::alarmMenuText(alarm), u"Alarm 06:30, weekdays"_s);
+        QCOMPARE(player::alarmSetText(alarm), u"Alarm set: Sunrise Bhakti at 6:30\u202fam on weekdays."_s);
+        QCOMPARE(player::alarmMenuText(alarm), u"Alarm 6:30\u202fam, weekdays"_s);
         alarm.days = 0x7F;
-        QCOMPARE(player::alarmSetText(alarm), u"Alarm set: Sunrise Bhakti at 06:30 every day."_s);
+        QCOMPARE(player::alarmSetText(alarm), u"Alarm set: Sunrise Bhakti at 6:30\u202fam every day."_s);
+    }
+
+    void timesFollowTheLocale_data()
+    {
+        QTest::addColumn<QString>("locale");
+        QTest::addColumn<QString>("morning");
+        QTest::addColumn<QString>("evening");
+        QTest::newRow("India, 12 hours") << u"en_IN"_s << u"6:30\u202fam"_s << u"9:05\u202fpm"_s;
+        QTest::newRow("United States, 12 hours") << u"en_US"_s << u"6:30\u202fAM"_s << u"9:05\u202fPM"_s;
+        QTest::newRow("Germany, 24 hours") << u"de_DE"_s << u"06:30"_s << u"21:05"_s;
+        QTest::newRow("Britain, 24 hours") << u"en_GB"_s << u"06:30"_s << u"21:05"_s;
+    }
+
+    void timesFollowTheLocale()
+    {
+        QFETCH(QString, locale);
+        QFETCH(QString, morning);
+        QFETCH(QString, evening);
+        // As main() sets it: English, as the user's region writes it.
+        const QLocale before;
+        QLocale::setDefault(QLocale(QLocale::English, QLocale(locale).territory()));
+        const QString am = timeOfDay(QTime(6, 30), QLocale(locale));
+        const QString pm = timeOfDay(QTime(21, 5), QLocale(locale));
+        QLocale::setDefault(before);
+        QCOMPARE(am, morning);
+        QCOMPARE(pm, evening);
     }
 
     void nextRing()
@@ -1462,12 +1488,12 @@ private Q_SLOTS:
         QCOMPARE(alarm.time, QTime(7, 5));
         QCOMPARE(alarm.days, quint8(0x1F));
         QCOMPARE(alarm.station.name, u"Sunrise Bhakti"_s);
-        QVERIFY(w.toasts().contains(u"Alarm set: Sunrise Bhakti at 07:05 on weekdays."_s));
+        QVERIFY(w.toasts().contains(u"Alarm set: Sunrise Bhakti at 7:05\u202fam on weekdays."_s));
         QVERIFY(w.tools.nextAlarm().isValid());
 
         // The main menu says it.
         QMenu* menu = w.window.openMainMenu();
-        QCOMPARE(menuAction(menu, u"alarm"_s)->text(), u"Alarm 07:05, weekdays"_s);
+        QCOMPARE(menuAction(menu, u"alarm"_s)->text(), u"Alarm 7:05\u202fam, weekdays"_s);
         menu->close();
 
         // Changing: Save and Turn off.
@@ -1490,10 +1516,10 @@ private Q_SLOTS:
     {
         Window w;
         QCOMPARE(player::alarmMissedText(QDateTime(QDate(2026, 12, 21), QTime(6, 30))),
-                 u"The 06:30 alarm did not ring: the computer was asleep."_s);
+                 u"The 6:30\u202fam alarm did not ring: the computer was asleep."_s);
         Q_EMIT w.tools.alarmMissed(QDateTime(QDate(2026, 12, 21), QTime(6, 30)));
         QCoreApplication::processEvents();
-        QVERIFY2(w.toasts().contains(u"The 06:30 alarm did not ring: the computer was asleep."_s),
+        QVERIFY2(w.toasts().contains(u"The 6:30\u202fam alarm did not ring: the computer was asleep."_s),
                  qPrintable(w.toasts().join(u", ")));
     }
 

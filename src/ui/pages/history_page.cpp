@@ -12,6 +12,7 @@
 #include "ui/parts/rows.h"
 #include "ui/parts/shelf.h"
 #include "ui/parts/station_art.h"
+#include "ui/player/player_text.h"
 
 #include <QHBoxLayout>
 #include <QLabel>
@@ -248,7 +249,7 @@ QString HistoryPage::dayText(const QDate& day, const QDate& today)
 
 QString HistoryPage::playedText(const model::StationPlay& play, bool playing)
 {
-    const QString at = QLocale().toString(play.startedAt.time(), u"HH:mm"_s);
+    const QString at = player::timeText(play.startedAt.time());
     if (playing) {
         return tr("since %1").arg(at);
     }
@@ -521,7 +522,7 @@ void HistoryPage::fillRow(QWidget* row, int index)
         options.station = play.station.name;
         options.hue = hueOf(play.station);
         options.from = play.station;
-        options.time = play.playedAt.isValid() ? QLocale().toString(play.playedAt.time(), u"HH:mm"_s) : QString();
+        options.time = play.playedAt.isValid() ? player::timeText(play.playedAt.time()) : QString();
         options.playAction = play.station.isValid();
         // Every row is the same station's: its column goes.
         options.stationColumn = m_shown.station.isEmpty();

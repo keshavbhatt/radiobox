@@ -12,14 +12,20 @@
 
 #include <QContextMenuEvent>
 #include <QEvent>
+#include <QFontMetricsF>
 #include <QHBoxLayout>
 #include <QLabel>
+#include <QLocale>
 #include <QPainter>
 #include <QPainterPath>
 #include <QPushButton>
 #include <QShortcut>
+#include <QTime>
 #include <QToolButton>
 #include <QVBoxLayout>
+
+#include <algorithm>
+#include <cmath>
 
 using namespace Qt::StringLiterals;
 using namespace tk::ui;
@@ -57,6 +63,46 @@ QLabel* meta(const QString& text, QWidget* parent)
     out->setFont(numeric(out->font()));
     return out;
 }
+
+/// Keeps a time of day as wide as the widest the locale writes ("12:58 pm", "23:58"), so the
+/// columns before it line up from row to row, at every text size.
+class TimeWidth : public QObject
+{
+public:
+    explicit TimeWidth(QLabel* time)
+        : QObject(time)
+    {
+        time->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
+        time->installEventFilter(this);
+        fit(time);
+    }
+
+protected:
+    bool eventFilter(QObject* watched, QEvent* event) override
+    {
+        if (event->type() == QEvent::FontChange) {
+            fit(static_cast<QLabel*>(watched));
+        }
+        return false;
+    }
+
+private:
+    static void fit(QLabel* time)
+    {
+        constexpr int kHours = 24;
+        constexpr int kWideMinute = 58;
+        const QFontMetricsF metrics(time->font());
+        qreal widest = 0;
+        for (int hour = 0; hour < kHours; ++hour) {
+            const QString text = timeOfDay(QTime(hour, kWideMinute));
+            widest = std::max(widest, metrics.horizontalAdvance(text));
+        }
+        // Up to the next pixel and one more: the label rounds its own measure on its own.
+        const QMargins margins = time->contentsMargins();
+        time->setMinimumWidth(static_cast<int>(std::ceil(widest)) + 1 + margins.left() + margins.right() +
+                              (2 * time->margin()));
+    }
+};
 
 } // namespace
 
@@ -406,6 +452,7 @@ SongRow::SongRow(const model::Song& song, const Options& options, QWidget* paren
     }
     if (!options.time.isEmpty()) {
         m_time = meta(options.time, this);
+        new TimeWidth(m_time);
         r->addWidget(m_time);
     }
     auto* actions = new QHBoxLayout;

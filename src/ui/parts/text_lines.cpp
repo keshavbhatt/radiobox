@@ -37,6 +37,16 @@ Q_COREAPP_STARTUP_FUNCTION(installEnglishPlurals)
 
 namespace radiobox::ui {
 
+QString timeOfDay(const QTime& time)
+{
+    return timeOfDay(time, QLocale::system());
+}
+
+QString timeOfDay(const QTime& time, const QLocale& formatOf)
+{
+    return QLocale().toString(time, formatOf.timeFormat(QLocale::ShortFormat));
+}
+
 qreal pixelSize(const QFont& font)
 {
     if (font.pixelSize() > 0) {
