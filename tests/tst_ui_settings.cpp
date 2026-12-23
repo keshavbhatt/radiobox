@@ -19,8 +19,9 @@
 #include "tk/ui/shared.h"
 #include "tk/ui/style.h"
 #include "ui/look.h"
-#include "ui/parts/accent_swatches.h"
 #include "ui/model/fake_options.h"
+#include "ui/parts/accent_swatches.h"
+#include "ui/parts/text_lines.h"
 #include "ui/settings/hidden_sheet.h"
 #include "ui/settings/settings_pages.h"
 #include "ui/sheets/settings_sheet.h"
@@ -31,6 +32,7 @@
 #include <QDir>
 #include <QFileInfo>
 #include <QLabel>
+#include <QLocale>
 #include <QPushButton>
 #include <QSettings>
 #include <QSignalSpy>
@@ -70,6 +72,10 @@ private:
 private Q_SLOTS:
     void initTestCase()
     {
+        // The tests' clock and words are India's in English, as main() makes them there, on
+        // every system: Windows takes both from its own settings, not from LANG.
+        QLocale::setDefault(QLocale(u"en_IN"_s));
+        ui::setClockLocale(QLocale(u"en_IN"_s));
         QVERIFY(m_dir.isValid());
         qputenv("XDG_DATA_HOME", m_dir.filePath(u"data"_s).toUtf8());
         qputenv("XDG_CONFIG_HOME", m_dir.filePath(u"config"_s).toUtf8());

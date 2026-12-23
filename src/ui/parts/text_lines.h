@@ -18,6 +18,11 @@ inline constexpr qreal kTitle = 1.2;
 inline constexpr qreal kBar = 1.3;
 } // namespace leading
 
+/// The locale whose clock times follow: the system's, unless one was set. Tests set one, since
+/// Windows takes its clock from its own settings and not from LANG.
+[[nodiscard]] QLocale clockLocale();
+void setClockLocale(const QLocale& locale);
+
 /// A time of day as the desktop writes it: the system's time format (LC_TIME, which the desktop's
 /// clock follows too: "9:05 pm" or "21:05"), with the window's English words for am and pm.
 [[nodiscard]] QString timeOfDay(const QTime& time);

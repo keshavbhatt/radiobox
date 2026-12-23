@@ -13,6 +13,7 @@
 #include <QtMath>
 
 #include <algorithm>
+#include <optional>
 
 using namespace Qt::StringLiterals;
 
@@ -37,9 +38,29 @@ Q_COREAPP_STARTUP_FUNCTION(installEnglishPlurals)
 
 namespace radiobox::ui {
 
+namespace {
+
+std::optional<QLocale>& setClock()
+{
+    static std::optional<QLocale> locale;
+    return locale;
+}
+
+} // namespace
+
+QLocale clockLocale()
+{
+    return setClock().value_or(QLocale::system());
+}
+
+void setClockLocale(const QLocale& locale)
+{
+    setClock() = locale;
+}
+
 QString timeOfDay(const QTime& time)
 {
-    return timeOfDay(time, QLocale::system());
+    return timeOfDay(time, clockLocale());
 }
 
 QString timeOfDay(const QTime& time, const QLocale& formatOf)
@@ -49,7 +70,7 @@ QString timeOfDay(const QTime& time, const QLocale& formatOf)
 
 bool clockIn12Hours()
 {
-    return clockIn12Hours(QLocale::system());
+    return clockIn12Hours(clockLocale());
 }
 
 bool clockIn12Hours(const QLocale& formatOf)

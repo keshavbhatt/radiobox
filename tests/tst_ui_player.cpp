@@ -265,6 +265,10 @@ class TstUiPlayer : public QObject
 private Q_SLOTS:
     void initTestCase()
     {
+        // The tests' clock and words are India's in English, as main() makes them there, on
+        // every system: Windows takes both from its own settings, not from LANG.
+        QLocale::setDefault(QLocale(u"en_IN"_s));
+        setClockLocale(QLocale(u"en_IN"_s));
         tk::ui::init(*qApp, lookConfig());
         tk::ui::setAnimationsOff(true);
         tk::ui::setTheme(tk::ui::Theme::Dark);
