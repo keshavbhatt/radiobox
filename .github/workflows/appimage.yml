@@ -117,8 +117,6 @@ jobs:
           # only with the apps that ask for it, and the program links it. It is a thin front to
           # the driver library that the desktop does have.
           cp -vL /usr/lib/x86_64-linux-gnu/libOpenGL.so.0 AppDir/usr/lib/
-          # Drivers of databases the app does not use ask for libraries nobody has.
-          find "$QT_ROOT_DIR/plugins/sqldrivers" -name '*.so' ! -name 'libqsqlite.so' -print -delete
 
       - name: Fetch linuxdeploy
         run: |
@@ -137,6 +135,14 @@ jobs:
           export EXTRA_PLATFORM_PLUGINS="libqwayland.so;libqoffscreen.so"
           export EXTRA_QT_MODULES="svg;waylandclient"
           export LD_LIBRARY_PATH="$PWD/AppDir/usr/lib:$QT_ROOT_DIR/lib"
+          # Drivers of databases the app does not use ask for libraries nobody has. They are moved
+          # aside only while the bundle is made: Qt's CMake files name them, and the cached Qt
+          # must stay whole for the next build.
+          drivers="$QT_ROOT_DIR/plugins/sqldrivers"
+          aside="$RUNNER_TEMP/sqldrivers-aside"
+          mkdir -p "$aside"
+          find "$drivers" -name '*.so' ! -name 'libqsqlite.so' -exec mv -t "$aside" {} +
+          trap 'mv "$aside"/*.so "$drivers"/ 2>/dev/null || true' EXIT
           retry() {
             for attempt in 1 2 3; do
               "$@" && return
