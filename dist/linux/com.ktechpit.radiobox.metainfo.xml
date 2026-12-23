@@ -130,6 +130,15 @@
   <content_rating type="oars-1.1"/>
 
   <releases>
+    <release version="1.0.1" date="2026-12-23">
+      <description>
+        <p>Radiobox now also comes as an AppImage, and times follow your desktop's clock.</p>
+        <ul>
+          <li>An AppImage, one file that runs on most Linux systems, attached to every release</li>
+          <li>Times show in 12 or 24 hours as your desktop does, the alarm's time too</li>
+        </ul>
+      </description>
+    </release>
     <release version="1.0.0" date="2026-12-22">
       <description>
         <p>The first release of Radiobox: internet radio from every country on the Linux desktop.</p>

@@ -4,6 +4,22 @@ All notable changes to Radiobox are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.0.1] - 2026-12-23
+
+Radiobox now also comes as an AppImage, and times follow your desktop's clock.
+
+### Added
+
+- **An AppImage**, attached to every Radiobox release on GitHub: make it executable and run
+  it, with nothing to install. It does not update itself, so download the new one with each
+  release.
+
+### Fixed
+
+- **Times follow your desktop's clock**: the times songs played, recordings were made and the
+  station list was updated show in 12 or 24 hours as your desktop does, no longer always in
+  24 hours. On a 12-hour desktop the alarm's time is chosen the same way, with am or pm.
+
 ## [1.0.0] - 2026-12-22
 
 The first release of Radiobox: internet radio from every country on the Linux desktop.
