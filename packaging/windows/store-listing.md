@@ -114,7 +114,7 @@ words there, not here. Files in `dist/screenshots/msstore/`, uploaded in this or
 4. `04-favourites.png`: Favourite stations in folders of your own, as cards or a list; the first nine play with Ctrl+1 to Ctrl+9.
 5. `05-history.png`: History keeps every song you heard on the radio, with the time and the station, to search, copy, look up on the web or export.
 6. `06-full-screen.png`: The music visualizer full screen, here the Glow look: seven looks in all, from bars and a wave to a ring and amplifier lights.
-7. `07-light.png`: The light theme with the Fade visualizer: choose light or dark, one of eight accent colours and the size of the text.
+7. `07-dark.png`: The dark theme with the Amplifier lights visualizer: choose light or dark, one of eight accent colours and the size of the text.
 
 Partner Center takes one file per upload: add them one at a time, in order.
 <!-- store-pictures:end -->

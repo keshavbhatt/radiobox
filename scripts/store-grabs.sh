@@ -1,5 +1,5 @@
 #!/bin/bash
-# Grabs the store screenshots at 1920 x 1080, dark, from the demo stations (made-up names, covers and
+# Grabs the store screenshots at 1920 x 1080, dark but for the first, from the demo stations (made-up names, covers and
 # logos, DOCS/mocks/rb/img/logos/make_logos.py; no real station's logo), into dist/screenshots/1920x1080. Run from the repository.
 set -euo pipefail
 out=dist/screenshots/1920x1080
@@ -12,10 +12,10 @@ grab() {
         timeout -s KILL 60 scripts/dev-run.sh -- --profile store-grabs --demo >/dev/null 2>&1 || true
     [ -s "$out/$1.png" ] || { echo "no grab: $1" >&2; exit 1; }
 }
-grab 01-now-playing "bar:playing;cover:$covers/cover-blue.jpg;now-playing;wait:1800"
+grab 01-now-playing "bar:playing;cover:$covers/cover-lyon.jpg;now-playing;wait:1800" light
 grab 02-home "home;wait:1500"
 grab 03-search "search:jazz;wait:1800"
 grab 04-favourites "fav:list;wait:1500"
 grab 05-history "hist:songs;wait:1500"
 grab 06-full-screen "bar:playing;cover:$covers/cover-a.jpg;now-playing;player:viz-glow;player:full;wait:1800"
-grab 07-light "bar:playing;cover:$covers/cover-green.jpg;now-playing;player:viz-fade;wait:1800" light
+grab 07-dark "bar:playing;cover:$covers/cover-a.jpg;now-playing;player:viz-lights;wait:1800"

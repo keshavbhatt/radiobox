@@ -104,8 +104,8 @@
       <image type="source" width="1920" height="1080">https://raw.githubusercontent.com/keshavbhatt/radiobox/main/dist/screenshots/1920x1080/06-full-screen.png</image>
     </screenshot>
     <screenshot>
-      <caption>The light theme with another visualizer look</caption>
-      <image type="source" width="1920" height="1080">https://raw.githubusercontent.com/keshavbhatt/radiobox/main/dist/screenshots/1920x1080/07-light.png</image>
+      <caption>The dark theme with another visualizer look</caption>
+      <image type="source" width="1920" height="1080">https://raw.githubusercontent.com/keshavbhatt/radiobox/main/dist/screenshots/1920x1080/07-dark.png</image>
     </screenshot>
   </screenshots>
 
