@@ -118,14 +118,15 @@ modules:
     config-opts:
       - -DCMAKE_BUILD_TYPE=Release
       - -DRADIOBOX_BUILD_TESTS=OFF
+    # No station list is bundled: data/stations.seed is not in git and Flathub's builders have
+    # no network, so the Flatpak fetches the list from radio-browser.info at its first start.
     sources:
-      # The Flathub copy replaces this with the release tag:
-      #   - type: git
-      #     url: https://github.com/keshavbhatt/radiobox.git
-      #     tag: v<version>
-      #     commit: <sha>
-      - type: dir
-        path: ../..
-        skip:
-          - build
-          - .cache
+      # The release tag, the same block as in the Flathub repository. A local test build of
+      # the working tree swaps it for `type: dir` with `path: ../..`.
+      - type: git
+        url: https://github.com/keshavbhatt/radiobox.git
+        tag: v1.0.0
+        commit: 450c7e4b9bb6776a33f08c9883fdbd9f742e67f2
+        x-checker-data:
+          type: git
+          tag-pattern: ^v([\d.]+)$
