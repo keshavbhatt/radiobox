@@ -198,19 +198,22 @@ jobs:
             fi
           done
           # What it does not bring must be on every desktop; this machine has more than that.
-          # libcom_err (for Qt's Kerberos libraries) is on the AppImage excludelist, so linuxdeploy
-          # leaves it out: every system has it.
+          # libcom_err, libgmp and libgpg-error are on the AppImage excludelist, so linuxdeploy
+          # leaves them out: every system has them.
           everywhere='ld-linux-x86-64 libEGL libGL libGLdispatch libGLX libX11-xcb libX11 libasound libc libcom_err libdl libdrm
-            libexpat libfontconfig libfreetype libgbm libgcc_s libm libpthread libresolv librt libstdc++
-            libwayland-client libwayland-cursor libwayland-egl libxcb-dri3 libxcb libz'
+            libexpat libfontconfig libfreetype libgbm libgcc_s libgmp libgpg-error libm libpthread libresolv librt
+            libstdc++ libwayland-client libwayland-cursor libwayland-egl libxcb-dri3 libxcb libz'
           find AppDir/usr -type f \( -name '*.so*' -o -perm -u+x \) -exec readelf -d {} + 2>/dev/null |
-            sed -n 's/.*(NEEDED).*\[\(.*\)\]/\1/p' | sort -u | while read -r lib; do
-              [ -z "$(find AppDir/usr -name "$lib" -print -quit)" ] || continue
-              if ! grep -qwF -- "${lib%%.so*}" <<< "$everywhere"; then
-                echo "::error::$lib is neither in the bundle nor on every system"
-                exit 1
-              fi
-            done
+            sed -n 's/.*(NEEDED).*\[\(.*\)\]/\1/p' | sort -u > needed.txt
+          missing=0
+          while read -r lib; do
+            [ -z "$(find AppDir/usr -name "$lib" -print -quit)" ] || continue
+            if ! grep -qwF -- "${lib%%.so*}" <<< "$everywhere"; then
+              echo "::error::$lib is neither in the bundle nor on every system"
+              missing=1
+            fi
+          done < needed.txt
+          [ "$missing" = 0 ] || exit 1
           export QT_QPA_PLATFORM=offscreen
           export XDG_CONFIG_HOME="$RUNNER_TEMP/c" XDG_DATA_HOME="$RUNNER_TEMP/d" XDG_CACHE_HOME="$RUNNER_TEMP/k"
           "./$FILE" --version
