@@ -4,6 +4,7 @@
 # without its video outputs, keeping the software render API the visualizer draws from.
 #
 #   build-libmpv.sh linux <work dir> <prefix> [<libdir>]  libmpv.so.2, installed under DESTDIR
+#   build-libmpv.sh linux-deps <work dir> <prefix>        libplacebo and libass for linux, see below
 #   build-libmpv.sh mingw64 <work dir> <prefix>           libmpv-2.dll in <prefix>/bin, built on
 #                                                         Linux with the MinGW-w64 cross compiler
 #   build-libmpv.sh ffmpeg-flags <linux|mingw64>          the FFmpeg configure options
@@ -12,6 +13,14 @@
 # linux takes libass, libplacebo, the sound servers' client libraries, GnuTLS and zlib from the
 # system through pkg-config. mingw64 also builds libass with its font libraries and libplacebo,
 # all static, so the DLL needs nothing but Windows itself.
+#
+# Where the system's libplacebo or libass is older than mpv needs (Ubuntu 22.04, the AppImage's
+# base), linux-deps builds both first from the pins into <work dir>/deps, where linux finds them
+# with the same work dir, and installs the two shared libraries into <prefix>/lib under DESTDIR
+# with their licences. harfbuzz and fribidi are linked into libass and hidden there, so a
+# program's own copies of them never meet these. MPV_PIPEWIRE=disabled leaves out mpv's PipeWire
+# output where the system's PipeWire is too old for it; its PulseAudio output plays through
+# PipeWire as well.
 set -euo pipefail
 
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -62,7 +71,7 @@ mpv_flags() {
     case "$platform" in
         # The FFmpeg inside stays private to libmpv, so another FFmpeg in the same process
         # (a runtime's own) never takes its place.
-        linux) flags+=(-Dpipewire=enabled -Dpulse=enabled -Dalsa=enabled -Diconv=enabled -Dzlib=enabled
+        linux) flags+=("-Dpipewire=${MPV_PIPEWIRE:-enabled}" -Dpulse=enabled -Dalsa=enabled -Diconv=enabled -Dzlib=enabled
                        "-Dc_link_args=-Wl,-Bsymbolic,--exclude-libs,ALL") ;;
         mingw64) flags+=(-Dwasapi=enabled -Dwin32-threads=enabled) ;;
         *) echo "unknown platform $platform" >&2; return 2 ;;
@@ -144,8 +153,47 @@ build_linux() {
     if nm -D --defined-only "$lib" | grep -qE ' (av|avcodec|avformat|avfilter|swr|sws)_'; then
         echo "libmpv exports FFmpeg's functions" >&2; exit 1
     fi
-    python3 -I -c 'import ctypes, sys; v = ctypes.CDLL(sys.argv[1]).mpv_client_api_version(); print("libmpv client API", v >> 16, ".", v & 0xffff); sys.exit(v >> 16 != 2)' "$lib"
+    LD_LIBRARY_PATH="$deps/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" \
+        python3 -I -c 'import ctypes, sys; v = ctypes.CDLL(sys.argv[1]).mpv_client_api_version(); print("libmpv client API", v >> 16, ".", v & 0xffff); sys.exit(v >> 16 != 2)' "$lib"
     licences "${DESTDIR:-}$prefix/share/licenses"
+}
+
+native_build() {  # native_build <name> <prefix> <options...>: builds and installs into <prefix>
+    local name="$1" into="$2"; shift 2
+    meson setup "$work/build/$name" "$work/src/$name" --prefix="$into" --libdir=lib \
+        --buildtype=release "$@"
+    meson compile -C "$work/build/$name" -j "$jobs"
+    DESTDIR="" meson install -C "$work/build/$name" --quiet
+}
+
+build_linux_deps() {
+    local prefix="$1" text="$work/text"
+    deps="$work/deps"
+    local dest="${DESTDIR:-}$prefix"
+    fetch libplacebo
+    native_build libplacebo "$deps" -Ddefault_library=shared -Dvulkan=disabled -Dopengl=disabled \
+        -Dd3d11=disabled -Dglslang=disabled -Dshaderc=disabled -Dlcms=disabled -Ddovi=disabled \
+        -Dlibdovi=disabled -Dunwind=disabled -Dxxhash=disabled -Ddemos=false -Dtests=false
+    fetch fribidi
+    native_build fribidi "$text" -Ddefault_library=static -Ddocs=false -Dbin=false -Dtests=false
+    fetch harfbuzz
+    native_build harfbuzz "$text" -Ddefault_library=static -Dauto_features=disabled -Dtests=disabled \
+        -Ddocs=disabled -Dutilities=disabled
+    fetch libass
+    PKG_CONFIG_PATH="$text/lib/pkgconfig${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}" \
+        native_build libass "$deps" -Ddefault_library=shared -Dauto_features=disabled -Dfontconfig=enabled \
+        -Dasm=enabled -Dc_link_args="-Wl,-Bsymbolic,--exclude-libs,ALL"
+    # libass.pc names harfbuzz and fribidi as private requirements; mpv's configure looks for them.
+    mkdir -p "$deps/lib/pkgconfig"
+    cp "$text"/lib/pkgconfig/*.pc "$deps/lib/pkgconfig/"
+
+    mkdir -p "$dest/lib"
+    cp -P "$deps"/lib/libplacebo.so.* "$deps"/lib/libass.so.* "$dest/lib/"
+    local name
+    for name in fribidi harfbuzz libass libplacebo; do
+        find "$work/src/$name" -maxdepth 1 \( -iname 'COPYING*' -o -iname 'LICENSE*' \) \
+            -type f -exec install -Dm644 -t "$dest/share/licenses/$name" {} +
+    done
 }
 
 build_mingw64() {
@@ -224,9 +272,12 @@ case "${1:-}" in
     linux)
         work=$(mkdir -p "${2:?work dir}" && cd "$2" && pwd)
         build_linux "${3:?prefix}" "${4:-lib}" ;;
+    linux-deps)
+        work=$(mkdir -p "${2:?work dir}" && cd "$2" && pwd)
+        build_linux_deps "${3:?prefix}" ;;
     mingw64)
         work=$(mkdir -p "${2:?work dir}" && cd "$2" && pwd)
         mkdir -p "${3:?prefix}"
         build_mingw64 "$(cd "$3" && pwd)" ;;
-    *) sed -n '2,16p' "$0" >&2; exit 2 ;;
+    *) sed -n '2,23p' "$0" >&2; exit 2 ;;
 esac
