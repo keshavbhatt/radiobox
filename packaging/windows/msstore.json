@@ -1,5 +1,6 @@
 {
-  "product_name": "Radiobox",
+  "product_name": "Radiobox: Live Internet Radio & FM Stations",
+  "short_title": "Radiobox: Online Radio Player & Recorder",
   "replace": {
     "for Linux": "for Windows",
     "On your Linux desktop": "On your Windows desktop"
@@ -12,15 +13,16 @@
   "category": "Music",
   "notes": [
     "The package is `Radiobox-<version>-x64.msix` from the Windows workflow run of the tagged commit.",
-    "No Store ID yet: the owner reserves the name in Partner Center and records the ID in the studio registry."
+    "Store ID 9PLWPS67JLSN, reserved 2026-12-24. The plain name \"Radiobox\" was already reserved by someone else, so the Store name is the composite one (owner, 2026-12-24: a composite title, so people see at once what the app is). The package's Properties/DisplayName is that name; Start and the taskbar show \"Radiobox\".",
+    "Why these words (US Store search, 2026-12-24): titles decide the ranking in this field. World Radio Live leads \"world radio\" and \"live radio\" with six lines of description, Internet Radio Recorder (no ratings) leads \"radio recorder\", FM Radio Stations Pro Tune leads \"radio stations\". The name carries live, internet radio, FM and stations; the short title online radio, player and recorder; the keywords the remaining searches."
   ],
   "keywords": [
-    "internet radio",
     "online radio",
+    "world radio",
     "radio player",
-    "fm radio",
-    "radio stations",
+    "radio recorder",
     "web radio",
-    "radio recorder"
+    "am fm radio",
+    "radio alarm clock"
   ]
 }

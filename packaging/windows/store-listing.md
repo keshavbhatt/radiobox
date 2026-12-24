@@ -1,14 +1,14 @@
 # Microsoft Store listing (en-us)
 
-Written by `studio/scripts/msstore_listing.py radiobox` from the metainfo and `packaging/windows/msstore.json`: change those and run it again, not this file. Pasted into Partner Center by hand (Radiobox, no Store ID yet). Release text rules apply: nothing about accounts, licences, plans or checkout. Every claim is something the Windows build does; what only Linux does is left out by the spec.
+Written by `studio/scripts/msstore_listing.py radiobox` from the metainfo and `packaging/windows/msstore.json`: change those and run it again, not this file. Pasted into Partner Center by hand (Radiobox, Store ID 9PLWPS67JLSN (reserved, not live yet)). Release text rules apply: nothing about accounts, licences, plans or checkout. Every claim is something the Windows build does; what only Linux does is left out by the spec.
 
 ## Product name
 
-Radiobox
+Radiobox: Live Internet Radio & FM Stations
 
 ## Short title (up to 50 characters)
 
-Radiobox: Internet Radio Player
+Radiobox: Online Radio Player & Recorder
 
 ## Short description (270 characters or fewer)
 
@@ -85,13 +85,13 @@ ON YOUR WINDOWS DESKTOP
 A tag box under Additional information: type each, press Enter, save, then reload the listing
 and check they are all there.
 
-internet radio
 online radio
+world radio
 radio player
-fm radio
-radio stations
-web radio
 radio recorder
+web radio
+am fm radio
+radio alarm clock
 
 ## Other fields
 
@@ -122,5 +122,6 @@ Partner Center takes one file per upload: add them one at a time, in order.
 ## Notes for a submission
 
 - The package is `Radiobox-<version>-x64.msix` from the Windows workflow run of the tagged commit.
-- No Store ID yet: the owner reserves the name in Partner Center and records the ID in the studio registry.
+- Store ID 9PLWPS67JLSN, reserved 2026-12-24. The plain name "Radiobox" was already reserved by someone else, so the Store name is the composite one (owner, 2026-12-24: a composite title, so people see at once what the app is). The package's Properties/DisplayName is that name; Start and the taskbar show "Radiobox".
+- Why these words (US Store search, 2026-12-24): titles decide the ranking in this field. World Radio Live leads "world radio" and "live radio" with six lines of description, Internet Radio Recorder (no ratings) leads "radio recorder", FM Radio Stations Pro Tune leads "radio stations". The name carries live, internet radio, FM and stations; the short title online radio, player and recorder; the keywords the remaining searches.
 - `runFullTrust` needs its one-line reason in the submission: "A classic desktop (Win32) app."
