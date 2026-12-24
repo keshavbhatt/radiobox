@@ -89,7 +89,7 @@ online radio
 world radio
 radio player
 radio recorder
-web radio
+web radio player
 am fm radio
 radio alarm clock
 
