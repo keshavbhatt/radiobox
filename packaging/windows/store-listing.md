@@ -12,11 +12,11 @@ Radiobox: Online Radio Player & Recorder
 
 ## Short description (270 characters or fewer)
 
-Radiobox is a free internet radio player for Windows. Listen to online radio, FM radio and web radio from every country: more than 64,000 live radio stations playing music, news, talk and sport.
+Radiobox is a free internet radio player for Windows. Listen to online radio, FM radio and web radio from every country: more than 66,000 live radio stations playing music, news, talk and sport.
 
 ## Description
 
-Radiobox is a free internet radio player for Windows. Listen to online radio, FM radio and web radio from every country: more than 64,000 live radio stations playing music, news, talk and sport. Find a station as you type, play it with one click, keep your favourites in folders and record songs from the radio.
+Radiobox is a free internet radio player for Windows. Listen to online radio, FM radio and web radio from every country: more than 66,000 live radio stations playing music, news, talk and sport. Find a station as you type, play it with one click, keep your favourites in folders and record songs from the radio.
 
 WORLD RADIO: ONLINE RADIO STATIONS FROM EVERY COUNTRY
 • Radio stations by country, language and style: pop, rock, jazz, classical, dance, hip hop, lofi, news, talk, Bollywood and Indian radio, devotional and more

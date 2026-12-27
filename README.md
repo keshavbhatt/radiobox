@@ -3,7 +3,7 @@
 # Radiobox: internet radio player for Linux
 
 Radiobox is a free internet radio player for the Linux desktop. Listen to online radio, FM
-radio and web radio from every country: more than 64,000 live stations playing music, news,
+radio and web radio from every country: more than 66,000 live stations playing music, news,
 talk and sport. Find a station as you type, play it with one click, keep your favourites in
 folders and record songs from the radio.
 

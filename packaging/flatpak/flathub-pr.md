@@ -25,7 +25,7 @@ Add com.ktechpit.radiobox
 ### Checklist answers
 
 - Please describe the application briefly: Radiobox is an internet radio player for the
-  desktop. It finds and plays more than 64,000 live stations from the Radio Browser directory,
+  desktop. It finds and plays more than 66,000 live stations from the Radio Browser directory,
   shows the song playing with its album cover, keeps favourites in folders and records songs
   from the radio.
 - Video: TODO attach the screen recording of the app at work (Radiobox has no
