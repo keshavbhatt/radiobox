@@ -9,6 +9,7 @@ folders and record songs from the radio.
 
 <p align="center">
   <a href="https://snapcraft.io/radiobox"><img src="dist/screenshots/badges/snap-store.png" alt="Get it from the Snap Store" height="56"></a>
+  <a href="https://apps.microsoft.com/detail/9PLWPS67JLSN"><img src="dist/screenshots/badges/microsoft-store.png" alt="Get it from the Microsoft Store" height="56"></a>
   <a href="https://github.com/keshavbhatt/radiobox/releases/latest"><img src="dist/screenshots/badges/appimage.png" alt="Download the AppImage" height="56"></a>
 </p>
 
@@ -46,6 +47,10 @@ chmod +x radiobox-*-x86_64.AppImage
 
 It does not update itself: download the file of each new release and delete the old one. Your
 settings and favourites stay.
+
+## Install on Windows
+
+Get Radiobox from the [Microsoft Store](https://apps.microsoft.com/detail/9PLWPS67JLSN). Updates arrive through the Store.
 
 ## Features
 

@@ -10,6 +10,10 @@ sudo snap install radiobox      # install
 sudo snap refresh radiobox      # update now (snaps also update by themselves)
 ```
 
+### Windows: Microsoft Store
+
+[Get Radiobox from the Microsoft Store](https://apps.microsoft.com/detail/9PLWPS67JLSN). Updates arrive through the Store.
+
 ### Linux: AppImage
 
 Download `radiobox-${VERSION}-x86_64.AppImage` below, then:
